@@ -1,6 +1,8 @@
 import type { AppService } from '@/types/system';
 import type { CustomTTSService } from '@/types/customTTS';
 import { EdgeSpeechProvider } from './providers/edge';
+import { BaiduSpeechProvider } from './providers/baidu';
+import { MstransSpeechProvider } from './providers/mstrans';
 import {
   CUSTOM_TTS_PROVIDER_ID,
   OpenAICompatibleSpeechProvider,
@@ -33,16 +35,20 @@ export const loadVoiceLibrary = async ({
 }): Promise<VoiceLibrary> => {
   const edge = new EdgeSpeechProvider();
   const readest = new ReadestVoiceProvider();
+  const baidu = new BaiduSpeechProvider();
+  const mstrans = new MstransSpeechProvider();
   const custom = new OpenAICompatibleSpeechProvider(customServices, async () => customAllowed);
   const web = new WebSpeechClient();
   const native =
     appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp
       ? getNativeClient()
       : null;
-  const [edgeVoices, readestVoices, customVoices] = await Promise.all([
+  const [edgeVoices, readestVoices, customVoices, baiduVoices, mstransVoices] = await Promise.all([
     edge.getAllVoices(),
     readest.getAllVoices().catch(() => [] as TTSVoice[]),
     custom.getAllVoices().catch(() => [] as TTSVoice[]),
+    baidu.getAllVoices().catch(() => [] as TTSVoice[]),
+    mstrans.getAllVoices().catch(() => [] as TTSVoice[]),
     web.init(),
     native && !native.initialized ? native.init().catch(() => false) : null,
   ]);
@@ -51,7 +57,14 @@ export const loadVoiceLibrary = async ({
     ...(native?.initialized ? await native.getAllVoices() : []),
   ];
   const languages = new Set(
-    [...customVoices, ...readestVoices, ...edgeVoices, ...systemVoices]
+    [
+      ...customVoices,
+      ...readestVoices,
+      ...baiduVoices,
+      ...mstransVoices,
+      ...edgeVoices,
+      ...systemVoices,
+    ]
       .map((voice) => voice.lang.split('-')[0]!.toLowerCase())
       .filter((lang) => lang && lang !== MULTILINGUAL_LANG),
   );
@@ -61,6 +74,8 @@ export const loadVoiceLibrary = async ({
       [
         ...group(custom, CUSTOM_TTS_PROVIDER_ID, customVoices, lang, false),
         ...group(readest, READEST_TTS_ENGINE, readestVoices, lang, false),
+        ...group(baidu, baidu.id, baiduVoices, lang, false),
+        ...group(mstrans, mstrans.id, mstransVoices, lang, false),
         ...group(edge, edge.id, edgeVoices, lang, false),
         ...(native?.initialized ? await native.getVoices(lang) : []),
         ...(await web.getVoices(lang)),

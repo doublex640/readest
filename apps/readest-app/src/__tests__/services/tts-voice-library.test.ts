@@ -43,6 +43,20 @@ vi.mock('@/services/tts/providers/openaiCompatible', () => ({
     getAllVoices = async () => [];
   },
 }));
+vi.mock('@/services/tts/providers/baidu', () => ({
+  BaiduSpeechProvider: class {
+    id = 'baidu-tts';
+    label = '百度在线';
+    getAllVoices = async () => [];
+  },
+}));
+vi.mock('@/services/tts/providers/mstrans', () => ({
+  MstransSpeechProvider: class {
+    id = 'mstrans-tts';
+    label = '微软翻译';
+    getAllVoices = async () => [];
+  },
+}));
 vi.mock('@/services/tts/WebSpeechClient', () => ({
   WebSpeechClient: class {
     init = async () => true;

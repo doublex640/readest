@@ -32,6 +32,25 @@ vi.mock('@/services/tts/NativeTTSClient', () => ({
   }),
 }));
 
+// Optional network engines: mocked so their catalogs stay empty in these
+// controller tests (which assert the edge/native/web voice ordering).
+vi.mock('@/services/tts/BaiduTTSClient', () => ({
+  BaiduTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    Object.assign(this, createMockTTSClient('baidu-tts'), {
+      setSentenceGap: vi.fn(),
+      setParagraphGap: vi.fn(),
+    });
+  }),
+}));
+vi.mock('@/services/tts/MstransTTSClient', () => ({
+  MstransTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    Object.assign(this, createMockTTSClient('mstrans-tts'), {
+      setSentenceGap: vi.fn(),
+      setParagraphGap: vi.fn(),
+    });
+  }),
+}));
+
 // Track the inaudible background keep-alive (WebAudio) toggled for direct-speak
 // engines. Arrow closures so the vi.mock hoist never hits a TDZ on these consts.
 const startKeepAlive = vi.fn();
@@ -74,6 +93,11 @@ vi.mock('@/utils/node', () => ({
 vi.mock('@/utils/lang', () => ({
   isValidLang: vi.fn(() => true),
   isCJKLang: vi.fn(() => false),
+  // Primary-code equality: enough for the voice-grouping paths (baidu, edge).
+  isSameLang: vi.fn(
+    (l1?: string | null, l2?: string | null) =>
+      !!l1 && !!l2 && l1.split('-')[0] === l2.split('-')[0],
+  ),
 }));
 
 vi.mock('foliate-js/tts.js', () => ({

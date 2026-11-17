@@ -92,6 +92,20 @@ vi.mock('@/services/tts/EdgeTTSClient', () => ({
 vi.mock('@/services/tts/NativeTTSClient', () => ({
   NativeTTSClient: vi.fn(),
 }));
+// Network engines not under test here: init false so they contribute no
+// voices/clients and never compete with the Readest/Edge assertions.
+vi.mock('@/services/tts/BaiduTTSClient', () => ({
+  BaiduTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    Object.assign(this, mockClient('baidu-tts'), bufferedExtras());
+    (this['init'] as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+  }),
+}));
+vi.mock('@/services/tts/MstransTTSClient', () => ({
+  MstransTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    Object.assign(this, mockClient('mstrans-tts'), bufferedExtras());
+    (this['init'] as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+  }),
+}));
 vi.mock('@/services/tts/BufferedTTSClient', () => ({
   BufferedTTSClient: vi.fn().mockImplementation(function (
     this: Record<string, unknown>,
