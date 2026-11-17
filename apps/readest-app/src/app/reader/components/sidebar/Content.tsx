@@ -4,8 +4,11 @@ import React, { useEffect, useRef, useState } from 'react';
 import { BookDoc } from '@/libs/document';
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
-import { useBookDataStore, useBookConfig } from '@/store/bookDataStore';
+import { useBookDataStore } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { useThemeStore } from '@/store/themeStore';
+import { useEnv } from '@/context/EnvContext';
+import { getPanelBottomInset } from '@/utils/insets';
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react';
 import 'overlayscrollbars/overlayscrollbars.css';
 
@@ -20,10 +23,11 @@ const SidebarContent: React.FC<{
 }> = ({ bookDoc, sideBarBookKey }) => {
   const { setHoveredBookKey } = useReaderStore();
   const { setSideBarVisible, setSearchBarVisible } = useSidebarStore();
-  const getConfig = useBookDataStore((s) => s.getConfig);
-  const setConfig = useBookDataStore((s) => s.setConfig);
+  const { getConfig, setConfig } = useBookDataStore();
   const { settings } = useSettingsStore();
-  const config = useBookConfig(sideBarBookKey);
+  const { appService } = useEnv();
+  const safeAreaInsets = useThemeStore((s) => s.safeAreaInsets);
+  const config = getConfig(sideBarBookKey);
   const [activeTab, setActiveTab] = useState(config?.viewSettings?.sideBarTab || 'toc');
   const [fade, setFade] = useState(false);
   const [targetTab, setTargetTab] = useState(activeTab);
@@ -127,13 +131,15 @@ const SidebarContent: React.FC<{
           </OverlayScrollbarsComponent>
         )}
       </div>
+      {/* The panel is a full-height sheet painted edge-to-edge, so the tab row
+          would sit on the physical screen edge and end up half under the
+          Android navigation bar. Reserve the bar's height on Android; other
+          platforms keep the row flush (their inset sits inside a margin). */}
       <div
         className='shrink-0'
-        style={
-          {
-            // paddingBottom: 'calc(env(safe-area-inset-bottom, 0px) / 2)',
-          }
-        }
+        style={{
+          paddingBottom: `${getPanelBottomInset(safeAreaInsets?.bottom ?? 0, !!appService?.isAndroidApp, 0)}px`,
+        }}
       >
         <TabNavigation activeTab={activeTab} onTabChange={handleTabChange} />
       </div>

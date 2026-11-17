@@ -2,12 +2,19 @@ import { useCallback, useMemo } from 'react';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useReaderStore } from '@/store/readerStore';
-import { useBookProgressValue } from '@/store/readerProgressStore';
 import { useBookDataStore } from '@/store/bookDataStore';
-import { createCfiLocationMatcher } from '@/utils/cfi';
 import { findTocItemBS } from '@/services/nav';
-import { BookNoteType } from '@/types/book';
+import { BookNote, BookNoteType } from '@/types/book';
 import { TOCItem } from '@/libs/document';
+import { eventDispatcher } from '@/utils/event';
+
+/** Announced by the bottom notes bar so the sidebar list can follow the cursor. */
+export interface BooknoteNavEvent {
+  bookKey: string;
+  type: BookNoteType | null;
+  direction: 'next' | 'previous';
+  note: BookNote;
+}
 
 export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
   const getView = useReaderStore((s) => s.getView);
@@ -36,14 +43,12 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
     return [...booknoteResults].sort((a, b) => CFI.compare(a.cfi, b.cfi));
   }, [booknoteResults]);
 
-  // Reactive: re-derives current-page boundaries when the user turns the
-  // page, while there are booknotes to find: without any, a turn re-renders
-  // nothing here.
-  const currentLocation = useBookProgressValue(
-    sortedBooknotes.length ? bookKey : null,
-    (p) => p.location,
-  );
-
+  // The nav cursor is the single source of truth. Deriving "is there a next
+  // note" from the current page's CFI matches was unreliable: location is a
+  // visible-page *range* and the prefix/range matcher also hit notes in later
+  // chapters, so lastIndex jumped to the end of the list and disabled Next
+  // while notes were still ahead. It also used a setTimeout inside a useMemo
+  // to overwrite the cursor, which made the two states fight each other.
   const totalResults = sortedBooknotes.length;
   const hasBooknotes = booknoteResults && totalResults > 0;
   const showBooknotesNav = hasBooknotes && activeBooknoteType !== null;
@@ -57,33 +62,10 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
     return tocItem?.label || '';
   }, [sortedBooknotes, booknoteIndex, toc]);
 
-  // Find booknotes on the current page.
-  // Uses a batched CFI matcher so the location is collapsed only once per
-  // page turn instead of once per booknote — see createCfiLocationMatcher
-  // in utils/cfi for the why (hot-path CFI parsing was 16%+ of self time
-  // in Android release-build profiles when annotations were dense).
-  const currentPageResults = useMemo(() => {
-    if (!sortedBooknotes.length || !currentLocation) return { firstIndex: -1, lastIndex: -1 };
-
-    const matches = createCfiLocationMatcher(currentLocation);
-    let firstIndex = -1;
-    let lastIndex = -1;
-
-    for (let i = 0; i < sortedBooknotes.length; i++) {
-      const note = sortedBooknotes[i];
-      if (note && matches(note.cfi)) {
-        if (firstIndex === -1) firstIndex = i;
-        lastIndex = i;
-      }
-    }
-    if (firstIndex !== -1) {
-      setTimeout(() => setBooknoteIndex(bookKey, firstIndex), 0);
-    }
-
-    return { firstIndex, lastIndex };
-  }, [sortedBooknotes, currentLocation, bookKey, setBooknoteIndex]);
-
-  // Navigate to a specific booknote
+  // Navigate to a specific booknote. `select` both scrolls to the note's CFI
+  // and marks the corresponding text as the current selection, so the reader
+  // can see which passage the active note belongs to. A new selection replaces
+  // the previous one (the paginator clears its ranges before adding).
   const navigateToBooknote = useCallback(
     (index: number) => {
       if (!sortedBooknotes.length) return;
@@ -91,11 +73,21 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
 
       const note = sortedBooknotes[index];
       if (note) {
+        const direction = index > booknoteIndex ? 'next' : 'previous';
         setBooknoteIndex(bookKey, index);
-        getView(bookKey)?.goTo(note.cfi);
+        getView(bookKey)?.select(note.cfi);
+        // The sidebar is a separate subtree: a card tap also writes the cursor,
+        // so distinguish nav-bar moves explicitly instead of reacting to the
+        // cursor in the list (which would move it when the reader taps a card).
+        void eventDispatcher.dispatch('booknote-nav', {
+          bookKey,
+          type: activeBooknoteType,
+          direction,
+          note,
+        } satisfies BooknoteNavEvent);
       }
     },
-    [bookKey, sortedBooknotes, setBooknoteIndex, getView],
+    [bookKey, booknoteIndex, activeBooknoteType, sortedBooknotes, setBooknoteIndex, getView],
   );
 
   // Start navigation for a specific booknote type
@@ -109,9 +101,9 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
       setBooknoteResults(bookKey, sorted);
       setBooknoteIndex(bookKey, 0);
 
-      // Navigate to first booknote
+      // Navigate to and select the first booknote
       if (sorted.length > 0) {
-        getView(bookKey)?.goTo(sorted[0]!.cfi);
+        getView(bookKey)?.select(sorted[0]!.cfi);
       }
     },
     [allBooknotes, bookKey, setActiveBooknoteType, setBooknoteResults, setBooknoteIndex, getView],
@@ -123,37 +115,22 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
 
   const handleClose = useCallback(() => {
     clearBooknotesNav(bookKey);
-  }, [clearBooknotesNav, bookKey]);
+    getView(bookKey)?.deselect();
+  }, [clearBooknotesNav, bookKey, getView]);
 
-  // Navigate to the previous page with booknotes
+  // One note per click, driven by the nav cursor. The old "next page with
+  // notes" logic skipped notes sharing the current page and could no-op.
   const handlePrevious = useCallback(() => {
-    const { firstIndex } = currentPageResults;
+    if (booknoteIndex > 0) navigateToBooknote(booknoteIndex - 1);
+  }, [booknoteIndex, navigateToBooknote]);
 
-    if (firstIndex > 0) {
-      navigateToBooknote(firstIndex - 1);
-    } else if (firstIndex === -1 && booknoteIndex > 0) {
-      navigateToBooknote(booknoteIndex - 1);
-    }
-  }, [currentPageResults, booknoteIndex, navigateToBooknote]);
-
-  // Navigate to the next page with booknotes
   const handleNext = useCallback(() => {
-    const { lastIndex } = currentPageResults;
+    if (booknoteIndex < totalResults - 1) navigateToBooknote(booknoteIndex + 1);
+  }, [booknoteIndex, totalResults, navigateToBooknote]);
 
-    if (lastIndex >= 0 && lastIndex < totalResults - 1) {
-      navigateToBooknote(lastIndex + 1);
-    } else if (lastIndex === -1 && booknoteIndex < totalResults - 1) {
-      navigateToBooknote(booknoteIndex + 1);
-    }
-  }, [currentPageResults, totalResults, booknoteIndex, navigateToBooknote]);
-
-  // Check if there are booknotes before/after the current page
-  const hasPreviousPage =
-    currentPageResults.firstIndex > 0 ||
-    (currentPageResults.firstIndex === -1 && booknoteIndex > 0);
-  const hasNextPage =
-    (currentPageResults.lastIndex >= 0 && currentPageResults.lastIndex < totalResults - 1) ||
-    (currentPageResults.lastIndex === -1 && booknoteIndex < totalResults - 1);
+  // Availability follows the cursor, not the (unreliable) current-page match.
+  const hasPreviousPage = totalResults > 0 && booknoteIndex > 0;
+  const hasNextPage = totalResults > 0 && booknoteIndex < totalResults - 1;
 
   // Get counts for each booknote type
   const bookmarkCount = useMemo(

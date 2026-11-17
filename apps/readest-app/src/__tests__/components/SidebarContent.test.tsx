@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   setHoveredBookKey: vi.fn(),
   setSearchBarVisible: vi.fn(),
   setSideBarVisible: vi.fn(),
+  appService: { isAndroidApp: false },
+  safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
 }));
 
 vi.mock('@/store/readerStore', () => ({
@@ -32,6 +34,15 @@ vi.mock('@/store/bookDataStore', () => ({
 
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: { aiSettings: { enabled: false } } }),
+}));
+
+vi.mock('@/context/EnvContext', () => ({
+  useEnv: () => ({ appService: h.appService }),
+}));
+
+vi.mock('@/store/themeStore', () => ({
+  useThemeStore: (select: (s: { safeAreaInsets: unknown }) => unknown) =>
+    select({ safeAreaInsets: h.safeAreaInsets }),
 }));
 
 vi.mock('overlayscrollbars-react', () => ({
@@ -76,6 +87,8 @@ describe('SidebarContent tab transitions', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     h.config.viewSettings.sideBarTab = 'toc';
+    h.appService = { isAndroidApp: false };
+    h.safeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
     vi.clearAllMocks();
   });
 
@@ -140,5 +153,43 @@ describe('SidebarContent tab transitions', () => {
     act(() => vi.advanceTimersByTime(300));
     expect(h.setConfig).not.toHaveBeenCalled();
     expect(screen.getByText('bookmark content')).toBeTruthy();
+  });
+});
+
+// The sidebar is a full-height sheet painted edge-to-edge, so its tab row lands
+// on the physical screen edge and the Android navigation bar draws over it.
+describe('SidebarContent bottom bar clearance', () => {
+  const renderContent = () =>
+    render(<SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />);
+
+  const tabRow = (container: HTMLElement) => container.querySelector('.shrink-0') as HTMLElement;
+
+  afterEach(cleanup);
+
+  test('reserves the whole navigation bar under the tab row on Android', () => {
+    h.appService = { isAndroidApp: true };
+    h.safeAreaInsets = { top: 0, right: 0, bottom: 48, left: 0 };
+
+    const { container } = renderContent();
+
+    expect(tabRow(container).style.paddingBottom).toBe('48px');
+  });
+
+  test('keeps the tab row flush off Android', () => {
+    h.appService = { isAndroidApp: false };
+    h.safeAreaInsets = { top: 0, right: 0, bottom: 34, left: 0 };
+
+    const { container } = renderContent();
+
+    expect(tabRow(container).style.paddingBottom).toBe('0px');
+  });
+
+  test('keeps the tab row flush while the Android bar is hidden', () => {
+    h.appService = { isAndroidApp: true };
+    h.safeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+
+    const { container } = renderContent();
+
+    expect(tabRow(container).style.paddingBottom).toBe('0px');
   });
 });

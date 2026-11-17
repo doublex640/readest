@@ -1,8 +1,14 @@
-import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
-import { render, act, cleanup } from '@testing-library/react';
+import { render, act, cleanup, fireEvent } from '@testing-library/react';
+import type { ReactNode } from 'react';
 import { afterEach, beforeEach, describe, expect, it, vi, type Mock } from 'vitest';
 
 import type { BookNote } from '@/types/book';
+import type { TOCItem } from '@/libs/document';
+
+const eventMocks = vi.hoisted(() => ({
+  navListener: undefined as ((event: CustomEvent) => void) | undefined,
+  dispatch: vi.fn(),
+}));
 
 // ---------- Shared mutable test state (captured by the mock factories) ----------
 let scrollToIndexSpy: Mock<(arg: unknown) => void>;
@@ -18,6 +24,10 @@ let capturedInitialized:
 let capturedVirtuosoProps: Record<string, unknown> | undefined;
 let mockProgress: { location: string } | null;
 let mockBooknotes: BookNote[];
+// The bottom prev/next nav bar owns this cursor; BooknoteView mirrors it into
+// the single highlighted card.
+let mockNavIndex = 0;
+let mockNavResults: BookNote[] | null = null;
 // The scroller element the Virtuoso stub hands BooknoteView, so tests can place
 // rendered rows (data-index) inside it and control what is visible.
 let mockScroller: HTMLElement;
@@ -27,20 +37,28 @@ let mockScroller: HTMLElement;
 vi.mock('@/store/bookDataStore', () => {
   const state = { getConfig: () => ({ booknotes: mockBooknotes }) };
   return {
-    ...bookDataStoreHooks(<R,>(selector?: (s: typeof state) => R) =>
+    useBookDataStore: <R,>(selector?: (s: typeof state) => R) =>
       selector ? selector(state) : state,
-    ),
   };
 });
 
-vi.mock('@/store/readerProgressStore', () => ({
-  useBookProgress: () => mockProgress,
-}));
+vi.mock('@/store/readerStore', () => {
+  const state = { getProgress: () => mockProgress };
+  return {
+    useReaderStore: <R,>(selector?: (s: typeof state) => R) => (selector ? selector(state) : state),
+  };
+});
 
 vi.mock('@/store/sidebarStore', () => ({
   useSidebarStore: () => ({
     setActiveBooknoteType: vi.fn(),
     setBooknoteResults: vi.fn(),
+    getBooknotesNavState: () => ({
+      activeBooknoteType: null,
+      booknoteResults: mockNavResults,
+      booknoteIndex: mockNavIndex,
+    }),
+    setBooknoteIndex: vi.fn(),
     isSearchBarVisible: false,
     setSearchBarVisible: vi.fn(),
   }),
@@ -61,12 +79,57 @@ vi.mock('@/hooks/useTranslation', () => ({
 }));
 
 vi.mock('@/utils/event', () => ({
-  eventDispatcher: { dispatch: vi.fn(), on: vi.fn(), off: vi.fn() },
+  eventDispatcher: {
+    dispatch: eventMocks.dispatch,
+    on: (name: string, callback: (event: CustomEvent) => void) => {
+      if (name === 'booknote-nav') eventMocks.navListener = callback;
+    },
+    off: vi.fn(),
+  },
 }));
 
-vi.mock('@/app/reader/components/sidebar/BooknoteItem', () => ({
-  default: () => null,
-}));
+// A minimal stand-in for a note row: the first button is the card (activate),
+// the second is the corner Expand/Collapse button (toggle). The real row's
+// markup is covered by BooknoteItem.test.tsx.
+vi.mock('@/app/reader/components/sidebar/BooknoteItem', async () => {
+  const ReactMod = await import('react');
+  return {
+    default: (props: {
+      item: { id: string; cfi: string };
+      isActive?: boolean;
+      expanded?: boolean;
+      onSelect?: (key: string) => void;
+      onActivate?: (key: string) => void;
+      onToggleExpand?: (key: string) => void;
+    }) =>
+      ReactMod.createElement(
+        'div',
+        {
+          'data-testid': `note-${props.item.id}`,
+          'data-active': String(!!props.isActive),
+        },
+        ReactMod.createElement(
+          'button',
+          {
+            'data-expanded': String(!!props.expanded),
+            // Mirrors BooknoteItem: every click selects the card; an expanded
+            // card collapses on the next click instead of another activation.
+            onClick: () => {
+              props.onSelect?.(props.item.id);
+              if (props.expanded) props.onToggleExpand?.(props.item.id);
+              else props.onActivate?.(props.item.id);
+            },
+          },
+          'activate',
+        ),
+        ReactMod.createElement(
+          'button',
+          { onClick: () => props.onToggleExpand?.(props.item.id) },
+          'toggle',
+        ),
+      ),
+  };
+});
 
 vi.mock('@/app/reader/components/EmptyState', () => ({
   default: () => null,
@@ -126,11 +189,49 @@ const fireOverlayScrollbarsInitialized = () => {
   });
 };
 
+const rect = (top: number, bottom: number): DOMRect =>
+  ({
+    top,
+    bottom,
+    height: bottom - top,
+    left: 0,
+    right: 0,
+    width: 0,
+    x: 0,
+    y: top,
+    toJSON: () => ({}),
+  }) as DOMRect;
+
+// Simulate the bottom notes bar announcing a cursor move. flatItems is
+// [header, note, header, note, ...], so note N lives at flat row 2*N+1.
+const fireBooknoteNav = (
+  direction: 'next' | 'previous',
+  noteIndex: number,
+  overrides: Record<string, unknown> = {},
+) => {
+  act(() => {
+    eventMocks.navListener?.(
+      new CustomEvent('booknote-nav', {
+        detail: {
+          bookKey: 'book1',
+          type: 'annotation',
+          direction,
+          note: mockBooknotes[noteIndex],
+          ...overrides,
+        },
+      }),
+    );
+  });
+};
+
 beforeEach(() => {
   scrollToIndexSpy = vi.fn<(arg: unknown) => void>();
   capturedInitialized = undefined;
   capturedVirtuosoProps = undefined;
+  eventMocks.navListener = undefined;
   mockProgress = null;
+  mockNavIndex = 0;
+  mockNavResults = null;
   mockScroller = document.createElement('div');
   mockBooknotes = [
     makeNote('epubcfi(/6/4!/4/2:0)'),
@@ -149,6 +250,23 @@ beforeEach(() => {
 afterEach(() => {
   cleanup();
   vi.unstubAllGlobals();
+});
+
+describe('BooknoteView — row height measurement', () => {
+  it('keeps the vertical gap in padding, where Virtuoso measures it', () => {
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    const itemContent = capturedVirtuosoProps?.['itemContent'] as
+      | ((index: number) => ReactNode)
+      | undefined;
+    expect(typeof itemContent).toBe('function');
+    // flatItems is [header, note, header, note, ...], so index 1 is a note row.
+    // A margin on the card would collapse out of this box and be invisible to
+    // Virtuoso's getBoundingClientRect().height measurement.
+    const { container } = render(<div>{itemContent?.(1)}</div>);
+    const row = container.querySelector('ul');
+    expect(row?.className).toContain('py-1');
+    expect(row?.className).toContain('px-2');
+  });
 });
 
 describe('BooknoteView — OverlayScrollbars init does not rewind the list to the top', () => {
@@ -279,5 +397,401 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
       rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
     });
     expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 7 }));
+  });
+});
+
+describe('BooknoteView — note expansion and selection', () => {
+  const rowAt = (index: number): ReactNode => {
+    const itemContent = capturedVirtuosoProps?.['itemContent'] as
+      | ((i: number) => ReactNode)
+      | undefined;
+    if (!itemContent) throw new Error('Virtuoso itemContent was not captured');
+    return itemContent(index);
+  };
+
+  // Each call renders the freshest itemContent closure, so a state change in
+  // BooknoteView shows up on the next read (Virtuoso is stubbed to render no
+  // rows, so we render the row function directly).
+  const expansionAt = (index: number) => {
+    const row = render(rowAt(index));
+    const value = row.container.querySelector('button')!.getAttribute('data-expanded');
+    row.unmount();
+    return value;
+  };
+
+  const activate = (index: number) => {
+    const row = render(rowAt(index));
+    act(() => {
+      fireEvent.click(row.container.querySelector('button')!);
+    });
+    row.unmount();
+  };
+
+  const toggle = (index: number) => {
+    const row = render(rowAt(index));
+    act(() => {
+      fireEvent.click(row.container.querySelectorAll('button')[1]!);
+    });
+    row.unmount();
+  };
+
+  const activeAt = (index: number) => {
+    const row = render(rowAt(index));
+    const value = row.container
+      .querySelector('[data-testid^="note-"]')!
+      .getAttribute('data-active');
+    row.unmount();
+    return value;
+  };
+
+  it('expands on the second consecutive click only; another note resets the count', () => {
+    mockProgress = null;
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    // Flat rows are [header, note, header, note, ...]: 1 = first note, 3 = second.
+    expect(expansionAt(1)).toBe('false');
+    activate(1); // first click only navigates
+    expect(expansionAt(1)).toBe('false');
+
+    activate(3); // a different card breaks the consecutive run
+    expect(expansionAt(3)).toBe('false');
+    activate(1); // back to the first card counts as a first click again
+    expect(expansionAt(1)).toBe('false');
+
+    activate(1); // second consecutive click → expanded
+    expect(expansionAt(1)).toBe('true');
+  });
+
+  it('expands immediately from the corner button and can collapse again', () => {
+    mockProgress = null;
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    expect(expansionAt(1)).toBe('false');
+    toggle(1);
+    expect(expansionAt(1)).toBe('true');
+    toggle(1);
+    expect(expansionAt(1)).toBe('false');
+  });
+
+  it('collapses on the next card click and restarts the two-click run afterwards', () => {
+    mockProgress = null;
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    toggle(1); // expand straight from the corner button
+    expect(expansionAt(1)).toBe('true');
+
+    activate(1); // expanded card: one click collapses it
+    expect(expansionAt(1)).toBe('false');
+
+    // Collapsing reset the consecutive-click memory, so a single click must
+    // not expand it again.
+    activate(1);
+    expect(expansionAt(1)).toBe('false');
+    activate(1);
+    expect(expansionAt(1)).toBe('true');
+  });
+
+  it('highlights only the last clicked note; none are highlighted on open', () => {
+    // A page-wide location is what used to make every note on the page look
+    // selected at once. Selection must now ignore the reading position.
+    mockProgress = { location: 'epubcfi(/6/4!/4/2,/1:0,/1:99)' };
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    expect(activeAt(1)).toBe('false');
+    expect(activeAt(3)).toBe('false');
+    expect(activeAt(5)).toBe('false');
+
+    activate(1);
+    expect(activeAt(1)).toBe('true');
+    expect(activeAt(3)).toBe('false');
+    expect(activeAt(5)).toBe('false');
+
+    activate(5);
+    expect(activeAt(1)).toBe('false');
+    expect(activeAt(3)).toBe('false');
+    expect(activeAt(5)).toBe('true');
+  });
+
+  it('selects the note when its corner button is used', () => {
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    expect(activeAt(1)).toBe('false');
+    toggle(1);
+    expect(activeAt(1)).toBe('true');
+    expect(activeAt(3)).toBe('false');
+  });
+
+  it('mirrors the bottom prev/next nav cursor into the highlighted card', () => {
+    mockProgress = null;
+    mockNavResults = mockBooknotes;
+    mockNavIndex = 3; // 4th note → flat row 7
+    const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    expect(activeAt(7)).toBe('true');
+    expect(activeAt(1)).toBe('false');
+
+    // Moving the nav cursor moves the highlight (no card tap involved).
+    mockNavIndex = 1; // 2nd note → flat row 3
+    rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    expect(activeAt(3)).toBe('true');
+    expect(activeAt(7)).toBe('false');
+  });
+});
+
+describe('BooknoteView — bottom nav bar scroll alignment', () => {
+  const renderList = () => {
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    scrollToIndexSpy.mockClear();
+  };
+
+  it('pins the next note to the bottom edge of the list viewport', () => {
+    renderList();
+    fireBooknoteNav('next', 1); // 2nd note → flat row 3
+    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 3, align: 'end', behavior: 'auto' });
+  });
+
+  it('pins the previous note to the top edge of the list viewport', () => {
+    renderList();
+    fireBooknoteNav('previous', 1);
+    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 3, align: 'start', behavior: 'auto' });
+  });
+
+  it('keeps the pinned card on the edge when its relocate lands after the suppression window', () => {
+    const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    scrollToIndexSpy.mockClear();
+
+    const base = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(base);
+    try {
+      fireBooknoteNav('previous', 1); // 2nd note → flat row 3
+      expect(scrollToIndexSpy).toHaveBeenCalledWith({
+        index: 3,
+        align: 'start',
+        behavior: 'auto',
+      });
+
+      // On device the reader relocates to that note only once its chapter has
+      // loaded, well past the 600ms window. Centring it then would pull the
+      // card off the top edge, so the next press would look like it starts
+      // over from the middle of the list.
+      scrollToIndexSpy.mockClear();
+      nowSpy.mockReturnValue(base + 5_000);
+      mockProgress = { location: mockBooknotes[1]!.cfi };
+      act(() => {
+        rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+      });
+
+      expect(scrollToIndexSpy).not.toHaveBeenCalled();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('parks an over-tall card at the top instead of cropping its top edge', () => {
+    renderList();
+    mockScroller.getBoundingClientRect = () => rect(0, 100);
+    const tallRow = document.createElement('div');
+    tallRow.dataset['index'] = '3';
+    tallRow.dataset['knownSize'] = '200';
+    tallRow.getBoundingClientRect = () => rect(0, 200);
+    mockScroller.appendChild(tallRow);
+
+    fireBooknoteNav('next', 1);
+    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 3, align: 'start', behavior: 'auto' });
+  });
+
+  it('leaves the list still when the target note is already fully visible', () => {
+    renderList();
+    mockScroller.getBoundingClientRect = () => rect(0, 400);
+    const visibleRow = document.createElement('div');
+    visibleRow.dataset['index'] = '3';
+    visibleRow.getBoundingClientRect = () => rect(10, 50);
+    mockScroller.appendChild(visibleRow);
+
+    fireBooknoteNav('next', 1);
+    expect(scrollToIndexSpy).not.toHaveBeenCalled();
+  });
+
+  it('does not re-centre when the relocate names an earlier card on the same page', () => {
+    const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    scrollToIndexSpy.mockClear();
+
+    const base = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(base);
+    try {
+      // The card the press lands on is already entirely on screen (the previous
+      // card sits right above the pinned one), so the list must not move.
+      mockScroller.getBoundingClientRect = () => rect(0, 400);
+      const card = document.createElement('div');
+      card.dataset['index'] = '3';
+      card.getBoundingClientRect = () => rect(120, 300);
+      mockScroller.appendChild(card);
+
+      fireBooknoteNav('previous', 1); // 2nd note → flat row 3
+      expect(scrollToIndexSpy).not.toHaveBeenCalled();
+
+      // On device the relocate lands after the chapter has loaded, and the note
+      // nearest to it is the *earlier* card that starts that page
+      // (progress.location is a page start). Centring that card is what dragged
+      // the highlighted one down to the bottom of the list.
+      nowSpy.mockReturnValue(base + 5_000);
+      mockProgress = { location: mockBooknotes[0]!.cfi };
+      act(() => {
+        rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+      });
+
+      expect(scrollToIndexSpy).not.toHaveBeenCalled();
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('follows the reading position again once the press has settled', () => {
+    const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    scrollToIndexSpy.mockClear();
+
+    const base = 1_700_000_000_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(base);
+    try {
+      mockScroller.getBoundingClientRect = () => rect(0, 400);
+      const card = document.createElement('div');
+      card.dataset['index'] = '3';
+      card.getBoundingClientRect = () => rect(120, 300);
+      mockScroller.appendChild(card);
+      fireBooknoteNav('previous', 1);
+
+      // Two relocates belong to the press; the third is the reader moving on
+      // (page turn) and must be followed again, not swallowed for ever.
+      nowSpy.mockReturnValue(base + 5_000);
+      for (const noteIndex of [1, 2]) {
+        mockProgress = { location: mockBooknotes[noteIndex]!.cfi };
+        act(() => {
+          rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+        });
+      }
+      expect(scrollToIndexSpy).not.toHaveBeenCalled();
+
+      scrollToIndexSpy.mockClear();
+      mockProgress = { location: mockBooknotes[4]!.cfi };
+      act(() => {
+        rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+      });
+      expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 9 }));
+    } finally {
+      nowSpy.mockRestore();
+    }
+  });
+
+  it('ignores nav moves for another book or tab', () => {
+    renderList();
+    fireBooknoteNav('next', 1, { bookKey: 'other' });
+    fireBooknoteNav('next', 1, { type: 'bookmark' });
+    expect(scrollToIndexSpy).not.toHaveBeenCalled();
+  });
+});
+
+describe('BooknoteView — group header titles', () => {
+  // findTocItemBS is mocked to return href `ch<N>.html`, so place those hrefs
+  // under top-level TOC entries to emulate a 章 → 节 hierarchy.
+  const toc: TOCItem[] = [
+    {
+      id: 1,
+      label: '第一章：科学说需求',
+      href: 'ch1.html',
+      index: 0,
+      subitems: [
+        { id: 4, label: '第八节：经济科学的方法', href: 'ch4.html', index: 0 },
+        { id: 6, label: '第九节', href: 'ch6.html', index: 0 },
+      ],
+    },
+    {
+      id: 2,
+      label: '第二章：需求定律',
+      href: 'ch2.html',
+      index: 1,
+      subitems: [{ id: 8, label: '第四节：理论要约束行为', href: 'ch8.html', index: 0 }],
+    },
+  ];
+
+  const headerAt = (index: number) => {
+    const itemContent = capturedVirtuosoProps?.['itemContent'] as
+      | ((i: number) => ReactNode)
+      | undefined;
+    if (!itemContent) throw new Error('Virtuoso itemContent was not captured');
+    return render(itemContent(index));
+  };
+
+  it('renders level-1 and level-2 titles on separate lines', () => {
+    mockProgress = null;
+    render(<BooknoteView type='annotation' bookKey='book1' toc={toc} />);
+
+    const header = headerAt(0); // ch4 group header
+    expect(header.container.querySelector('h2')?.textContent).toBe('第一章：科学说需求');
+    expect(header.container.querySelector('h3')?.textContent).toBe('Chapter 4');
+    header.unmount();
+  });
+
+  it('labels consecutive groups from different chapters differently', () => {
+    mockProgress = null;
+    render(<BooknoteView type='annotation' bookKey='book1' toc={toc} />);
+
+    const first = headerAt(0); // ch4 → 第一章
+    const third = headerAt(4); // ch8 → 第二章
+    expect(first.container.querySelector('h2')?.textContent).toBe('第一章：科学说需求');
+    expect(third.container.querySelector('h2')?.textContent).toBe('第二章：需求定律');
+    first.unmount();
+    third.unmount();
+  });
+
+  it('keeps a single title line when the TOC has no parent level', () => {
+    mockProgress = null;
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    const header = headerAt(0);
+    expect(header.container.querySelector('h2')).toBeNull();
+    expect(header.container.querySelector('h3')?.textContent).toBeTruthy();
+    header.unmount();
+  });
+});
+
+describe('BooknoteView — list stays put after a card tap', () => {
+  const tapCard = (index: number) => {
+    const itemContent = capturedVirtuosoProps?.['itemContent'] as
+      | ((i: number) => ReactNode)
+      | undefined;
+    if (!itemContent) throw new Error('Virtuoso itemContent was not captured');
+    const row = render(itemContent(index));
+    act(() => {
+      fireEvent.click(row.container.querySelector('button')!);
+    });
+    row.unmount();
+  };
+
+  it('does not re-center on the relocate caused by the tap, but follows later turns', () => {
+    let now = 10_000;
+    const nowSpy = vi.spyOn(Date, 'now').mockImplementation(() => now);
+    try {
+      // A known reading position consumes the mount-time scroll handling.
+      mockProgress = { location: 'epubcfi(/6/6!/4/4:0)' };
+      const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+      tapCard(1);
+      scrollToIndexSpy.mockClear();
+
+      // goTo(cfi) relocates the book; the tapped card must stay where it is.
+      mockProgress = { location: 'epubcfi(/6/4!/4/2:0)' };
+      act(() => {
+        rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+      });
+      expect(scrollToIndexSpy).not.toHaveBeenCalled();
+
+      // After the suppression window, an ordinary page turn still re-centers.
+      now = 12_000;
+      mockProgress = { location: 'epubcfi(/6/26!/4/2:0)' };
+      act(() => {
+        rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+      });
+      expect(scrollToIndexSpy).toHaveBeenCalled();
+    } finally {
+      nowSpy.mockRestore();
+    }
   });
 });

@@ -6,8 +6,8 @@ import * as CFI from 'foliate-js/epubcfi.js';
 import { PiMagnifyingGlass, PiNotePencil } from 'react-icons/pi';
 import { RiBookmark3Line, RiBookmarkLine } from 'react-icons/ri';
 
-import { useBookConfig } from '@/store/bookDataStore';
-import { useBookProgress } from '@/store/readerProgressStore';
+import { useBookDataStore } from '@/store/bookDataStore';
+import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { findTocItemBS } from '@/services/nav';
 import { findNearestCfi } from '@/utils/cfi';
@@ -32,9 +32,104 @@ import AnnotationsToolbar from './AnnotationsToolbar';
 import BooknoteItem from './BooknoteItem';
 import { BooknoteTimeProvider } from './BooknoteTime';
 import EmptyState from '../EmptyState';
+import type { BooknoteNavEvent } from '@/app/reader/hooks/useBooknotesNav';
+
+/** Sub-pixel slop when comparing boxes: a row sitting exactly on the edge of
+ * the viewport still counts as fully visible. */
+const EDGE_SLOP = 1;
+/** A note this close to the pinned one is the same nav step, not a page turn.
+ * `progress.location` is a page *start*, so the nearest note to it can be an
+ * earlier card on the same page as the highlighted one. */
+const NAV_PIN_NEIGHBOURHOOD = 4;
+/** Relocates one nav press may swallow. select() can move the reader twice
+ * while the chapter loads; afterwards the list must follow again. */
+const NAV_PIN_RELOCATE_BUDGET = 2;
+
+const rowElement = (scroller: HTMLElement | null, index: number) =>
+  scroller?.querySelector<HTMLElement>(`[data-index="${index}"]`) ?? null;
+
+/**
+ * Whether Virtuoso's row at `index` is mounted and entirely inside the list
+ * viewport. A row outside Virtuoso's overscan is unmounted and reports false,
+ * so callers fall back to an explicit alignment.
+ */
+const isRowFullyVisible = (scroller: HTMLElement | null, index: number) => {
+  const row = rowElement(scroller, index);
+  if (!row || !scroller) return false;
+  const rowRect = row.getBoundingClientRect();
+  if (!rowRect.height) return false;
+  const viewRect = scroller.getBoundingClientRect();
+  return rowRect.top >= viewRect.top - EDGE_SLOP && rowRect.bottom <= viewRect.bottom + EDGE_SLOP;
+};
+
+/**
+ * Put the row on an edge of the list viewport, then correct the residual with
+ * the row's own rect. Virtuoso places a row it has not measured yet from its
+ * size estimates, which lands short — the card ends up part-way inside the
+ * viewport instead of on the edge — and re-issuing scrollToIndex just repeats
+ * the same estimate. scrollTop arithmetic on the mounted row is exact.
+ */
+const alignRowToEdge = (
+  scroller: HTMLElement | null,
+  virtuoso: VirtuosoHandle | null,
+  index: number,
+  align: 'start' | 'end',
+  tries = 3,
+) => {
+  virtuoso?.scrollToIndex({ index, align, behavior: 'auto' });
+  if (!scroller || tries <= 0) return;
+  requestAnimationFrame(() => {
+    const row = rowElement(scroller, index);
+    if (!row) {
+      // Not mounted yet: let Virtuoso render it, then correct.
+      alignRowToEdge(scroller, virtuoso, index, align, tries - 1);
+      return;
+    }
+    const rowRect = row.getBoundingClientRect();
+    const viewRect = scroller.getBoundingClientRect();
+    const drift = align === 'start' ? rowRect.top - viewRect.top : rowRect.bottom - viewRect.bottom;
+    if (Math.abs(drift) <= EDGE_SLOP) return;
+    const maxTop = Math.max(scroller.scrollHeight - scroller.clientHeight, 0);
+    const nextTop = Math.min(Math.max(scroller.scrollTop + drift, 0), maxTop);
+    if (Math.abs(nextTop - scroller.scrollTop) <= EDGE_SLOP) return;
+    scroller.scrollTop = nextTop;
+    alignRowToEdge(scroller, virtuoso, index, align, tries - 1);
+  });
+};
+
+/**
+ * The bottom notes bar pins the newly highlighted card to an edge of the list
+ * viewport: going forward (next) pins its lower edge to the bottom, where the
+ * sidebar's tab bar starts; going backward pins its upper edge to the top.
+ * A card taller than the viewport cannot be pinned bottom-first without
+ * cropping its top, so park that one at the top instead.
+ */
+const resolveNavAlign = (
+  direction: BooknoteNavEvent['direction'],
+  targetIndex: number,
+  scroller: HTMLElement | null,
+): 'start' | 'end' => {
+  if (direction === 'previous') return 'start';
+  if (!scroller) return 'end';
+  const viewportHeight = scroller.getBoundingClientRect().height;
+  if (!viewportHeight) return 'end';
+  const readHeight = (row: HTMLElement) => {
+    const known = Number(row.dataset['knownSize']);
+    return Number.isFinite(known) && known > 0 ? known : row.getBoundingClientRect().height;
+  };
+  // Virtuoso stamps each measured row with data-known-size; a row scrolled far
+  // out of view may not be mounted yet, so fall back to the tallest row we can
+  // see. Both are border-box heights and include the row padding.
+  const targetRow = rowElement(scroller, targetIndex);
+  const measured = Array.from(scroller.querySelectorAll<HTMLElement>('[data-index]')).map(
+    readHeight,
+  );
+  const cardHeight = (targetRow ? readHeight(targetRow) : 0) || Math.max(0, ...measured);
+  return cardHeight > viewportHeight ? 'start' : 'end';
+};
 
 type FlatBooknoteRow =
-  | { kind: 'group-header'; key: string; group: BooknoteGroup }
+  | { kind: 'group-header'; key: string; group: BooknoteGroup; parentLabel: string }
   | {
       kind: 'note';
       key: string;
@@ -49,10 +144,18 @@ const BooknoteView: React.FC<{
   toc: TOCItem[];
 }> = ({ type, bookKey, toc }) => {
   const _ = useTranslation();
-  const { setActiveBooknoteType, setBooknoteResults, isSearchBarVisible, setSearchBarVisible } =
-    useSidebarStore();
-  const config = useBookConfig(bookKey)!;
-  const progress = useBookProgress(bookKey);
+  const { getConfig } = useBookDataStore();
+  const { getProgress } = useReaderStore();
+  const {
+    setActiveBooknoteType,
+    setBooknoteResults,
+    getBooknotesNavState,
+    setBooknoteIndex,
+    isSearchBarVisible,
+    setSearchBarVisible,
+  } = useSidebarStore();
+  const config = getConfig(bookKey)!;
+  const progress = getProgress(bookKey);
   const allNotes = config.booknotes ?? [];
 
   const [filterKind, setFilterKind] = useState<AnnotationFilterKind>('all');
@@ -60,6 +163,96 @@ const BooknoteView: React.FC<{
   const [query, setQuery] = useState('');
   const [excludedColors, setExcludedColors] = useState<HighlightColor[]>([]);
   const [excludedStyles, setExcludedStyles] = useState<HighlightStyle[]>([]);
+
+  // Long notes are clipped to a few lines in the sidebar. Expansion state lives
+  // here rather than in the row so it survives Virtuoso unmounting rows as they
+  // scroll out of view. A collapsed note expands either from its corner button
+  // or from two *consecutive* clicks on the same card (the first only
+  // navigates). An expanded note collapses on the next click on that card or on
+  // its corner button. Collapsing resets the two-click run so the next tap is a
+  // plain navigate again.
+  const [expandedNoteKeys, setExpandedNoteKeys] = useState<Set<string>>(() => new Set());
+  const lastClickedNoteKeyRef = useRef<string | null>(null);
+  // Exactly one card may be highlighted. It follows either a card tap or the
+  // bottom prev/next nav cursor; deriving it from the reading location instead
+  // made every note on the current page look selected at once.
+  const [activeNoteKey, setActiveNoteKey] = useState<string | null>(null);
+  const navState = getBooknotesNavState(bookKey);
+  const booknoteIndex = navState.booknoteIndex;
+  const navResultsRef = useRef(navState.booknoteResults);
+  navResultsRef.current = navState.booknoteResults;
+
+  // Mirror the nav cursor into the single highlighted card. Only the cursor is
+  // a dependency: tapping a card rewrites booknoteResults, and reacting to that
+  // would overwrite the just-tapped selection with the previous cursor.
+  useEffect(() => {
+    const note = navResultsRef.current?.[booknoteIndex];
+    if (note) setActiveNoteKey(note.id || note.cfi);
+  }, [booknoteIndex]);
+
+  // Tapping a card navigates the book, which fires relocate events and changes
+  // the nearest cfi. Re-centering the list on those events yanks the card the
+  // reader just tapped to a completely different part of the screen (very
+  // jarring with tall note cards), so suppress auto-scroll briefly after a
+  // card interaction. Ordinary page turns outside that window still follow.
+  const suppressAutoScrollUntilRef = useRef(0);
+  // The card a nav-bar move just settled. Its relocate can land long after the
+  // scroll (a chapter has to load first on device), by which time the
+  // time-based suppression above has expired; the nearest-cfi pass would then
+  // re-centre the list and drag that card off the place the nav bar put it.
+  // Match on where the card still is instead of on a clock, and only within
+  // the panel it was pinned in, so switching books or tabs cannot inherit a
+  // stale pin. `consumed` bounds how many relocates one press may swallow.
+  const navPinRef = useRef<{
+    bookKey: string;
+    type: BookNoteType;
+    index: number;
+    consumed: number;
+  } | null>(null);
+  const handleSelectNote = useCallback(
+    (key: string) => {
+      setActiveNoteKey(key);
+      // Keep the bottom nav cursor in sync, so prev/next continues from the
+      // tapped note instead of an older index.
+      const index =
+        getBooknotesNavState(bookKey).booknoteResults?.findIndex(
+          (note) => (note.id || note.cfi) === key,
+        ) ?? -1;
+      if (index >= 0) setBooknoteIndex(bookKey, index);
+      suppressAutoScrollUntilRef.current = Date.now() + 1000;
+      // A tap takes over the list: the pin from an earlier nav-bar move no
+      // longer describes where the cursor is.
+      navPinRef.current = null;
+    },
+    [bookKey, getBooknotesNavState, setBooknoteIndex],
+  );
+
+  const handleNoteActivate = useCallback((key: string) => {
+    if (lastClickedNoteKeyRef.current === key) {
+      setExpandedNoteKeys((prev) => (prev.has(key) ? prev : new Set(prev).add(key)));
+    } else {
+      lastClickedNoteKeyRef.current = key;
+    }
+  }, []);
+
+  const handleToggleExpand = useCallback(
+    (key: string) => {
+      // Toggling from the corner button counts as interacting with that note,
+      // so it should become the single highlighted card too.
+      handleSelectNote(key);
+      setExpandedNoteKeys((prev) => {
+        const next = new Set(prev);
+        if (next.has(key)) {
+          next.delete(key);
+          // Start a fresh two-click run after collapsing, otherwise the very
+          // next tap on the card would immediately expand it again.
+          lastClickedNoteKeyRef.current = null;
+        } else next.add(key);
+        return next;
+      });
+    },
+    [handleSelectNote],
+  );
 
   // Debounce the query the same 300 ms the Notebook SearchBar uses, so
   // typing doesn't regroup/re-sort hundreds of notes per keystroke.
@@ -125,6 +318,24 @@ const BooknoteView: React.FC<{
     });
   }, [allNotes, liveAnnotations, type, filterKind, query, excludedColors, excludedStyles]);
 
+  // findTocItemBS returns the *deepest* TOC entry for a note (the section).
+  // To keep neighbouring groups unambiguous ("chapter 1 §8" followed by
+  // "chapter 2 §4"), also map every href to its top-level ancestor (the
+  // chapter). Built once per TOC instead of walking the tree per group.
+  const chapterLabelByHref = useMemo(() => {
+    const map = new Map<string, string>();
+    const walk = (items: TOCItem[], ancestorLabel: string) => {
+      for (const item of items) {
+        if (item.href) map.set(item.href, ancestorLabel);
+        if (item.subitems?.length) {
+          walk(item.subitems, ancestorLabel || item.label);
+        }
+      }
+    };
+    walk(toc ?? [], '');
+    return map;
+  }, [toc]);
+
   // Build groups + sort by toc id and intra-group cfi.
   const sortedGroups = useMemo<BooknoteGroup[]>(() => {
     const groups: { [href: string]: BooknoteGroup } = {};
@@ -148,7 +359,13 @@ const BooknoteView: React.FC<{
   const flatItems = useMemo<FlatBooknoteRow[]>(() => {
     const rows: FlatBooknoteRow[] = [];
     for (const group of sortedGroups) {
-      rows.push({ kind: 'group-header', key: `h-${group.href}`, group });
+      const chapterLabel = chapterLabelByHref.get(group.href) || '';
+      rows.push({
+        kind: 'group-header',
+        key: `h-${group.href}`,
+        group,
+        parentLabel: chapterLabel === group.label ? '' : chapterLabel,
+      });
       group.booknotes.forEach((item, indexInGroup) => {
         rows.push({
           kind: 'note',
@@ -160,10 +377,11 @@ const BooknoteView: React.FC<{
       });
     }
     return rows;
-  }, [sortedGroups]);
+  }, [sortedGroups, chapterLabelByHref]);
 
-  // Nearest cfi for "current" highlight; sortedGroups identity tracks content
-  // changes so stale cached cfis aren't kept after a delete/edit.
+  // Nearest cfi drives the automatic list scroll position. sortedGroups
+  // identity tracks content changes so stale cached cfis aren't kept after a
+  // delete/edit.
   const nearestCfi = useMemo(() => {
     const allSorted: string[] = [];
     for (const g of sortedGroups) {
@@ -288,11 +506,74 @@ const BooknoteView: React.FC<{
     };
   }, []);
 
+  // The bottom notes bar is an overlay outside this subtree. It announces
+  // cursor moves explicitly, so a nav-bar switch can align the highlighted
+  // card to the list edge. Tapping a card also writes the cursor but never
+  // dispatches this event — that path deliberately keeps the list still.
+  const navScrollAtRef = useRef(0);
+  useEffect(() => {
+    const onBooknoteNav = (event: CustomEvent) => {
+      const detail = event.detail as BooknoteNavEvent | undefined;
+      if (!detail || detail.bookKey !== bookKey || detail.type !== type) return;
+      const noteKey = detail.note.id || detail.note.cfi;
+      const targetIndex = flatItems.findIndex(
+        (row) => row.kind === 'note' && (row.item.id || row.item.cfi) === noteKey,
+      );
+      if (targetIndex < 0) return;
+
+      // Claim the row for this press before touching the list: whatever the
+      // reader relocates to afterwards is part of this step and must not
+      // re-centre the list (see the nearest-cfi effect below).
+      navScrollAtRef.current = Date.now();
+      navPinRef.current = { bookKey, type, index: targetIndex, consumed: 0 };
+
+      // Moving one card usually lands on a card that is already entirely on
+      // screen, because the previous card sits right above the pinned one.
+      // Leave the list alone then: snapping it to an edge would throw away the
+      // reading context the panel was showing. The claim above still shields
+      // the card from the relocate this press triggers.
+      if (isRowFullyVisible(scroller, targetIndex)) return;
+
+      const align = resolveNavAlign(detail.direction, targetIndex, scroller);
+      alignRowToEdge(scroller, virtuosoRef.current, targetIndex, align);
+    };
+    eventDispatcher.on('booknote-nav', onBooknoteNav);
+    return () => eventDispatcher.off('booknote-nav', onBooknoteNav);
+  }, [bookKey, type, flatItems, scroller]);
+
   // When the nearest cfi changes (progress moved or notes changed), scroll
   // the virtualized list so the active note stays in view. We replace the
   // per-item useScrollToItem (which forced 1000 layout reads) with a single
   // virtuosoRef.scrollToIndex call.
   useEffect(() => {
+    // A nav-bar move has just aligned the highlighted card to an edge. The
+    // relocate it triggers must not re-centre the list right afterwards.
+    if (Date.now() - navScrollAtRef.current < 600) {
+      lastScrolledCfiRef.current = nearestCfi;
+      return;
+    }
+    // Same guard, but not on a clock: on device the relocate for the card a
+    // nav press settled can arrive well after those 600ms once its chapter has
+    // loaded. Matching only the exact row was too tight — progress.location is
+    // a page start, so the note nearest to it can be an *earlier* card on the
+    // same page; centring that one dragged the highlighted card back down the
+    // list, which is the jump a previous/next press produced. Consume the
+    // relocates in the neighbourhood of the claimed row (and any relocate
+    // while that row is still fully on screen), up to a budget so later page
+    // turns still follow.
+    const navPin = navPinRef.current;
+    if (navPin && navPin.bookKey === bookKey && navPin.type === type) {
+      const sameStep =
+        navPin.index === nearestIndex ||
+        Math.abs(nearestIndex - navPin.index) <= NAV_PIN_NEIGHBOURHOOD ||
+        isRowFullyVisible(scroller, navPin.index);
+      if (sameStep && navPin.consumed < NAV_PIN_RELOCATE_BUDGET) {
+        navPinRef.current = { ...navPin, consumed: navPin.consumed + 1 };
+        lastScrolledCfiRef.current = nearestCfi;
+        return;
+      }
+      navPinRef.current = null;
+    }
     // While the user is filtering/searching, the list is a result set, not a
     // mirror of the reading position; jumping to the nearest note would yank
     // their scroll position on every keystroke.
@@ -304,6 +585,13 @@ const BooknoteView: React.FC<{
       return;
     }
     if (nearestIndex < 0) return;
+    // The card the reader just tapped is already where they want it. The
+    // navigate/goTo it triggers may relocate more than once, so consume every
+    // target inside the suppression window instead of re-centering the list.
+    if (Date.now() < suppressAutoScrollUntilRef.current) {
+      lastScrolledCfiRef.current = nearestCfi;
+      return;
+    }
     if (nearestCfi === lastScrolledCfiRef.current) return;
     lastScrolledCfiRef.current = nearestCfi;
     // initialTopMostItemIndex already centered the mount position; a
@@ -348,25 +636,52 @@ const BooknoteView: React.FC<{
       if (row.kind === 'group-header') {
         return (
           <div className='px-2 pt-2'>
+            {/* Level-1 (chapter) above level-2 (section): without the chapter,
+                "§8" followed by "§4" reads as a numbering mistake. */}
+            {row.parentLabel && (
+              <h2 className='content font-size-sm line-clamp-1 px-2 font-normal text-base-content/60'>
+                {row.parentLabel}
+              </h2>
+            )}
             <h3 className='content font-size-base line-clamp-1 px-2 font-normal'>
               {row.group.label}
             </h3>
           </div>
         );
       }
+      const noteKey = row.item.id || row.item.cfi;
       return (
-        <ul className='px-2'>
+        // Virtuoso measures each row with getBoundingClientRect().height, which
+        // excludes margins. Keep the vertical gap as padding on this <ul> (a
+        // padding is inside the measured box) instead of a margin on the <li>;
+        // a collapsing margin would be invisible to Virtuoso, so every remeasure
+        // during scrolling shifts the whole list via its deviation/marginTop.
+        <ul className='px-2 py-1'>
           <BooknoteItem
             bookKey={bookKey}
             item={row.item}
-            isNearest={row.item.cfi === nearestCfi}
+            isActive={activeNoteKey === noteKey}
             onClick={handleBrowseBookNotes}
             inlineNoteEditing={type === 'annotation'}
+            expanded={expandedNoteKeys.has(noteKey)}
+            onSelect={handleSelectNote}
+            onActivate={handleNoteActivate}
+            onToggleExpand={handleToggleExpand}
           />
         </ul>
       );
     },
-    [flatItems, bookKey, nearestCfi, handleBrowseBookNotes, type],
+    [
+      flatItems,
+      bookKey,
+      handleBrowseBookNotes,
+      type,
+      expandedNoteKeys,
+      activeNoteKey,
+      handleSelectNote,
+      handleNoteActivate,
+      handleToggleExpand,
+    ],
   );
 
   // Always mount the listHostRef host so the height-measurement effect (and
