@@ -49,6 +49,9 @@ class SetSelectionSuppressedRequestArgs: Decodable {
 class SetSystemUIVisibilityRequestArgs: Decodable {
   let visible: Bool
   let darkMode: Bool
+  // Android-only flag. iOS ignores it; declaring it keeps the payload shape
+  // shared between the two mobile bridges.
+  let navigationBarVisible: Bool?
 }
 
 class InterceptKeysRequestArgs: Decodable {

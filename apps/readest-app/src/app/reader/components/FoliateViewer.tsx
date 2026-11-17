@@ -110,7 +110,7 @@ import { useBookCoverAutoSave } from '../hooks/useAutoSaveBookCover';
 import { useDiscordPresence } from '@/hooks/useDiscordPresence';
 import { manageSyntaxHighlighting } from '@/utils/highlightjs';
 import { isDialogueHighlightActive, manageDialogueHighlight } from '@/utils/dialogueHighlight';
-import { getViewInsets } from '@/utils/insets';
+import { getBottomBarClearance, getScrolledBottomReserve, getViewInsets } from '@/utils/insets';
 import { collectDocumentImages, DocumentImage } from '../utils/documentImages';
 import { footerReservesBand } from '../utils/footerBand';
 import { showTransientHighlight } from '../utils/transientHighlight';
@@ -653,7 +653,15 @@ const FoliateViewer: React.FC<{
       applyScrollModeClass(detail.doc, viewSettings.scrolled || false);
       applyEinkModeAttribute(detail.doc, viewSettings.isEink || false);
       if (viewRef.current) applyOrientationMedia(detail.doc, isLandscapeBox(viewRef.current));
-      applyScrollbarStyle(document, viewSettings.hideScrollbar || false);
+      applyScrollbarStyle(
+        document,
+        viewSettings.hideScrollbar || false,
+        renderer,
+        viewSettings.scrolled || false,
+        // A vertical section scrolls sideways, so its bar runs along the
+        // bottom edge and the chrome never lands on it.
+        newVertical,
+      );
       keepTextAlignment(detail.doc);
       handleA11yNavigation(viewRef.current, detail.doc, {
         skipToLastPosCallback: skipToReadingPosition,
@@ -1198,6 +1206,15 @@ const FoliateViewer: React.FC<{
     // The drawing dock stays up for the whole drawing session, so the text
     // makes room for it instead of running underneath.
     const drawingDock = viewState?.drawingEnabled ? getDrawingDockClearance(gridInsets) : null;
+    // The navigation bar's own height. Only Android has one, and only when it
+    // is on screen: a hidden bar reports no inset at all.
+    const navBarInset = appService?.isAndroidApp ? gridInsets.bottom : 0;
+    // What the reading area must keep free at the bottom for the system bar.
+    // Full height on Android (the WebView paints underneath it), the home
+    // indicator's historical fraction elsewhere — see getBottomBarClearance.
+    const systemBottom = appService?.hasSafeAreaInset
+      ? getBottomBarClearance(gridInsets.bottom, !!appService?.isAndroidApp)
+      : 0;
     // Vertical mode cannot scroll lines vertically out from under a top safe-area
     // inset (Dynamic Island/notch). Preserve gridInsets.top while dividing out
     // foliate-js's 1.5x vertical marginTop multiplier so effective padding-top is
@@ -1213,6 +1230,12 @@ const FoliateViewer: React.FC<{
     const rightMargin = (isIPhoneDuo ? viewInsets.right : insets.right) + moreRightInset;
     const bottomMargin = Math.max(
       (showBottomFooter ? insets.bottom : viewInsets.bottom) + moreBottomInset,
+      // Android paints the WebView edge-to-edge underneath a visible navigation
+      // bar and reports the bar as a bottom inset. A page that reserves no
+      // footer band would otherwise end its text inside the bar's height: the
+      // page margin (16–44px) is shorter than the bar (48px). Zero while the
+      // bar is hidden, so immersive layouts are unchanged.
+      navBarInset,
       drawingDock?.bottom ?? 0,
     );
     const leftMargin = (isIPhoneDuo ? viewInsets.left : insets.left) + moreLeftInset;
@@ -1237,16 +1260,21 @@ const FoliateViewer: React.FC<{
     if (viewSettings.scrolled) {
       const headerVisible = showTopHeader;
       const footerVisible = showBottomFooter;
-      const safeBottomPadding = appService?.hasSafeAreaInset ? gridInsets.bottom * 0.33 : 0;
-      const footerBarHeight = safeBottomPadding + viewSettings.marginBottomPx;
       // topMargin, not the raw margin sum: it carries the 16px moreTopInset
       // floor, so a negative top margin keeps the scroll viewport glued to the
       // lifted header band instead of running under it (#5303).
       const scrollTop = headerVisible ? topMargin : 0;
-      const scrollBottom = Math.max(
-        footerVisible ? Math.max(footerBarHeight, miniPlayerClearance) : miniPlayerClearance,
-        drawingDock?.bottom ?? 0,
-      );
+      // A scrolled page reserves its band as viewport padding, not as a
+      // renderer margin, so a visible navigation bar has to be cleared here or
+      // the last lines of the page run under the system keys.
+      const scrollBottom = getScrolledBottomReserve({
+        footerVisible,
+        bottomBarClearance: systemBottom,
+        navBarInset,
+        footerBandHeight: viewSettings.marginBottomPx,
+        miniPlayerClearance,
+        drawingDockBottom: drawingDock?.bottom ?? 0,
+      });
       setScrollMargins({ top: bookData?.isFixedLayout ? 0 : scrollTop, bottom: scrollBottom });
     } else {
       setScrollMargins({ top: 0, bottom: 0 });
@@ -1341,7 +1369,13 @@ const FoliateViewer: React.FC<{
         classifyAndTagStandaloneDiagrams(doc, isDarkMode, bookData?.isFixedLayout);
         applyScrollModeClass(doc, viewSettings.scrolled || false);
         applyEinkModeAttribute(doc, viewSettings.isEink || false);
-        applyScrollbarStyle(document, viewSettings.hideScrollbar || false);
+        applyScrollbarStyle(
+          document,
+          viewSettings.hideScrollbar || false,
+          renderer,
+          viewSettings.scrolled || false,
+          !!(viewSettings.vertical || viewSettings.writingMode?.includes('vertical')),
+        );
       });
 
       if (bookData?.book?.format === 'PDF' && themeCode && renderer) {

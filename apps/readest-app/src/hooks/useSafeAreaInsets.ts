@@ -7,11 +7,19 @@ import { Insets } from '@/types/misc';
 import { getSafeAreaInsets } from '@/utils/bridge';
 import { getOSPlatform } from '@/utils/misc';
 
+// Mount, focus, visibility and toolbar toggles all fire a native read, and
+// their responses can arrive out of order. Only the newest one may reach the
+// store, or an older reading (e.g. taken while the navigation bar was still
+// up) overwrites the inset for the current state. Shared across hook
+// instances: useSafeAreaInsets is mounted more than once.
+let latestInsetsRequestId = 0;
+
 export const useSafeAreaInsets = () => {
   const { appService } = useEnv();
 
   const {
     updateSafeAreaInsets,
+    updateImmersiveInsets,
     updateScreenCornerRadius,
     setIsIPhoneDuo,
     setDuoFold,
@@ -47,7 +55,9 @@ export const useSafeAreaInsets = () => {
     } else if (appService.isAndroidApp || appService.isIOSApp) {
       // safe-area-inset-* values in css are always 0px in some versions of webview 139
       // due to https://issues.chromium.org/issues/40699457
+      const requestId = ++latestInsetsRequestId;
       getSafeAreaInsets().then((response) => {
+        if (requestId !== latestInsetsRequestId) return;
         if (response.error) {
           console.error('Error getting safe area insets from native bridge:', response.error);
         } else {
@@ -65,6 +75,18 @@ export const useSafeAreaInsets = () => {
             else recordStatusBarShownInsets(insets);
           }
           updateInsets(insets);
+          // Android also reports the same window with no system bar on screen.
+          // The navigation bar comes and goes with the toolbar there, so the
+          // reading page lays out against this set while the chrome keeps the
+          // live one above: a tap that summons the bar must not re-paginate.
+          if (response.immersiveTop !== undefined) {
+            updateImmersiveInsets({
+              top: Math.round(response.immersiveTop),
+              right: Math.round(response.immersiveRight ?? 0),
+              bottom: Math.round(response.immersiveBottom ?? 0),
+              left: Math.round(response.immersiveLeft ?? 0),
+            });
+          }
           updateScreenCornerRadius(Math.round(response.bottomCornerRadius ?? 0));
           setIsIPhoneDuo(!!response.isIPhoneDuo);
           setDuoFold(response.isIPhoneDuo ? (response.fold ?? null) : null);

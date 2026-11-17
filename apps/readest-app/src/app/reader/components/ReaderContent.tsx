@@ -82,8 +82,8 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   const setConfig = useBookDataStore((s) => s.setConfig);
   const getBookData = useBookDataStore((s) => s.getBookData);
   const saveConfig = useBookDataStore((s) => s.saveConfig);
-  const { getView, setBookKeys, getViewSettings } = useReaderStore();
-  const { initViewState, getViewState, clearViewState } = useReaderStore();
+  const { getView, setBookKeys, getViewSettings, setHoveredBookKey } = useReaderStore();
+  const { initViewState, getViewState, clearViewState, viewStates } = useReaderStore();
   const { isSettingsDialogOpen, settingsDialogBookKey } = useSettingsStore();
   const [showDetailsBook, setShowDetailsBook] = useState<Book | null>(null);
   const [audiobookBookKey, setAudiobookBookKey] = useState<string | null>(null);
@@ -100,6 +100,10 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   } | null>(null);
   const { user } = useAuth();
   const isInitiating = useRef(false);
+  // The book keys this reader entry opened (or found already open), so the
+  // recovery effect below can tell "my books were torn down elsewhere" from
+  // "another entry opened different books" (openBookInReader swaps the keys).
+  const initializedKeysRef = useRef<string | null>(null);
   const [loading, setLoading] = useState(false);
   const [errorLoading, setErrorLoading] = useState(false);
   const [blockedNotebookBookKey, setBlockedNotebookBookKey] = useState<string | null>(null);
@@ -143,8 +147,12 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     }
     // Back from a page opened over the reader, e.g. the account page (#6607):
     // the books are still open, so show them again instead of loading anew.
-    if (useReaderStore.getState().areBooksOpen(initialIds)) return;
+    if (useReaderStore.getState().areBooksOpen(initialIds)) {
+      initializedKeysRef.current = useReaderStore.getState().bookKeys.join();
+      return;
+    }
     const initialBookKeys = initialIds.map((id) => `${id}-${uniqueId()}`);
+    initializedKeysRef.current = initialBookKeys.join();
     setBookKeys(initialBookKeys);
     const uniqueIds = new Set<string>();
     console.log('Initialize books', initialBookKeys);
@@ -171,6 +179,54 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
+
+  // Recover a reader entry restored from the history stack whose books were
+  // torn down by a sibling entry. A page pushed over the reader (login, the
+  // account page) leaves this entry below in the stack; when the sibling
+  // closes the books (close-reader deletes the view states) and the user
+  // comes back, this entry re-renders with no view state while its
+  // mount-only init never re-runs — the page strands on the loading spinner.
+  // Re-open the books the store still lists as open (fresh keys; the document
+  // cache makes the reopen near-instant). Guards: a view state that exists
+  // but errored keeps its toast path (no recovery loop), keys dismissed via
+  // dismissBook drop out of the store list (no resurrected panes), and keys
+  // swapped in by openBookInReader carry their own already-initialized state.
+  useEffect(() => {
+    const refKeys = (initializedKeysRef.current ?? '').split(',').filter(Boolean);
+    if (refKeys.length === 0) return;
+    const { bookKeys: storeKeys, viewStates: states } = useReaderStore.getState();
+    const missing = storeKeys.filter((key) => !states[key] && refKeys.includes(key));
+    if (missing.length === 0) return;
+    const missingSet = new Set(missing);
+    const recoveredKeys = storeKeys.map((key) =>
+      missingSet.has(key) ? `${key.split('-')[0]!}-${uniqueId()}` : key,
+    );
+    initializedKeysRef.current = recoveredKeys.join();
+    setBookKeys(recoveredKeys);
+    const uniqueIds = new Set<string>();
+    recoveredKeys.forEach((key, index) => {
+      const id = key.split('-')[0]!;
+      const isPrimary = !uniqueIds.has(id);
+      uniqueIds.add(id);
+      if (!useReaderStore.getState().getViewState(key)) {
+        initViewState(envConfig, id, key, isPrimary).catch((error) => {
+          console.log('Error re-initializing book', key, error);
+          setErrorLoading(true);
+          eventDispatcher.dispatch('toast', {
+            message: _('Unable to open book'),
+            callback: async () => {
+              const service = await envConfig.getAppService();
+              await closeReaderWindowOrGoToLibrary(service, router);
+            },
+            timeout: 2000,
+            type: 'error',
+          });
+        });
+        if (index === 0) setSideBarBookKey(key);
+      }
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [viewStates]);
 
   useEffect(() => {
     const handleManageAudiobook = (event: CustomEvent) => {
@@ -369,6 +425,14 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
 
   const handleCloseReaderToLibrary = async (event: CustomEvent): Promise<void> => {
     const onClose = (event.detail as { onClose?: () => void } | undefined)?.onClose;
+    // Leaving the reader tears down every view state. The toolbar's visibility
+    // lives in the top-level `hoveredBookKey`, which clearViewState() does not
+    // touch, so without this it survives into the next open: the first center
+    // tap then reads it as "shown" and hides the bars, needing a second tap.
+    // Clear it on the way out (all leave paths funnel through close-reader)
+    // instead of in the Back handler — Back must still always go to the
+    // library regardless of whether the bar is up.
+    setHoveredBookKey(null);
     await runNotebookTransition(bookKeys, async () => {
       const close = async () => {
         await closeBooks(true);

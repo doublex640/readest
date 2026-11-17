@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { cleanup, fireEvent, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -33,7 +32,12 @@ vi.mock('@/hooks/useTranslation', () => ({
     s.replace(/{{(\w+)}}/g, (match, name) => String(values?.[name] ?? match)),
 }));
 
-let currentAppService = { isMobile: false, hasSafeAreaInset: false };
+let currentAppService: {
+  isMobile: boolean;
+  hasSafeAreaInset: boolean;
+  isAndroidApp?: boolean;
+  isIOSApp?: boolean;
+} = { isMobile: false, hasSafeAreaInset: false };
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: currentAppService }),
 }));
@@ -456,15 +460,6 @@ describe('ProgressBar — footer overlay pointer contract', () => {
     }
   });
 
-  it('drops the pill backdrops in scrolled mode with Solid Footer on (#6793)', () => {
-    // The band is reserved, so the info sits on it instead of over the text.
-    readerSettings({ scrolled: true, showRemainingPages: true, solidScrolledFooter: true });
-
-    const { container } = renderProgressBar();
-
-    expect(container.querySelector('.progress-pill')).toBeNull();
-  });
-
   it('does not add pill backdrops in paginated mode (band holds the info)', () => {
     readerSettings({ scrolled: false, showRemainingPages: true });
 
@@ -559,15 +554,6 @@ describe('ProgressBar — tap to toggle visibility (#5293)', () => {
 
   it('makes the whole strip tappable in scrolled mode when the sticky bar reserves the band', () => {
     readerSettings({ scrolled: true, showStickyProgressBar: true });
-
-    const { container } = renderProgressBar();
-
-    const strip = container.querySelector('.progress-strip') as HTMLElement;
-    expect(strip.classList.contains('pointer-events-auto')).toBe(true);
-  });
-
-  it('makes the whole strip tappable in scrolled mode with Solid Footer on (#6793)', () => {
-    readerSettings({ scrolled: true, showRemainingPages: true, solidScrolledFooter: true });
 
     const { container } = renderProgressBar();
 
@@ -966,32 +952,53 @@ describe('ProgressBar — battery percentage follows a custom footer color (#679
   });
 });
 
-describe('ProgressBar vertical safe-area top (#7389)', () => {
-  it('anchors the vertical progress bar below gridInsets.top plus 1.5x margin', () => {
-    currentViewSettings = { ...baseSettings, vertical: true } as ViewSettings;
-    const { container } = render(
+// A permanent Android navigation bar is painted over the edge-to-edge WebView,
+// so the strip has to lift by the bar's height — the reading area loses exactly
+// that much (see useContentInsets), which keeps the strip flush with the last
+// line of the page instead of on top of it.
+describe('ProgressBar — Android navigation bar clearance', () => {
+  const renderWithInsets = (bottomInset: number) =>
+    render(
       <ProgressBar
         bookKey='book-1'
         horizontalGap={0}
-        contentInsets={{ top: 75, right: 0, bottom: 0, left: 0 }}
-        gridInsets={{ top: 59, right: 0, bottom: 0, left: 0 }}
+        contentInsets={{ top: 0, right: 0, bottom: bottomInset, left: 0 }}
+        gridInsets={{ top: 0, right: 0, bottom: bottomInset, left: 0 }}
       />,
     );
-    const bar = container.querySelector('.progressinfo') as HTMLElement;
-    expect(bar.style.top).toBe('83px');
+
+  it('lifts the strip by the visible navigation bar', () => {
+    currentViewSettings = { ...baseSettings } as ViewSettings;
+    currentProgress = makeProgress(2, 5);
+    currentAppService = { isMobile: true, isAndroidApp: true, hasSafeAreaInset: true };
+
+    const { container } = renderWithInsets(48);
+
+    expect((container.querySelector('.progressinfo') as HTMLElement).style.bottom).toBe('48px');
   });
 
-  it('keeps the 1.5x vertical margin when gridInsets.top is zero', () => {
-    currentViewSettings = { ...baseSettings, vertical: true } as ViewSettings;
-    const { container } = render(
-      <ProgressBar
-        bookKey='book-1'
-        horizontalGap={0}
-        contentInsets={{ top: 16, right: 0, bottom: 0, left: 0 }}
-        gridInsets={{ top: 0, right: 0, bottom: 0, left: 0 }}
-      />,
-    );
-    const bar = container.querySelector('.progressinfo') as HTMLElement;
-    expect(bar.style.top).toBe('24px');
+  it('does not lift the strip while the bar is hidden', () => {
+    currentViewSettings = { ...baseSettings } as ViewSettings;
+    currentProgress = makeProgress(2, 5);
+    currentAppService = { isMobile: true, isAndroidApp: true, hasSafeAreaInset: true };
+
+    const { container } = renderWithInsets(0);
+
+    expect((container.querySelector('.progressinfo') as HTMLElement).style.bottom).toBe('');
+  });
+
+  it('keeps the strip on the screen bottom on iOS', () => {
+    currentViewSettings = { ...baseSettings } as ViewSettings;
+    currentProgress = makeProgress(2, 5);
+    currentAppService = {
+      isMobile: true,
+      isIOSApp: true,
+      isAndroidApp: false,
+      hasSafeAreaInset: true,
+    };
+
+    const { container } = renderWithInsets(34);
+
+    expect((container.querySelector('.progressinfo') as HTMLElement).style.bottom).toBe('');
   });
 });

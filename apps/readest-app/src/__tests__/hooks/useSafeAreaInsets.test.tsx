@@ -143,3 +143,44 @@ it('dedupes against the store, so another instance writing it cannot leave it st
   expect(h.updateInsets).toHaveBeenLastCalledWith(duo);
   unmount();
 });
+
+it('drops a stale navigation-bar inset that resolves after the newest read', async () => {
+  h.getInsets.mockReset();
+  const deferred = () => {
+    type Response = { top: number; right: number; bottom: number; left: number };
+    let resolve!: (value: Response) => void;
+    const promise = new Promise<Response>((r) => {
+      resolve = r;
+    });
+    return { promise, resolve };
+  };
+  const older = deferred();
+  const newer = deferred();
+  h.getInsets.mockReturnValueOnce(older.promise).mockReturnValueOnce(newer.promise);
+
+  // Mount fires one read; a toolbar toggle that hides the Android navigation
+  // bar fires the next one. The older read was taken while the bar was up.
+  const { result, unmount } = renderHook(() => useSafeAreaInsets());
+  await act(async () => {
+    result.current.onUpdateInsets();
+  });
+  expect(h.getInsets).toHaveBeenCalledTimes(2);
+
+  await act(async () => {
+    newer.resolve({ top: 0, right: 0, bottom: 0, left: 0 });
+    await newer.promise;
+  });
+  await act(async () => {
+    older.resolve({ top: 0, right: 0, bottom: 48, left: 0 });
+    await older.promise;
+  });
+  // A 48px bar inset arriving late must not put a dead strip back at the
+  // bottom of the fullscreen reader.
+  expect(h.updateInsets).not.toHaveBeenCalledWith({
+    top: 0,
+    right: 0,
+    bottom: 48,
+    left: 0,
+  });
+  unmount();
+});

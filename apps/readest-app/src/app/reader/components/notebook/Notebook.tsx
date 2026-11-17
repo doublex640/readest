@@ -15,7 +15,11 @@ import { usePanelResize } from '@/hooks/usePanelResize';
 import { eventDispatcher } from '@/utils/event';
 import { BookNote } from '@/types/book';
 import { getBookDirFromLanguage } from '@/utils/book';
-import { getPanelHorizontalInsetStyle, getPanelTopInset } from '@/utils/insets';
+import {
+  getPanelBottomInset,
+  getPanelHorizontalInsetStyle,
+  getPanelTopInset,
+} from '@/utils/insets';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
 import { Overlay } from '@/components/Overlay';
 import { saveSysSettings } from '@/helpers/settings';
@@ -279,9 +283,14 @@ const Notebook: React.FC = () => {
             onDeleteExcerpt={handleDeleteExcerpt}
           />
         )}
+        {/* Same as the table of contents: a full-height sheet ends on the
+            physical screen edge, so the tab row must reserve the whole Android
+            navigation bar instead of half of the inset. */}
         <div
           className='shrink-0'
-          style={{ paddingBottom: `${(safeAreaInsets?.bottom || 0) / 2}px` }}
+          style={{
+            paddingBottom: `${getPanelBottomInset(safeAreaInsets?.bottom ?? 0, !!appService?.isAndroidApp)}px`,
+          }}
         >
           <NotebookTabNavigation activeTab={notebookActiveTab} onTabChange={handleTabChange} />
         </div>

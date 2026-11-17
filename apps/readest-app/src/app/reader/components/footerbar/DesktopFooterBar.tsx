@@ -68,6 +68,13 @@ const DesktopFooterBar: React.FC<FooterBarChildProps> = ({
 
   const isMobile = window.innerWidth < 640 || window.innerHeight < 640;
 
+  // In vertical-rl writing mode the footer container is laid out with dir="rtl"
+  // so the page/section turn buttons mirror into the reading direction. The
+  // middle group (back/forward, page jump, slider, speak) should keep its
+  // normal left-to-right order, so it is wrapped in an ltr container; the
+  // slider itself stays rtl so it still fills right-to-left.
+  const isVerticalRtl = !!viewSettings?.vertical && !!viewSettings?.rtl;
+
   return (
     <div
       className={clsx(
@@ -98,34 +105,48 @@ const DesktopFooterBar: React.FC<FooterBarChildProps> = ({
           label={_('Previous Page')}
         />
       )}
-      <Button
-        icon={getNavigationIcon(viewSettings?.rtl, <RiArrowGoBackLine />, <RiArrowGoForwardLine />)}
-        onClick={navigationHandlers.onGoBack}
-        label={_('Go Back')}
-        disabled={!view?.history.canGoBack}
-      />
-      <Button
-        icon={getNavigationIcon(viewSettings?.rtl, <RiArrowGoForwardLine />, <RiArrowGoBackLine />)}
-        onClick={navigationHandlers.onGoForward}
-        label={_('Go Forward')}
-        disabled={!view?.history.canGoForward}
-      />
-      <PageJumpInput bookKey={bookKey} previewFraction={previewFraction} className='mx-2 text-sm' />
-      <input
-        ref={rangeInputRef}
-        type='range'
-        className='text-base-content mx-2 min-w-0 flex-1'
-        min={0}
-        max={100}
-        aria-label={_('Jump to Location')}
-        value={progressValue}
-        onChange={(e) => handleProgressChange(parseInt(e.target.value, 10))}
-      />
-      <Button
-        icon={<FaHeadphones className={viewState?.ttsEnabled ? 'text-blue-500' : ''} />}
-        onClick={onSpeakText!}
-        label={_('Speak')}
-      />
+      <div
+        className='flex min-w-0 flex-1 items-center gap-x-4'
+        dir={isVerticalRtl ? 'ltr' : undefined}
+      >
+        <Button
+          icon={getNavigationIcon(
+            isVerticalRtl ? false : viewSettings?.rtl,
+            <RiArrowGoBackLine />,
+            <RiArrowGoForwardLine />,
+          )}
+          onClick={navigationHandlers.onGoBack}
+          label={_('Go Back')}
+          disabled={!view?.history.canGoBack}
+        />
+        <Button
+          icon={getNavigationIcon(
+            isVerticalRtl ? false : viewSettings?.rtl,
+            <RiArrowGoForwardLine />,
+            <RiArrowGoBackLine />,
+          )}
+          onClick={navigationHandlers.onGoForward}
+          label={_('Go Forward')}
+          disabled={!view?.history.canGoForward}
+        />
+        <PageJumpInput bookKey={bookKey} previewFraction={previewFraction} className='mx-2 text-sm' />
+        <input
+          ref={rangeInputRef}
+          type='range'
+          className='text-base-content mx-2 min-w-0 flex-1'
+          dir={isVerticalRtl ? 'rtl' : undefined}
+          min={0}
+          max={100}
+          aria-label={_('Jump to Location')}
+          value={progressValue}
+          onChange={(e) => handleProgressChange(parseInt(e.target.value, 10))}
+        />
+        <Button
+          icon={<FaHeadphones className={viewState?.ttsEnabled ? 'text-blue-500' : ''} />}
+          onClick={onSpeakText!}
+          label={_('Speak')}
+        />
+      </div>
       {!viewSettings?.showPaginationButtons && (
         <Button
           icon={getNavigationIcon(viewSettings?.rtl, <RiArrowRightSLine />, <RiArrowLeftSLine />)}

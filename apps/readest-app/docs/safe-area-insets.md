@@ -142,6 +142,32 @@ both use `appWindow()` (the webview's own window), and `get_safe_area_insets` re
   mount, resize and orientation change, since folding between two landscape displays fires no
   orientation event.
 
+### Android's Transient Navigation Bar
+
+With **Always Show Navigation Bar** off, the Android navigation bar is chrome that
+comes and goes: a tap on the page brings it up together with the footer bar (the
+reader folds the toolbar state into the `navigationBarVisible` request), and the
+next scroll or tap takes both away. The app paints edge-to-edge, so the bar
+overlays the page instead of shrinking it — but its height is also reported as a
+bottom inset (a side inset in landscape, where three-button navigation moves the
+bar to an edge), and folding a number that comes and goes into the page margins
+re-columnises the book on every tap.
+
+So `get_safe_area_insets` reports two sets: the live `top`/`right`/`bottom`/`left`
+above, and `immersiveTop`/`immersiveBottom`/`immersiveLeft`/`immersiveRight` — the
+same window with no bar on screen (the display cutout alone). `useSafeAreaInsets`
+stores the second as `themeStore.immersiveInsets`, and the reading page
+(`BooksGrid`'s `perBookGridInsets`) lays out against it whenever the navigation
+bar is transient, i.e. on Android with the setting off. The chrome keeps
+`safeAreaInsets`, so the footer bar, the sheets and their buttons still clear the
+bar while it is up. With the setting on the bar is permanent, the page uses the
+live insets, and the bar never moves.
+
+The inset read races the window-insets dispatch (the plugin reads the root
+insets right after requesting the show), so the old behaviour re-paginated on most
+taps but not all. Nothing in the page geometry follows the bar any more, so the
+race cannot show up.
+
 ### Book Pose and the Fold (iPhone Duo only)
 
 The inner display's hinge runs down its middle in landscape, so each half is about the size of the

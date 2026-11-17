@@ -71,6 +71,10 @@ import kotlin.math.abs
 import kotlin.math.roundToInt
 import kotlinx.coroutines.*
 
+// Value of WindowInsetsController.BEHAVIOR_DEFAULT (added in API 30). Kept as
+// a literal so the API 29 branch never references an API 30 class.
+private const val SYSTEM_BARS_BEHAVIOR_DEFAULT = 1
+
 @InvokeArg
 class AuthRequestArgs {
     var authUrl: String? = null
@@ -111,6 +115,9 @@ class InstallPackageRequestArgs {
 class SetSystemUIVisibilityRequestArgs {
     var visible: Boolean? = false
     var darkMode: Boolean? = false
+    // Keep the navigation bar on screen even while the reader is immersive.
+    // Separate from `visible`, which only governs the status bar.
+    var navigationBarVisible: Boolean? = false
 }
 
 @InvokeArg
@@ -293,6 +300,14 @@ interface KeyDownInterceptor {
 )
 class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     private var nativePaper: NativePaperTurn? = null
+    // The navigation bar's inset is derived from the last visibility request,
+    // not from the live WindowInsets: those keep reporting the bar's height
+    // while the hide animation runs (and on some vendors even after it ends),
+    // which left the fullscreen reader and the TOC sheet reserving a dead
+    // strip at the bottom. Written in set_system_ui_visibility, read in
+    // get_safe_area_insets.
+    @Volatile
+    private var navBarVisibleRequested = false
     private val implementation = NativeBridge()
     private var webViewRef: WebView? = null
     private val billingManager by lazy {
@@ -863,9 +878,15 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     fun set_system_ui_visibility(invoke: Invoke) {
         val args = invoke.parseArgs(SetSystemUIVisibilityRequestArgs::class.java)
         val visible = args.visible ?: false
+        val navigationBarVisible = args.navigationBarVisible ?: false
         var isDarkMode = args.darkMode ?: false
         val ret = JSObject()
         try {
+            // Record the requested state before touching the window. The inset
+            // query keys off this flag, so a read that arrives right after the
+            // command resolves already sees the new bar state, without waiting
+            // for the system's show/hide animation to settle.
+            this.navBarVisibleRequested = navigationBarVisible
             val window = activity.window
             val decorView = window.decorView
             if (!visible) {
@@ -879,68 +900,109 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 window.setDecorFitsSystemWindows(false)
                 val controller = window.insetsController
                 if (controller != null) {
+                    // A transient/swipe behavior lets the system hide the bar
+                    // again after the first interaction. DEFAULT keeps it up.
                     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-                        controller.systemBarsBehavior = WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        controller.systemBarsBehavior = if (navigationBarVisible)
+                            SYSTEM_BARS_BEHAVIOR_DEFAULT
+                        else
+                            WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     } else {
                         val compatController = WindowCompat.getInsetsController(window, decorView)
-                        compatController.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        compatController.systemBarsBehavior = if (navigationBarVisible)
+                            SYSTEM_BARS_BEHAVIOR_DEFAULT
+                        else
+                            WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
                     }
 
+                    // Light bars mean dark icons. Both bars follow the app
+                    // theme (not the system one) so the navigation buttons stay
+                    // legible now that the bar itself is transparent.
+                    val lightBarsMask =
+                        WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS or
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
                     if (isDarkMode) {
-                        controller.setSystemBarsAppearance(
-                            0,
-                            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        )
+                        controller.setSystemBarsAppearance(0, lightBarsMask)
                     } else {
-                        controller.setSystemBarsAppearance(
-                            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS,
-                            WindowInsetsController.APPEARANCE_LIGHT_STATUS_BARS
-                        )
+                        controller.setSystemBarsAppearance(lightBarsMask, lightBarsMask)
                     }
+                    // Status and navigation bars are independent now. Previously
+                    // even `visible = true` hid the navigation bar, which is why
+                    // it could only be summoned with a swipe from the bottom.
                     if (visible) {
                         controller.show(WindowInsets.Type.statusBars())
-                        controller.hide(WindowInsets.Type.navigationBars())
                     } else {
-                        controller.hide(WindowInsets.Type.systemBars())
+                        controller.hide(WindowInsets.Type.statusBars())
+                    }
+                    // `navigationBarVisible` is the whole story for this bar.
+                    // The reader folds its toolbar state into that flag, so a
+                    // tap in the middle of the page brings the bar up with the
+                    // toolbar instead of leaving it behind a bottom swipe.
+                    if (navigationBarVisible) {
+                        controller.show(WindowInsets.Type.navigationBars())
+                    } else {
+                        controller.hide(WindowInsets.Type.navigationBars())
                     }
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val compatController = WindowCompat.getInsetsController(window, decorView)
                 compatController.let {
-                    it.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    if (!isDarkMode) {
-                        it.isAppearanceLightStatusBars = true
-                    } else {
-                        it.isAppearanceLightStatusBars = false
-                    }
+                    it.systemBarsBehavior = if (navigationBarVisible)
+                        SYSTEM_BARS_BEHAVIOR_DEFAULT
+                    else
+                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    it.isAppearanceLightStatusBars = !isDarkMode
+                    it.isAppearanceLightNavigationBars = !isDarkMode
                     if (visible) {
                         it.show(WindowInsetsCompat.Type.statusBars())
-                        it.hide(WindowInsetsCompat.Type.navigationBars())
                     } else {
-                        it.hide(WindowInsetsCompat.Type.systemBars())
+                        it.hide(WindowInsetsCompat.Type.statusBars())
+                    }
+                    if (navigationBarVisible) {
+                        it.show(WindowInsetsCompat.Type.navigationBars())
+                    } else {
+                        it.hide(WindowInsetsCompat.Type.navigationBars())
                     }
                 }
             } else {
                 @Suppress("DEPRECATION")
                 decorView.systemUiVisibility = buildList {
                     add(View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
-                    add(View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
-                    add(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)
                     add(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
-                    add(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
-
+                    if (!navigationBarVisible) {
+                        add(View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+                        add(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)
+                        add(View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY)
+                    }
                     if (!visible) {
                         add(View.SYSTEM_UI_FLAG_FULLSCREEN)
                     }
                     if (visible && !isDarkMode) {
                         add(View.SYSTEM_UI_FLAG_LIGHT_STATUS_BAR)
                     }
+                    // API 26+: dark navigation buttons on a light app theme.
+                    if (!isDarkMode) {
+                        add(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+                    }
                 }.reduce { acc, flag -> acc or flag }
             }
             @Suppress("DEPRECATION")
             window.statusBarColor = Color.TRANSPARENT
+            // The bar stays transparent: the reader paints edge-to-edge and the
+            // footer bar's own background already reaches the bottom edge, so an
+            // opaque colour here reads as a black band under the toolbar.
+            // `navigationBarColor` is honoured up to Android 14 only; from 15
+            // the system paints its own scrim instead, which is the black seen
+            // on device. Turning the contrast enforcement off removes it.
             @Suppress("DEPRECATION")
             window.navigationBarColor = Color.TRANSPARENT
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                window.isNavigationBarContrastEnforced = false
+            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                @Suppress("DEPRECATION")
+                window.navigationBarDividerColor = Color.TRANSPARENT
+            }
             ret.put("success", true)
         } catch (e: Exception) {
             ret.put("success", false)
@@ -1084,14 +1146,41 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             val windowInsets = androidx.core.view.ViewCompat.getRootWindowInsets(rootView)
 
             if (windowInsets != null) {
-                val insets = windowInsets.getInsets(
+                val cutout = windowInsets.getInsets(
                     WindowInsetsCompat.Type.displayCutout()
                 )
+                // Only a bar the app actually asked to keep on screen is part
+                // of the usable area. The system keeps reporting the bar's
+                // height during (and sometimes after) the hide animation, and
+                // toolbar toggles show/hide it independently of the setting,
+                // so trusting WindowInsets here reserved a bottom strip in
+                // fullscreen mode even though no bar was visible. A hidden bar
+                // drops back to the display-cutout-only insets, i.e. the
+                // original immersive layout.
+                val navBar = if (navBarVisibleRequested) {
+                    windowInsets.getInsets(WindowInsetsCompat.Type.navigationBars())
+                } else {
+                    null
+                }
                 val density = activity.resources.displayMetrics.density
-                ret.put("top", insets.top / density)
-                ret.put("right", insets.right / density)
-                ret.put("bottom", insets.bottom / density)
-                ret.put("left", insets.left / density)
+                ret.put("top", cutout.top / density)
+                ret.put("right", maxOf(cutout.right, navBar?.right ?: 0) / density)
+                ret.put("bottom", maxOf(cutout.bottom, navBar?.bottom ?: 0) / density)
+                ret.put("left", maxOf(cutout.left, navBar?.left ?: 0) / density)
+                // The same window with no system bar on screen: the display
+                // cutout alone. The navigation bar is transient chrome while
+                // the reader does not ask to keep it — it comes up with the
+                // toolbar and goes away again on the next scroll — so the
+                // reading page lays out against these values and lets the bar
+                // overlap its bottom margin while it is up. Without them every
+                // tap that summoned the bar changed `bottom` (or `right` in
+                // landscape, where three-button navigation moves the bar to the
+                // side) and the paginator re-columnised the book mid-read. The
+                // chrome keeps the live insets above and still clears the bar.
+                ret.put("immersiveTop", cutout.top / density)
+                ret.put("immersiveRight", cutout.right / density)
+                ret.put("immersiveBottom", cutout.bottom / density)
+                ret.put("immersiveLeft", cutout.left / density)
                 // Rounded screen corners are not part of the cutout insets; report
                 // the bottom radius so the reader footer can keep clear of the curve.
                 var bottomCornerRadius = 0
@@ -1107,6 +1196,10 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 ret.put("right", 0)
                 ret.put("bottom", 0)
                 ret.put("left", 0)
+                ret.put("immersiveTop", 0)
+                ret.put("immersiveRight", 0)
+                ret.put("immersiveBottom", 0)
+                ret.put("immersiveLeft", 0)
             }
         } catch (e: Exception) {
             ret.put("error", e.message)
@@ -1114,6 +1207,10 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             ret.put("right", 0)
             ret.put("bottom", 0)
             ret.put("left", 0)
+            ret.put("immersiveTop", 0)
+            ret.put("immersiveRight", 0)
+            ret.put("immersiveBottom", 0)
+            ret.put("immersiveLeft", 0)
         }
         invoke.resolve(ret)
     }

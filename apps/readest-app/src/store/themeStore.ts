@@ -62,6 +62,13 @@ interface ThemeState {
   statusBarHeight: number;
   systemUIAlwaysHidden: boolean;
   safeAreaInsets: Insets | null;
+  // Android: the same window with no system bar on screen (display cutout
+  // alone). The navigation bar is transient chrome unless the reader keeps it
+  // on screen, so the reading page lays out against these while the chrome
+  // uses `safeAreaInsets` above — see BooksGrid's perBookGridInsets. Null
+  // until the bridge reports them, i.e. on every platform that has no
+  // transient bar to exclude.
+  immersiveInsets: Insets | null;
   // iPhone Duo: top and side insets seen with the status bar hidden, per window
   // size; the reading page keeps them while the toolbar shows the status bar
   // (see getReadingScreenInsets).
@@ -98,6 +105,7 @@ interface ThemeState {
   handleSystemThemeChange: (isDark: boolean) => void;
   handleAmbientLightChange: (lux: number) => void;
   updateSafeAreaInsets: (insets: Insets) => void;
+  updateImmersiveInsets: (insets: Insets) => void;
   recordStatusBarHiddenInsets: (insets: Insets) => void;
   recordStatusBarShownInsets: (insets: Insets) => void;
   updateScreenCornerRadius: (radius: number) => void;
@@ -330,6 +338,7 @@ export const useThemeStore = create<ThemeState>((set, get) => {
     statusBarHeight: 24,
     systemUIAlwaysHidden: false,
     safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+    immersiveInsets: null,
     statusBarHiddenInsets: null,
     statusBarShownInsets: null,
     screenCornerRadius: 0,
@@ -446,6 +455,21 @@ export const useThemeStore = create<ThemeState>((set, get) => {
     },
     updateSafeAreaInsets: (insets) => {
       set({ safeAreaInsets: insets });
+    },
+    updateImmersiveInsets: (insets) => {
+      // Re-read on every toolbar toggle and focus: keep the reference while
+      // nothing changed, or the reading page re-paginates for no reason.
+      const current = get().immersiveInsets;
+      if (
+        current &&
+        current.top === insets.top &&
+        current.right === insets.right &&
+        current.bottom === insets.bottom &&
+        current.left === insets.left
+      ) {
+        return;
+      }
+      set({ immersiveInsets: insets });
     },
     recordStatusBarHiddenInsets: (insets) => {
       const record = recordScreenInsets(get().statusBarHiddenInsets, insets);

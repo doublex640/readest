@@ -7,18 +7,36 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
  * hidden, so showing the toolbar (and iPhone Duo's status strip) does not re-paginate
  * (#6307). Only the Duo has a strip with an inset of its own: every other
  * device lays the page out against its live insets, record or not.
+ *
+ * Android is the second exception, for its navigation bar: the bar is transient
+ * chrome unless the reader keeps it on screen, so a tap brings it up with the
+ * toolbar and the next scroll takes it away. The page is laid out against the
+ * cutout-only insets the bridge reports for that state, so summoning the bar
+ * does not re-columnise the book; the chrome keeps the live insets and still
+ * clears the bar.
  */
 
 const h = vi.hoisted(() => ({
   setGridInsets: vi.fn(),
   alwaysShowStatusBar: false,
+  alwaysShowNavigationBar: false,
+  appService: {} as Record<string, unknown>,
 }));
 
-vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: {} }) }));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: h.appService }) }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: (select: (state: { settings: { alwaysShowStatusBar: boolean } }) => unknown) =>
-    select({ settings: { alwaysShowStatusBar: h.alwaysShowStatusBar } }),
+  useSettingsStore: (
+    select: (state: {
+      settings: { alwaysShowStatusBar: boolean; alwaysShowNavigationBar: boolean };
+    }) => unknown,
+  ) =>
+    select({
+      settings: {
+        alwaysShowStatusBar: h.alwaysShowStatusBar,
+        alwaysShowNavigationBar: h.alwaysShowNavigationBar,
+      },
+    }),
 }));
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: (select: (state: Record<string, unknown>) => unknown) =>
@@ -62,12 +80,18 @@ import BooksGrid from '@/app/reader/components/BooksGrid';
 // The strip is an 84pt right inset while shown; the reader recorded 0 with the
 // status bar hidden, at this window size.
 const live = { top: 0, right: 84, bottom: 34, left: 0 };
+// Android with the navigation bar up: 48px of bar at the bottom.
+const androidWithBar = { top: 0, right: 0, bottom: 48, left: 0 };
+const androidNoBar = { top: 0, right: 0, bottom: 0, left: 0 };
 
 beforeEach(() => {
   h.setGridInsets.mockClear();
   h.alwaysShowStatusBar = false;
+  h.alwaysShowNavigationBar = false;
+  h.appService = {};
   useThemeStore.setState({
     safeAreaInsets: live,
+    immersiveInsets: null,
     statusBarHiddenInsets: {
       [`${window.innerWidth}x${window.innerHeight}`]: {
         width: window.innerWidth,
@@ -103,5 +127,27 @@ describe('BooksGrid reading-page insets', () => {
     h.alwaysShowStatusBar = true;
     renderGrid();
     expect(h.setGridInsets).toHaveBeenLastCalledWith('book-1', live);
+  });
+
+  it('keeps the navigation bar out of an Android page while the bar is transient', () => {
+    h.appService = { isAndroidApp: true };
+    useThemeStore.setState({ safeAreaInsets: androidWithBar, immersiveInsets: androidNoBar });
+    renderGrid();
+    expect(h.setGridInsets).toHaveBeenLastCalledWith('book-1', androidNoBar);
+  });
+
+  it('reserves the bar on an Android page that keeps it on screen', () => {
+    h.appService = { isAndroidApp: true };
+    h.alwaysShowNavigationBar = true;
+    useThemeStore.setState({ safeAreaInsets: androidWithBar, immersiveInsets: androidNoBar });
+    renderGrid();
+    expect(h.setGridInsets).toHaveBeenLastCalledWith('book-1', androidWithBar);
+  });
+
+  it('falls back to the live insets on Android before the bridge reports the immersive set', () => {
+    h.appService = { isAndroidApp: true };
+    useThemeStore.setState({ safeAreaInsets: androidWithBar, immersiveInsets: null });
+    renderGrid();
+    expect(h.setGridInsets).toHaveBeenLastCalledWith('book-1', androidWithBar);
   });
 });

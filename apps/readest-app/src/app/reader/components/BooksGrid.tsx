@@ -385,12 +385,14 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
 
   const {
     safeAreaInsets: screenInsets,
+    immersiveInsets,
     statusBarHiddenInsets,
     statusBarShownInsets,
     isIPhoneDuo,
     screenCornerRadius,
   } = useThemeStore();
   const alwaysShowStatusBar = useSettingsStore((s) => s.settings.alwaysShowStatusBar);
+  const alwaysShowNavigationBar = useSettingsStore((s) => s.settings.alwaysShowNavigationBar);
   const aspectRatio = window.innerWidth / window.innerHeight;
   const gridTemplate = getGridTemplate(bookKeys.length, aspectRatio);
 
@@ -437,26 +439,43 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
   );
   // On iPhone Duo the reading page keeps the top and side insets seen with the
   // status bar hidden, so showing the toolbar (and with it the status strip) does not
-  // re-paginate. Elsewhere there is no record to apply: the page and the chrome
-  // share the live insets.
+  // re-paginate. Android keeps the cutout-only insets instead: its navigation
+  // bar is transient chrome unless the reader asks to keep it on screen, so it
+  // comes up with the toolbar and the next scroll takes it away again. Folding
+  // the bar's height into the page margins re-columnised the book on every tap
+  // that summoned it — and narrowed the page in landscape, where three-button
+  // navigation moves the bar to the side. The bar now overlaps the page margin
+  // while it is up; the chrome keeps the live insets, so the footer bar and the
+  // sheets still clear it. Elsewhere there is no record to apply: the page and
+  // the chrome share the live insets.
   const perBookGridInsets = useMemo<Insets[]>(() => {
+    const transientNavBar = !!appService?.isAndroidApp && !alwaysShowNavigationBar;
     const readingInsets =
       screenInsets &&
-      getReadingScreenInsets(
-        screenInsets,
-        isIPhoneDuo && !alwaysShowStatusBar
-          ? getRecordedScreenInsets(statusBarHiddenInsets, window.innerWidth, window.innerHeight)
-          : null,
-        window.innerWidth,
-        window.innerHeight,
-      );
+      (transientNavBar && immersiveInsets
+        ? { ...screenInsets, ...immersiveInsets }
+        : getReadingScreenInsets(
+            screenInsets,
+            isIPhoneDuo && !alwaysShowStatusBar
+              ? getRecordedScreenInsets(
+                  statusBarHiddenInsets,
+                  window.innerWidth,
+                  window.innerHeight,
+                )
+              : null,
+            window.innerWidth,
+            window.innerHeight,
+          ));
     return getPerBookInsets(bookKeys, readingInsets, aspectRatio);
   }, [
     bookKeys,
     screenInsets,
+    immersiveInsets,
     statusBarHiddenInsets,
     isIPhoneDuo,
     alwaysShowStatusBar,
+    alwaysShowNavigationBar,
+    appService?.isAndroidApp,
     aspectRatio,
   ]);
 

@@ -11,6 +11,12 @@ import { isStatusBarHiddenBySystem } from '@/utils/insets';
 
 type UseThemeProps = {
   systemUIVisible?: boolean;
+  /**
+   * Android only: keep the system navigation bar on screen. The library passes
+   * this unconditionally; the reader passes its per-device setting. Other
+   * routes leave it false so their immersive behavior is unchanged.
+   */
+  navigationBarVisible?: boolean;
   appThemeColor?: keyof Palette;
   /**
    * Which page's theme this route paints (issue #5945). Only the reader owns
@@ -22,6 +28,7 @@ type UseThemeProps = {
 
 export const useTheme = ({
   systemUIVisible = true,
+  navigationBarVisible = false,
   appThemeColor = 'base-100',
   themeScope = 'library',
 }: UseThemeProps = {}) => {
@@ -79,17 +86,35 @@ export const useTheme = ({
       } else {
         dismissSystemUI();
       }
-      setSystemUIVisibility({ visible, darkMode: isDarkMode }).then(() => {
+      // iOS has no three-button navigation bar; the native bridge only applies
+      // this flag on Android. Keeping the gate here means the same request type
+      // is safe to send from every route.
+      const showNavigationBar = !!(navigationBarVisible && appService?.isAndroidApp);
+      setSystemUIVisibility({
+        visible,
+        darkMode: isDarkMode,
+        navigationBarVisible: showNavigationBar,
+      }).then(() => {
         // iPhone Duo's status bar carries a side safe-area inset of its own
         // (its strip), so re-read the insets for the new state. Other iOS
         // devices never did, and a re-read would change their top inset.
-        if (updateInsets || useThemeStore.getState().isIPhoneDuo) {
+        //
+        // Android derives the navigation-bar inset from the flag just sent
+        // (see get_safe_area_insets), so it is final the moment this command
+        // resolves — no need to wait for the system's show/hide animation.
+        // Skipping this re-read left the reading area with the previous
+        // state's inset: a dead strip at the bottom in fullscreen mode.
+        if (
+          updateInsets ||
+          appService?.isAndroidApp ||
+          useThemeStore.getState().isIPhoneDuo
+        ) {
           onUpdateInsets();
         }
       });
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [appService, isDarkMode, systemUIVisible],
+    [appService, isDarkMode, systemUIVisible, navigationBarVisible],
   );
 
   useEffect(() => {

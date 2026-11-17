@@ -31,6 +31,7 @@ import {
   ReadwiseSettings,
   SystemSettings,
   WebDAVSettings,
+  NutstoreSettings,
   GoogleDriveSettings,
   S3Settings,
   OneDriveSettings,
@@ -39,6 +40,7 @@ import {
 import { UserStorageQuota, UserDailyTranslationQuota, UserDailyTTSQuota } from '@/types/quota';
 import { getDefaultMaxBlockSize, getDefaultMaxInlineSize } from '@/utils/config';
 import { stubTranslation as _ } from '@/utils/misc';
+import { NUTSTORE_DAV_URL } from '@/services/sync/providers/webdav/webProxy';
 import { DEFAULT_AI_SETTINGS } from './ai/constants';
 import {
   DEFAULT_HANDWRITING_COLOR,
@@ -182,6 +184,34 @@ export const DEFAULT_WEBDAV_SETTINGS = {
   lastSyncedAt: 0,
 } as WebDAVSettings;
 
+export const DEFAULT_NUTSTORE_SETTINGS = {
+  enabled: false,
+  // Fixed WebDAV endpoint — users only supply their account email and the
+  // app password generated under Nutstore's "third-party app" settings.
+  serverUrl: NUTSTORE_DAV_URL,
+  username: '',
+  password: '',
+  rootPath: '/',
+  syncProgress: true,
+  syncNotes: true,
+  syncBooks: false,
+  // Reading status + unattended syncs are on by default: an existing user who
+  // never opens this sub-page keeps exactly the behaviour they had before the
+  // switches existed.
+  syncBookStates: true,
+  syncBookData: true,
+  // Assets and the preferences snapshot: on by default for the same reason —
+  // they rode the pass unconditionally before the switches existed.
+  syncFonts: true,
+  syncTextures: true,
+  syncDictionaries: true,
+  syncAppSettings: true,
+  autoSync: true,
+  strategy: 'silent',
+  deviceId: '',
+  lastSyncedAt: 0,
+} as NutstoreSettings;
+
 export const DEFAULT_GOOGLE_DRIVE_SETTINGS = {
   enabled: false,
   syncProgress: true,
@@ -232,6 +262,7 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   alwaysOnTop: false,
   openBookInNewWindow: true,
   alwaysShowStatusBar: false,
+  alwaysShowNavigationBar: false,
   autoCheckUpdates: true,
   updateChannel: 'stable',
   screenWakeLock: false,
@@ -294,6 +325,7 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   pagebound: DEFAULT_PAGEBOUND_SETTINGS,
   notion: DEFAULT_NOTION_SETTINGS,
   obsidian: DEFAULT_OBSIDIAN_SETTINGS,
+  nutstore: DEFAULT_NUTSTORE_SETTINGS,
   webdav: DEFAULT_WEBDAV_SETTINGS,
   googleDrive: DEFAULT_GOOGLE_DRIVE_SETTINGS,
   s3: DEFAULT_S3_SETTINGS,

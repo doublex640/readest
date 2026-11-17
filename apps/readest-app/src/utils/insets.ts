@@ -151,6 +151,72 @@ export const getPageAreaInsets = (insets: Insets, isSpread: boolean): Insets => 
   return { ...insets, left: side, right: side };
 };
 
+/**
+ * Bottom clearance (px) the reading area must keep free for the system's
+ * bottom bar.
+ *
+ * iOS reports the home indicator as a bottom safe-area inset, but it sits
+ * inside the page's own bottom margin, so a third of the inset is enough to
+ * lift the page chrome clear of it — that is the `gridInsets.bottom * 0.33`
+ * heuristic the reader uses for its overlays.
+ *
+ * Android paints the WebView edge-to-edge underneath the navigation bar and
+ * reports the bar's full height, so reserving a third of it leaves the last
+ * lines of a scrolled page behind the system keys. Reserve the whole inset
+ * there: the scrolled viewport then ends exactly where the in-page footer band
+ * starts (see ProgressBar), which is the relationship a hidden bar has.
+ *
+ * A hidden bar contributes no inset on either platform — on Android the
+ * native bridge drops the navigation-bar inset entirely unless the app asked
+ * to keep the bar on screen — so immersive layouts are untouched.
+ */
+export const getBottomBarClearance = (insetPx: number, isAndroid: boolean): number =>
+  isAndroid ? insetPx : insetPx * 0.33;
+
+/**
+ * Bottom reserve (px) for a scrolled reading page: the viewport padding that
+ * keeps the flowing text clear of the in-page footer band and of the system's
+ * bottom bar.
+ *
+ * A scrolled page reserves its band as viewport padding rather than as a
+ * renderer margin (foliate ignores `margin-bottom` in scrolled flow), so this
+ * is the only thing standing between the last line and the strip:
+ *   - band visible: the band's own height plus the system bar it sits above,
+ *     which puts the end of the flow exactly at the top of the band
+ *   - no band: the system bar alone, so the text still cannot hide behind the
+ *     navigation keys
+ * The TTS mini player and the drawing dock take over when they need more.
+ *
+ * `footerBandHeight` is floored at zero: the page margin may be negative (a
+ * large system inset lets the text run closer to the edge, see the bottom
+ * margin floor in LayoutPanel), but that must never eat the clearance the
+ * system bar itself needs.
+ */
+export const getScrolledBottomReserve = ({
+  footerVisible,
+  bottomBarClearance,
+  navBarInset,
+  footerBandHeight,
+  miniPlayerClearance = 0,
+  drawingDockBottom = 0,
+}: {
+  footerVisible: boolean;
+  /** What the visible bottom system bar needs — see getBottomBarClearance. */
+  bottomBarClearance: number;
+  /** The bar's own height, regardless of what the page reserves. */
+  navBarInset: number;
+  /** The footer strip's height (viewSettings.marginBottomPx). */
+  footerBandHeight: number;
+  miniPlayerClearance?: number;
+  drawingDockBottom?: number;
+}): number =>
+  Math.max(
+    footerVisible
+      ? Math.max(bottomBarClearance + Math.max(0, footerBandHeight), miniPlayerClearance)
+      : Math.max(navBarInset, miniPlayerClearance),
+    drawingDockBottom,
+  );
+
 // iOS hides the status bar in a vertically compact window: an iPhone held
 // landscape (at most 440pt tall) or iPhone Duo's cover display (466pt). The
 // Duo's inner display is 669pt tall in landscape and keeps its side strip.
@@ -270,3 +336,22 @@ export const getPanelTopInset = ({
   const top = safeAreaInsets?.top || 0;
   return systemUIVisible ? Math.max(top, statusBarHeight) : top;
 };
+
+/**
+ * Bottom padding (px) for a full-height panel (sidebar / notebook) so its last
+ * row of controls clears the system's bottom bar.
+ *
+ * The panel is a fixed, `100dvh` sheet painted edge-to-edge, so its own bottom
+ * lands on the physical screen edge. Android draws the navigation bar over that
+ * strip and reports its full height as a bottom inset — but only while the bar
+ * is actually on screen (the bridge gates the inset on the visibility flag),
+ * so a fullscreen reader passes zero here and keeps the row flush with the
+ * bottom edge. Reserving a fraction of it — the home-indicator heuristic the
+ * panels used — left the tab row half under the system keys (the table of
+ * contents' list/edit/bookmark row).
+ */
+export const getPanelBottomInset = (
+  insetPx: number,
+  isAndroid: boolean,
+  fraction = 0.5,
+): number => (isAndroid ? insetPx : insetPx * fraction);

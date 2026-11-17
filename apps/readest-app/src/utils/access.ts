@@ -81,6 +81,24 @@ export const isCloudSyncAllowed = (plan: UserPlan, customizationPurchased: boole
   !CLOUD_SYNC_REQUIRES_PREMIUM || isCloudSyncInPlan(plan, customizationPurchased);
 
 /**
+ * LOCAL CUSTOMIZATION (not upstream): third-party backends exempt from the
+ * cloud-sync paywall above. Every gate — the row's Premium chip and checkbox,
+ * the sub-page navigation, and the per-backend pause in `resolveCloudSyncGate`
+ * — consults {@link isCloudSyncBackendUngated}, so this list is the whole
+ * switch for a single provider rather than `CLOUD_SYNC_REQUIRES_PREMIUM`
+ * (which would also ungated Drive / WebDAV / S3 / OneDrive / iCloud).
+ *
+ * Nutstore is exempt here so it can be evaluated without a paid plan; the
+ * integration is a WebDAV client against the user's own Nutstore account, so
+ * nothing on Readest's side is metered by it.
+ */
+export const UNGATED_CLOUD_SYNC_BACKENDS: readonly string[] = ['nutstore'];
+
+/** Whether this backend skips the third-party cloud-sync paywall. */
+export const isCloudSyncBackendUngated = (kind: string): boolean =>
+  UNGATED_CLOUD_SYNC_BACKENDS.includes(kind);
+
+/**
  * Plans that include the offline TTS audio cache — pre-downloading a book's
  * Read Aloud audio per chapter so it plays without a network: any paid plan
  * (Plus, Pro, and Lifetime `purchase`). Free users see the download row with a

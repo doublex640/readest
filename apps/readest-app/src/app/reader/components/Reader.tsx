@@ -60,18 +60,14 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   const { appService } = useEnv();
   const { settings } = useSettingsStore();
   const { libraryLoaded } = useLibrary();
-  const { sideBarBookKey } = useSidebarStore();
   const { hoveredBookKey } = useReaderStore();
   const { showSystemUI, dismissSystemUI } = useThemeStore();
   const { acquireBackKeyInterception, releaseBackKeyInterception } = useDeviceControlStore();
-  const { isSideBarVisible, isSideBarPinned } = useSidebarStore();
-  const { getIsSideBarVisible, setSideBarVisible } = useSidebarStore();
-  const { isNotebookVisible, isNotebookPinned } = useNotebookStore();
-  const { getIsNotebookVisible, setNotebookVisible } = useNotebookStore();
   const { isDarkMode, systemUIAlwaysHidden, isRoundedWindow } = useThemeStore();
 
   const { onUpdateInsets } = useTheme({
     systemUIVisible: settings.alwaysShowStatusBar,
+    navigationBarVisible: settings.alwaysShowNavigationBar,
     appThemeColor: 'base-100',
     themeScope: 'reader',
   });
@@ -94,22 +90,38 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
     initDayjs(getLocale());
   }, []);
 
+  // Back peels one layer off, then leaves for the library.
+  //
+  // A transient side panel — the table of contents or the notebook — is a real
+  // overlay that covers the page, so it closes first and the next press exits.
+  // The footer bar is NOT part of this: it is transient chrome that a page tap
+  // or its own dismiss control closes, and it used to eat the press entirely
+  // by registering a newer `native-key-down` listener that `dispatchSync` (it
+  // walks listeners newest-first) hit before this one. That stayed invisible
+  // while the Android navigation bar was immersive, and read as a broken back
+  // button once the bar stayed on screen (alwaysShowNavigationBar).
+  //
+  // Real modals still win: dialogs (and the settings panels they host)
+  // register their own handler when they open, so they are newer than this one
+  // and Back closes them first.
   const handleKeyDown = (event: CustomEvent) => {
-    if (event.detail.keyName === 'Back') {
-      const { hoveredBookKey, setHoveredBookKey } = useReaderStore.getState();
-      if (hoveredBookKey) {
-        setHoveredBookKey('');
-        (document.activeElement as HTMLElement)?.blur();
-      } else if (getIsSideBarVisible() && !isSideBarPinned) {
-        setSideBarVisible(false);
-      } else if (getIsNotebookVisible() && !isNotebookPinned) {
-        setNotebookVisible(false);
-      } else {
-        void eventDispatcher.dispatch('close-reader', { onClose: () => router.back() });
-      }
+    if (event.detail.keyName !== 'Back') return false;
+    // Read live: the listener is registered once, so a captured snapshot would
+    // go stale the moment a panel opens, is pinned, or is closed by its own
+    // button. A pinned panel is docked rather than floating over the page, so
+    // it is not an overlay to dismiss — Back leaves with it open.
+    const sidebar = useSidebarStore.getState();
+    if (sidebar.getIsSideBarVisible() && !sidebar.isSideBarPinned) {
+      sidebar.setSideBarVisible(false);
       return true;
     }
-    return false;
+    const notebook = useNotebookStore.getState();
+    if (notebook.getIsNotebookVisible() && !notebook.isNotebookPinned) {
+      notebook.setNotebookVisible(false);
+      return true;
+    }
+    void eventDispatcher.dispatch('close-reader', { onClose: () => router.back() });
+    return true;
   };
 
   useEffect(() => {
@@ -131,24 +143,34 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
       }
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [
-    appService?.isAndroidApp,
-    sideBarBookKey,
-    isSideBarPinned,
-    isSideBarVisible,
-    isNotebookPinned,
-    isNotebookVisible,
-  ]);
+  }, [appService?.isAndroidApp]);
 
   useEffect(() => {
     if (!appService?.isMobileApp) return;
     const systemUIVisible = !!hoveredBookKey || settings.alwaysShowStatusBar;
     const visible = !!(systemUIVisible && !systemUIAlwaysHidden);
-    setSystemUIVisibility({ visible, darkMode: isDarkMode }).then(() => {
+    // This effect runs on every toolbar toggle and would otherwise overwrite
+    // the navigation-bar flag that useTheme applied on mount/setting change.
+    // The toolbar state is folded in here: tapping the middle of the page must
+    // bring the navigation bar up together with the footer bar, not leave it
+    // behind a swipe from the bottom edge.
+    const showNavigationBar = !!(
+      appService?.isAndroidApp &&
+      (settings.alwaysShowNavigationBar || hoveredBookKey)
+    );
+    setSystemUIVisibility({
+      visible,
+      darkMode: isDarkMode,
+      navigationBarVisible: showNavigationBar,
+    }).then(() => {
       // iPhone Duo's status bar carries a side inset of its own (its strip):
-      // re-read it so the toolbar chrome clears the strip. Other devices never
-      // re-read here.
-      if (useThemeStore.getState().isIPhoneDuo) onUpdateInsets();
+      // re-read it so the toolbar chrome clears the strip.
+      // Android toggles the navigation bar together with the toolbar here, so
+      // its bottom inset changes too: without a re-read the reading area and
+      // the TOC sheet keep reserving a strip for a bar that is gone.
+      if (useThemeStore.getState().isIPhoneDuo || appService?.isAndroidApp) {
+        onUpdateInsets();
+      }
     });
     if (visible) {
       showSystemUI();
@@ -156,7 +178,7 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
       dismissSystemUI();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredBookKey]);
+  }, [hoveredBookKey, settings.alwaysShowNavigationBar]);
 
   return libraryLoaded && settings.globalReadSettings ? (
     <div

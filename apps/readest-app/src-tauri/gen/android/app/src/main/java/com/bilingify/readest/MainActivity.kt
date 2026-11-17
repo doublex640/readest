@@ -279,7 +279,7 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
             setTaskDescription(
                 ActivityManager.TaskDescription(
-                    getString(R.string.app_name),
+                    getString(R.string.app_label),
                     null,
                     Color.TRANSPARENT
                 )

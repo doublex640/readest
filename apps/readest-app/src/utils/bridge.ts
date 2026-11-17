@@ -49,6 +49,8 @@ export interface InstallPackageResponse {
 export interface SetSystemUIVisibilityRequest {
   visible: boolean;
   darkMode: boolean;
+  /** Keep the Android navigation bar visible even while the status bar is hidden. */
+  navigationBarVisible?: boolean;
 }
 
 export interface SetSystemUIVisibilityResponse {
@@ -95,6 +97,16 @@ export interface GetSafeAreaInsetsResponse {
   statusBarHidden?: boolean;
   /** iPhone Duo: hinge status and folding region (window points). */
   fold?: DuoFoldState;
+  /**
+   * Android: the same window with no system bar on screen (display cutout
+   * only). The navigation bar is transient chrome unless the reader keeps it
+   * on screen, so the reading page lays out against these and does not
+   * re-paginate when a tap brings the bar up.
+   */
+  immersiveTop?: number;
+  immersiveBottom?: number;
+  immersiveLeft?: number;
+  immersiveRight?: number;
   error?: string;
 }
 

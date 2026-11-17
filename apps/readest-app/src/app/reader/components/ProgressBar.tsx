@@ -331,8 +331,15 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   // The text is centered in the marginBottomPx strip, so on phones with rounded
   // screen corners a small bottom margin drops its ends into the corner arc.
   // Pull them inward just enough to clear it; the book layout is untouched.
-  const bottomPadding = appService?.hasSafeAreaInset ? gridInsets.bottom * 0.33 : 0;
-  const textBottom = bottomPadding + viewSettings.marginBottomPx / 2 - fontSize / 2;
+  // Android lifts the whole strip above a visible navigation bar (the `bottom`
+  // in the container style below), because the WebView paints edge-to-edge
+  // underneath the system keys; the other platforms keep the strip glued to the
+  // screen bottom and only nudge the text up by a fraction of the safe-area
+  // inset.
+  const bottomLift = appService?.isAndroidApp ? gridInsets.bottom : 0;
+  const bottomPadding =
+    appService?.hasSafeAreaInset && !appService?.isAndroidApp ? gridInsets.bottom * 0.33 : 0;
+  const textBottom = bottomLift + bottomPadding + viewSettings.marginBottomPx / 2 - fontSize / 2;
   const cornerClearance = (radius: number) =>
     isVertical ? 0 : getCornerClearance(radius, textBottom);
   const inlinePadding = (inset: number, clearance: number, hostOffset = 0) => {
@@ -378,7 +385,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
         ...(isVertical
           ? {
               top: `${gridInsets.top + (contentInsets.top - gridInsets.top) * 1.5}px`,
-              bottom: `${(contentInsets.bottom - gridInsets.bottom) * 1.5}px`,
+              bottom: `${(contentInsets.bottom - gridInsets.bottom) * 1.5 + bottomLift}px`,
               left: showDoubleBorder
                 ? `calc(${contentInsets.left}px)`
                 : `calc(${Math.max(0, contentInsets.left - 32)}px)`,
@@ -413,6 +420,14 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
                       cornerClearance(cornerRadii.right),
                     ),
                   }),
+              // Android reserves the visible navigation bar as a bottom inset;
+              // this overlay is positioned against the full-screen cell, so it
+              // has to lift by the same amount the reading area loses or the
+              // readout ends up underneath the system keys. The text margin
+              // grows by the same inset (see useContentInsets), so the strip
+              // stays flush with the last line of the page. Zero while the bar
+              // is hidden, which leaves the immersive layout untouched.
+              ...(bottomLift > 0 ? { bottom: `${bottomLift}px` } : {}),
               paddingBottom: bottomPadding ? `${bottomPadding}px` : 0,
             }),
       }}

@@ -2,7 +2,10 @@
 import { describe, expect, it } from 'vitest';
 import { ViewSettings } from '@/types/book';
 import {
+  getBottomBarClearance,
   getHeaderBandGeometry,
+  getPanelBottomInset,
+  getScrolledBottomReserve,
   getHeaderTriggerHeight,
   getPanelTopInset,
   getReadingScreenInsets,
@@ -238,5 +241,77 @@ describe('isStatusBarHiddenBySystem (#6307)', () => {
   it('never applies in portrait or without an orientation', () => {
     expect(isStatusBarHiddenBySystem('portrait-primary', 440)).toBe(false);
     expect(isStatusBarHiddenBySystem(undefined, 440)).toBe(false);
+  });
+});
+
+describe('getBottomBarClearance', () => {
+  it('reserves the whole navigation bar on Android', () => {
+    // The WebView paints edge-to-edge underneath the bar, so a fraction of its
+    // height would leave the last lines of a scrolled page behind the keys.
+    expect(getBottomBarClearance(48, true)).toBe(48);
+  });
+
+  it('keeps the historical fraction of the home indicator elsewhere', () => {
+    expect(getBottomBarClearance(34, false)).toBeCloseTo(34 * 0.33, 5);
+    expect(getBottomBarClearance(0, false)).toBe(0);
+  });
+
+  it('is zero for a hidden bar on either platform', () => {
+    expect(getBottomBarClearance(0, true)).toBe(0);
+    expect(getBottomBarClearance(0, false)).toBe(0);
+  });
+});
+
+describe('getScrolledBottomReserve', () => {
+  const base = { footerVisible: true, navBarInset: 48, footerBandHeight: 44 };
+
+  it('clears the navigation bar as well as the footer band on Android', () => {
+    // The band is lifted above the 48px bar, so the text must stop 44px above
+    // that lift — exactly at the top of the strip.
+    expect(getScrolledBottomReserve({ ...base, bottomBarClearance: 48 })).toBe(92);
+  });
+
+  it('keeps the historical reserve when the bar is hidden', () => {
+    expect(
+      getScrolledBottomReserve({ ...base, navBarInset: 0, bottomBarClearance: 0 }),
+    ).toBe(44);
+  });
+
+  it('keeps the text out of the bar when no band is drawn', () => {
+    expect(
+      getScrolledBottomReserve({ ...base, footerVisible: false, bottomBarClearance: 48 }),
+    ).toBe(48);
+  });
+
+  it('never lets a negative page margin eat the system bar clearance', () => {
+    // A large system inset lets the bottom margin go negative (LayoutPanel);
+    // the text may come closer to the edge, never under the bar.
+    expect(
+      getScrolledBottomReserve({ ...base, footerBandHeight: -48, bottomBarClearance: 48 }),
+    ).toBe(48);
+  });
+
+  it('lets the TTS mini player and the drawing dock win when they need more', () => {
+    expect(getScrolledBottomReserve({ ...base, bottomBarClearance: 48, miniPlayerClearance: 120 })).toBe(
+      120,
+    );
+    expect(getScrolledBottomReserve({ ...base, bottomBarClearance: 48, drawingDockBottom: 160 })).toBe(
+      160,
+    );
+  });
+});
+
+describe('getPanelBottomInset', () => {
+  it('reserves the whole navigation bar on Android', () => {
+    // The sidebar/notebook sheet is painted edge-to-edge; a fraction of the bar
+    // left the tab row half under the system keys.
+    expect(getPanelBottomInset(48, true)).toBe(48);
+    expect(getPanelBottomInset(48, true, 0)).toBe(48);
+  });
+
+  it('keeps the historical fraction elsewhere', () => {
+    expect(getPanelBottomInset(34, false)).toBe(17);
+    expect(getPanelBottomInset(34, false, 0)).toBe(0);
+    expect(getPanelBottomInset(0, false)).toBe(0);
   });
 });
