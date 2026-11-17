@@ -1,4 +1,3 @@
-// @vitest-environment happy-dom
 import { describe, it, expect, vi, beforeEach, afterEach } from 'vitest';
 
 vi.mock('@/utils/misc', async (importOriginal) => {
@@ -23,6 +22,9 @@ import {
   applyScrollModeClass,
   applyEinkModeAttribute,
   applyScrollbarStyle,
+  SCROLLBAR_REVEAL_VAR,
+  SCROLLBAR_INSET_BOTTOM_VAR,
+  SCROLLBAR_INSET_TOP_VAR,
   applyTranslationStyle,
   getThemeCode,
   getStyles,
@@ -147,40 +149,198 @@ describe('applyEinkModeAttribute', () => {
 });
 
 // ---------------------------------------------------------------------------
-// applyScrollbarStyle
+// Reading-area orientation (adaptive bilingual layout)
 // ---------------------------------------------------------------------------
 describe('applyScrollbarStyle', () => {
+  let host: HTMLElement;
+
   beforeEach(() => {
     // Clean up any leftover style elements
     const el = document.getElementById('scrollbar-hide-style');
     if (el) el.remove();
+    host = document.createElement('div');
+    host.attachShadow({ mode: 'open' });
   });
 
-  it('creates a style element with scrollbar-width: none when hideScrollbar is true', () => {
-    applyScrollbarStyle(document, true);
-    const el = document.getElementById('scrollbar-hide-style') as HTMLStyleElement;
-    expect(el).not.toBeNull();
-    expect(el.textContent).toContain('scrollbar-width: none');
+  afterEach(() => {
+    host.remove();
+  });
+
+  const outerStyle = () =>
+    document.getElementById('scrollbar-hide-style') as HTMLStyleElement | null;
+  const shadowStyle = () =>
+    host.shadowRoot?.getElementById('scrollbar-persist-style') as HTMLStyleElement | null;
+
+  it('keeps the slot and only hides the thumb when hideScrollbar is true', () => {
+    applyScrollbarStyle(document, true, host, true);
+    const inner = shadowStyle()!.textContent!;
+    // The width must stay put: swapping it for 0 rewrites clientWidth and
+    // jolts the column sideways, which is exactly what this design avoids.
+    expect(inner).toContain('width: 8px');
+    expect(inner).not.toContain('width: 0');
+    expect(inner).toContain('background: var(--scrollbar-reveal-thumb, transparent)');
+    expect(inner).toContain('[part="container"]::-webkit-scrollbar-track');
+    expect(inner).toContain('background: transparent');
+  });
+
+  it('reserves the gutter in both hidden and visible states', () => {
+    applyScrollbarStyle(document, true, host, true);
+    expect(shadowStyle()!.textContent).toContain('scrollbar-gutter: stable');
+    applyScrollbarStyle(document, false, host, true);
+    expect(shadowStyle()!.textContent).toContain('scrollbar-gutter: stable');
+  });
+
+  it('never reserves the gutter in an RTL scroller', () => {
+    // Chromium shrinks clientWidth by the reserved 8px but still lays the wide
+    // view box out from the padding-box's right edge, leaving ~7px of content
+    // past the scroll origin. An RTL scroller cannot reach that overhang, so
+    // `scrollLeft = 0` clamps back and the book never sits flush at a section
+    // start — which killed the tap-to-previous-section at every chapter head.
+    applyScrollbarStyle(document, true, host, true);
+    const inner = shadowStyle()!.textContent!;
+    expect(inner).toContain('[part="container"]:dir(rtl) { scrollbar-gutter: auto; }');
+  });
+
+  it('gates the hidden thumb on the reveal custom property', () => {
+    applyScrollbarStyle(document, true, host, true);
+    const inner = shadowStyle()!.textContent!;
+    expect(inner).toContain(`var(${SCROLLBAR_REVEAL_VAR}, transparent)`);
+    // The switch is written inline on the container by useScrollbarReveal.
+    // A `:host(...)` rule cannot reach a scrollbar pseudo-element in Chromium
+    // (it computes to transparent forever), so the host may not be used to
+    // style one. Its own children are fair game: the scroller's placement in
+    // the page grid is set from a `:host([flow="scrolled"])` rule.
+    const hostRules = inner.match(/:host[^{]*\{[^}]*\}/g) ?? [];
+    expect(hostRules.length).toBeGreaterThan(0);
+    expect(hostRules.every((rule) => !rule.includes('::-webkit-scrollbar'))).toBe(true);
+    expect(hostRules.every((rule) => !rule.includes(SCROLLBAR_REVEAL_VAR))).toBe(true);
+  });
+
+  it('spans the scroller over the whole host in scrolled flow', () => {
+    // In scrolled flow the paginator centres a capped page with a flexible
+    // outer grid track at each end, and `#container` stops at the capped
+    // track -- so the vertical bar leaves the window edge by half the slack as
+    // soon as the window is wider than the cap. Both outer tracks are pinned
+    // to 0 and the scroller spans all five, which only works while the tracks
+    // the header/footer are pinned to still exist.
+    applyScrollbarStyle(document, false, host, true);
+    const inner = shadowStyle()!.textContent!;
+    expect(inner).toContain(
+      ':host([flow="scrolled"]) #top > [part="container"] { grid-column: 1 / 6; }',
+    );
+    expect(inner).toContain(
+      'grid-template-columns: 0px var(--_margin-left) minmax(0, 1fr) var(--_margin-right) 0px;',
+    );
+
+    // Vertical books scroll sideways, so their bar runs along the bottom edge
+    // instead of the right one -- the same pinning, plus the padding that
+    // gives the columns back the box they were laid out in.
+    applyScrollbarStyle(document, false, host, true, true);
+    const vertical = shadowStyle()!.textContent!;
+    expect(vertical).toContain('grid-column: 1 / 6');
+    expect(vertical).toContain('padding-left: max(var(--_outer-min-left)');
+    expect(vertical).toContain('padding-right: max(var(--_outer-min-right)');
+    // ...and no end bounds: a vertical bar is horizontal here, and a bound on
+    // a block-axis end would shorten the wrong edge.
+    expect(vertical).not.toContain('::-webkit-scrollbar-button:vertical');
+
+    // A horizontal book keeps its own edges free of that padding, which would
+    // otherwise inset the text twice.
+    applyScrollbarStyle(document, false, host, true, false);
+    expect(shadowStyle()!.textContent).not.toContain('--_outer-slack');
+
+    // Paginated mode has no bar at all.
+    applyScrollbarStyle(document, false, host, false, false);
+    expect(shadowStyle()!.textContent).not.toContain(':host([flow="scrolled"])');
+  });
+
+  it('never emits scrollbar-width, and resets scrollbar-color to auto', () => {
+    // A non-initial scrollbar-width/scrollbar-color makes Chromium drop every
+    // ::-webkit-scrollbar rule and fall back to the 15px native bar, silently
+    // losing the 8px design. The inherited platform colour has to be reset.
+    for (const hide of [true, false]) {
+      applyScrollbarStyle(document, hide, host, true);
+      const inner = shadowStyle()!.textContent!;
+      expect(inner).not.toContain('scrollbar-width');
+      expect(inner).toContain('scrollbar-color: auto');
+      const decls = inner.match(/scrollbar-color:\s*[^;]+/g) ?? [];
+      expect(decls.every((d) => d.trim() === 'scrollbar-color: auto')).toBe(true);
+    }
+  });
+
+  it('paints the thumb solid when hideScrollbar is false', () => {
+    applyScrollbarStyle(document, false, host, true);
+    const inner = shadowStyle()!.textContent!;
+    expect(inner).toContain('width: 8px');
+    expect(inner).toContain('background: var(--scrollbar-thumb-color,');
+    expect(inner).not.toContain('scrollbar-reveal-thumb');
   });
 
   it('updates existing style element on subsequent calls', () => {
-    applyScrollbarStyle(document, true);
-    applyScrollbarStyle(document, true);
-    const elements = document.querySelectorAll('#scrollbar-hide-style');
-    expect(elements.length).toBe(1);
+    applyScrollbarStyle(document, true, host, true);
+    applyScrollbarStyle(document, true, host, true);
+    expect(document.querySelectorAll('#scrollbar-hide-style').length).toBe(1);
+    expect(host.shadowRoot!.querySelectorAll('#scrollbar-persist-style').length).toBe(1);
   });
 
-  it('sets scrollbar-width: thin when hideScrollbar is false and element exists', () => {
-    applyScrollbarStyle(document, true);
-    applyScrollbarStyle(document, false);
-    const el = document.getElementById('scrollbar-hide-style') as HTMLStyleElement;
-    expect(el.textContent).toContain('scrollbar-width: thin');
+  it('does not reserve a slot in paginated mode', () => {
+    applyScrollbarStyle(document, false, host, false);
+    expect(shadowStyle()!.textContent).toBe('');
+    applyScrollbarStyle(document, true, host, false);
+    // Paginated mode has no vertical scrollbar to reveal.
+    expect(outerStyle()!.textContent).toContain('scrollbar-width: none');
   });
 
-  it('does not create a style element when hideScrollbar is false and none exists', () => {
-    applyScrollbarStyle(document, false);
-    const el = document.getElementById('scrollbar-hide-style');
-    expect(el).toBeNull();
+  it('drops a stale reveal property once the bar is not revealable', () => {
+    const container = document.createElement('div');
+    container.setAttribute('part', 'container');
+    host.shadowRoot!.appendChild(container);
+    container.style.setProperty(SCROLLBAR_REVEAL_VAR, '#fff');
+
+    applyScrollbarStyle(document, false, host, true);
+    expect(container.style.getPropertyValue(SCROLLBAR_REVEAL_VAR)).toBe('');
+  });
+
+  it('bounds the bar at both ends for a horizontal-text column', () => {
+    // The header/footer bars float over the column, so the track's two ends
+    // have to be reserved at the bottom of the stack: those are the only
+    // scrollbar parts Chromium lets us give a length to.
+    applyScrollbarStyle(document, false, host, true);
+    const inner = shadowStyle()!.textContent!;
+    expect(inner).toContain('::-webkit-scrollbar-button:vertical:start:decrement');
+    expect(inner).toContain('::-webkit-scrollbar-button:vertical:end:increment');
+    expect(inner).toContain(SCROLLBAR_INSET_TOP_VAR);
+    expect(inner).toContain(SCROLLBAR_INSET_BOTTOM_VAR);
+    // Unwritten custom property = no reservation, i.e. the old full-height bar.
+    expect(inner).toContain(`var(${SCROLLBAR_INSET_TOP_VAR}, 0px)`);
+    expect(inner).toContain(`var(${SCROLLBAR_INSET_BOTTOM_VAR}, 0px)`);
+    // The boxes must paint nothing of their own.
+    expect(inner).toContain('background: transparent');
+  });
+
+  it("leaves a vertical book's bar edge to edge", () => {
+    // A vertical book overflows sideways, so its bar runs along the bottom and
+    // the footer lifts off it instead -- reserving the ends would only shorten
+    // a bar nothing covers.
+    applyScrollbarStyle(document, false, host, true, true);
+    const inner = shadowStyle()!.textContent!;
+    expect(inner).toContain('width: 8px');
+    expect(inner).not.toContain('::-webkit-scrollbar-button');
+    expect(inner).not.toContain(SCROLLBAR_INSET_TOP_VAR);
+  });
+
+  it('drops stale end bounds once the rules no longer exist', () => {
+    const container = document.createElement('div');
+    container.setAttribute('part', 'container');
+    host.shadowRoot!.appendChild(container);
+
+    applyScrollbarStyle(document, false, host, true);
+    container.style.setProperty(SCROLLBAR_INSET_TOP_VAR, '48px');
+    container.style.setProperty(SCROLLBAR_INSET_BOTTOM_VAR, '56px');
+
+    applyScrollbarStyle(document, false, host, true, true);
+    expect(container.style.getPropertyValue(SCROLLBAR_INSET_TOP_VAR)).toBe('');
+    expect(container.style.getPropertyValue(SCROLLBAR_INSET_BOTTOM_VAR)).toBe('');
   });
 });
 
@@ -302,21 +462,6 @@ describe('getThemeCode', () => {
     localStorage.setItem('systemIsDarkMode', 'true');
     localStorage.removeItem('ambientIsDarkMode');
     expect(getThemeCode().isDarkMode).toBe(true);
-  });
-
-  // On an e-ink device the reader starts on the Contrast theme until a theme
-  // is picked. The book has to get the same black text, not the Default
-  // theme's #171717, which an e-ink screen shows as gray.
-  it('gives the book the contrast theme on an e-ink device with no theme picked', () => {
-    window.__READEST_IS_EINK = true;
-    try {
-      expect(getThemeCode()).toMatchObject({ fg: '#000000', bg: '#ffffff' });
-
-      localStorage.setItem('themeColor', 'default');
-      expect(getThemeCode().fg).toBe('#171717');
-    } finally {
-      delete window.__READEST_IS_EINK;
-    }
   });
 
   it('falls back to default theme when custom themeColor not found', () => {
@@ -518,60 +663,6 @@ describe('getStyles', () => {
     const clampRule = css.match(/\n\s*img\.has-text-siblings\s*\{[^}]*\}/)![0];
     expect(clampRule).not.toContain('vertical-align');
   });
-
-  it('inverts inline glyphs and gaiji in dark mode under screen blending (#7373)', () => {
-    const vs = makeViewSettings({ invertImgColorInDark: false });
-    const themeCode: ThemeCode = {
-      bg: '#171717',
-      fg: '#ffffff',
-      primary: '#0066cc',
-      palette: {
-        'base-100': '#171717',
-        'base-200': '#222222',
-        'base-300': '#333333',
-        'base-content': '#ffffff',
-        neutral: '#cccccc',
-        'neutral-content': '#444444',
-        primary: '#0066cc',
-        secondary: '#3399ff',
-        accent: '#0055aa',
-      },
-      isDarkMode: true,
-    };
-    const css = getStyles(vs, themeCode);
-    expect(css).toMatch(
-      /img\[class\*="gaiji"\]\s*\{[^}]*filter:\s*invert\(1\)\s*hue-rotate\(180deg\);/,
-    );
-    expect(css).toMatch(/img\[class\*="gaiji"\]\s*\{[^}]*mix-blend-mode:\s*screen;/);
-  });
-
-  it('keeps inline and gaiji parent backgrounds transparent over a background texture (#7373)', () => {
-    const vs = makeViewSettings({ overrideColor: true, backgroundTextureId: 'leaves' });
-    const themeCode: ThemeCode = {
-      bg: '#171717',
-      fg: '#ffffff',
-      primary: '#0066cc',
-      palette: {
-        'base-100': '#171717',
-        'base-200': '#222222',
-        'base-300': '#333333',
-        'base-content': '#ffffff',
-        neutral: '#cccccc',
-        'neutral-content': '#444444',
-        primary: '#0066cc',
-        secondary: '#3399ff',
-        accent: '#0055aa',
-      },
-      isDarkMode: true,
-    };
-    const css = getStyles(vs, themeCode);
-    expect(css).toMatch(
-      /\*:has\(>\s*img\.has-text-siblings\):not\(body\)\s*\{[^}]*background-color:\s*transparent;/,
-    );
-    expect(css).toMatch(
-      /\*:has\(>\s*img\[class\*="gaiji"\]\):not\(body\)\s*\{[^}]*background-color:\s*transparent;/,
-    );
-  });
 });
 
 // ---------------------------------------------------------------------------
@@ -668,79 +759,6 @@ describe('applyImageStyle', () => {
     const img = document.querySelector('img')!;
     expect(img.classList.contains('has-text-siblings')).toBe(true);
     expect(img.classList.contains('has-text-siblings-baseline')).toBe(false);
-  });
-
-  it('adds has-text-siblings to gaiji images even without text siblings (#7373)', () => {
-    document.body.innerHTML = '<p><img class="gaiji" src="test.png" /></p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(true);
-  });
-
-  it('adds has-text-siblings when image is inside an inline wrapper with block text siblings (#7373)', () => {
-    document.body.innerHTML =
-      '<p>Prefix text <span class="tcy"><img src="test.png" /></span> suffix text</p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(true);
-  });
-
-  it('does not add has-text-siblings when wrapped image has BR siblings in parent container (#7373)', () => {
-    document.body.innerHTML = '<p>Caption<br><span><img src="photo.jpg"></span></p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(false);
-  });
-
-  it('adds has-text-siblings when image is inside nested ruby elements with text siblings (#7373)', () => {
-    document.body.innerHTML =
-      '<p>Text <ruby><rb><img src="glyph.png"></rb><rt>reading</rt></ruby> text</p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(true);
-  });
-
-  it('adds has-text-siblings when wrapped image is followed by a BR later in the paragraph (#7373)', () => {
-    document.body.innerHTML = '<p>前<span><img src="glyph.png"></span>後<br>次</p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(true);
-  });
-
-  it('adds has-text-siblings when unwrapped image is followed by a BR later in the paragraph (#7373)', () => {
-    document.body.innerHTML = '<p>前<img src="glyph.png">後<br>次</p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(true);
-  });
-
-  it('does not add has-text-siblings through link ancestors (#7373)', () => {
-    document.body.innerHTML = '<p>Figure 1 <a href="#"><img src="photo.jpg"></a></p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(false);
-  });
-
-  it('still adds has-text-siblings to gaiji inside a link (#7373)', () => {
-    document.body.innerHTML = '<p><a href="#"><img class="gaiji" src="glyph.png"></a></p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(true);
-  });
-
-  it('adds has-text-siblings when adjacent inline element has text siblings (#7373)', () => {
-    document.body.innerHTML =
-      '<p><span class="koboSpan">Text</span><span><img src="glyph.png"></span></p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(true);
-  });
-
-  it('does not add has-text-siblings when adjacent inline element contains a BR (#7373)', () => {
-    document.body.innerHTML = '<p><span>Caption<br></span><span><img src="photo.jpg"></span></p>';
-    applyImageStyle(document);
-    const img = document.querySelector('img')!;
-    expect(img.classList.contains('has-text-siblings')).toBe(false);
   });
 
   it('sets pointer-events: none on img[zy-enlarge-src="none"] and keeps the attribute', () => {

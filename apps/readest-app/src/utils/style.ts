@@ -1720,26 +1720,43 @@ export const transformStylesheet = (
   // replace absolute font sizes with rem units
   // replace vw and vh as they cause problems with layout
   // replace hardcoded colors
+  //
+  // Only ABSOLUTE sizes (keywords, px, pt) get clamped to the reader's minimum
+  // font size. Relative units (em/rem/%) are left exactly as the book wrote
+  // them, because they already scale against the reader's body size: clamping
+  // them overrides a deliberate authoring decision and inflates text that is
+  // *meant* to be small — marginalia, ruby annotations, footnote markers.
+  //
+  // This is destructive for any book whose layout depends on that ratio. A
+  // 脂評 marginalia edition sets `font-size: 0.5rem` on its side notes and ships
+  // a script that measures note heights against 0.5 × body size; clamping every
+  // note to a 26px minimum inflates each note by 68%, so the notes overflow the
+  // boxes sized for them, cover the body text, and swallow taps meant for the
+  // page — every touch lands on one of the book's 800+ in-page anchors.
+  const KEYWORD_REM: Record<string, number> = {
+    'xx-small': 0.6,
+    'x-small': 0.75,
+    small: 0.875,
+    medium: 1,
+    large: 1.2,
+    'x-large': 1.5,
+    'xx-large': 2,
+    'xxx-large': 3,
+  };
+  const clampMin = (rem: number) => `max(${rem}rem, var(--min-font-size, 8px))`;
   css = css
-    .replace(/font-size\s*:\s*xx-small/gi, 'font-size: 0.6rem')
-    .replace(/font-size\s*:\s*x-small/gi, 'font-size: 0.75rem')
-    .replace(/font-size\s*:\s*small/gi, 'font-size: 0.875rem')
-    .replace(/font-size\s*:\s*medium/gi, 'font-size: 1rem')
-    .replace(/font-size\s*:\s*large/gi, 'font-size: 1.2rem')
-    .replace(/font-size\s*:\s*x-large/gi, 'font-size: 1.5rem')
-    .replace(/font-size\s*:\s*xx-large/gi, 'font-size: 2rem')
-    .replace(/font-size\s*:\s*xxx-large/gi, 'font-size: 3rem')
-    .replace(/font-size\s*:\s*(\d+(?:\.\d+)?)px/gi, (_, px) => {
-      const rem = parseFloat(px) / fontScale / 16;
-      return `font-size: ${rem}rem`;
-    })
-    .replace(/font-size\s*:\s*(\d+(?:\.\d+)?)pt/gi, (_, pt) => {
-      const rem = parseFloat(pt) / fontScale / 12;
-      return `font-size: ${rem}rem`;
-    })
-    .replace(/font-size\s*:\s*(\d*\.?\d+)(px|rem|em|%)?/gi, (_, size, unit = 'px') => {
-      return `font-size: max(${size}${unit}, var(--min-font-size, 8px))`;
-    })
+    .replace(
+      /font-size\s*:\s*(xx-small|x-small|small|medium|large|x-large|xx-large|xxx-large)/gi,
+      (_, kw: string) => `font-size: ${clampMin(KEYWORD_REM[kw.toLowerCase()]!)}`,
+    )
+    .replace(
+      /font-size\s*:\s*(\d+(?:\.\d+)?)px/gi,
+      (_, px: string) => `font-size: ${clampMin(parseFloat(px) / fontScale / 16)}`,
+    )
+    .replace(
+      /font-size\s*:\s*(\d+(?:\.\d+)?)pt/gi,
+      (_, pt: string) => `font-size: ${clampMin(parseFloat(pt) / fontScale / 12)}`,
+    )
     // remove no-op backdrop-filter: brightness(100%); see #3895
     .replace(/backdrop-filter\s*:\s*brightness\(100%\)\s*[;]?/gi, '')
     .replace(/([\s;])-webkit-user-select\s*:\s*none/gi, '$1-webkit-user-select: unset')
@@ -1921,22 +1938,294 @@ export const applyOrientationMedia = (document: Document, isLandscape: boolean) 
 /**
   @param document should be the global `document`
 */
-export const applyScrollbarStyle = (document: Document, hideScrollbar: boolean) => {
-  const styleId = 'scrollbar-hide-style';
-  let styleEl = document.getElementById(styleId) as HTMLStyleElement;
 
-  if (hideScrollbar) {
-    if (!styleEl) {
-      styleEl = document.createElement('style');
-      styleEl.id = styleId;
-      document.head.appendChild(styleEl);
-    }
-    styleEl.textContent = 'foliate-view::part(container) { scrollbar-width: none; }';
-  } else {
-    if (styleEl) {
-      styleEl.textContent = 'foliate-view::part(container) { scrollbar-width: thin; }';
-    }
+const SCROLLBAR_STYLE_ID = 'scrollbar-hide-style';
+const SCROLLBAR_SHADOW_STYLE_ID = 'scrollbar-persist-style';
+const SCROLLBAR_WIDTH_PX = 8;
+
+/**
+ * Custom property the shadow-root thumb reads. It is set **inline on the
+ * scroll container itself**, never on the host and never via a `:host(...)`
+ * rule: Chromium does not carry an inherited custom property into a scrollbar
+ * pseudo-element, so `:host([...]) { --x: ... }` computes the thumb to
+ * `transparent` forever and the bar can never be revealed. Measured on
+ * Chrome 148 -- inline on the container is what repaints.
+ */
+export const SCROLLBAR_REVEAL_VAR = '--scrollbar-reveal-thumb';
+export const SCROLLBAR_THUMB_COLOR = 'var(--scrollbar-thumb-color, rgba(128, 128, 128, 0.5))';
+
+/**
+ * Custom properties that bound the bar inside the reading area, written inline
+ * on the scroll container by `useScrollbarInsets` -- same channel as
+ * {@link SCROLLBAR_REVEAL_VAR} and for the same reason (a custom property only
+ * reaches a scrollbar pseudo-element from its own originating element).
+ *
+ * They size the two `::-webkit-scrollbar-button` boxes at the ends of the
+ * track, which is the only scrollbar part Chromium lets us give a length to.
+ * Reserving those boxes shortens the track the thumb travels along, so the
+ * thumb stops short of the very top/bottom instead of sliding under the
+ * floating header and footer bars. 0px (the default) restores a full-height
+ * bar.
+ */
+export const SCROLLBAR_INSET_TOP_VAR = '--scrollbar-inset-top';
+export const SCROLLBAR_INSET_BOTTOM_VAR = '--scrollbar-inset-bottom';
+
+/**
+ * Style the scrollbar of the reading column.
+ *
+ * The scroll container (`#container[part="container"]`) lives inside the
+ * renderer's shadow root, so most of this can be declared from in there. Two
+ * scrollbar systems meet at that boundary and neither covers the other:
+ *
+ * - `::-webkit-scrollbar` only matches from inside the shadow root, and
+ *   declaring it is the whole point for Chromium/WebKit: it is what demotes
+ *   the overlay scrollbar to a classic one, which stays on the right instead
+ *   of fading out a moment after each scroll.
+ * - `scrollbar-width` / `scrollbar-color` are mutually exclusive with the
+ *   above in Chromium: declaring either one makes the engine render its
+ *   standard scrollbar and drop every `::-webkit-scrollbar` rule. Since the
+ *   only target here is WebView2 (Chromium), those two are deliberately not
+ *   emitted -- the pseudo-elements carry both the design and the hiding.
+ *
+ * `--scrollbar-thumb-color` is a custom property, so it inherits through the
+ * shadow boundary and the e-ink override in globals.css reaches the thumb.
+ *
+ * ## Why the slot is always reserved, even when hidden
+ *
+ * Declaring `::-webkit-scrollbar` demotes the overlay scrollbar to a classic
+ * one, i.e. one that takes width from the content box -- that is what makes
+ * the bar stay put. The flip side is that the bar *must never change width*: a
+ * `0` <-> `8px` swap rewrites `clientWidth`, re-lays out the column and makes
+ * the text jolt sideways (the upstream `scrollbar-width: none` toggle gets
+ * away with it only because Firefox/Safari keep the bar floating).
+ *
+ * So both states keep the same 8px slot and only the thumb's colour changes.
+ * Hiding is "paint the thumb transparent"; revealing is "paint it back". The
+ * box is identical in both, so nothing can shift. The colour switch is written
+ * inline on the container by `useScrollbarReveal` -- a custom property set on
+ * the host does not reach the scrollbar pseudo-element.
+ *
+ * `scrollbar-gutter: stable` holds the slot even on a short chapter whose
+ * content does not overflow, so a section change can't jolt the column either.
+ *
+ * No width is subtracted from `--available-width` here. foliate measures the
+ * page against the client area (fixed-layout-fit-width-scrollbar asserts
+ * `clientWidth === 585` for a 600px host behind a 15px scrollbar), and a
+ * classic scrollbar already shrinks `clientWidth`, so the variable follows on
+ * its own.
+ *
+ * @param document should be the global `document`
+ * @param renderer the foliate renderer -- supplies the shadow root
+ * @param scrolled reserve the scrollbar slot only in scrolled mode
+ * @param vertical the book writes vertically, i.e. its bar runs along the
+ *   bottom edge instead of the right one -- see the button rules below
+ */
+export const applyScrollbarStyle = (
+  document: Document,
+  hideScrollbar: boolean,
+  renderer?: HTMLElement | null,
+  scrolled = false,
+  vertical = false,
+) => {
+  const shadow = renderer?.shadowRoot;
+  // Paginated mode has no vertical scrollbar to reserve a slot for, and doing
+  // so there would only steal width from the text.
+  const reserveSlot = scrolled && !!shadow;
+  // The bar's own ends get a bound only where the chrome can sit on them: a
+  // horizontal-text column reserves its right edge, a vertical one scrolls
+  // sideways and lifts its footer off the horizontal bar instead
+  // (HORIZONTAL_SCROLLBAR_LIFT), so there is nothing to inset there.
+  const boundEnds = reserveSlot && !vertical;
+
+  // The reveal variable only means something while the bar can be revealed.
+  // It is written inline on the container (see useScrollbarReveal), so clear it
+  // whenever this call lands on a state that does not want a hidden thumb.
+  const container = shadow?.querySelector<HTMLElement>('[part="container"]');
+  if (container && !(reserveSlot && hideScrollbar)) {
+    container.style.removeProperty(SCROLLBAR_REVEAL_VAR);
   }
+  // Same for the end bounds: leave no stale reservation behind when the rules
+  // that read them are gone (or when this book's bar must run edge to edge).
+  if (container && !boundEnds) {
+    container.style.removeProperty(SCROLLBAR_INSET_TOP_VAR);
+    container.style.removeProperty(SCROLLBAR_INSET_BOTTOM_VAR);
+  }
+
+  let styleEl = document.getElementById(SCROLLBAR_STYLE_ID) as HTMLStyleElement;
+  if (!styleEl) {
+    styleEl = document.createElement('style');
+    styleEl.id = SCROLLBAR_STYLE_ID;
+    document.head.appendChild(styleEl);
+  }
+  // Only the no-renderer / paginated path needs the outer sheet; the scrolled
+  // rules go into the shadow root where they can reach the container.
+  styleEl.textContent = reserveSlot
+    ? ''
+    : `foliate-view::part(container) { scrollbar-width: ${hideScrollbar ? 'none' : 'thin'}; }`;
+
+  if (!shadow) return;
+
+  let shadowStyleEl = shadow.getElementById(SCROLLBAR_SHADOW_STYLE_ID) as HTMLStyleElement | null;
+  if (!shadowStyleEl) {
+    shadowStyleEl = document.createElement('style');
+    shadowStyleEl.id = SCROLLBAR_SHADOW_STYLE_ID;
+    shadow.appendChild(shadowStyleEl);
+  }
+  if (!reserveSlot) {
+    shadowStyleEl.textContent = '';
+    return;
+  }
+
+  const thumb = hideScrollbar ? `var(${SCROLLBAR_REVEAL_VAR}, transparent)` : SCROLLBAR_THUMB_COLOR;
+  // A hidden thumb needs a fully transparent track as well, otherwise the empty
+  // slot shows as a tinted strip and gives the trick away.
+  const track = hideScrollbar ? 'transparent' : 'var(--scroll-bg-color, transparent)';
+  const rules = [
+    `[part="container"]::-webkit-scrollbar {`,
+    `  width: ${SCROLLBAR_WIDTH_PX}px; height: ${SCROLLBAR_WIDTH_PX}px;`,
+    `}`,
+    `[part="container"]::-webkit-scrollbar-track {`,
+    `  background: ${track};`,
+    `}`,
+    `[part="container"]::-webkit-scrollbar-thumb {`,
+    `  background: ${thumb};`,
+    `  border-radius: 4px;`,
+    `}`,
+    // Only `scrollbar-gutter` here -- never `scrollbar-width` or a real
+    // `scrollbar-color`. Chromium 121+ switches to the standard scrollbar and
+    // ignores every `::-webkit-scrollbar` rule the moment either is declared
+    // with a non-initial value, which silently turns the designed 8px rounded
+    // thumb back into the 15px native one with arrow buttons (measured:
+    // 15px with a platform colour, 8px without).
+    //
+    // `scrollbar-color: auto` is the exception, and it is required: the
+    // property is inherited, the app themes it on an ancestor, and an
+    // inherited non-auto value is enough to knock out the pseudo-elements.
+    // Resetting it to `auto` on the container restores them.
+    `[part="container"] { scrollbar-gutter: stable; scrollbar-color: auto; }`,
+    // ...but the gutter must not be reserved in an RTL scroller. Chromium
+    // shrinks `clientWidth` by the 8px slot yet still lays the (much wider)
+    // view box out from the padding-box's right edge, which leaves the content
+    // overhanging the scroll origin by ~7px. In an RTL container that overhang
+    // is unreachable — `scrollLeft = 0` clamps back to -7 — so the group never
+    // starts flush and foliate's `#scrollPrev` can never satisfy its
+    // "already at the scroll start" test, which is what made the tap on the
+    // right edge of a vertical-rl book (scrolled mode) die at every section
+    // boundary. Vertical books scroll horizontally in scrolled mode, so their
+    // bar is always present and never needs a reserved slot anyway.
+    `[part="container"]:dir(rtl) { scrollbar-gutter: auto; }`,
+  ];
+
+  if (boundEnds) {
+    rules.push(
+      // The header and footer bars float over the reading column, so at a
+      // section start (or end) the thumb's own end sits underneath whichever
+      // bar slides in -- the one thing on screen that says "where am I" gets
+      // covered exactly when a reader checks it.
+      //
+      // The bar's travel can only be shortened from the two ends of the track,
+      // and the only part of a scrollbar Chromium gives a length to is
+      // `::-webkit-scrollbar-button`. Two transparent, empty boxes pinned to
+      // the track's start/end inset the thumb instead of clipping it: what is
+      // reserved is track, so the thumb stops at the bound and the scroll
+      // mapping stays linear (measured: a 720px column with 48/56px reserved
+      // runs its thumb 48..663 instead of 0..719, thumb 98px instead of 113).
+      //
+      // `height: 0px` is the do-nothing state, which is what an unwritten
+      // property resolves to -- a bar with no reservation behaves exactly as
+      // before. Values come in as custom properties from `useScrollbarInsets`
+      // because Chromium does not inherit them into a scrollbar pseudo-element
+      // from the host, only from the container's own inline style.
+      //
+      // Chromium drops both boxes once they would leave no usable track
+      // (measured: kept at 120px tall, gone at 90px), so a short column in a
+      // grid of books degrades to the plain bar rather than to a broken one.
+      `[part="container"]::-webkit-scrollbar-button:vertical:start:decrement {`,
+      `  display: block;`,
+      `  height: var(${SCROLLBAR_INSET_TOP_VAR}, 0px);`,
+      `  background: transparent;`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:vertical:end:increment {`,
+      `  display: block;`,
+      `  height: var(${SCROLLBAR_INSET_BOTTOM_VAR}, 0px);`,
+      `  background: transparent;`,
+      `}`,
+    );
+  }
+
+  // ...and the bar has to sit on the reading area's edge, which is a separate
+  // question from where the *page* ends. This is true for both flows: a
+  // horizontal book's bar runs down the scroller's right edge, a vertical
+  // book's runs along its bottom edge, and either way the bar is painted at
+  // the scroller's box, not at the window.
+  //
+  // In scrolled flow the paginator still lays the host out on its page grid:
+  // `outer | margin-left | cap(max-inline-size x columns) | margin-right |
+  // outer`, the two outer tracks being `1fr` so the capped page stays centred.
+  // `#container` spans only the three middle tracks, so it stops wherever the
+  // capped page stops. While the window is narrower than the cap the outer
+  // tracks are 0 (or at their minimum) and the bar looks flush; every pixel
+  // past the cap is split between them and pushes the bar inward. Maximising
+  // the window is exactly what crosses that line (measured on the web build,
+  // 1280x720 viewport: tracks `0px 16px 1008px 16px 0px`, bar flush;
+  // 1800x1000: tracks `67.25px 16px 1363.5px 16px 67.25px`, bar 67px inside
+  // the edge -- and for a vertical book the same 67.25px voids the two ends of
+  // the horizontal bar).
+  //
+  // Pinning both outer tracks to zero and letting the scroller span the whole
+  // grid puts the bar back on the edge. The five tracks are spelled out rather
+  // than collapsed to one: the header and footer are pinned to column 3, and
+  // dropping the tracks they reference makes the grid grow implicit columns
+  // for them (measured: a stray 53px band at the end while the scroller
+  // stopped at 1 / -1, because a negative line number counts against the
+  // *explicit* grid).
+  //
+  // Selectors carry the `:host([flow="scrolled"])` prefix because the
+  // paginator's own sheet already targets these ids with the same specificity
+  // and this sheet has to win on order alone.
+  if (reserveSlot) {
+    rules.push(
+      `:host([flow="scrolled"]) #top {`,
+      `  grid-template-columns: 0px var(--_margin-left) minmax(0, 1fr) var(--_margin-right) 0px;`,
+      `}`,
+      `:host([flow="scrolled"]) #top > [part="container"] { grid-column: 1 / 6; }`,
+    );
+  }
+
+  if (reserveSlot && vertical) {
+    rules.push(
+      // A horizontal page survives the wider scroller untouched: in scrolled
+      // flow the cap is applied a second time inside the document (`body {
+      // max-width: <max-inline-size>; margin: auto }`), so the column keeps its
+      // width and its centre and the band that used to sit outside the
+      // scroller simply becomes part of it (measured: body 720px wide, centre
+      // x=1031 before and after).
+      //
+      // A vertical page has no such second cap -- the paginator caps its
+      // `max-height` (the inline axis) and leaves the block axis to follow the
+      // scroller -- so widening the scroller would drag the columns along with
+      // it. Since the rtl scroll origin is the scroller's right edge, the text
+      // would shift by the whole slack. The old outer tracks are therefore
+      // reproduced as padding: the padding box keeps the geometry the text was
+      // laid out in, while the border box (where the bar is painted) reaches
+      // the window edge. `clientWidth` is unchanged too, which is what foliate
+      // measures the page against.
+      //
+      // The value is the old track size: half of what the cap leaves over,
+      // floored at the track's own minimum (`--_outer-min-*`, non-zero once a
+      // spread shows two columns) so a window too narrow for the cap still
+      // lines up. Percentages resolve against the grid area, i.e. the host
+      // width, which is also what the track's own `calc()` resolved against.
+      `:host([flow="scrolled"]) #top > [part="container"].vertical {`,
+      `  --_outer-slack: calc((100% - var(--_margin-left) - var(--_margin-right)`,
+      `    - (var(--_max-width) - var(--_gap) + var(--_gap-cap-extra))) / 2);`,
+      `  padding-left: max(var(--_outer-min-left), var(--_outer-slack));`,
+      `  padding-right: max(var(--_outer-min-right), var(--_outer-slack));`,
+      `}`,
+    );
+  }
+
+  shadowStyleEl.textContent = rules.join('\n');
 };
 
 const INLINE_IMAGE_CONTAINER_TAGS = new Set([
