@@ -1,6 +1,7 @@
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { resolveCloudSyncGate } from '@/services/sync/cloudSyncProvider';
+import { resolveCloudSyncGate, settingsKeyForBackend } from '@/services/sync/cloudSyncProvider';
+import { isCloudSyncBackendUngated } from '@/utils/access';
 import { createFileSyncProvider } from '@/services/sync/file/providerRegistry';
 import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import { getUserID } from '@/utils/access';
@@ -30,11 +31,19 @@ export const getBookDataDestinations = async (
   if (gate.readest && isSyncCategoryEnabled('book') && book?.uploadedAt && (await getUserID())) {
     destinations.push(createReadestCloudDestination(appService));
   }
-  if (!gate.paused) {
-    for (const backend of gate.backends) {
-      const provider = await createFileSyncProvider(backend, settings).catch(() => null);
-      if (provider) destinations.push(createFileSyncDestination(backend, provider));
-    }
+  // Per-backend gate: when the paywall pauses the selection, exempted
+  // backends (Nutstore) still run while the rest are dropped.
+  for (const backend of gate.paused
+    ? gate.backends.filter((kind) => isCloudSyncBackendUngated(kind))
+    : gate.backends) {
+    // Each backend can opt out of book data on its own without touching the
+    // books, progress or notes channels it still carries.
+    const slice = settings[settingsKeyForBackend(backend)] as
+      | { syncBookData?: boolean }
+      | undefined;
+    if (slice?.syncBookData === false) continue;
+    const provider = await createFileSyncProvider(backend, settings).catch(() => null);
+    if (provider) destinations.push(createFileSyncDestination(backend, provider));
   }
   return destinations;
 };

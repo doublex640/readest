@@ -84,6 +84,60 @@ export const buildLibraryPath = (rootPath: string): string =>
   join(buildBasePath(rootPath), SYNC_LIBRARY_FILE);
 
 /**
+ * User assets (custom fonts, background textures, dictionary bundles) live
+ * beside the books rather than inside them: one directory per kind, one
+ * sub-directory per content hash, plus a per-kind index.json describing what
+ * each directory holds. Additive to the frozen book layout above — older
+ * clients never look inside `assets/`, so a tree synced by a newer build stays
+ * readable by an older one.
+ *
+ * Tree:
+ *   Readest/
+ *     assets/
+ *       fonts/
+ *         index.json
+ *         <contentId>/<filename>.ttf
+ *       textures/
+ *         index.json
+ *         <contentId>/<filename>.jpg
+ *       dictionaries/
+ *         index.json
+ *         <contentId>/<bundle files…>
+ */
+export const SYNC_ASSETS_DIR = 'assets';
+export const SYNC_ASSET_INDEX_FILE = 'index.json';
+
+/** Absolute path of one asset kind's directory (`…/assets/fonts`). */
+export const buildAssetDirPath = (rootPath: string, kind: string): string =>
+  join(buildBasePath(rootPath), SYNC_ASSETS_DIR, kind);
+
+/** Absolute path of one asset kind's index.json. */
+export const buildAssetIndexPath = (rootPath: string, kind: string): string =>
+  join(buildAssetDirPath(rootPath, kind), SYNC_ASSET_INDEX_FILE);
+
+/** Absolute path of one asset item's directory (keyed by content hash). */
+export const buildAssetItemDirPath = (rootPath: string, kind: string, contentId: string): string =>
+  join(buildAssetDirPath(rootPath, kind), contentId);
+
+/** Absolute path of one file inside an asset item's directory. */
+export const buildAssetFilePath = (
+  rootPath: string,
+  kind: string,
+  contentId: string,
+  name: string,
+): string => join(buildAssetItemDirPath(rootPath, kind, contentId), name);
+
+/**
+ * Absolute path of the shared app-settings snapshot (`…/assets/settings.json`).
+ * One file, ~30 whitelisted fields, per-field timestamps — see
+ * `settingsFile.ts` for why it is not folded into library.json.
+ */
+export const SYNC_SETTINGS_FILE = 'settings.json';
+
+export const buildAssetSettingsPath = (rootPath: string): string =>
+  join(buildBasePath(rootPath), SYNC_ASSETS_DIR, SYNC_SETTINGS_FILE);
+
+/**
  * Friendly book file name "<sanitized title>.<ext>" used inside the
  * per-hash directory. Collisions across books are impossible because
  * each book lives in its own hash dir; collisions inside a single

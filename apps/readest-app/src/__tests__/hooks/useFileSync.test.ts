@@ -58,6 +58,7 @@ const routing = vi.hoisted(() => ({
 vi.mock('@/services/sync/cloudSyncProvider', () => ({
   getActiveFileSyncBackends: () => routing.backends,
   settingsKeyForBackend: (kind: FileSyncBackendKind) => (kind === 'gdrive' ? 'googleDrive' : kind),
+  isAutoSyncEnabled: () => true,
 }));
 
 vi.mock('@/hooks/useQuotaStats', () => ({

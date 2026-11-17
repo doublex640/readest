@@ -365,7 +365,7 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     }
   }, []);
 
-  useTheme({ systemUIVisible: true, appThemeColor: 'base-200' });
+  useTheme({ systemUIVisible: true, navigationBarVisible: true, appThemeColor: 'base-200' });
   useUICSS();
 
   // Apply the library's own background texture (separate from the reader's,
@@ -2098,6 +2098,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             style={{
               paddingRight: `${insets.right}px`,
               paddingLeft: `${insets.left}px`,
+              // The Android navigation bar is permanently visible on this page.
+              // The shelf scrolls under it, so reserve its height at the end of
+              // the list instead of letting the last row hide behind the keys.
+              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
             }}
           >
             <DropIndicator />

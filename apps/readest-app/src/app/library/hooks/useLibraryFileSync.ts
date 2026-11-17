@@ -43,7 +43,9 @@ export const useLibraryFileSync = () => {
   // Keep one stable debounced trigger that always calls the latest pass (via
   // ref), so it isn't recreated — and lost — on every settings change.
   const passRef = useRef<() => void>(() => {});
-  passRef.current = () => void runFileLibrarySyncPass(envConfig, _);
+  // `auto: true` — this hook IS the unattended trigger. Backends with "Auto
+  // Sync" off are filtered out inside the pass; manual runs are unaffected.
+  passRef.current = () => void runFileLibrarySyncPass(envConfig, _, { auto: true });
   const debouncedSync = useMemo(() => debounce(() => passRef.current(), SYNC_DEBOUNCE_MS), []);
   useEffect(() => () => debouncedSync.cancel(), [debouncedSync]);
 

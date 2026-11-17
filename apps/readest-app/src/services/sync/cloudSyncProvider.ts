@@ -1,6 +1,6 @@
 import type { SystemSettings } from '@/types/settings';
 import type { UserPlan } from '@/types/quota';
-import { isCloudSyncAllowed } from '@/utils/access';
+import { isCloudSyncAllowed, isCloudSyncBackendUngated } from '@/utils/access';
 import type { FileSyncBackendKind } from '@/services/sync/file/providerRegistry';
 
 /**
@@ -20,31 +20,36 @@ export type CloudSyncProviderKind = 'readest' | FileSyncBackendKind;
 /** Settings slice key for a third-party backend kind. */
 export const settingsKeyForBackend = (
   kind: FileSyncBackendKind,
-): 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' =>
+): 'nutstore' | 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' =>
   kind === 'gdrive' ? 'googleDrive' : kind;
 
 /** Human-readable provider name (product names — deliberately untranslated). */
 export const cloudProviderDisplayName = (kind: CloudSyncProviderKind): string =>
-  kind === 'gdrive'
-    ? 'Google Drive'
-    : kind === 'webdav'
-      ? 'WebDAV'
-      : kind === 's3'
-        ? 'S3'
-        : kind === 'onedrive'
-          ? 'OneDrive'
-          : kind === 'icloud'
-            ? 'iCloud'
-            : 'Readest Cloud';
+  kind === 'nutstore'
+    ? 'Nutstore'
+    : kind === 'gdrive'
+      ? 'Google Drive'
+      : kind === 'webdav'
+        ? 'WebDAV'
+        : kind === 's3'
+          ? 'S3'
+          : kind === 'onedrive'
+            ? 'OneDrive'
+            : kind === 'icloud'
+              ? 'iCloud'
+              : 'Readest Cloud';
 
 /**
  * The third-party backends the user has switched on, in a STABLE order that
- * every loop, list, and sync pass in the app relies on.
+ * every loop, list, and sync pass in the app relies on. Nutstore leads so the
+ * sync order matches the Integrations list (Readest Cloud → Nutstore → Drive →
+ * WebDAV → S3 → OneDrive → iCloud).
  */
 export const getEnabledFileSyncBackends = (
   settings: SystemSettings | null | undefined,
 ): FileSyncBackendKind[] => {
   const enabled: FileSyncBackendKind[] = [];
+  if (settings?.nutstore?.enabled) enabled.push('nutstore');
   if (settings?.webdav?.enabled) enabled.push('webdav');
   if (settings?.googleDrive?.enabled) enabled.push('gdrive');
   if (settings?.s3?.enabled) enabled.push('s3');
@@ -53,9 +58,68 @@ export const getEnabledFileSyncBackends = (
   return enabled;
 };
 
+/**
+ * Whether this backend joins unattended syncs (library changes, opening a
+ * book, page turns). Default true: an absent value must reproduce the
+ * pre-switch behaviour, where every enabled backend synced automatically.
+ * A manual "Sync now" ignores this — that is the whole point of turning the
+ * switch off.
+ */
+export const isAutoSyncEnabled = (
+  settings: SystemSettings | null | undefined,
+  kind: FileSyncBackendKind,
+): boolean => {
+  const key = settingsKeyForBackend(kind);
+  return settings?.[key]?.autoSync !== false;
+};
+
 /** Any third-party file-sync backend switched on. */
 export const hasAnyThirdPartyEnabled = (settings: SystemSettings | null | undefined): boolean =>
   getEnabledFileSyncBackends(settings).length > 0;
+
+/** The asset kinds a file backend can mirror; mirrors the syncCategories ids. */
+export type FileAssetKind = 'font' | 'texture' | 'dictionary';
+
+const ASSET_TOGGLE: Record<FileAssetKind, 'syncFonts' | 'syncTextures' | 'syncDictionaries'> = {
+  font: 'syncFonts',
+  texture: 'syncTextures',
+  dictionary: 'syncDictionaries',
+};
+
+/**
+ * Whether this backend mirrors one asset kind (fonts / background textures /
+ * dictionary bundles). Default true, so an absent value keeps the
+ * pre-switch behaviour where every enabled backend carried every kind.
+ *
+ * This is the *transport* switch. The account-level `syncCategories` toggle
+ * for the same kind still applies on top (one says "this kind syncs at all",
+ * this one says "…through this server"); both must be on.
+ */
+export const isFileAssetSyncEnabled = (
+  settings: SystemSettings | null | undefined,
+  kind: FileSyncBackendKind,
+  asset: FileAssetKind,
+): boolean => {
+  const slice = settings?.[settingsKeyForBackend(kind)] as unknown as
+    | Record<string, boolean | undefined>
+    | undefined;
+  return slice?.[ASSET_TOGGLE[asset]] !== false;
+};
+
+/**
+ * Whether this backend publishes/applies the whitelisted preferences snapshot
+ * (`assets/settings.json`). Default true. Credentials and the connection blocks
+ * stay local no matter what this returns.
+ */
+export const isFileAppSettingsSyncEnabled = (
+  settings: SystemSettings | null | undefined,
+  kind: FileSyncBackendKind,
+): boolean => {
+  const slice = settings?.[settingsKeyForBackend(kind)] as
+    | { syncAppSettings?: boolean }
+    | undefined;
+  return slice?.syncAppSettings !== false;
+};
 
 /**
  * Whether Readest Cloud syncs the library channels on this device.
@@ -116,13 +180,15 @@ export const getCachedCustomizationPurchased = (): boolean => cachedCustomizatio
 export interface CloudSyncGate {
   /** Readest Cloud syncs the library channels (rows, progress, notes, files). */
   readest: boolean;
-  /** Third-party backends the user switched on, in the fixed webdav/gdrive/s3/onedrive/icloud order. */
+  /** Third-party backends the user switched on, in the fixed nutstore/webdav/gdrive/s3/onedrive/icloud order. */
   backends: FileSyncBackendKind[];
   /**
-   * True when third-party backends are switched on but the plan does not allow
-   * cloud sync. Paused means paused: a paused backend does not sync. Readest
-   * Cloud is unaffected — if it is on it keeps running, because the user asked
-   * for it, not as a silent fallback (#4959).
+   * True when at least one enabled third-party backend is blocked by the plan.
+   * A blocked backend does not sync; an exempted one (Nutstore) still does, so
+   * consumers that act on this filter `backends` with
+   * `isCloudSyncBackendUngated` instead of dropping all of them. Readest Cloud
+   * is unaffected — if it is on it keeps running, because the user asked for
+   * it, not as a silent fallback (#4959).
    */
   paused: boolean;
 }
@@ -136,17 +202,46 @@ export const resolveCloudSyncGate = (
   return {
     readest: isReadestCloudEnabled(settings),
     backends,
-    paused: backends.length > 0 && !isCloudSyncAllowed(plan, customizationPurchased),
+    // Paused when ANY enabled third-party backend is paywalled. Backends
+    // exempted from the paywall (Nutstore, see `isCloudSyncBackendUngated`)
+    // keep running, so consumers filter `backends` through
+    // `isCloudSyncBackendUngated` rather than dropping the whole selection.
+    paused:
+      backends.length > 0 &&
+      backends.some((kind) => !isCloudSyncBackendAllowed(kind, plan, customizationPurchased)),
   };
 };
 
-/** The backends that may actually run right now (empty when paused). */
+/**
+ * Whether one backend may run for this plan. Exempted backends (Nutstore)
+ * always may; everything else falls back to the shared paywall.
+ */
+export const isCloudSyncBackendAllowed = (
+  kind: FileSyncBackendKind,
+  plan: UserPlan = cachedUserPlan,
+  customizationPurchased: boolean = cachedCustomizationPurchased,
+): boolean => isCloudSyncBackendUngated(kind) || isCloudSyncAllowed(plan, customizationPurchased);
+
+/** Whether one backend is switched on but blocked by the plan. */
+export const isCloudSyncBackendPaused = (
+  settings: SystemSettings | null | undefined,
+  kind: FileSyncBackendKind,
+  plan: UserPlan = cachedUserPlan,
+  customizationPurchased: boolean = cachedCustomizationPurchased,
+): boolean => {
+  const enabled = getEnabledFileSyncBackends(settings).includes(kind);
+  return enabled && !isCloudSyncBackendAllowed(kind, plan, customizationPurchased);
+};
+
+/** The backends that may actually run right now (paywalled ones dropped). */
 export const getActiveFileSyncBackends = (
   settings: SystemSettings | null | undefined,
   plan?: UserPlan,
 ): FileSyncBackendKind[] => {
   const gate = resolveCloudSyncGate(settings, plan);
-  return gate.paused ? [] : gate.backends;
+  return gate.paused
+    ? gate.backends.filter((kind) => isCloudSyncBackendUngated(kind))
+    : gate.backends;
 };
 
 /**
@@ -165,6 +260,12 @@ export const applySyncBooksAutoEnable = (settings: SystemSettings): boolean => {
     // settings slice type intact; `settings[key] = { ...slice, syncBooks }`
     // does not typecheck when `key` is a union of literal keys.
     switch (kind) {
+      case 'nutstore':
+        if (settings.nutstore && !settings.nutstore.syncBooks) {
+          settings.nutstore = { ...settings.nutstore, syncBooks: true };
+          changed = true;
+        }
+        break;
       case 'webdav':
         if (settings.webdav && !settings.webdav.syncBooks) {
           settings.webdav = { ...settings.webdav, syncBooks: true };

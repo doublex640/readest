@@ -323,7 +323,7 @@ describe('settingsAdapter', () => {
     expect(settingsAdapter.encryptedFields).toContain('bookorbit.customHeaders');
   });
 
-  test('declares encryptedFields covering kosync / bookorbit / grimmory / readwise / hardcover / webdav / s3 credentials only (not serverUrl / endpoint)', () => {
+  test('declares encryptedFields covering kosync / bookorbit / grimmory / readwise / hardcover / webdav / nutstore / s3 credentials only (not serverUrl / endpoint)', () => {
     expect(settingsAdapter.encryptedFields).toEqual([
       'kosync.username',
       'kosync.userkey',
@@ -341,6 +341,8 @@ describe('settingsAdapter', () => {
       'notion.accessToken',
       'webdav.username',
       'webdav.password',
+      'nutstore.username',
+      'nutstore.password',
       's3.accessKeyId',
       's3.secretAccessKey',
     ]);

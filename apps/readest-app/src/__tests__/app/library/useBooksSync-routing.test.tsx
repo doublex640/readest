@@ -43,12 +43,16 @@ const syncState = vi.hoisted(() => ({
 // functions below instead of being hardcoded to one scenario.
 const routing = vi.hoisted(() => ({
   readestEnabled: true,
-  backends: [] as ('webdav' | 'gdrive' | 's3' | 'onedrive')[],
+  backends: [] as ('nutstore' | 'webdav' | 'gdrive' | 's3' | 'onedrive')[],
 }));
 
 const runFileLibrarySyncPass = vi.hoisted(() =>
   vi.fn(
-    async (): Promise<{ booksSynced: number; indexPushFailed?: boolean } | null> => ({
+    async (
+      _envConfig?: unknown,
+      _t?: unknown,
+      _options?: { auto?: boolean },
+    ): Promise<{ booksSynced: number; indexPushFailed?: boolean } | null> => ({
       booksSynced: 1,
     }),
   ),
@@ -325,5 +329,64 @@ describe('useBooksSync pullLibrary routing (issue #5062)', () => {
     const toastCalls = dispatchSpy.mock.calls.filter(([event]) => event === 'toast');
     expect(toastCalls).toHaveLength(1);
     expect(toastCalls[0]?.[1]).toMatchObject({ type: 'info', message: '4 book(s) synced' });
+  });
+});
+
+/**
+ * "Auto Sync" is a per-backend switch (Files & cloud sync → Nutstore / WebDAV /
+ * …). Turning it off must keep a backend out of every UNATTENDED pass while
+ * leaving explicit syncs intact.
+ *
+ * The launch pull was the one unattended call site that forgot to say so: it
+ * invoked the shared pass with no options, so the pass could not tell it apart
+ * from a pull-to-refresh and let a silenced backend download library.json on
+ * every start-up. Compounding it, the launch effect fires more than once while
+ * the app hydrates (user, sync init and library load all flip false→true), and
+ * each firing ran a whole extra pass — the duplicate transfer rows.
+ */
+describe('useBooksSync launch pull honours the Auto Sync switch', () => {
+  it('marks the launch pull as auto', async () => {
+    routing.readestEnabled = false;
+    routing.backends = ['nutstore'];
+
+    renderHook(() => useBooksSync());
+
+    await waitFor(() => expect(runFileLibrarySyncPass).toHaveBeenCalled());
+    expect(runFileLibrarySyncPass.mock.calls[0]?.[2]).toEqual({ auto: true });
+  });
+
+  it('starts a single launch pull even though the effect re-fires while booting', async () => {
+    routing.readestEnabled = false;
+    routing.backends = ['nutstore'];
+
+    // The mocked useAuth/useEnv hand back a fresh object every render, which
+    // rebuilds `pullLibrary` and re-fires the launch effect — the same churn
+    // the real hooks produce while settings and the library hydrate.
+    const { rerender } = renderHook(() => useBooksSync());
+    await waitFor(() => expect(runFileLibrarySyncPass).toHaveBeenCalledTimes(1));
+
+    rerender();
+    rerender();
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect(runFileLibrarySyncPass).toHaveBeenCalledTimes(1);
+  });
+
+  it('leaves an explicit pull manual, so a silenced backend is still reachable by hand', async () => {
+    routing.readestEnabled = false;
+    routing.backends = ['nutstore'];
+
+    const { result } = renderHook(() => useBooksSync());
+    await waitFor(() => expect(runFileLibrarySyncPass).toHaveBeenCalled());
+
+    runFileLibrarySyncPass.mockClear();
+    await act(async () => {
+      await result.current.pullLibrary();
+    });
+
+    expect(runFileLibrarySyncPass).toHaveBeenCalledTimes(1);
+    expect(runFileLibrarySyncPass.mock.calls[0]?.[2]?.auto).toBeFalsy();
   });
 });

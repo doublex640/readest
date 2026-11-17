@@ -32,7 +32,13 @@ import {
   shouldApplyRemoteBookMetadata,
 } from './merge';
 
-export type SyncStrategy = 'silent' | 'send' | 'receive';
+/**
+ * Conflict policy for a library run. `'prompt'` is the same vocabulary the
+ * KOSync / BookOrbit forms use; the file engine implements it through the
+ * optional `onConflict` resolver and degrades to `'silent'` when no resolver
+ * is supplied (an unattended run has nobody to ask).
+ */
+export type SyncStrategy = 'silent' | 'send' | 'receive' | 'prompt';
 
 const noteStamp = ({ id, updatedAt, deletedAt }: BookNote) =>
   `${id}:${updatedAt}:${deletedAt ?? 0}`;
@@ -45,6 +51,67 @@ const configChanged = (local: BookConfig, merged: BookConfig, notes: BookNote[])
   return notes.length !== known.size || notes.some((note) => !known.has(noteStamp(note)));
 };
 
+/** Live (non-tombstoned) notes, keyed by id → last write stamp. */
+const liveNoteMap = (notes: BookNote[] | undefined): Map<string, number> => {
+  const map = new Map<string, number>();
+  for (const note of notes ?? []) {
+    if (!note.deletedAt) map.set(note.id, Math.max(note.updatedAt ?? 0, note.deletedAt ?? 0));
+  }
+  return map;
+};
+
+/**
+ * Which synced categories genuinely differ between the two configs.
+ *
+ * Deliberately narrow, because it decides whether the user is interrupted:
+ *   - progress only counts when BOTH sides carry a position. A device that
+ *     never opened the book has `undefined`; that is "no opinion", not a
+ *     conflict, and prompting for it would train users to click through.
+ *   - notes count when the live note sets differ in membership or in any
+ *     note's write stamp (an edit, a reply, a fresh tombstone).
+ * Categories this backend does not sync are excluded up front — asking about
+ * data that will be discarded either way is noise.
+ */
+const differingCategories = (
+  local: BookConfig,
+  remote: { config: Partial<BookConfig>; booknotes?: BookNote[] },
+  mergeProgress: boolean,
+  mergeNotes: boolean,
+): Array<'progress' | 'notes'> => {
+  const categories: Array<'progress' | 'notes'> = [];
+  const localLocation = local.location ?? undefined;
+  const remoteLocation = remote.config.location ?? undefined;
+  if (mergeProgress && localLocation && remoteLocation && localLocation !== remoteLocation) {
+    categories.push('progress');
+  }
+  if (mergeNotes) {
+    const localNotes = liveNoteMap(local.booknotes);
+    const remoteNotes = liveNoteMap(remote.booknotes);
+    if (localNotes.size !== remoteNotes.size) {
+      categories.push('notes');
+    } else {
+      for (const [id, stamp] of localNotes) {
+        if (remoteNotes.get(id) !== stamp) {
+          categories.push('notes');
+          break;
+        }
+      }
+    }
+  }
+  return categories;
+};
+
+/** Reduce one side of a config to what the conflict dialog shows. */
+const conflictSide = (config: {
+  location?: string;
+  booknotes?: BookNote[];
+  updatedAt?: number;
+}): SyncConflictSide => ({
+  location: config.location || undefined,
+  notes: liveNoteMap(config.booknotes).size,
+  updatedAt: config.updatedAt ?? 0,
+});
+
 export interface PullResult {
   /** True when the remote had a config and we merged something into local. */
   applied: boolean;
@@ -56,6 +123,17 @@ export interface PullResult {
   mergedNotes?: BookNote[];
   /** The remote's writerDeviceId, useful for diagnostics. */
   remoteDeviceId?: string;
+  /** The user chose "keep this device" at a prompt-strategy conflict. */
+  keptLocal?: boolean;
+  /** The user chose "not now"; the book must be left untouched this round. */
+  skipped?: boolean;
+}
+
+/** Per-call opt-outs + conflict resolver for {@link FileSyncEngine.pullBookConfig}. */
+export interface PullBookConfigOptions {
+  syncProgress?: boolean;
+  syncNotes?: boolean;
+  onConflict?: (context: SyncConflictContext) => Promise<SyncConflictChoice>;
 }
 
 export interface PushBookFileResult {
@@ -113,11 +191,59 @@ export interface SyncLibraryResult {
   indexPushFailed: boolean;
 }
 
+/** What the user can decide when a book's config differs between both sides. */
+export type SyncConflictChoice = 'local' | 'remote' | 'skip';
+
+/** One side of a conflict, reduced to what a dialog can meaningfully show. */
+export interface SyncConflictSide {
+  /** Reading position token (CFI / XPointer / page), when the book has one. */
+  location?: string;
+  /** Shelf percentage (0..1) when known. */
+  percentage?: number;
+  /** Live (non-tombstoned) note count. */
+  notes: number;
+  /** Last write time of this side's config. */
+  updatedAt: number;
+  /** Which device wrote it, when the envelope recorded one. */
+  deviceId?: string;
+}
+
+export interface SyncConflictContext {
+  book: Book;
+  /** Which synced categories actually differ. */
+  categories: Array<'progress' | 'notes'>;
+  local: SyncConflictSide;
+  remote: SyncConflictSide;
+}
+
 export interface SyncLibraryOptions {
   syncBooks: boolean;
   strategy?: SyncStrategy;
   /** Stable per-device id; written into every config envelope. */
   deviceId: string;
+  /**
+   * Category opt-outs (#nutstore-options). All default to true, so a caller
+   * that doesn't pass them keeps the historical behaviour byte-for-byte.
+   *
+   * `syncProgress: false` ⇒ no reading position is written to the remote
+   * config and none is taken from it. `syncNotes: false` ⇒ same for
+   * highlights / bookmarks / annotations. `syncBookStates: false` ⇒ the
+   * shelf's readingStatus stays device-local (library.json keeps the peer's
+   * value instead of this device's).
+   */
+  syncProgress?: boolean;
+  syncNotes?: boolean;
+  syncBookStates?: boolean;
+  /**
+   * Interactive conflict resolver, used only with `strategy: 'prompt'`.
+   * Invoked when the remote config of a book differs from the local one on a
+   * category this device syncs. Return `'local'` to keep this device's copy,
+   * `'remote'` to take the peer's, or `'skip'` to leave the book untouched
+   * this round. Absent ⇒ `'prompt'` degrades to `'silent'` (newest wins),
+   * which is what every unattended run wants: a library-wide pass must never
+   * block on a dialog nobody is looking at.
+   */
+  onConflict?: (context: SyncConflictContext) => Promise<SyncConflictChoice>;
   /**
    * When false (default), only books whose local copy differs from the shared
    * library.json index are processed — `book.updatedAt` bumps on every
@@ -310,12 +436,46 @@ export class FileSyncEngine {
    * provided local config, and return the merged result. The caller writes
    * the merged config back (so the engine stays free of store-write side
    * effects here). `applied: false` when the remote file is absent/malformed.
+   *
+   * `options` carries the per-category opt-outs and, for `strategy: 'prompt'`,
+   * the conflict resolver. A `'skip'` verdict leaves the book completely
+   * untouched this round; a `'local'` verdict reports `keptLocal: true` so the
+   * caller knows a pull happened and deliberately didn't apply.
    */
-  async pullBookConfig(book: Book, localConfig: BookConfig): Promise<PullResult> {
+  async pullBookConfig(
+    book: Book,
+    localConfig: BookConfig,
+    options?: PullBookConfigOptions,
+  ): Promise<PullResult> {
     const path = buildBookConfigPath(this.provider.rootPath, book.hash);
     const remote = parseRemotePayload(await this.provider.readText(path));
     if (!remote) return { applied: false };
-    const { config, notes } = mergeBookConfig(localConfig, remote);
+    const mergeProgress = options?.syncProgress ?? true;
+    const mergeNotes = options?.syncNotes ?? true;
+    const resolver = options?.onConflict;
+    if (resolver) {
+      const categories = differingCategories(localConfig, remote, mergeProgress, mergeNotes);
+      if (categories.length > 0) {
+        const choice = await resolver({
+          book,
+          categories,
+          local: conflictSide(localConfig),
+          // A remote envelope keeps its reading state under `config`, so the
+          // side summary has to be built from that nested shape.
+          remote: conflictSide({
+            location: remote.config.location,
+            booknotes: remote.booknotes,
+            updatedAt: remote.config.updatedAt ?? remote.updatedAt,
+          }),
+        });
+        if (choice === 'skip') return { applied: false, skipped: true };
+        if (choice === 'local') return { applied: false, keptLocal: true };
+      }
+    }
+    const { config, notes } = mergeBookConfig(localConfig, remote, {
+      mergeProgress,
+      mergeNotes,
+    });
     return {
       applied: true,
       changed: configChanged(localConfig, config, notes),
@@ -331,12 +491,22 @@ export class FileSyncEngine {
    * retry. Deciding *whether* to push is the caller's job; this is the dumb
    * mechanism.
    */
-  async pushBookConfig(book: Book, config: BookConfig, deviceId: string): Promise<void> {
+  async pushBookConfig(
+    book: Book,
+    config: BookConfig,
+    deviceId: string,
+    options?: { syncProgress?: boolean; syncNotes?: boolean },
+  ): Promise<void> {
     const dirPath = buildBookDirPath(this.provider.rootPath, book.hash);
     const path = buildBookConfigPath(this.provider.rootPath, book.hash);
     const dirs = [...ancestorsOf(`${dirPath}/.placeholder`), dirPath];
     await this.ensureDirs(dirs);
-    const body = JSON.stringify(buildRemotePayload(book, config, deviceId));
+    const body = JSON.stringify(
+      buildRemotePayload(book, config, deviceId, {
+        includeProgress: options?.syncProgress ?? true,
+        includeNotes: options?.syncNotes ?? true,
+      }),
+    );
     try {
       await this.provider.writeText(path, body);
     } catch (e) {
@@ -581,6 +751,16 @@ export class FileSyncEngine {
     const canPush = strategy !== 'receive';
     const fullSync = options.fullSync ?? false;
     const concurrency = Math.max(1, options.concurrency ?? 4);
+    // Category opt-outs. Defaults keep every existing caller byte-identical:
+    // a run that passes none of them syncs progress, notes and reading status
+    // exactly as before.
+    const syncProgress = options.syncProgress ?? true;
+    const syncNotes = options.syncNotes ?? true;
+    const syncBookStates = options.syncBookStates ?? true;
+    // A prompt-strategy run without a resolver cannot ask anyone (the
+    // unattended library pass, the reader's background pushes), so it keeps
+    // the 'silent' semantics those runs have always had.
+    const onConflict = strategy === 'prompt' ? options.onConflict : undefined;
 
     let remoteIndex: RemoteLibraryIndex | null = null;
     // True when the remote index provably matches what this provider saw on
@@ -680,7 +860,7 @@ export class FileSyncEngine {
       if (!remote) return true;
       // Arguments swapped on purpose: "local newer on any clock". A metadata /
       // cover edit leaves updatedAt alone (#6414), and its cover still has to go.
-      return isRemoteBookClockNewer(remote, book);
+      return isRemoteBookClockNewer(remote, book, { ignoreReadingStatus: !syncBookStates });
     };
 
     // File-upload cursor (#4856): the index records which book FILES already
@@ -775,7 +955,7 @@ export class FileSyncEngine {
         // once and costs a library write each, so it must never run on the
         // incremental path — see isRemoteBookMissingLocally.
         return (
-          shouldApplyRemoteBookMetadata(local, rb) ||
+          shouldApplyRemoteBookMetadata(local, rb, { ignoreReadingStatus: !syncBookStates }) ||
           (fullSync && isRemoteBookMissingLocally(local, rb))
         );
       });
@@ -784,14 +964,19 @@ export class FileSyncEngine {
         concurrency,
         async (rb) => {
           const local = allBooksMap.get(rb.hash)!;
-          const merged = mergeBookMetadata(local, rb);
+          const merged = mergeBookMetadata(local, rb, {
+            mergeProgress: syncProgress,
+            mergeReadingStatus: syncBookStates,
+          });
           // A book can also reach this pass with no clock newer at all, when
           // the index simply holds a group or a description this device is
           // missing (#5911 / #5912). That is an index-field repair: nothing
           // says the remote BYTES moved, so it must not cost a cover GET and a
           // config GET per book — which on a first run after the fix would be
           // one of each for the whole library.
-          const bytesMayHaveMoved = isRemoteBookClockNewer(local, rb);
+          const bytesMayHaveMoved = isRemoteBookClockNewer(local, rb, {
+            ignoreReadingStatus: !syncBookStates,
+          });
           // Re-pull the cover so a changed cover travels with the metadata. The
           // subsequent push-side pushBookCover HEAD/size short-circuit then
           // matches (local now equals remote), so we never bounce it back up.
@@ -815,7 +1000,14 @@ export class FileSyncEngine {
                 updatedAt: 0,
                 booknotes: [],
               };
-              const pull = await this.pullBookConfig(merged, localConfig);
+              const pull = await this.pullBookConfig(merged, localConfig, {
+                syncProgress,
+                syncNotes,
+                onConflict,
+              });
+              // "Not now" must leave the book completely untouched — including
+              // its shelf row, which the caller is about to write below.
+              if (pull.skipped) return;
               if (pull.applied && pull.mergedConfig) {
                 await this.store.saveBookConfig(merged, pull.mergedConfig);
                 if (pull.changed) result.configsDownloaded += 1;
@@ -1113,7 +1305,13 @@ export class FileSyncEngine {
             // config or cover must not hide an otherwise downloadable book.
             try {
               const emptyLocal: BookConfig = { updatedAt: 0, booknotes: [] };
-              const pullResult = await this.pullBookConfig(rb, emptyLocal);
+              // No conflict resolver here by design: this is a book this
+              // device has never held, so there is nothing to compare against
+              // and nothing for the user to decide.
+              const pullResult = await this.pullBookConfig(rb, emptyLocal, {
+                syncProgress,
+                syncNotes,
+              });
               if (pullResult.applied && pullResult.mergedConfig) {
                 await this.store.saveBookConfig(rb, pullResult.mergedConfig);
                 if (pullResult.changed) result.configsDownloaded += 1;
@@ -1194,7 +1392,14 @@ export class FileSyncEngine {
                 let configToPush = config;
                 if (canPull) {
                   try {
-                    const pull = await this.pullBookConfig(book, config);
+                    const pull = await this.pullBookConfig(book, config, {
+                      syncProgress,
+                      syncNotes,
+                      onConflict,
+                    });
+                    // "Not now" ⇒ publish nothing for this book this round. It
+                    // stays dirty locally, so the next prompted run asks again.
+                    if (pull.skipped) return;
                     if (pull.applied && pull.mergedConfig) {
                       configToPush = pull.mergedConfig;
                       // Persist the merged superset locally so this device
@@ -1205,7 +1410,10 @@ export class FileSyncEngine {
                     console.warn('file sync: config pull-merge failed', book.hash, e);
                   }
                 }
-                await this.pushBookConfig(book, configToPush, options.deviceId);
+                await this.pushBookConfig(book, configToPush, options.deviceId, {
+                  syncProgress,
+                  syncNotes,
+                });
                 result.configsUploaded += 1;
                 syncedHashes.add(book.hash);
               }
@@ -1284,7 +1492,10 @@ export class FileSyncEngine {
           // TIED, is what emptied every peer's shelf (#5911 / #5912). Pure
           // in-memory over a map this push already walks: no request, no
           // library write, incremental sync stays O(changed).
-          indexByHash.set(rb.hash, resolvePublishedBook(local, rb));
+          indexByHash.set(
+            rb.hash,
+            resolvePublishedBook(local, rb, { publishReadingStatus: syncBookStates }),
+          );
         }
       }
 
@@ -1358,8 +1569,11 @@ export class FileSyncEngine {
           if ((r.fileSyncDeletionRequestedAt ?? 0) !== (b.fileSyncDeletionRequestedAt ?? 0))
             return true;
           // Local row newer on any clock — a group-only edit leaves updatedAt
-          // alone (#6414) but still has to reach library.json.
-          return isRemoteBookRowNewer(r, b);
+          // alone (#6414) but still has to reach library.json. The reading
+          // status clock is skipped when this backend doesn't sync status:
+          // otherwise its permanent difference would re-push the index on
+          // every single run, forever.
+          return isRemoteBookRowNewer(r, b, { ignoreReadingStatus: !syncBookStates });
         });
 
       if (indexDirty) {

@@ -20,12 +20,18 @@ import { persistCloudProviderEnabled } from './cloudSync';
  * Translate a connection-probe failure into a user-facing string. Each branch is
  * a literal `_('...')` call so the i18next-scanner picks the keys up.
  */
-const formatConnectError = (_: TranslationFunc, result: WebDAVConnectResult): string => {
+export const formatConnectError = (_: TranslationFunc, result: WebDAVConnectResult): string => {
   switch (result.code) {
     case 'SERVER_URL_REQUIRED':
       return _('Server URL is required');
     case 'AUTH_FAILED':
-      return _('Authentication failed');
+      // Keep the HTTP status visible: 401 is "wrong credentials", 403 is
+      // "credentials understood but refused" (rate limit, disabled WebDAV,
+      // missing third-party authorization). Without it the two are
+      // indistinguishable in the toast.
+      return result.status
+        ? `${_('Authentication failed')} (HTTP ${result.status})`
+        : _('Authentication failed');
     case 'ROOT_NOT_FOUND':
       return _('Root directory not found');
     case 'UNEXPECTED_STATUS':

@@ -46,6 +46,51 @@ export const mergeNotes = (local: BookNote[], remote: BookNote[]): BookNote[] =>
 };
 
 /**
+ * Per-category opt-outs applied while merging. A backend whose settings say
+ * "don't sync reading progress" must not have a peer's position written into
+ * the local config by the merge either — otherwise the opt-out is only a
+ * push-side filter and the field still arrives from the other direction.
+ */
+export interface MergeBookConfigOptions {
+  /** Default true. False ⇒ keep the local progress/location/xpointer. */
+  mergeProgress?: boolean;
+  /** Default true. False ⇒ keep the local note set, ignore remote notes. */
+  mergeNotes?: boolean;
+}
+
+/**
+ * Per-category opt-outs for the library-row (shelf) merge. Same idea as
+ * {@link MergeBookConfigOptions}, one level up: the row carries the shelf
+ * percentage and the reading status, and a backend that has those categories
+ * switched off must neither apply nor re-publish the peer's value.
+ */
+export interface MergeBookOptions {
+  /** Default true. False ⇒ keep the local shelf percentage. */
+  mergeProgress?: boolean;
+  /** Default true. False ⇒ keep the local readingStatus. */
+  mergeReadingStatus?: boolean;
+}
+
+/**
+ * Clocks that can be ignored when deciding whether a remote row is "newer".
+ * Switching a category off must also switch off its clock, or the engine would
+ * see a permanent difference it can never publish — re-pushing library.json on
+ * every single run.
+ */
+export interface ClockCompareOptions {
+  ignoreReadingStatus?: boolean;
+}
+
+/**
+ * Publishing options for {@link resolvePublishedBook}. `publishReadingStatus:
+ * false` means this backend does not sync reading status, so the row written
+ * into library.json keeps the peer's value instead of this device's.
+ */
+export interface PublishBookOptions {
+  publishReadingStatus?: boolean;
+}
+
+/**
  * Merge a remote config envelope into the local BookConfig.
  *
  * Scalars use a per-config `updatedAt` LWW (same as the native cloud sync
@@ -62,7 +107,10 @@ export const mergeNotes = (local: BookNote[], remote: BookNote[]): BookNote[] =>
 export const mergeBookConfig = (
   local: BookConfig,
   remote: RemoteBookConfig,
+  options?: MergeBookConfigOptions,
 ): { config: BookConfig; notes: BookNote[] } => {
+  const mergeProgress = options?.mergeProgress ?? true;
+  const mergeNotesEnabled = options?.mergeNotes ?? true;
   const remoteConfigUpdated = remote.config.updatedAt ?? remote.updatedAt;
   const localConfigUpdated = local.updatedAt ?? 0;
   const filteredRemote = Object.fromEntries(
@@ -72,7 +120,22 @@ export const mergeBookConfig = (
     remoteConfigUpdated >= localConfigUpdated
       ? ({ ...local, ...filteredRemote } as BookConfig)
       : ({ ...filteredRemote, ...local } as BookConfig);
-  const notes = mergeNotes(local.booknotes ?? [], remote.booknotes ?? []);
+  // Opted-out categories are reverted to their pre-merge value AFTER the
+  // scalar spread: the remote copy of a category this backend does not sync
+  // must never ride in on a merge it had no business participating in. Doing
+  // it here (and not only in the caller) keeps the library-wide pass — which
+  // merges through this function directly — as honest as the reader hook.
+  if (!mergeProgress) {
+    merged.progress = local.progress;
+    merged.location = local.location;
+    merged.xpointer = local.xpointer;
+  }
+  // `mergeNotes(local, [])` returns the local set untouched, so "notes off"
+  // needs no separate branch — but be explicit: an empty remote must not be
+  // read as "every note was deleted".
+  const notes = mergeNotesEnabled
+    ? mergeNotes(local.booknotes ?? [], remote.booknotes ?? [])
+    : (local.booknotes ?? []);
   merged.booknotes = notes;
   // A union, whichever side won the scalars: recording audio never bumps
   // updatedAt, so the winner may lack the other side's packs.
@@ -146,7 +209,9 @@ export const mergeBookConfig = (
  * separately as cover.png bytes (see the reconciliation pass in the engine),
  * so it is intentionally absent here.
  */
-export const mergeBookMetadata = (local: Book, remote: Book): Book => {
+export const mergeBookMetadata = (local: Book, remote: Book, options?: MergeBookOptions): Book => {
+  const mergeProgress = options?.mergeProgress ?? true;
+  const mergeReadingStatus = options?.mergeReadingStatus ?? true;
   const remoteMetaNewer = (remote.updatedAt ?? 0) > (local.updatedAt ?? 0);
   const merged: Book = remoteMetaNewer
     ? {
@@ -156,12 +221,15 @@ export const mergeBookMetadata = (local: Book, remote: Book): Book => {
         metadata: remote.metadata ?? local.metadata,
         primaryLanguage: remote.primaryLanguage ?? local.primaryLanguage,
         tags: remote.tags,
-        progress: remote.progress ?? local.progress,
+        progress: mergeProgress ? (remote.progress ?? local.progress) : local.progress,
         updatedAt: remote.updatedAt,
         metadataUpdatedAt: remote.metadataUpdatedAt,
       }
     : { ...local };
-  if ((remote.readingStatusUpdatedAt ?? 0) > (local.readingStatusUpdatedAt ?? 0)) {
+  if (
+    mergeReadingStatus &&
+    (remote.readingStatusUpdatedAt ?? 0) > (local.readingStatusUpdatedAt ?? 0)
+  ) {
     merged.readingStatus = remote.readingStatus;
     merged.readingStatusUpdatedAt = remote.readingStatusUpdatedAt;
   }
@@ -223,9 +291,14 @@ export const isRemoteBookMetadataNewer = (local: Book, remote: Book): boolean =>
  * the gate for re-pulling the cover and the config — the repair cases below
  * change only index fields and must not cost a download each.
  */
-export const isRemoteBookClockNewer = (local: Book, remote: Book): boolean =>
+export const isRemoteBookClockNewer = (
+  local: Book,
+  remote: Book,
+  options?: ClockCompareOptions,
+): boolean =>
   (remote.updatedAt ?? 0) > (local.updatedAt ?? 0) ||
-  (remote.readingStatusUpdatedAt ?? 0) > (local.readingStatusUpdatedAt ?? 0) ||
+  (!options?.ignoreReadingStatus &&
+    (remote.readingStatusUpdatedAt ?? 0) > (local.readingStatusUpdatedAt ?? 0)) ||
   (remote.metadataUpdatedAt ?? 0) > (local.metadataUpdatedAt ?? 0);
 
 /**
@@ -234,12 +307,19 @@ export const isRemoteBookClockNewer = (local: Book, remote: Book): boolean =>
  * group-only change must still travel through library.json — but it moves no
  * bytes, which is why the group clock stays out of isRemoteBookClockNewer.
  */
-export const isRemoteBookRowNewer = (local: Book, remote: Book): boolean =>
-  isRemoteBookClockNewer(local, remote) ||
+export const isRemoteBookRowNewer = (
+  local: Book,
+  remote: Book,
+  options?: ClockCompareOptions,
+): boolean =>
+  isRemoteBookClockNewer(local, remote, options) ||
   (remote.groupUpdatedAt ?? 0) > (local.groupUpdatedAt ?? 0);
 
-export const shouldApplyRemoteBookMetadata = (local: Book, remote: Book): boolean =>
-  !remote.deletedAt && !local.deletedAt && isRemoteBookRowNewer(local, remote);
+export const shouldApplyRemoteBookMetadata = (
+  local: Book,
+  remote: Book,
+  options?: ClockCompareOptions,
+): boolean => !remote.deletedAt && !local.deletedAt && isRemoteBookRowNewer(local, remote, options);
 
 /**
  * FULL SYNC ONLY. Fields the remote index holds that this device is missing
@@ -291,9 +371,29 @@ export const isRemoteBookMissingLocally = (local: Book, remote: Book): boolean =
  * row on its own clock; the only claim made here is the narrow one that
  * publishing must never DELETE what the remote already had.
  */
-export const resolvePublishedBook = (local: Book, remote: Book | undefined): Book => {
+export const resolvePublishedBook = (
+  local: Book,
+  remote: Book | undefined,
+  options?: PublishBookOptions,
+): Book => {
   if (!remote || remote.deletedAt || local.deletedAt) return local;
   const group = pickFresherGroup(local, remote, (remote.updatedAt ?? 0) > (local.updatedAt ?? 0));
+  // Reading status is a category a backend can switch off. When it is off, the
+  // published row must carry whatever the remote already had — not this
+  // device's value, and not "undefined" either (which would look like a
+  // cleared status to every peer).
+  const keepRemoteStatus = options?.publishReadingStatus === false;
+  const publishedStatus = keepRemoteStatus
+    ? {
+        readingStatus: remote.readingStatus ?? local.readingStatus,
+        readingStatusUpdatedAt: remote.readingStatusUpdatedAt ?? local.readingStatusUpdatedAt,
+      }
+    : {};
+  const statusUnchanged =
+    !keepRemoteStatus ||
+    (local.readingStatus === (remote.readingStatus ?? local.readingStatus) &&
+      local.readingStatusUpdatedAt ===
+        (remote.readingStatusUpdatedAt ?? local.readingStatusUpdatedAt));
   // The metadata group resolves on its own `metadataUpdatedAt` clock here too,
   // and as a GROUP (title / author / tags / blob move together) exactly as
   // `mergeBookMetadata` resolves it — otherwise the published row would pair
@@ -316,13 +416,15 @@ export const resolvePublishedBook = (local: Book, remote: Book | undefined): Boo
     group.groupUpdatedAt === local.groupUpdatedAt &&
     !remoteMetaNewer &&
     metadata === local.metadata &&
-    originalFilename === local.originalFilename
+    originalFilename === local.originalFilename &&
+    statusUnchanged
   ) {
     return local;
   }
   return {
     ...local,
     ...group,
+    ...publishedStatus,
     ...(remoteMetaNewer
       ? {
           title: remote.title,

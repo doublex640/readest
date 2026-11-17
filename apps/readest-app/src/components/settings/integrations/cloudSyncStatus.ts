@@ -95,7 +95,7 @@ export const getThirdPartyRowStatus = (_: TranslationFunc, s: ThirdPartyRowInput
   if (s.lastError) return _('Sync failed');
   if (!s.syncBooks && !s.booksBackedUpElsewhere) {
     // Books back up NOWHERE in this state — the row must say so.
-    return _('Active · Book file uploads off');
+    return _('Active · Book file sync off');
   }
   return _('Active');
 };

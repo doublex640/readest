@@ -91,6 +91,9 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'icloud.deviceId',
   'icloud.lastSyncedAt',
   'icloud.providerSelectedAt',
+  'nutstore.deviceId',
+  'nutstore.lastSyncedAt',
+  'nutstore.providerSelectedAt',
   'readestCloud.disabledAt',
   // Transient runtime state — book keys may not exist post-restore; screen
   // brightness is live device state.
@@ -130,6 +133,9 @@ export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
   // unencrypted backup zips unless the user opts into including credentials.
   's3.accessKeyId',
   's3.secretAccessKey',
+  // Nutstore app passwords are long-lived credentials — strip them from
+  // unencrypted backup zips unless the user opts into including credentials.
+  'nutstore.password',
   'aiSettings.aiGatewayApiKey',
   'aiSettings.openrouterApiKey',
 ] as const;

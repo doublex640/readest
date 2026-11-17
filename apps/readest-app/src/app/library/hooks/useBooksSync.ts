@@ -87,7 +87,7 @@ export const useBooksSync = () => {
   }, [user, lastSyncedAtBooks]);
 
   const pullLibrary = useCallback(
-    async (fullRefresh = false, verbose = false) => {
+    async (fullRefresh = false, verbose = false, options?: { auto?: boolean }) => {
       // Providers are independently selectable (#5062): an enabled file
       // backend and Readest Cloud both run their own pass here, every
       // library-refresh surface — pull to refresh, the SettingsMenu sync
@@ -115,7 +115,14 @@ export const useBooksSync = () => {
         let fileSynced = 0;
         let fileSucceeded = false;
         if (runFilePass) {
-          const result = await runFileLibrarySyncPass(envConfig, _);
+          // `auto` marks the unattended start-up pull, the one call site that
+          // is not a user gesture. Without it every enabled file backend
+          // joined that pull even with "Auto Sync" switched off, and a
+          // backend the user had silenced still downloaded library.json on
+          // every launch. Pull-to-refresh, the SettingsMenu row and
+          // BackupWindow pass no options and stay manual, so a silenced
+          // backend is still reachable by hand.
+          const result = await runFileLibrarySyncPass(envConfig, _, { auto: options?.auto });
           // A run that could not write library.json converged NOTHING, however
           // many books it uploaded: peers read membership, tombstones and the
           // uploaded-file record from that one file. Reporting it as "N books
@@ -150,6 +157,31 @@ export const useBooksSync = () => {
     },
     [_, user, libraryLoaded, syncBooks, envConfig, releaseSyncLock],
   );
+
+  /**
+   * The launch pull runs once per signed-in user, not once per effect firing.
+   *
+   * This effect's dependency list cannot be made stable: `useSyncInited` and
+   * `libraryLoaded` flip false→true at start-up, and `pullLibrary` itself is
+   * rebuilt when its own deps do — so the effect legitimately runs two or
+   * three times while the app boots. Each firing started a WHOLE extra
+   * library pass (its own index download, its own discovery scan, its own
+   * write to lastSyncedAt), which is where the duplicate `library.json` rows
+   * in the transfer panel came from. `isPullingRef` only stops them
+   * overlapping; it does not stop them repeating.
+   *
+   * Keyed on the user id, so signing out and back in (or switching accounts)
+   * pulls again, while a token refresh — which hands over a new `user`
+   * object with the same id — does not.
+   */
+  const launchPulledForRef = useRef<string | null>(null);
+
+  useEffect(() => {
+    if (!user || !useSyncInited || !libraryLoaded) return;
+    if (launchPulledForRef.current === user.id) return;
+    launchPulledForRef.current = user.id;
+    pullLibrary(false, false, { auto: true });
+  }, [user, useSyncInited, libraryLoaded, pullLibrary]);
 
   // eslint-disable-next-line react-hooks/exhaustive-deps
   const handleAutoSync = useCallback(
@@ -197,11 +229,6 @@ export const useBooksSync = () => {
       await syncBooks(newBooks?.books, 'push');
     }
   }, [user, syncBooks, getNewBooks]);
-
-  useEffect(() => {
-    if (!user || !useSyncInited || !libraryLoaded) return;
-    pullLibrary();
-  }, [user, useSyncInited, libraryLoaded, pullLibrary]);
 
   const updateLibrary = useCallback(async () => {
     if (!syncedBooks?.length) return;

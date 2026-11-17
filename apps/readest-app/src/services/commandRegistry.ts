@@ -594,6 +594,12 @@ const controlPanelItems = [
     section: 'Device',
   },
   {
+    id: 'settings.control.alwaysShowNavigationBar',
+    labelKey: _('Always Show Navigation Bar'),
+    keywords: ['navigation', 'nav', 'bar', 'system', 'buttons', 'fullscreen'],
+    section: 'Device',
+  },
+  {
     id: 'settings.control.screenWakeLock',
     labelKey: _('Keep Screen Awake'),
     keywords: ['screen', 'wake', 'lock', 'awake', 'sleep', 'display'],

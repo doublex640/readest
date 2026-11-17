@@ -88,6 +88,9 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   // panels (or phones) where the deep refresh silently does nothing.
   const einkRefreshSupported = useEinkRefreshSupported();
   const [alwaysShowStatusBar, setAlwaysShowStatusBar] = useState(settings.alwaysShowStatusBar);
+  const [alwaysShowNavigationBar, setAlwaysShowNavigationBar] = useState(
+    settings.alwaysShowNavigationBar,
+  );
   const [autoScreenBrightness, setAutoScreenBrightness] = useState(settings.autoScreenBrightness);
   const [swipeBrightnessGesture, setSwipeBrightnessGesture] = useState(
     settings.swipeBrightnessGesture,
@@ -397,6 +400,12 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
     saveSysSettings(envConfig, 'alwaysShowStatusBar', alwaysShowStatusBar);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [alwaysShowStatusBar]);
+
+  useEffect(() => {
+    if (alwaysShowNavigationBar === settings.alwaysShowNavigationBar) return;
+    saveSysSettings(envConfig, 'alwaysShowNavigationBar', alwaysShowNavigationBar);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [alwaysShowNavigationBar]);
 
   useEffect(() => {
     if (autoScreenBrightness === settings.autoScreenBrightness) return;
@@ -768,6 +777,15 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
             checked={alwaysShowStatusBar}
             onChange={() => setAlwaysShowStatusBar(!alwaysShowStatusBar)}
             data-setting-id='settings.control.alwaysShowStatusBar'
+          />
+        )}
+        {appService?.isAndroidApp && (
+          <SettingsSwitchRow
+            label={_('Always Show Navigation Bar')}
+            description={_('Keep the system navigation bar visible while reading')}
+            checked={alwaysShowNavigationBar}
+            onChange={() => setAlwaysShowNavigationBar(!alwaysShowNavigationBar)}
+            data-setting-id='settings.control.alwaysShowNavigationBar'
           />
         )}
         {appService?.isMobileApp && (

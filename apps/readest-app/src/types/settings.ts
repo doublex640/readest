@@ -267,6 +267,43 @@ export interface WebDAVSettings {
   syncProgress?: boolean;
   syncNotes?: boolean;
   syncBooks?: boolean;
+  /**
+   * Sync the shelf's reading status (to-read / reading / finished). Default
+   * true. Off ⇒ this device neither applies a peer's status nor publishes its
+   * own; the library.json row keeps whatever the remote already had.
+   */
+  syncBookStates?: boolean;
+  /**
+   * Mirror per-book data (downloaded read-aloud audio, translations) through
+   * this backend. Default true. Off ⇒ this backend stops publishing and
+   * applying `books/<hash>/tts/`, other backends are unaffected.
+   */
+  syncBookData?: boolean;
+  /**
+   * Mirror the user's imported assets through this backend, one switch per
+   * kind (they are stored in different local stores and may be large — a
+   * Kindle-sized dictionary should not be forced onto a metered device just
+   * because fonts sync). Default true.
+   *
+   * These are per-backend switches layered ON TOP of the account-level
+   * `syncCategories` toggles: the category says "this kind syncs at all",
+   * these say "…through this server". Both must be on.
+   */
+  syncFonts?: boolean;
+  syncTextures?: boolean;
+  syncDictionaries?: boolean;
+  /**
+   * Publish/apply the whitelisted preferences snapshot (`assets/settings.json`:
+   * themes, highlight colours, custom CSS, dictionary prefs, integration URLs).
+   * Default true. Credentials and the file-backend connection blocks never
+   * travel regardless of this switch.
+   */
+  syncAppSettings?: boolean;
+  /**
+   * Join unattended syncs (library changes, opening a book, page turns).
+   * Default true. Off ⇒ only an explicit "Sync now" / reader action runs.
+   */
+  autoSync?: boolean;
   // When true, "Sync now" re-checks every book instead of only those whose
   // local copy differs from the shared library.json index (the default
   // incremental walk). An escape hatch for drift or a first full sync.
@@ -287,6 +324,15 @@ export interface WebDAVSettings {
 }
 
 /**
+ * Nutstore (坚果云) file-sync settings. Structurally identical to
+ * {@link WebDAVSettings}: Nutstore speaks WebDAV at a fixed endpoint with an
+ * app password, so it reuses the WebDAV transport. It owns a separate settings
+ * slice so enabling it never overwrites a generic WebDAV server's credentials,
+ * and so both providers can be active at once (#5062).
+ */
+export type NutstoreSettings = WebDAVSettings;
+
+/**
  * Google Drive file-sync settings. A second file-sync backend alongside
  * {@link WebDAVSettings}, sharing the same engine, sub-toggles, and strategy
  * vocabulary. Drive has no URL / credentials / root path (it is OAuth + a
@@ -301,6 +347,9 @@ export interface GoogleDriveSettings {
   syncProgress?: boolean;
   syncNotes?: boolean;
   syncBooks?: boolean;
+  syncBookStates?: boolean;
+  /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
+  autoSync?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -329,6 +378,9 @@ export interface S3Settings {
   syncProgress?: boolean;
   syncNotes?: boolean;
   syncBooks?: boolean;
+  syncBookStates?: boolean;
+  /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
+  autoSync?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -351,6 +403,9 @@ export interface OneDriveSettings {
   syncProgress?: boolean;
   syncNotes?: boolean;
   syncBooks?: boolean;
+  syncBookStates?: boolean;
+  /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
+  autoSync?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -370,6 +425,9 @@ export interface ICloudSettings {
   syncProgress?: boolean;
   syncNotes?: boolean;
   syncBooks?: boolean;
+  syncBookStates?: boolean;
+  /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
+  autoSync?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -536,6 +594,8 @@ export interface SystemSettings {
   /** Hide the e-ink library's Previous/Next buttons; keys still page. */
   hideBookshelfPageButtons: boolean;
   alwaysShowStatusBar: boolean;
+  /** Android only: keep the system navigation bar on screen while reading. */
+  alwaysShowNavigationBar: boolean;
   openLastBooks: boolean;
   lastOpenBooks: string[];
   autoImportBooksOnOpen: boolean;
@@ -641,6 +701,7 @@ export interface SystemSettings {
   obsidian: ObsidianSettings;
   /** Optional by design — see {@link ReadestCloudSettings}. Never defaulted. */
   readestCloud?: ReadestCloudSettings;
+  nutstore: NutstoreSettings;
   webdav: WebDAVSettings;
   googleDrive: GoogleDriveSettings;
   s3: S3Settings;

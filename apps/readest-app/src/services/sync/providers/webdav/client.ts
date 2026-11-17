@@ -1,5 +1,6 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { isTauriAppPlatform } from '@/services/environment';
+import { buildWebDavProxyUrl, isNutstoreDavUrl, WEBDAV_METHOD_HEADER } from './webProxy';
 
 /**
  * Minimal WebDAV client used by the Integrations panel.
@@ -163,6 +164,32 @@ export const buildBasicAuthHeader = buildAuthHeader;
 const getFetch = () => (isTauriAppPlatform() ? tauriFetch : window.fetch.bind(window));
 
 /**
+ * Rewrite a WebDAV request into a same-origin relay call in the browser build,
+ * for the one host that sends no CORS headers (Nutstore / 坚果云).
+ *
+ * This is the single network choke point for `checkConnection`, `listDirectory`
+ * and every file operation in `requestWithMethod`, so handling it here keeps
+ * the call sites free of transport knowledge. Tauri keeps using `plugin-http`
+ * (no CORS sandbox), and every other server keeps going direct — a LAN
+ * NextCloud that already sends CORS headers must not be routed through us.
+ *
+ * App Router route handlers cannot export PROPFIND / MKCOL, so on the relay the
+ * real method travels in a header and is restored server-side.
+ */
+const prepareWebProxyRequest = (
+  url: string,
+  init: RequestInit,
+): { url: string; init: RequestInit } => {
+  if (isTauriAppPlatform() || !isNutstoreDavUrl(url)) return { url, init };
+  const headers = new Headers(init.headers);
+  headers.set(WEBDAV_METHOD_HEADER, (init.method ?? 'GET').toUpperCase());
+  return {
+    url: buildWebDavProxyUrl(url),
+    init: { ...init, method: 'POST', headers },
+  };
+};
+
+/**
  * Per-request timeouts. Metadata round-trips (PROPFIND / HEAD / MKCOL /
  * DELETE) answer with headers only, so a server that has not replied within
  * seconds is down or unreachable — fail fast instead of pinning the sync UI
@@ -188,8 +215,9 @@ const fetchWithTimeout = async (
 ): Promise<Response> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const { url: requestUrl, init: requestInit } = prepareWebProxyRequest(url, init);
   try {
-    return await fetchFn(url, { ...init, signal: controller.signal });
+    return await fetchFn(requestUrl, { ...requestInit, signal: controller.signal });
   } catch (e) {
     if (controller.signal.aborted) throw new Error('Request timed out');
     throw e;

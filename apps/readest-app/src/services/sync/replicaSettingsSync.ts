@@ -476,6 +476,10 @@ const mergeSettings = (current: SystemSettings, patch: Partial<SystemSettings>):
   if (patch.notion) {
     out.notion = { ...current.notion, ...patch.notion };
   }
+  if (patch.nutstore) {
+    // Same whitelist as WebDAV; the per-device fields stay local.
+    out.nutstore = { ...current.nutstore, ...patch.nutstore };
+  }
   if (patch.webdav) {
     // Only serverUrl / username / password / rootPath are whitelisted, so
     // the remote patch never carries the per-device fields (enabled,

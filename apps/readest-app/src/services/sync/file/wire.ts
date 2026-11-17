@@ -75,24 +75,47 @@ export interface RemoteBookConfig {
  * ever merges fields the server actually carries — so a malicious or
  * buggy server can't somehow inject viewSettings into a local config.
  */
+export interface RemotePayloadOptions {
+  /**
+   * Include the reading position (`progress` / `location` / `xpointer`). Set
+   * false when this device's backend has "Sync Reading Progress" off: the
+   * envelope then carries no position at all, and peers merging it keep
+   * whatever they already had (a missing key never clears a local value).
+   */
+  includeProgress?: boolean;
+  /**
+   * Include `booknotes` (highlights, bookmarks, annotations, replies). Set
+   * false when "Sync Highlights and Bookmarks" is off. Peers keep their own
+   * notes: `mergeNotes(local, [])` returns the local set untouched.
+   */
+  includeNotes?: boolean;
+}
+
 export const buildRemotePayload = (
   book: Book,
   config: BookConfig,
   deviceId: string,
+  options?: RemotePayloadOptions,
 ): RemoteBookConfig => {
-  const trimmed: Partial<BookConfig> = {
-    progress: config.progress,
-    location: config.location,
-    xpointer: config.xpointer,
-    updatedAt: config.updatedAt,
-  };
+  const includeProgress = options?.includeProgress ?? true;
+  const includeNotes = options?.includeNotes ?? true;
+  // `updatedAt` always travels: it is the envelope's merge clock, and omitting
+  // it would make a notes-only push look older than the copy it replaces.
+  const trimmed: Partial<BookConfig> = includeProgress
+    ? {
+        progress: config.progress,
+        location: config.location,
+        xpointer: config.xpointer,
+        updatedAt: config.updatedAt,
+      }
+    : { updatedAt: config.updatedAt };
   const referencePageCount = config.viewSettings?.referencePageCount;
   return {
     schemaVersion: 1,
     bookHash: book.hash,
     metaHash: book.metaHash,
     config: trimmed,
-    booknotes: config.booknotes ?? [],
+    booknotes: includeNotes ? (config.booknotes ?? []) : [],
     ...(referencePageCount ? { referencePageCount } : {}),
     ...(config.ttsPacks ? { ttsPacks: config.ttsPacks } : {}),
     writerDeviceId: deviceId,

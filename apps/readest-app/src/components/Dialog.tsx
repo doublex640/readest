@@ -47,6 +47,15 @@ interface DialogProps {
    */
   useOverlayScroll?: boolean;
   /**
+   * Horizontal overflow behaviour for the OverlayScrollbars body. Defaults to
+   * OverlayScrollbars' own `'scroll'`, which silently turns *any* one-pixel
+   * overhang into a horizontally pannable surface — on a phone that reads as
+   * the dialog wobbling sideways under the finger. Panels whose content is a
+   * vertical list (Settings) pass `'hidden'` so a wide row clips at the edge
+   * instead of dragging the whole sheet around.
+   */
+  overlayScrollOverflowX?: 'hidden' | 'scroll';
+  /**
    * Rest a mobile sheet on the on-screen keyboard instead of letting the
    * keyboard cover it. For sheets holding a text field, whose actions would
    * otherwise sit under the keyboard (#6390).
@@ -91,6 +100,7 @@ const Dialog: React.FC<DialogProps> = ({
   boxClassName,
   contentClassName,
   useOverlayScroll = false,
+  overlayScrollOverflowX = 'scroll',
   aboveKeyboard = false,
   onClose,
   onBack,
@@ -516,6 +526,7 @@ const Dialog: React.FC<DialogProps> = ({
             options={{
               scrollbars: { autoHide: 'scroll', clickScroll: true },
               showNativeOverlaidScrollbars: false,
+              overflow: { x: overlayScrollOverflowX, y: 'scroll' },
             }}
             defer
           >

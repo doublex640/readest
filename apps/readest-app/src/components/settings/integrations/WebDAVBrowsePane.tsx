@@ -579,7 +579,15 @@ const WebDAVBrowsePane: React.FC<WebDAVBrowsePaneProps> = ({ settings, onUpdateS
             onChange={handleSortByChange}
             onKeyDown={(e) => e.stopPropagation()}
             aria-label={_('Sort by')}
-            className='select select-sm eink-bordered bg-base-100 text-base-content h-8 min-h-8 shrink-0'
+            // daisyUI's `.select` ships `width: clamp(3rem, 20rem, 100%)`, and
+            // `shrink-0` then pinned that ~320px against a phone-width toolbar
+            // (filter field + sort + direction ≈ 370px inside a 300px row).
+            // The overhang flipped the settings scroller to `overflow-x: scroll`
+            // and the whole Nutstore page slid sideways under a finger.
+            // `w-auto!` is required — a plain `w-auto` loses to `.select` on
+            // source order — and reverts the width to the longest option;
+            // `max-w-[45%]` caps it so a long translation can't win either.
+            className='select select-sm eink-bordered bg-base-100 text-base-content h-8 min-h-8 w-auto! max-w-[45%] min-w-0 truncate'
           >
             <option value='name'>{_('Name')}</option>
             <option value='modified'>{_('Date modified')}</option>

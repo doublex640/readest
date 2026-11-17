@@ -489,6 +489,10 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
       // scrollbars vanish on Android/iOS webviews, so use OverlayScrollbars
       // to keep a visible, theme-aware track on every platform.
       useOverlayScroll
+      // Every settings panel is a vertical list of rows; none of them wants a
+      // sideways scroll. Pinning x keeps a single overwide row (a long select,
+      // a wide toolbar) from turning the whole dialog into a pannable surface.
+      overlayScrollOverflowX='hidden'
       header={
         <div className='flex w-full flex-col items-center'>
           <div className='-mt-2 flex w-full items-center justify-center pb-2 sm:hidden'>

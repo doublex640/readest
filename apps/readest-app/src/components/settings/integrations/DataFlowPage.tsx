@@ -43,6 +43,7 @@ import type {
 import { formatSyncTimeFromNow } from '@/utils/time';
 import SubPageHeader from '../SubPageHeader';
 import { BoxedList, NavigationRow, SettingsRow } from '../primitives';
+import NutstoreIcon from './NutstoreIcon';
 import { useFlowConnectors, useFlowState } from './useFlowConnectors';
 
 // Opening the page checks everything, so going back and forth must not.
@@ -67,6 +68,7 @@ const ICONS: Record<ConnectorId, React.ElementType> = {
   opds: RiRssLine,
   localsend: RiWifiLine,
   send: RiSendPlaneLine,
+  nutstore: NutstoreIcon,
   webdav: RiCloudLine,
   gdrive: RiGoogleLine,
   s3: RiDatabase2Line,

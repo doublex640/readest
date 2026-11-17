@@ -17,6 +17,7 @@ import { hasValidWebDriveToken } from '@/services/sync/providers/gdrive/auth/web
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import {
   getActiveFileSyncBackends,
+  isAutoSyncEnabled,
   settingsKeyForBackend,
 } from '@/services/sync/cloudSyncProvider';
 import {
@@ -25,6 +26,27 @@ import {
 } from '@/services/sync/file/providerRegistry';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
 import { FileSyncEngine, type SyncLibraryResult } from '@/services/sync/file/engine';
+import { syncFileAssets } from '@/services/sync/file/assets';
+import { syncSettingsFile } from '@/services/sync/file/settingsFile';
+import type { FileSyncProvider } from '@/services/sync/file/provider';
+import type { SyncConflictChoice, SyncConflictContext } from '@/services/sync/file/engine';
+
+/**
+ * How a library pass was started.
+ *
+ * `auto` is the background hooks' path (library changed, app opened). Those
+ * runs must respect a backend's "Auto Sync" switch, and they never have a
+ * user in front of a dialog — so `prompt` degrades to `silent` there.
+ */
+export interface FileLibrarySyncPassOptions {
+  /** Started by a background trigger instead of an explicit user action. */
+  auto?: boolean;
+  /**
+   * Interactive resolver for `strategy: 'prompt'`. Only wired up by a manual
+   * "Sync now"; absent on every unattended run.
+   */
+  onConflict?: (context: SyncConflictContext) => Promise<SyncConflictChoice>;
+}
 
 /**
  * Whether a backend's transport can work at all right now. Web Google Drive
@@ -64,14 +86,14 @@ const buildEngine = async (
   envConfig: EnvConfigType,
   kind: FileSyncBackendKind,
   parentTransferId?: string,
-): Promise<FileSyncEngine | null> => {
+): Promise<{ engine: FileSyncEngine; provider: FileSyncProvider } | null> => {
   if (!canBackendRun(kind)) return null;
   const settings = useSettingsStore.getState().settings;
   const appService = await envConfig.getAppService();
   const fileProvider = await createFileSyncProvider(kind, settings, parentTransferId);
   if (!fileProvider) return null;
   const store = createAppLocalStore({ appService, settings, envConfig });
-  return new FileSyncEngine(fileProvider, store);
+  return { engine: new FileSyncEngine(fileProvider, store), provider: fileProvider };
 };
 
 const bookFile = (connector: FileSyncBackendKind, direction: FlowDirection) =>
@@ -104,11 +126,13 @@ const syncOneBackend = async (
   envConfig: EnvConfigType,
   kind: FileSyncBackendKind,
   _: TranslationFunc,
+  passOptions?: FileLibrarySyncPassOptions,
 ): Promise<SyncLibraryResult | null> => {
   const appService = await envConfig.getAppService();
   const current = useSettingsStore.getState().settings;
-  const engine = await buildEngine(envConfig, kind);
-  if (!engine) return null;
+  const built = await buildEngine(envConfig, kind);
+  if (!built) return null;
+  const { engine } = built;
 
   const key = settingsKeyForBackend(kind);
   const ps = current[key];
@@ -122,8 +146,15 @@ const syncOneBackend = async (
 
   const strategy = ps?.strategy ?? 'silent';
   const result = await engine.syncLibrary(useLibraryStore.getState().library, {
-    strategy: strategy === 'prompt' ? 'silent' : strategy,
+    // `prompt` reaches the engine as itself; the engine degrades it to
+    // `silent` when no resolver is supplied, which is exactly what an
+    // unattended pass wants.
+    strategy,
     syncBooks: ps?.syncBooks ?? false,
+    syncProgress: ps?.syncProgress ?? true,
+    syncNotes: ps?.syncNotes ?? true,
+    syncBookStates: ps?.syncBookStates ?? true,
+    onConflict: passOptions?.onConflict,
     fullSync: false,
     concurrency: 6,
     deviceId,
@@ -139,6 +170,17 @@ const syncOneBackend = async (
   });
 
   recordLibraryPass(kind, result);
+  // User assets (custom fonts, background textures, dictionary bundles) ride
+  // the same backend and the same strategy, as plain files under `assets/`.
+  // Self-isolating: nothing here can fail the library pass.
+  await syncFileAssets(built.provider, { envConfig, appService, strategy, backend: kind });
+  // Whitelisted preferences (themes, highlight colours, dictionary prefs…)
+  // ride as one JSON file with per-field timestamps. Same isolation.
+  try {
+    await syncSettingsFile(built.provider, { envConfig, backend: kind, strategy });
+  } catch (err) {
+    console.warn('file sync: settings snapshot failed', kind, err);
+  }
   if (!result.failures && !result.indexPushFailed) {
     const latest = useSettingsStore.getState().settings;
     const next = { ...latest, [key]: { ...latest[key], lastSyncedAt: Date.now() } };
@@ -170,10 +212,16 @@ const syncOneBackend = async (
 export const runFileLibrarySyncPass = async (
   envConfig: EnvConfigType,
   _: TranslationFunc,
+  passOptions?: FileLibrarySyncPassOptions,
 ): Promise<SyncLibraryResult | null> => {
   // Paused means paused (#4959): a downgraded account's still-enabled backends
   // must not sync, and must not fall back to Readest Cloud either.
-  const backends = getActiveFileSyncBackends(useSettingsStore.getState().settings);
+  const settingsNow = useSettingsStore.getState().settings;
+  const backends = getActiveFileSyncBackends(settingsNow).filter(
+    // "Auto Sync" off = manual only. The backend keeps its connection and its
+    // manual "Sync now"; it just stops joining unattended passes.
+    (kind) => !passOptions?.auto || isAutoSyncEnabled(settingsNow, kind),
+  );
   if (backends.length === 0) return null;
 
   // NEVER sync a library that is not loaded from disk: pushing an empty index
@@ -188,7 +236,7 @@ export const runFileLibrarySyncPass = async (
       const kind = backends[i]!;
       if (i > 0) useFileSyncStore.getState().switchSync(kind, _('Syncing…'));
       try {
-        const result = await syncOneBackend(envConfig, kind, _);
+        const result = await syncOneBackend(envConfig, kind, _, passOptions);
         if (result) {
           useFileSyncStore.getState().setLastError(kind, formatSyncFailure(result, _));
           // Spread the latest counters, but ACCUMULATE everything that reports
@@ -231,7 +279,7 @@ export const runFileBookUpload = async (envConfig: EnvConfigType, book: Book): P
   let anyUploaded = false;
   for (const kind of backends) {
     try {
-      const engine = await buildEngine(envConfig, kind);
+      const engine = (await buildEngine(envConfig, kind))?.engine;
       if (!engine) continue;
       const result = await engine.pushBookFile(book);
       if (result.uploaded) recordFlow({ ...bookFile(kind, 'push'), bookTitle: book.title });
@@ -270,7 +318,7 @@ export const runFileBookDownload = async (
   const backends = getActiveFileSyncBackends(useSettingsStore.getState().settings);
   for (const kind of backends) {
     try {
-      const engine = await buildEngine(envConfig, kind, parentTransferId);
+      const engine = (await buildEngine(envConfig, kind, parentTransferId))?.engine;
       if (!engine) continue;
       if (!(await engine.downloadBookFile(book, onProgress))) continue;
       recordFlow({ ...bookFile(kind, 'pull'), bookTitle: book.title });

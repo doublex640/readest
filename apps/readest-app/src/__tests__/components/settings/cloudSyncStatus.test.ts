@@ -79,9 +79,9 @@ describe('getThirdPartyRowStatus', () => {
     expect(getThirdPartyRowStatus(_, { ...base, lastError: 'AUTH_FAILED' })).toBe('Sync failed');
   });
 
-  test('warns when book file uploads are off (books back up nowhere)', () => {
+  test('warns when book file sync is off (books back up nowhere)', () => {
     expect(getThirdPartyRowStatus(_, { ...base, syncBooks: false })).toBe(
-      'Active · Book file uploads off',
+      'Active · Book file sync off',
     );
   });
 
@@ -102,7 +102,7 @@ describe('getThirdPartyRowStatus: book file coverage', () => {
 
   test('warns only when nothing else backs up the book files', () => {
     expect(getThirdPartyRowStatus(_, { ...base, booksBackedUpElsewhere: false })).toBe(
-      'Active · Book file uploads off',
+      'Active · Book file sync off',
     );
   });
 

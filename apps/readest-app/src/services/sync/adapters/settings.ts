@@ -93,6 +93,13 @@ export const SETTINGS_WHITELIST = [
   'webdav.username',
   'webdav.password',
   'webdav.rootPath',
+  // Nutstore connection — same fields as WebDAV but a separate slice, so a
+  // generic WebDAV server's credentials are never overwritten by the branded
+  // provider (and vice versa).
+  'nutstore.serverUrl',
+  'nutstore.username',
+  'nutstore.password',
+  'nutstore.rootPath',
   // S3-compatible object store. endpoint / region / bucket sync as plaintext so
   // a fresh device pre-fills the connect form; accessKeyId / secretAccessKey are
   // listed in `encryptedFields` below. Per-device bookkeeping (enabled,
@@ -171,6 +178,8 @@ export const SETTINGS_ENCRYPTED_FIELDS = [
   'notion.accessToken',
   'webdav.username',
   'webdav.password',
+  'nutstore.username',
+  'nutstore.password',
   's3.accessKeyId',
   's3.secretAccessKey',
 ] as const;

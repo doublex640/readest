@@ -41,6 +41,8 @@ export interface CloudSyncProviderFlags {
   onedrive?: { enabled: boolean; providerSelectedAt?: number };
   /** Optional: absent on payloads from pre-iCloud windows (treated as unchanged). */
   icloud?: { enabled: boolean; providerSelectedAt?: number };
+  /** Optional: absent on payloads from pre-Nutstore windows (treated as unchanged). */
+  nutstore?: { enabled: boolean; providerSelectedAt?: number };
   /**
    * Optional in two senses: absent on payloads from pre-#5062 windows, and
    * absent when the source window has never had the slice written. `enabled`
@@ -96,6 +98,9 @@ export const mergeSyncedGlobalSettings = (
     if (payload.cloudSyncProviders.icloud) {
       merged.icloud = { ...local.icloud, ...payload.cloudSyncProviders.icloud };
     }
+    if (payload.cloudSyncProviders.nutstore) {
+      merged.nutstore = { ...local.nutstore, ...payload.cloudSyncProviders.nutstore };
+    }
     if (payload.cloudSyncProviders.readestCloud) {
       merged.readestCloud = {
         ...local.readestCloud,
@@ -144,6 +149,10 @@ export const broadcastGlobalSettings = async (
         icloud: {
           enabled: !!settings.icloud?.enabled,
           providerSelectedAt: settings.icloud?.providerSelectedAt,
+        },
+        nutstore: {
+          enabled: !!settings.nutstore?.enabled,
+          providerSelectedAt: settings.nutstore?.providerSelectedAt,
         },
       };
       if (settings.readestCloud) {

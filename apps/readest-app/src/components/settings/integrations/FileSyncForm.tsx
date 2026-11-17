@@ -1,8 +1,9 @@
 import clsx from 'clsx';
 import dayjs from 'dayjs';
-import React from 'react';
+import React, { useRef, useState } from 'react';
 import { MdCloudSync } from 'react-icons/md';
 import { v4 as uuidv4 } from 'uuid';
+import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation, type TranslationFunc } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -10,21 +11,43 @@ import { useLibraryStore } from '@/store/libraryStore';
 import { useFileSyncStore } from '@/store/fileSyncStore';
 import { eventDispatcher } from '@/utils/event';
 import { formatSyncFailure } from '@/services/sync/file/syncResult';
-import { FileSyncEngine } from '@/services/sync/file/engine';
+import {
+  FileSyncEngine,
+  type SyncConflictChoice,
+  type SyncConflictContext,
+} from '@/services/sync/file/engine';
 import { FileSyncError } from '@/services/sync/file/provider';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
+import { cloudProviderDisplayName } from '@/services/sync/cloudSyncProvider';
 import {
   createFileSyncProvider,
   type FileSyncBackendKind,
 } from '@/services/sync/file/providerRegistry';
 import type { KOSyncStrategy } from '@/types/settings';
-import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } from '../primitives';
+import {
+  BoxedList,
+  SectionTitle,
+  SettingsRow,
+  SettingsSelect,
+  SettingsSwitchRow,
+} from '../primitives';
 import { recordLibraryPass, recordLibraryPassFailure } from '@/services/sync/file/runLibrarySync';
+import { syncFileAssets } from '@/services/sync/file/assets';
+import { syncSettingsFile } from '@/services/sync/file/settingsFile';
 
 /** The settings fields the shared sync controls read/write (WebDAV + Drive share these). */
 export interface FileSyncFormSettings {
   enabled?: boolean;
   syncBooks?: boolean;
+  syncProgress?: boolean;
+  syncNotes?: boolean;
+  syncBookStates?: boolean;
+  syncBookData?: boolean;
+  syncFonts?: boolean;
+  syncTextures?: boolean;
+  syncDictionaries?: boolean;
+  syncAppSettings?: boolean;
+  autoSync?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -44,6 +67,14 @@ interface FileSyncFormProps {
    * fail isn't offered. The parent panel shows the reconnect affordance.
    */
   syncNowDisabled?: boolean;
+  /**
+   * Show the per-category sync switches (reading progress / highlights and
+   * bookmarks / reading status / fonts / backgrounds / dictionaries / app
+   * settings), the "Auto Sync" switch, and the "Ask on conflict" strategy.
+   * Opt-in per backend: Nutstore exposes them, every other file backend keeps
+   * the historical three-row form.
+   */
+  categoryOptions?: boolean;
 }
 
 /**
@@ -81,6 +112,7 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   stored,
   persist,
   syncNowDisabled = false,
+  categoryOptions = false,
 }) => {
   const _ = useTranslation();
   const { settings } = useSettingsStore();
@@ -94,7 +126,47 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   const endSync = useFileSyncStore((s) => s.endSync);
   const setLastError = useFileSyncStore((s) => s.setLastError);
 
+  /**
+   * Prompt-strategy conflict state. The engine awaits a single decision per
+   * conflicting book; the dialog resolves it. `bulkChoiceRef` short-circuits
+   * every later conflict in the SAME run once the user ticks "apply to all",
+   * so a library with 20 drifting books asks once, not 20 times.
+   */
+  const [conflict, setConflict] = useState<SyncConflictContext | null>(null);
+  const conflictResolverRef = useRef<((choice: SyncConflictChoice) => void) | null>(null);
+  const bulkChoiceRef = useRef<SyncConflictChoice | null>(null);
+  const [applyToAll, setApplyToAll] = useState(false);
+
+  const resolveConflict = (choice: SyncConflictChoice) => {
+    const resolve = conflictResolverRef.current;
+    if (!resolve) return;
+    if (applyToAll) bulkChoiceRef.current = choice;
+    conflictResolverRef.current = null;
+    setConflict(null);
+    resolve(choice);
+  };
+
+  const askConflict = (context: SyncConflictContext): Promise<SyncConflictChoice> => {
+    if (bulkChoiceRef.current) return Promise.resolve(bulkChoiceRef.current);
+    return new Promise<SyncConflictChoice>((resolve) => {
+      conflictResolverRef.current = resolve;
+      setConflict(context);
+    });
+  };
+
   const handleToggleSyncBooks = () => persist({ syncBooks: !(stored.syncBooks ?? false) });
+  const handleToggleSyncProgress = () => persist({ syncProgress: !(stored.syncProgress ?? true) });
+  const handleToggleSyncNotes = () => persist({ syncNotes: !(stored.syncNotes ?? true) });
+  const handleToggleSyncBookStates = () =>
+    persist({ syncBookStates: !(stored.syncBookStates ?? true) });
+  const handleToggleSyncBookData = () => persist({ syncBookData: !(stored.syncBookData ?? true) });
+  const handleToggleSyncFonts = () => persist({ syncFonts: !(stored.syncFonts ?? true) });
+  const handleToggleSyncTextures = () => persist({ syncTextures: !(stored.syncTextures ?? true) });
+  const handleToggleSyncDictionaries = () =>
+    persist({ syncDictionaries: !(stored.syncDictionaries ?? true) });
+  const handleToggleSyncAppSettings = () =>
+    persist({ syncAppSettings: !(stored.syncAppSettings ?? true) });
+  const handleToggleAutoSync = () => persist({ autoSync: !(stored.autoSync ?? true) });
   const handleToggleFullSync = () => persist({ fullSync: !(stored.fullSync ?? false) });
   const handleStrategyChange = async (e: React.ChangeEvent<HTMLSelectElement>) => {
     await persist({ strategy: e.target.value as KOSyncStrategy });
@@ -110,6 +182,10 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
     if (syncNowDisabled) return;
     if (useFileSyncStore.getState().byKind[kind]?.isSyncing) return;
     if (!stored.enabled) return;
+
+    // A new run starts with no carried-over conflict decision.
+    bulkChoiceRef.current = null;
+    setApplyToAll(false);
 
     const { libraryLoaded, library } = useLibraryStore.getState();
     const appService = await envConfig.getAppService();
@@ -150,8 +226,15 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       const store = createAppLocalStore({ appService, settings, envConfig });
       const engine = new FileSyncEngine(provider, store);
       const result = await engine.syncLibrary(currentLibrary, {
-        strategy: stored.strategy === 'prompt' ? 'silent' : stored.strategy,
+        // `prompt` is honoured here because this is the one place a user is
+        // actually sitting in front of the sync: every unattended run passes
+        // no resolver and degrades to 'silent'.
+        strategy: (stored.strategy ?? 'silent') as 'silent' | 'send' | 'receive' | 'prompt',
         syncBooks: stored.syncBooks ?? false,
+        syncProgress: stored.syncProgress ?? true,
+        syncNotes: stored.syncNotes ?? true,
+        syncBookStates: stored.syncBookStates ?? true,
+        onConflict: askConflict,
         fullSync: stored.fullSync ?? false,
         deviceId: deviceId as string,
         onProgress: ({ book, index, total, action }) => {
@@ -165,6 +248,24 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       });
 
       recordLibraryPass(kind, result);
+      // Fonts, backgrounds and dictionary bundles live beside the books as
+      // plain files; "Sync now" covers them too so a manual run leaves
+      // nothing half-synced. Failures there never fail the book pass.
+      await syncFileAssets(provider, {
+        envConfig,
+        appService,
+        strategy: stored.strategy ?? 'silent',
+        backend: kind,
+      });
+      try {
+        await syncSettingsFile(provider, {
+          envConfig,
+          backend: kind,
+          strategy: stored.strategy ?? 'silent',
+        });
+      } catch (e) {
+        console.warn('file sync: settings snapshot failed', kind, e);
+      }
       const failure = formatSyncFailure(result, _);
       setLastError(kind, failure);
       if (!failure) {
@@ -185,65 +286,211 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   };
 
   return (
-    <BoxedList>
-      <SettingsSwitchRow
-        label={_('Upload Book Files')}
-        description={_('Uploads book files to your other devices')}
-        checked={stored.syncBooks ?? false}
-        onChange={handleToggleSyncBooks}
-      />
-      <SettingsSwitchRow
-        label={_('Full Sync')}
-        description={_('Re-check every book instead of only changed ones')}
-        checked={stored.fullSync ?? false}
-        onChange={handleToggleFullSync}
-      />
-      <SettingsRow label={_('Sync Strategy')}>
-        <SettingsSelect
-          value={stored.strategy ?? 'silent'}
-          onChange={handleStrategyChange}
-          ariaLabel={_('Sync Strategy')}
-          options={[
-            { value: 'silent', label: _('Send and receive') },
-            { value: 'send', label: _('Send only') },
-            { value: 'receive', label: _('Receive only') },
-          ]}
+    <>
+      <BoxedList>
+        <SettingsSwitchRow
+          label={_('Sync Book Files')}
+          description={_('Syncs book files to your other devices')}
+          checked={stored.syncBooks ?? false}
+          onChange={handleToggleSyncBooks}
         />
-      </SettingsRow>
-      <SettingsRow
-        label={
-          syncProgressLabel
-            ? syncProgressLabel
-            : stored.lastSyncedAt
-              ? _('Synced {{time}}', { time: dayjs(stored.lastSyncedAt).fromNow() })
-              : _('Never synced')
-        }
-        description={
-          syncProgressDetail ? (
-            <span className='line-clamp-1'>{syncProgressDetail}</span>
-          ) : undefined
-        }
-      >
-        <button
-          type='button'
-          onClick={handleSyncNow}
-          disabled={isSyncing || syncNowDisabled}
-          className={clsx(
-            'btn btn-ghost btn-sm h-8 min-h-8 gap-1 px-2',
-            (isSyncing || syncNowDisabled) && 'opacity-60',
-          )}
-          title={_('Sync now')}
-          aria-label={_('Sync now')}
+        {categoryOptions && (
+          <>
+            <SettingsSwitchRow
+              label={_('Sync Reading Progress')}
+              description={_('Sync reading progress across your devices')}
+              checked={stored.syncProgress ?? true}
+              onChange={handleToggleSyncProgress}
+            />
+            <SettingsSwitchRow
+              label={_('Sync Highlights and Bookmarks')}
+              description={_('Sync highlights, bookmarks, and annotations')}
+              checked={stored.syncNotes ?? true}
+              onChange={handleToggleSyncNotes}
+            />
+            <SettingsSwitchRow
+              label={_('Sync Reading Status')}
+              description={_('Sync reading status (to-read, reading, finished)')}
+              checked={stored.syncBookStates ?? true}
+              onChange={handleToggleSyncBookStates}
+            />
+            <SettingsSwitchRow
+              label={_('Sync Book Data')}
+              description={_('Downloaded read-aloud audio and translations')}
+              checked={stored.syncBookData ?? true}
+              onChange={handleToggleSyncBookData}
+            />
+            {/*
+              Imported assets + the preferences snapshot. Each kind has its own
+              switch because the payloads differ wildly in size (a dictionary
+              bundle is tens of MB, a texture a few hundred KB) — a metered
+              device may want fonts only. All four are layered on top of the
+              account-level categories in `/user → Manage Sync`; both must be on.
+            */}
+            <SettingsSwitchRow
+              label={_('Sync Fonts')}
+              description={_('Custom font files')}
+              checked={stored.syncFonts ?? true}
+              onChange={handleToggleSyncFonts}
+            />
+            <SettingsSwitchRow
+              label={_('Sync Backgrounds')}
+              description={_('Custom background textures')}
+              checked={stored.syncTextures ?? true}
+              onChange={handleToggleSyncTextures}
+            />
+            <SettingsSwitchRow
+              label={_('Sync Dictionaries')}
+              description={_('Imported dictionary bundles and settings')}
+              checked={stored.syncDictionaries ?? true}
+              onChange={handleToggleSyncDictionaries}
+            />
+            <SettingsSwitchRow
+              label={_('Sync App Settings')}
+              description={_(
+                'Theme, highlight colours, and integrations (KOSync, Readwise, Hardcover)',
+              )}
+              checked={stored.syncAppSettings ?? true}
+              onChange={handleToggleSyncAppSettings}
+            />
+            <SettingsSwitchRow
+              label={_('Auto Sync')}
+              description={_('Sync automatically in the background')}
+              checked={stored.autoSync ?? true}
+              onChange={handleToggleAutoSync}
+            />
+          </>
+        )}
+        <SettingsSwitchRow
+          label={_('Full Sync')}
+          description={_('Re-check every book instead of only changed ones')}
+          checked={stored.fullSync ?? false}
+          onChange={handleToggleFullSync}
+        />
+        <SettingsRow label={_('Sync Strategy')}>
+          <SettingsSelect
+            value={stored.strategy ?? 'silent'}
+            onChange={handleStrategyChange}
+            ariaLabel={_('Sync Strategy')}
+            options={[
+              ...(categoryOptions ? [{ value: 'prompt', label: _('Ask on conflict') }] : []),
+              { value: 'silent', label: _('Send and receive') },
+              { value: 'send', label: _('Send only') },
+              { value: 'receive', label: _('Receive only') },
+            ]}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label={
+            syncProgressLabel
+              ? syncProgressLabel
+              : stored.lastSyncedAt
+                ? _('Synced {{time}}', { time: dayjs(stored.lastSyncedAt).fromNow() })
+                : _('Never synced')
+          }
+          description={
+            syncProgressDetail ? (
+              <span className='line-clamp-1'>{syncProgressDetail}</span>
+            ) : undefined
+          }
         >
-          {isSyncing ? (
-            <span className='loading loading-spinner loading-xs' />
-          ) : (
-            <MdCloudSync className='h-4 w-4' />
-          )}
-          {_('Sync now')}
-        </button>
-      </SettingsRow>
-    </BoxedList>
+          <button
+            type='button'
+            onClick={handleSyncNow}
+            disabled={isSyncing || syncNowDisabled}
+            className={clsx(
+              'btn btn-ghost btn-sm h-8 min-h-8 gap-1 px-2',
+              (isSyncing || syncNowDisabled) && 'opacity-60',
+            )}
+            title={_('Sync now')}
+            aria-label={_('Sync now')}
+          >
+            {isSyncing ? (
+              <span className='loading loading-spinner loading-xs' />
+            ) : (
+              <MdCloudSync className='h-4 w-4' />
+            )}
+            {_('Sync now')}
+          </button>
+        </SettingsRow>
+      </BoxedList>
+
+      <Dialog
+        isOpen={!!conflict}
+        onClose={() => resolveConflict('skip')}
+        title={_('Sync Conflict')}
+      >
+        <p className='text-base-content/70 mb-5 mt-1 px-1 text-center text-sm leading-relaxed'>
+          {_('Reading progress or highlights differ. Which copy should win?')}
+        </p>
+        {conflict && (
+          <>
+            <div className='flex flex-col gap-2.5'>
+              <button
+                type='button'
+                onClick={() => resolveConflict('local')}
+                className={clsx(
+                  'eink-bordered flex w-full items-start gap-3 rounded-xl text-left',
+                  'border-base-200 bg-base-100 border px-4 py-3.5',
+                  'hover:border-base-300 hover:bg-base-200/60',
+                  'transition-colors duration-150',
+                )}
+              >
+                <div className='flex min-w-0 flex-1 flex-col gap-1'>
+                  <SectionTitle as='span' className='text-base-content/55! ps-0!'>
+                    {_('This device')}
+                  </SectionTitle>
+                  <span className='text-sm font-medium'>
+                    {_('{{count}} note(s)', { count: conflict.local.notes })}
+                  </span>
+                  <span className='text-base-content/60 text-xs'>
+                    {dayjs(conflict.local.updatedAt).fromNow()}
+                  </span>
+                </div>
+              </button>
+              <button
+                type='button'
+                onClick={() => resolveConflict('remote')}
+                className={clsx(
+                  'btn btn-primary h-auto min-h-0 w-full justify-start gap-3',
+                  'rounded-xl border-0 px-4 py-3.5 text-left font-normal normal-case',
+                )}
+              >
+                <div className='flex min-w-0 flex-1 flex-col items-start gap-1'>
+                  <SectionTitle as='span' className='ps-0! text-current! opacity-75'>
+                    {cloudProviderDisplayName(kind)}
+                  </SectionTitle>
+                  <span className='text-sm font-medium'>
+                    {_('{{count}} note(s)', { count: conflict.remote.notes })}
+                  </span>
+                  <span className='text-xs opacity-70'>
+                    {dayjs(conflict.remote.updatedAt).fromNow()}
+                  </span>
+                </div>
+              </button>
+            </div>
+            <label className='mt-4 flex items-center justify-center gap-2 text-xs'>
+              <input
+                type='checkbox'
+                className='checkbox checkbox-xs'
+                checked={applyToAll}
+                onChange={(e) => setApplyToAll(e.target.checked)}
+              />
+              {_('Apply to all conflicts in this run')}
+            </label>
+            <div className='mt-3 flex justify-center'>
+              <button
+                type='button'
+                onClick={() => resolveConflict('skip')}
+                className='btn btn-ghost btn-sm h-8 min-h-8 text-xs'
+              >
+                {_('Skip')}
+              </button>
+            </div>
+          </>
+        )}
+      </Dialog>
+    </>
   );
 };
 
