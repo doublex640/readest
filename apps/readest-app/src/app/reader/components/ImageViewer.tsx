@@ -40,6 +40,11 @@ const MIN_SCALE = 0.5;
 const MAX_SCALE = 8;
 const ZOOM_STEP = 1.2;
 const WHEEL_SENSITIVITY = 0.001;
+// A wheel notch reports ~100px in pixel mode, but a mouse or a device driver
+// may report lines (`deltaMode` 1) or pages (2), where the raw number says
+// nothing about distance. Normalize before the exponential mapping sees it.
+const WHEEL_LINE_PX = 16;
+const WHEEL_PAGE_PX = 300;
 // Double-click magnification used when 1:1 is not a zoom in (see
 // `doubleClickScale`), which is what double-click always did before.
 const FALLBACK_DOUBLE_CLICK_SCALE = 2;
@@ -184,7 +189,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
   // Flag the gesture as active so the transform transition is suppressed while
   // it streams (see the transition note below), then clear it shortly after the
   // last event since wheel has no explicit gesture-end.
-  const markWheelZooming = () => {
+  const markWheelZooming = useCallback(() => {
     setIsWheelZooming(true);
     if (wheelZoomEndTimeoutRef.current) {
       clearTimeout(wheelZoomEndTimeoutRef.current);
@@ -192,9 +197,9 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
     wheelZoomEndTimeoutRef.current = setTimeout(() => {
       setIsWheelZooming(false);
     }, 200);
-  };
+  }, []);
 
-  const hideZoomLabelAfterDelay = () => {
+  const hideZoomLabelAfterDelay = useCallback(() => {
     if (zoomLabelTimeoutRef.current) {
       clearTimeout(zoomLabelTimeoutRef.current);
     }
@@ -202,7 +207,7 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
     zoomLabelTimeoutRef.current = setTimeout(() => {
       setShowZoomLabel(false);
     }, 2000);
-  };
+  }, []);
 
   const handleZoomIn = () => {
     const newScale = Math.min(scale * ZOOM_STEP, maxScale);
@@ -311,27 +316,37 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
     };
   }, []);
 
-  const handleWheel = (e: React.WheelEvent) => {
-    // Only zoom when Ctrl/Cmd is pressed for consistency with browser behavior
-    const isCtrlOrCmd = e.ctrlKey || e.metaKey;
+  // The live zoom in a ref: the wheel listener is bound once (see below) and
+  // must see the scale the previous tick left behind, not the one it rendered
+  // with. `scale` is mirrored after every commit; a tick also writes the scale
+  // it computes, so a burst of events chains instead of all deriving from the
+  // same starting value.
+  const wheelZoomRef = useRef({ scale, maxScale });
+  useEffect(() => {
+    wheelZoomRef.current = { scale, maxScale };
+  }, [scale, maxScale]);
 
-    if (!isCtrlOrCmd) {
-      // Allow default behavior (no zoom without modifier)
-      return;
-    }
-
+  const handleWheel = (e: WheelEvent) => {
     e.preventDefault();
 
-    const rect = containerRef.current?.getBoundingClientRect();
-    if (!rect) return;
-
+    // Wheel over this modal can only mean "zoom the picture" — the reading
+    // surface behind it does not scroll, so there is nothing else the gesture
+    // could do, and requiring Ctrl/Cmd hid the zoom from anyone who did not
+    // guess it. Ctrl/Cmd still works, identically.
+    const { scale: currentScale, maxScale: currentMaxScale } = wheelZoomRef.current;
     markWheelZooming();
 
-    const delta = e.deltaY;
+    const delta =
+      e.deltaMode === 1
+        ? e.deltaY * WHEEL_LINE_PX
+        : e.deltaMode === 2
+          ? e.deltaY * WHEEL_PAGE_PX
+          : e.deltaY;
     const newScale = Math.min(
-      Math.max(scale * Math.exp(-delta * WHEEL_SENSITIVITY), MIN_SCALE),
-      maxScale,
+      Math.max(currentScale * Math.exp(-delta * WHEEL_SENSITIVITY), MIN_SCALE),
+      currentMaxScale,
     );
+    wheelZoomRef.current.scale = newScale;
 
     if (newScale <= 1) {
       setPosition({ x: 0, y: 0 });
@@ -340,17 +355,35 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
       return;
     }
 
-    // Mouse position relative to the container element
+    // Zoom around the pointer, so the point under the cursor stays put.
+    const rect = containerRef.current?.getBoundingClientRect();
+    if (!rect) {
+      setScale(newScale);
+      hideZoomLabelAfterDelay();
+      return;
+    }
     const mouseX = e.clientX - rect.left - rect.width / 2;
     const mouseY = e.clientY - rect.top - rect.height / 2;
 
-    setPosition((prevPos) => {
-      return getZoomedOffset(mouseX, mouseY, scale, newScale, prevPos);
-    });
-
+    setPosition((prevPos) => getZoomedOffset(mouseX, mouseY, currentScale, newScale, prevPos));
     setScale(newScale);
     hideZoomLabelAfterDelay();
   };
+
+  // Bound natively and non-passively: React's synthetic `onWheel` is passive,
+  // where `preventDefault()` is silently ignored — the app behind the viewer
+  // would then scroll (and Ctrl+wheel would zoom the whole UI) while the image
+  // zoomed with it.
+  useEffect(() => {
+    const element = containerRef.current;
+    if (!element) return;
+    const onWheel = (e: WheelEvent) => handleWheel(e);
+    element.addEventListener('wheel', onWheel, { passive: false });
+    return () => element.removeEventListener('wheel', onWheel);
+    // `handleWheel` reads the live scale from `wheelZoomRef`; `src` is the
+    // commit that first puts the container in the DOM.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [src]);
 
   const handleImageMouseDown = (e: React.MouseEvent) => {
     if (isDragging || scale <= 1) return;
@@ -654,7 +687,6 @@ const ImageViewer: React.FC<ImageViewerProps> = ({
         aria-label={_('Image viewer')}
         className='no-context-menu fixed inset-0 z-50 flex items-center justify-center outline-hidden'
         onKeyDown={handleKeyDown}
-        onWheel={handleWheel}
         onTouchMove={onTouchMove}
         onTouchStart={onTouchStart}
         onTouchEnd={onTouchEnd}

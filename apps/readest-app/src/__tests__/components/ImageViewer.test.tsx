@@ -186,6 +186,25 @@ describe('ImageViewer', () => {
     expect(reachedScale).toBeGreaterThanOrEqual(50);
   });
 
+  // The overlay covers a reading surface that cannot scroll, so a wheel over it
+  // has nothing else to do; hiding the zoom behind Ctrl/Cmd left it unfound.
+  it('zooms on a bare wheel, with no modifier key', () => {
+    const { container, img } = measuredViewer({ naturalWidth: 1600, fitWidth: 400, dpr: 2 });
+    const before = zoomPercent(container);
+    expect(before).toBe(50);
+
+    act(() => {
+      fireEvent.wheel(img, { deltaY: -120, clientX: 200, clientY: 200 });
+    });
+    const zoomedIn = zoomPercent(container);
+    expect(zoomedIn).toBeGreaterThan(before);
+
+    act(() => {
+      fireEvent.wheel(img, { deltaY: 240, clientX: 200, clientY: 200 });
+    });
+    expect(zoomPercent(container)).toBeLessThan(zoomedIn);
+  });
+
   // iOS WebKit rasterizes the image at its *layout* size and only stretches
   // that raster for `transform: scale`, so zooming in showed a fit-to-screen
   // resolution image no matter how much detail the source had (#5633).
