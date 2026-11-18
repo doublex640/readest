@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useCallback, useMemo, useEffect, useRef, useState } from 'react';
+import React, { useCallback, useMemo, useRef, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useSpatialNavigation } from '@/app/reader/hooks/useSpatialNavigation';
 import { useWindowFocusRestore } from '@/app/reader/hooks/useWindowFocusRestore';
@@ -9,7 +9,6 @@ import { useSidebarStore } from '@/store/sidebarStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { FIXED_LAYOUT_FORMATS } from '@/types/book';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useDeviceControlStore } from '@/store/deviceStore';
 import { useThemeStore } from '@/store/themeStore';
 import { eventDispatcher } from '@/utils/event';
 import type { FooterBarProps, NavigationHandlers, FooterBarChildProps } from './types';
@@ -38,7 +37,6 @@ const FooterBar: React.FC<FooterBarProps> = ({
   const { hoveredBookKey, setHoveredBookKey, bottomBarTab, setBottomBarTab } = useReaderStore();
   const { getView, getViewState, getViewSettings } = useReaderStore();
   const { isSideBarVisible, isSideBarPinned, setSideBarVisible } = useSidebarStore();
-  const { acquireBackKeyInterception, releaseBackKeyInterception } = useDeviceControlStore();
 
   const view = getView(bookKey);
   const viewState = getViewState(bookKey);
@@ -173,41 +171,11 @@ const FooterBar: React.FC<FooterBarProps> = ({
     ],
   );
 
-  const handleKeyDown = useCallback(
-    (event: KeyboardEvent | CustomEvent) => {
-      if (event instanceof CustomEvent) {
-        if (event.detail.keyName === 'Back') {
-          setHoveredBookKey('');
-          (document.activeElement as HTMLElement)?.blur();
-          return true;
-        }
-      } else {
-        if (event.key === 'Escape') {
-          setHoveredBookKey('');
-          (document.activeElement as HTMLElement)?.blur();
-        }
-        event.stopPropagation();
-      }
-      return false;
-    },
-    [setHoveredBookKey],
-  );
-
-  useEffect(() => {
-    if (!appService?.isAndroidApp) return;
-
-    if (hoveredBookKey) {
-      acquireBackKeyInterception();
-      eventDispatcher.onSync('native-key-down', handleKeyDown);
-    }
-    return () => {
-      if (hoveredBookKey) {
-        releaseBackKeyInterception();
-        eventDispatcher.offSync('native-key-down', handleKeyDown);
-      }
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredBookKey]);
+  // The Android Back key is handled by Reader's `native-key-down` listener:
+  // it leaves for the library while this bar is up, so the bar must not
+  // register its own listener — `dispatchSync` walks listeners newest-first
+  // and this one re-registers on every toolbar toggle, so it would always run
+  // before Reader's and eat the press to hide itself.
 
   const footerBarRef = useRef<HTMLDivElement>(null);
   useSpatialNavigation(footerBarRef, isVisible);
