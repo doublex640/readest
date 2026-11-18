@@ -207,10 +207,9 @@ describe('SideBar search behavior', () => {
     expect(h.setSearchBarVisible).toHaveBeenCalledWith(true);
   });
 
-  // resetSearch() leaves an empty results array behind when the term is
-  // cleared; an empty array is still truthy, so the results panel must be
-  // gated on the term to keep the TOC visible.
-  test('keeps the TOC when the term is empty even with reset empty results', () => {
+  // Clearing the field must show the TOC at once: the results are reset to
+  // null only after the 500 ms debounce and hold the last search's list until then.
+  test('keeps the TOC as soon as the term is emptied', () => {
     h.searchNav = { searchTerm: '', searchResults: [] };
     render(<SideBar />);
 
@@ -220,6 +219,16 @@ describe('SideBar search behavior', () => {
 
   test('mounts the results panel once a term is set', () => {
     h.searchNav = { searchTerm: 'alice', searchResults: [{ label: 'Chapter' }] };
+    render(<SideBar />);
+
+    expect(screen.getByTestId('search-results-panel')).toBeDefined();
+    expect(screen.queryByTestId('sidebar-content-panel')).toBeNull();
+  });
+
+  // A completed search with no hits must still show the panel, otherwise the
+  // "No results found" message would be replaced by the TOC.
+  test('keeps the results panel for a completed search with no hits', () => {
+    h.searchNav = { searchTerm: 'alice', searchResults: [] };
     render(<SideBar />);
 
     expect(screen.getByTestId('search-results-panel')).toBeDefined();
