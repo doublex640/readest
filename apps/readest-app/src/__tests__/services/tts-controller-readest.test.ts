@@ -106,6 +106,12 @@ vi.mock('@/services/tts/MstransTTSClient', () => ({
     (this['init'] as ReturnType<typeof vi.fn>).mockResolvedValue(false);
   }),
 }));
+vi.mock('@/services/tts/XunfeiTTSClient', () => ({
+  XunfeiTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    Object.assign(this, mockClient('xunfei-tts'), bufferedExtras());
+    (this['init'] as ReturnType<typeof vi.fn>).mockResolvedValue(false);
+  }),
+}));
 vi.mock('@/services/tts/BufferedTTSClient', () => ({
   BufferedTTSClient: vi.fn().mockImplementation(function (
     this: Record<string, unknown>,

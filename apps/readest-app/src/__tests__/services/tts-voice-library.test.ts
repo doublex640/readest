@@ -57,6 +57,13 @@ vi.mock('@/services/tts/providers/mstrans', () => ({
     getAllVoices = async () => [];
   },
 }));
+vi.mock('@/services/tts/providers/xunfei', () => ({
+  XunfeiSpeechProvider: class {
+    id = 'xunfei-tts';
+    label = '讯飞配音';
+    getAllVoices = async () => [];
+  },
+}));
 vi.mock('@/services/tts/WebSpeechClient', () => ({
   WebSpeechClient: class {
     init = async () => true;

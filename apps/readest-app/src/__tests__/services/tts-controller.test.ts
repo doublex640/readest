@@ -50,6 +50,14 @@ vi.mock('@/services/tts/MstransTTSClient', () => ({
     });
   }),
 }));
+vi.mock('@/services/tts/XunfeiTTSClient', () => ({
+  XunfeiTTSClient: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+    Object.assign(this, createMockTTSClient('xunfei-tts'), {
+      setSentenceGap: vi.fn(),
+      setParagraphGap: vi.fn(),
+    });
+  }),
+}));
 
 // Track the inaudible background keep-alive (WebAudio) toggled for direct-speak
 // engines. Arrow closures so the vi.mock hoist never hits a TDZ on these consts.

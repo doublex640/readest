@@ -41,6 +41,12 @@ export interface MstransTTSOptions {
   lang?: string;
   // Speech rate as a percentage (-100..100); 0 is the voice's natural rate.
   rate?: number;
+  // Speaking style for voices that support mstts:express-as (e.g. 'cheerful');
+  // 'Default' or absent reads with the voice's natural style.
+  style?: string;
+  // Style strength (0.01..2.0, 1 = the style's natural strength); only
+  // meaningful together with a style.
+  styleDegree?: number;
   signal?: AbortSignal;
 }
 
@@ -166,11 +172,25 @@ const escapeXml = (text: string): string =>
 const buildSSML = (opts: MstransTTSOptions): string => {
   const lang = opts.lang ?? opts.voice.split('-').slice(0, 2).join('-');
   const rate = Math.round(opts.rate ?? 0);
+  // A non-default style wraps the text in mstts:express-as; the endpoint
+  // ignores unknown styles (falls back to the voice's default) and clamps
+  // styledegree, so neither can break synthesis. styledegree is only
+  // meaningful with a style and 1 is its natural strength, so it is sent
+  // only when it differs.
+  let inner = escapeXml(opts.text);
+  const style = opts.style && opts.style !== 'Default' ? escapeXml(opts.style) : '';
+  if (style) {
+    const degree =
+      opts.styleDegree != null && opts.styleDegree > 0 && opts.styleDegree !== 1
+        ? ` styledegree="${opts.styleDegree}"`
+        : '';
+    inner = `<mstts:express-as style="${style}"${degree}>${inner}</mstts:express-as>`;
+  }
   return (
     `<speak xmlns="http://www.w3.org/2001/10/synthesis" ` +
     `xmlns:mstts="http://www.w3.org/2001/mstts" version="1.0" xml:lang="${lang}">` +
     `<voice name="${opts.voice}"><prosody rate="${rate}%" pitch="0%" volume="100">` +
-    `${escapeXml(opts.text)}</prosody></voice></speak>`
+    `${inner}</prosody></voice></speak>`
   );
 };
 

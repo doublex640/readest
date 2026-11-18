@@ -93,6 +93,50 @@ describe('mstransTTS transport', () => {
     expect(ttsInit.body).toContain('你好&lt;A&amp;B&gt;');
   });
 
+  it('wraps the text in mstts:express-as when a style is set', async () => {
+    const token = jwt(Math.floor(Date.now() / 1000) + 3600);
+    state.fetch.mockResolvedValueOnce(okJson(token)).mockResolvedValueOnce(okAudio());
+
+    await fetchMstransTTSAudio({
+      text: '你好',
+      voice: 'zh-CN-XiaoxiaoNeural',
+      style: 'cheerful',
+      styleDegree: 1.5,
+    });
+
+    const [, ttsInit] = reqAt(1);
+    expect(ttsInit.body).toContain(
+      '<mstts:express-as style="cheerful" styledegree="1.5">你好</mstts:express-as>',
+    );
+  });
+
+  it('omits express-as for the Default style and styledegree at strength 1', async () => {
+    const token = jwt(Math.floor(Date.now() / 1000) + 3600);
+    state.fetch
+      .mockResolvedValueOnce(okJson(token))
+      .mockResolvedValueOnce(okAudio())
+      .mockResolvedValueOnce(okAudio());
+
+    await fetchMstransTTSAudio({
+      text: '默认',
+      voice: 'zh-CN-XiaoxiaoNeural',
+      style: 'Default',
+      styleDegree: 2,
+    });
+    await fetchMstransTTSAudio({
+      text: '自然强度',
+      voice: 'zh-CN-XiaoxiaoNeural',
+      style: 'sad',
+      styleDegree: 1,
+    });
+
+    const [, firstInit] = reqAt(1);
+    expect(firstInit.body).not.toContain('express-as');
+    const [, secondInit] = reqAt(2);
+    expect(secondInit.body).toContain('<mstts:express-as style="sad">');
+    expect(secondInit.body).not.toContain('styledegree');
+  });
+
   it('caches the token until near expiry, so consecutive utterances reuse it', async () => {
     const token = jwt(Math.floor(Date.now() / 1000) + 3600);
     state.fetch

@@ -23,6 +23,7 @@ import { NativeTTSClient } from './NativeTTSClient';
 import { EdgeTTSClient } from './EdgeTTSClient';
 import { BaiduTTSClient } from './BaiduTTSClient';
 import { MstransTTSClient } from './MstransTTSClient';
+import { XunfeiTTSClient } from './XunfeiTTSClient';
 import { BufferedTTSClient } from './BufferedTTSClient';
 import { createBookTTSCacheStore } from './providers/bookCacheStore';
 import { CachingProvider } from './providers/cache';
@@ -292,6 +293,9 @@ export class TTSController extends EventTarget {
   // Microsoft Translator TTS (signed endpoint -> Azure neural speech): like
   // the other network engines, never the default, only a remembered choice.
   ttsMstransClient: BufferedTTSClient;
+  // 讯飞配音 (peiyin.xunfei.cn): like the other network engines, never the
+  // default, only a remembered choice.
+  ttsXunfeiClient: BufferedTTSClient;
   // Supplied by the reader (setCustomTTSServices) so the controller stays free
   // of store imports.
   #customTTSServices: () => CustomTTSService[] = () => [];
@@ -303,6 +307,7 @@ export class TTSController extends EventTarget {
   ttsCustomVoices: TTSVoice[] = [];
   ttsBaiduVoices: TTSVoice[] = [];
   ttsMstransVoices: TTSVoice[] = [];
+  ttsXunfeiVoices: TTSVoice[] = [];
   ttsNativeVoices: TTSVoice[] = [];
   ttsTargetLang: string = '';
   // The clients whose init succeeded, in priority order.
@@ -344,6 +349,7 @@ export class TTSController extends EventTarget {
     );
     this.ttsBaiduClient = new BaiduTTSClient(this, appService, cacheStore);
     this.ttsMstransClient = new MstransTTSClient(this, appService, cacheStore);
+    this.ttsXunfeiClient = new XunfeiTTSClient(this, appService, cacheStore);
     // Android TextToSpeech, iOS AVSpeechSynthesizer, or Linux speech-dispatcher.
     if (appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp) {
       this.ttsNativeClient = new NativeTTSClient(this);
@@ -536,6 +542,7 @@ export class TTSController extends EventTarget {
     const customReady = withinEngineTimeout(this.ttsCustomClient.init(), false);
     const baiduReady = withinEngineTimeout(this.ttsBaiduClient.init(), false);
     const mstransReady = withinEngineTimeout(this.ttsMstransClient.init(), false);
+    const xunfeiReady = withinEngineTimeout(this.ttsXunfeiClient.init(), false);
     const edgeReady = withinEngineTimeout(this.ttsEdgeClient.init(), false);
     const nativeReady = this.ttsNativeClient
       ? withinEngineTimeout(this.ttsNativeClient.init(), false)
@@ -568,6 +575,10 @@ export class TTSController extends EventTarget {
     if (mstransOk) {
       availableClients.push(this.ttsMstransClient);
     }
+    const xunfeiOk = await xunfeiReady;
+    if (xunfeiOk) {
+      availableClients.push(this.ttsXunfeiClient);
+    }
     this.ttsClient = availableClients[0] || this.ttsWebClient;
     const preferredClientName = TTSUtils.getPreferredClient();
     if (preferredClientName) {
@@ -586,6 +597,7 @@ export class TTSController extends EventTarget {
       this.ttsCustomVoices,
       this.ttsBaiduVoices,
       this.ttsMstransVoices,
+      this.ttsXunfeiVoices,
     ] = await Promise.all([
       withinEngineTimeout(this.ttsWebClient.getAllVoices(), []),
       withinEngineTimeout(this.ttsEdgeClient.getAllVoices(), []),
@@ -593,6 +605,7 @@ export class TTSController extends EventTarget {
       customOk ? this.ttsCustomClient.getAllVoices() : [],
       baiduOk ? withinEngineTimeout(this.ttsBaiduClient.getAllVoices(), []) : [],
       mstransOk ? withinEngineTimeout(this.ttsMstransClient.getAllVoices(), []) : [],
+      xunfeiOk ? withinEngineTimeout(this.ttsXunfeiClient.getAllVoices(), []) : [],
     ]);
 
     // A book that ships its own narration should be read by its narrator, not
@@ -1101,6 +1114,7 @@ export class TTSController extends EventTarget {
     if (this.ttsClient === this.ttsCustomClient) return this.ttsCustomClient;
     if (this.ttsClient === this.ttsBaiduClient) return this.ttsBaiduClient;
     if (this.ttsClient === this.ttsMstransClient) return this.ttsMstransClient;
+    if (this.ttsClient === this.ttsXunfeiClient) return this.ttsXunfeiClient;
     return this.ttsEdgeClient;
   }
 
@@ -2362,7 +2376,8 @@ export class TTSController extends EventTarget {
       (this.ttsClient === this.ttsReadestClient && !speaks(this.ttsReadestVoices)) ||
       (this.ttsClient === this.ttsCustomClient && !speaks(this.ttsCustomVoices)) ||
       (this.ttsClient === this.ttsBaiduClient && !speaks(this.ttsBaiduVoices)) ||
-      (this.ttsClient === this.ttsMstransClient && !speaks(this.ttsMstransVoices))
+      (this.ttsClient === this.ttsMstransClient && !speaks(this.ttsMstransVoices)) ||
+      (this.ttsClient === this.ttsXunfeiClient && !speaks(this.ttsXunfeiVoices))
     ) {
       this.ttsClient = this.ttsEdgeClient.initialized ? this.ttsEdgeClient : this.ttsWebClient;
     }
@@ -2375,6 +2390,7 @@ export class TTSController extends EventTarget {
     if (this.ttsCustomClient.initialized) this.ttsCustomClient.setPrimaryLang(lang);
     if (this.ttsBaiduClient.initialized) this.ttsBaiduClient.setPrimaryLang(lang);
     if (this.ttsMstransClient.initialized) this.ttsMstransClient.setPrimaryLang(lang);
+    if (this.ttsXunfeiClient.initialized) this.ttsXunfeiClient.setPrimaryLang(lang);
     if (this.ttsWebClient.initialized) this.ttsWebClient.setPrimaryLang(lang);
     if (this.ttsNativeClient?.initialized) this.ttsNativeClient?.setPrimaryLang(lang);
     if (this.ttsMediaOverlayClient.initialized) this.ttsMediaOverlayClient.setPrimaryLang(lang);
@@ -2419,6 +2435,9 @@ export class TTSController extends EventTarget {
     const ttsMstransVoices = this.ttsMstransClient.initialized
       ? (await this.ttsMstransClient.getVoices(lang)).filter((group) => group.voices.length > 0)
       : [];
+    const ttsXunfeiVoices = this.ttsXunfeiClient.initialized
+      ? (await this.ttsXunfeiClient.getVoices(lang)).filter((group) => group.voices.length > 0)
+      : [];
 
     const voicesGroups = [
       ...narrationVoices,
@@ -2426,6 +2445,7 @@ export class TTSController extends EventTarget {
       ...ttsReadestVoices,
       ...ttsBaiduVoices,
       ...ttsMstransVoices,
+      ...ttsXunfeiVoices,
       ...ttsEdgeVoices,
       ...ttsNativeVoices,
       ...ttsWebVoices,
@@ -2479,6 +2499,10 @@ export class TTSController extends EventTarget {
       voiceId !== '' &&
       this.ttsMstransClient.initialized &&
       this.ttsMstransVoices.some((voice) => voice.id === voiceId && !voice.disabled);
+    const useXunfeiTTS =
+      voiceId !== '' &&
+      this.ttsXunfeiClient.initialized &&
+      this.ttsXunfeiVoices.some((voice) => voice.id === voiceId && !voice.disabled);
     const useNativeTTS = !!this.ttsNativeVoices.find(
       (voice) => (voiceId === '' || voice.id === voiceId) && !voice.disabled,
     );
@@ -2496,6 +2520,9 @@ export class TTSController extends EventTarget {
       await this.ttsClient.setRate(this.ttsRate);
     } else if (useMstransTTS) {
       this.ttsClient = this.ttsMstransClient;
+      await this.ttsClient.setRate(this.ttsRate);
+    } else if (useXunfeiTTS) {
+      this.ttsClient = this.ttsXunfeiClient;
       await this.ttsClient.setRate(this.ttsRate);
     } else if (useNativeTTS) {
       if (!this.ttsNativeClient) {

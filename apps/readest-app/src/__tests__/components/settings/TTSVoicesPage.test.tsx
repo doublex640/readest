@@ -31,6 +31,7 @@ vi.mock('@/services/tts/voicePreview', () => ({
   suspendReadingForPreview: vi.fn().mockResolvedValue(false),
   playVoicePreview: state.play,
   READEST_TTS_ENGINE: 'readest-tts',
+  XUNFEI_TTS_ENGINE: 'xunfei-tts',
 }));
 
 import { TTSUtils } from '@/services/tts/TTSUtils';

@@ -93,6 +93,7 @@ vi.mock('@/services/tts/voicePreview', () => ({
   suspendReadingForPreview: preview.suspend,
   playVoicePreview: preview.play,
   READEST_TTS_ENGINE: 'readest-tts',
+  XUNFEI_TTS_ENGINE: 'xunfei-tts',
 }));
 
 // Premium gating for the offline-audio row. Defaults to a signed-in premium

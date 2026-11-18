@@ -11,6 +11,7 @@ import {
 import { fetchReadestVoicePreview } from './providers/readest';
 import { BaiduSpeechProvider } from './providers/baidu';
 import { MstransSpeechProvider } from './providers/mstrans';
+import { XunfeiSpeechProvider } from './providers/xunfei';
 import { asTTSController, ttsSessionManager } from './TTSSessionManager';
 
 // Voice previews: a short passage spoken by one voice, straight from its
@@ -31,6 +32,7 @@ export interface VoicePreview {
 export const READEST_TTS_ENGINE = 'readest-tts';
 export const BAIDU_TTS_ENGINE = 'baidu-tts';
 export const MSTRANS_TTS_ENGINE = 'mstrans-tts';
+export const XUNFEI_TTS_ENGINE = 'xunfei-tts';
 const EDGE_TTS_ENGINE = 'edge-tts';
 const WEB_SPEECH_ENGINE = 'web-speech';
 const NATIVE_TTS_ENGINE = 'native-tts';
@@ -40,6 +42,7 @@ const PREVIEW_ENGINES = new Set([
   READEST_TTS_ENGINE,
   BAIDU_TTS_ENGINE,
   MSTRANS_TTS_ENGINE,
+  XUNFEI_TTS_ENGINE,
   CUSTOM_TTS_PROVIDER_ID,
   WEB_SPEECH_ENGINE,
   NATIVE_TTS_ENGINE,
@@ -220,6 +223,10 @@ export const playVoicePreview = async (
   } else if (engine === MSTRANS_TTS_ENGINE) {
     data = (
       await new MstransSpeechProvider().synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)
+    ).audio;
+  } else if (engine === XUNFEI_TTS_ENGINE) {
+    data = (
+      await new XunfeiSpeechProvider().synthesize({ lang, text, voice: voiceId, pitch: 1 }, signal)
     ).audio;
   } else {
     throw new Error(`No preview for ${engine}`);

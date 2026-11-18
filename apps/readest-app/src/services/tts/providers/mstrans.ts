@@ -4,6 +4,7 @@
 // the voice catalog ported from MultiTTS (mstransVoices).
 
 import { fetchMstransTTSAudio, MstransTTSError } from '@/libs/mstransTTS';
+import { getVoiceStyleOptions } from '../voiceStyleSettings';
 import type { TTSVoice } from '../types';
 import {
   SpeechProvider,
@@ -51,10 +52,15 @@ export class MstransSpeechProvider implements SpeechProvider {
     }
     let audio: ArrayBuffer;
     try {
+      // Style options are stored per voice (voiceStyleSettings): they change
+      // the audio for the same voice, hence also feed cacheScope below.
+      const styleOptions = getVoiceStyleOptions(voice.id);
       audio = await fetchMstransTTSAudio({
         text: req.text,
         voice: voice.id,
         lang: voice.lang,
+        style: styleOptions?.style,
+        styleDegree: styleOptions ? parseFloat(styleOptions.styleDegree) : undefined,
         signal,
       });
     } catch (err) {
@@ -75,6 +81,13 @@ export class MstransSpeechProvider implements SpeechProvider {
   compareVoices(a: TTSVoice, b: TTSVoice): number {
     const rank = (voice: TTSVoice) => (voice.gender === 'male' ? 1 : 0);
     return rank(a) - rank(b) || a.name.localeCompare(b.name, 'zh');
+  }
+
+  // The per-voice style options change the audio for the same voice and text,
+  // so they must join the cache key (see CachingProvider.#key).
+  cacheScope(req: SpeechSynthesisRequest): string {
+    const options = getVoiceStyleOptions(req.voice);
+    return options ? `${options.style}/${options.styleDegree}` : '';
   }
 
   pickDefaultVoice(voices: TTSVoice[]): string | undefined {

@@ -3,6 +3,7 @@ import type { CustomTTSService } from '@/types/customTTS';
 import { EdgeSpeechProvider } from './providers/edge';
 import { BaiduSpeechProvider } from './providers/baidu';
 import { MstransSpeechProvider } from './providers/mstrans';
+import { XunfeiSpeechProvider } from './providers/xunfei';
 import {
   CUSTOM_TTS_PROVIDER_ID,
   OpenAICompatibleSpeechProvider,
@@ -37,21 +38,24 @@ export const loadVoiceLibrary = async ({
   const readest = new ReadestVoiceProvider();
   const baidu = new BaiduSpeechProvider();
   const mstrans = new MstransSpeechProvider();
+  const xunfei = new XunfeiSpeechProvider();
   const custom = new OpenAICompatibleSpeechProvider(customServices, async () => customAllowed);
   const web = new WebSpeechClient();
   const native =
     appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp
       ? getNativeClient()
       : null;
-  const [edgeVoices, readestVoices, customVoices, baiduVoices, mstransVoices] = await Promise.all([
-    edge.getAllVoices(),
-    readest.getAllVoices().catch(() => [] as TTSVoice[]),
-    custom.getAllVoices().catch(() => [] as TTSVoice[]),
-    baidu.getAllVoices().catch(() => [] as TTSVoice[]),
-    mstrans.getAllVoices().catch(() => [] as TTSVoice[]),
-    web.init(),
-    native && !native.initialized ? native.init().catch(() => false) : null,
-  ]);
+  const [edgeVoices, readestVoices, customVoices, baiduVoices, mstransVoices, xunfeiVoices] =
+    await Promise.all([
+      edge.getAllVoices(),
+      readest.getAllVoices().catch(() => [] as TTSVoice[]),
+      custom.getAllVoices().catch(() => [] as TTSVoice[]),
+      baidu.getAllVoices().catch(() => [] as TTSVoice[]),
+      mstrans.getAllVoices().catch(() => [] as TTSVoice[]),
+      xunfei.getAllVoices().catch(() => [] as TTSVoice[]),
+      web.init(),
+      native && !native.initialized ? native.init().catch(() => false) : null,
+    ]);
   const systemVoices = [
     ...(await web.getAllVoices()),
     ...(native?.initialized ? await native.getAllVoices() : []),
@@ -62,6 +66,7 @@ export const loadVoiceLibrary = async ({
       ...readestVoices,
       ...baiduVoices,
       ...mstransVoices,
+      ...xunfeiVoices,
       ...edgeVoices,
       ...systemVoices,
     ]
@@ -76,6 +81,7 @@ export const loadVoiceLibrary = async ({
         ...group(readest, READEST_TTS_ENGINE, readestVoices, lang, false),
         ...group(baidu, baidu.id, baiduVoices, lang, false),
         ...group(mstrans, mstrans.id, mstransVoices, lang, false),
+        ...group(xunfei, xunfei.id, xunfeiVoices, lang, false),
         ...group(edge, edge.id, edgeVoices, lang, false),
         ...(native?.initialized ? await native.getVoices(lang) : []),
         ...(await web.getVoices(lang)),

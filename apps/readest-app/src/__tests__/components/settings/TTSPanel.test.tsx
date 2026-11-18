@@ -109,6 +109,7 @@ vi.mock('@/services/tts/voicePreview', () => ({
   suspendReadingForPreview: vi.fn().mockResolvedValue(false),
   playVoicePreview: vi.fn().mockResolvedValue(undefined),
   READEST_TTS_ENGINE: 'readest-tts',
+  XUNFEI_TTS_ENGINE: 'xunfei-tts',
 }));
 
 import { saveViewSettings } from '@/helpers/settings';

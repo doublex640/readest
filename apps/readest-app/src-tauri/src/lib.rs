@@ -1031,6 +1031,29 @@ pub fn run() {
                     builder = builder
                         .transparent(false)
                         .scroll_bar_style(ScrollBarStyle::FluentOverlay);
+
+                    // `READEST_CDP_PORT=9222` opens the DevTools protocol
+                    // endpoint the CEF runtime offers on Linux (see the `cef`
+                    // block above), so the same debugger or test driver works
+                    // on Windows too. It has to go in as a browser argument:
+                    // WebView2 ignores its own
+                    // `WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS` the moment the
+                    // environment options carry arguments, and wry always
+                    // fills those in (to drop the mini menu and SmartScreen).
+                    // wry's defaults are therefore repeated verbatim -- setting
+                    // this replaces them rather than adding to them.
+                    // `remote-allow-origins` is what lets a client that sends
+                    // an `Origin` header attach; the endpoint stays on
+                    // loopback either way.
+                    let cdp_port = std::env::var("READEST_CDP_PORT")
+                        .ok()
+                        .and_then(|port| port.parse::<u16>().ok());
+                    if let Some(port) = cdp_port {
+                        builder = builder.additional_browser_args(&format!(
+                            "--disable-features=msWebOOUI,msPdfOOUI,msSmartScreenProtection \
+                             --remote-debugging-port={port} --remote-allow-origins=*"
+                        ));
+                    }
                 }
                 #[cfg(target_os = "linux")]
                 {

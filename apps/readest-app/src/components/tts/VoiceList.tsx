@@ -1,16 +1,29 @@
 import clsx from 'clsx';
 import React, { useState } from 'react';
-import { MdCheck, MdPlayArrow, MdStop } from 'react-icons/md';
+import { MdCheck, MdMoreHoriz, MdPlayArrow, MdStop } from 'react-icons/md';
 import { PiSpinner } from 'react-icons/pi';
-import { BoxedList, SettingLabel } from '@/components/settings/primitives';
+import { BoxedList, SettingLabel, SettingsSelect } from '@/components/settings/primitives';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { VoicePreviewStatus } from '@/hooks/useVoicePreview';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
+import type { VoiceStyleOption, VoiceStyleOptions } from '@/services/tts/voiceStyleSettings';
 import { canPreviewEngine } from '@/services/tts/voicePreview';
 import { getLanguageName } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
 
 type GenderFilter = 'all' | 'female' | 'male';
+
+// Per-voice style configuration, wired by the owner page: getStyles returns
+// the voice's style options (null = this voice has none, so no settings UI),
+// getDegrees the engine's style-strength ladder (null = the engine has none,
+// so the strength row is hidden), get/setOptions the persisted per-voice
+// selection.
+export interface VoiceStyleSettings {
+  getStyles: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
+  getDegrees: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
+  getOptions: (voiceId: string) => VoiceStyleOptions | null;
+  setOption: (voiceId: string, patch: Partial<VoiceStyleOptions>) => void;
+}
 
 // "English (United States)" in the reader's UI language.
 export const getVoiceLanguageName = (lang: string): string => {
@@ -40,6 +53,11 @@ interface VoiceListProps {
   // Only the voices whose name or language contains it, in any case; the
   // gender tab narrows them further.
   query?: string;
+  // Per-voice style settings (style + strength): voices that support them get
+  // a "..." button expanding two selects below the row. Expansion is
+  // independent per voice: nothing but its own button collapses it, so
+  // previewing or picking other voices (or scrolling) never hides it.
+  styleSettings?: VoiceStyleSettings;
 }
 
 // Voices by engine, one boxed list each, filterable by gender. A row's round
@@ -51,9 +69,21 @@ const VoiceList: React.FC<VoiceListProps> = ({
   onUpgrade,
   preview,
   query = '',
+  styleSettings,
 }) => {
   const _ = useTranslation();
   const [gender, setGender] = useState<GenderFilter>('all');
+  // Voice ids whose style settings are expanded. Only the voice's own "..."
+  // button toggles its entry: no other interaction (preview, selection,
+  // scrolling, expanding another voice) collapses it.
+  const [expandedStyles, setExpandedStyles] = useState<ReadonlySet<string>>(() => new Set());
+  const toggleStyleExpanded = (voiceId: string) =>
+    setExpandedStyles((prev) => {
+      const next = new Set(prev);
+      if (next.has(voiceId)) next.delete(voiceId);
+      else next.add(voiceId);
+      return next;
+    });
   // A name a user's own service gave is shown as is; built-in names are UI strings.
   const nameOf = (item: TTSVoice | TTSVoicesGroup) => (item.literalName ? item.name : _(item.name));
   const hasGenders = groups.some((group) => group.voices.some((voice) => voice.gender));
@@ -115,77 +145,137 @@ const VoiceList: React.FC<VoiceListProps> = ({
             const locked = !!voice.disabled && !!voice.tier;
             const status = preview.statusOf(group, voice);
             const canPreview = canPreviewEngine(group.engine) && (!voice.disabled || locked);
+            const styles = styleSettings?.getStyles(group, voice) ?? null;
+            const degrees = styles ? (styleSettings?.getDegrees(group, voice) ?? null) : null;
+            const styleOptions = styles ? (styleSettings?.getOptions(voice.id) ?? null) : null;
+            const styleExpanded = !!styles && expandedStyles.has(voice.id);
             return (
-              <div key={voice.id} className='flex min-h-14 items-center gap-3 pe-4'>
-                {canPreview && (
+              <React.Fragment key={voice.id}>
+                <div className='flex min-h-14 items-center gap-3 pe-4'>
+                  {canPreview && (
+                    <button
+                      type='button'
+                      aria-label={
+                        status
+                          ? _('Stop Preview')
+                          : _('Preview {{voice}}', { voice: nameOf(voice) })
+                      }
+                      title={status ? _('Stop Preview') : _('Preview')}
+                      aria-pressed={!!status}
+                      onClick={() => preview.toggle(group, voice)}
+                      className={clsx(
+                        'eink-bordered flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+                        'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                        status
+                          ? 'bg-base-content text-base-100 eink-inverted'
+                          : 'not-eink:bg-base-200 hover:bg-base-300',
+                      )}
+                    >
+                      {status === 'loading' ? (
+                        <PiSpinner className='h-5 w-5 animate-spin' />
+                      ) : status === 'playing' ? (
+                        <MdStop className='h-5 w-5' />
+                      ) : (
+                        <MdPlayArrow className='h-5 w-5' />
+                      )}
+                    </button>
+                  )}
                   <button
                     type='button'
-                    aria-label={
-                      status ? _('Stop Preview') : _('Preview {{voice}}', { voice: nameOf(voice) })
-                    }
-                    title={status ? _('Stop Preview') : _('Preview')}
-                    aria-pressed={!!status}
-                    onClick={() => preview.toggle(group, voice)}
-                    className={clsx(
-                      'eink-bordered flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
-                      'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                      status
-                        ? 'bg-base-content text-base-100 eink-inverted'
-                        : 'not-eink:bg-base-200 hover:bg-base-300',
-                    )}
+                    disabled={voice.disabled && !locked}
+                    aria-current={isSelected || undefined}
+                    onClick={() => (locked ? onUpgrade() : onSelect(group, voice))}
+                    className='flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 text-start disabled:cursor-not-allowed'
                   >
-                    {status === 'loading' ? (
-                      <PiSpinner className='h-5 w-5 animate-spin' />
-                    ) : status === 'playing' ? (
-                      <MdStop className='h-5 w-5' />
-                    ) : (
-                      <MdPlayArrow className='h-5 w-5' />
-                    )}
-                  </button>
-                )}
-                <button
-                  type='button'
-                  disabled={voice.disabled && !locked}
-                  aria-current={isSelected || undefined}
-                  onClick={() => (locked ? onUpgrade() : onSelect(group, voice))}
-                  className='flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 text-start disabled:cursor-not-allowed'
-                >
-                  <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                    <span className='flex min-w-0 items-center gap-1.5'>
-                      <SettingLabel
-                        className={clsx(
-                          'line-clamp-1! min-w-0',
-                          voice.disabled && 'text-base-content/60',
+                    <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+                      <span className='flex min-w-0 items-center gap-1.5'>
+                        <SettingLabel
+                          className={clsx(
+                            'line-clamp-1! min-w-0',
+                            voice.disabled && 'text-base-content/60',
+                          )}
+                        >
+                          {nameOf(voice)}
+                        </SettingLabel>
+                        {voice.gender && (
+                          <span className='badge badge-sm badge-ghost shrink-0'>
+                            {genderLabel(voice.gender)}
+                          </span>
                         )}
-                      >
-                        {nameOf(voice)}
-                      </SettingLabel>
-                      {voice.gender && (
-                        <span className='badge badge-sm badge-ghost shrink-0'>
-                          {genderLabel(voice.gender)}
-                        </span>
+                      </span>
+                      <span className='text-base-content/65 truncate text-[0.85em]'>
+                        {[
+                          getVoiceLanguageName(voice.lang),
+                          voice.variant === 'multilingual' && _('Multilingual'),
+                          voice.variant === 'expressive' && _('Expressive'),
+                        ]
+                          .filter(Boolean)
+                          .join(' · ')}
+                      </span>
+                    </span>
+                    {voice.tier && (
+                      <span className='badge badge-sm badge-ghost shrink-0'>
+                        {voice.tier === 'pro' ? _('Pro') : _('Plus')}
+                      </span>
+                    )}
+                    <span className='flex w-5 shrink-0 justify-center'>
+                      {isSelected && <MdCheck className='h-5 w-5' aria-hidden='true' />}
+                    </span>
+                  </button>
+                  {styles && (
+                    <button
+                      type='button'
+                      aria-label={_('Voice Style Settings')}
+                      title={_('Voice Style Settings')}
+                      aria-expanded={styleExpanded}
+                      onClick={() => toggleStyleExpanded(voice.id)}
+                      className={clsx(
+                        'text-base-content/70 hover:text-base-content flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
+                        'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                        styleExpanded && 'text-base-content bg-base-200',
                       )}
-                    </span>
-                    <span className='text-base-content/65 truncate text-[0.85em]'>
-                      {[
-                        getVoiceLanguageName(voice.lang),
-                        voice.variant === 'multilingual' && _('Multilingual'),
-                        voice.variant === 'expressive' && _('Expressive'),
-                      ]
-                        .filter(Boolean)
-                        .join(' · ')}
-                    </span>
-                  </span>
-                  {voice.tier && (
-                    <span className='badge badge-sm badge-ghost shrink-0'>
-                      {voice.tier === 'pro' ? _('Pro') : _('Plus')}
-                    </span>
+                    >
+                      <MdMoreHoriz className='h-5 w-5' aria-hidden='true' />
+                    </button>
                   )}
-                  <span className='flex w-5 shrink-0 justify-center'>
-                    {isSelected && <MdCheck className='h-5 w-5' aria-hidden='true' />}
-                  </span>
-                </button>
-              </div>
+                </div>
+                {styleExpanded && styles && styleSettings && (
+                  <div className='mb-2 ms-14 me-6 flex flex-col gap-1'>
+                    <div className='flex min-h-9 items-center justify-between gap-3'>
+                      <span className='text-base-content/70 text-[0.85em]'>{_('Voice Style')}</span>
+                      <SettingsSelect
+                        value={styleOptions?.style ?? 'Default'}
+                        onChange={(event) =>
+                          styleSettings.setOption(voice.id, { style: event.target.value })
+                        }
+                        ariaLabel={_('Voice Style')}
+                        options={styles.map((style) => ({
+                          value: style.code,
+                          label: style.label,
+                        }))}
+                      />
+                    </div>
+                    {degrees && (
+                      <div className='flex min-h-9 items-center justify-between gap-3'>
+                        <span className='text-base-content/70 text-[0.85em]'>
+                          {_('Style Strength')}
+                        </span>
+                        <SettingsSelect
+                          value={styleOptions?.styleDegree ?? '1.0'}
+                          onChange={(event) =>
+                            styleSettings.setOption(voice.id, { styleDegree: event.target.value })
+                          }
+                          ariaLabel={_('Style Strength')}
+                          options={degrees.map((degree) => ({
+                            value: degree.code,
+                            label: degree.label,
+                          }))}
+                        />
+                      </div>
+                    )}
+                  </div>
+                )}
+              </React.Fragment>
             );
           })}
         </BoxedList>
