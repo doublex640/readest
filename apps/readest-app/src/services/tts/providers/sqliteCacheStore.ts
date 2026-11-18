@@ -511,6 +511,16 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
     return rows.length > 0;
   }
 
+  // Remove every sentence one engine cached. Packs still holding bytes stay
+  // until the next gcPackFiles pass, which reclaims packs whose rows are
+  // gone; marks whose key no longer resolves are dropped so a section is not
+  // reported as recorded when it has nothing left to play.
+  async deleteByProvider(providerId: string): Promise<void> {
+    await this.#ensureSchema();
+    await this.#db.execute('DELETE FROM entries WHERE provider = ?', [providerId]);
+    await this.#db.execute('DELETE FROM manifest_marks WHERE key NOT IN (SELECT key FROM entries)');
+  }
+
   // Remove only explicitly downloaded sections. Unpinned loose entries are
   // the ordinary playback cache and deliberately survive Clear downloads.
   async clearDownloads(): Promise<void> {

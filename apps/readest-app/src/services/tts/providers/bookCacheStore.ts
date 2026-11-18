@@ -293,6 +293,11 @@ export class BookTTSCacheStore implements TTSCacheStore {
     if (bookHash) await this.#syncDownloadMarker(bookHash, opened.store);
   }
 
+  async deleteByProvider(providerId: string): Promise<void> {
+    const opened = await this.#open();
+    await opened?.store.deleteByProvider(providerId);
+  }
+
   async clearDownloads(): Promise<void> {
     const opened = await this.#open();
     if (!opened) return;
@@ -563,4 +568,46 @@ export const clearBookTTSDownloads = async (
     await db.close();
   }
   await appService.deleteFile(`${dir}/${DOWNLOADS_MARKER}`, 'Cache').catch(() => {});
+};
+
+// Drop one engine's cached audio from every book's cache database. Called when
+// an imported voice engine is removed: no other provider can ever hit those
+// rows, and downloaded chapters of that engine would otherwise sit on disk
+// forever (and keep a deleted engine's footprint visible in storage stats).
+export const clearProviderTTSAudio = async (
+  appService: AppService,
+  providerId: string,
+): Promise<void> => {
+  if (!providerId) return;
+  let books: { path: string }[];
+  try {
+    books = await appService.readDirectory('tts-cache', 'Cache');
+  } catch {
+    return;
+  }
+  const budgetBytes = Math.max(1, getTTSCacheConfig().budgetMB * 1024 * 1024);
+  for (const book of books) {
+    // readDirectory yields paths relative to the base on some platforms and
+    // already-prefixed ones on others; normalize before building paths.
+    const dir = book.path.startsWith('tts-cache/') ? book.path : `tts-cache/${book.path}`;
+    const dbPath = `${dir}/cache.db`;
+    try {
+      if (!(await appService.databaseExists(dbPath, 'Cache'))) continue;
+      const packFs = isTauriAppPlatform()
+        ? createNativePackFs(`${dir}/packs`)
+        : await createOpfsPackFs(`${dir}/packs`);
+      const db = await appService.openDatabase('tts-cache', dbPath, 'Cache');
+      const store = new SqliteTTSCacheStore(db, { budgetBytes, packFs });
+      try {
+        await store.deleteByProvider(providerId);
+        await store.gcPackFiles().catch(() => {});
+        await store.flush();
+      } finally {
+        await db.close();
+      }
+    } catch (error) {
+      // One unreadable book must not stop the sweep of the others.
+      console.warn('Failed to clear TTS cache for', providerId, 'in', dir, error);
+    }
+  }
 };

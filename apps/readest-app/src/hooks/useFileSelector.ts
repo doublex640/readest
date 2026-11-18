@@ -136,6 +136,7 @@ const selectFileTauri = async (
       (options.type === 'books' ||
         options.type === 'dictionaries' ||
         options.type === 'audio' ||
+        options.type === 'voicePlugins' ||
         options.type === 'generic'));
   const exts = noFilter ? [] : options.extensions || [];
   const title = options.dialogTitle || _('Select Files');
@@ -237,6 +238,13 @@ export const FILE_SELECTION_PRESETS = {
     accept: '.ttf, .otf, .woff, .woff2',
     extensions: ['ttf', 'otf', 'woff', 'woff2'],
     dialogTitle: _('Select Fonts'),
+  },
+  // A private package format: no OS knows its MIME type, so the Android picker
+  // asks for everything and the extension whitelist below does the filtering.
+  voicePlugins: {
+    accept: '.rvoice',
+    extensions: ['rvoice'],
+    dialogTitle: _('Select Voice Plugins'),
   },
   dictionaries: {
     accept: '.mdx, .mdd, .ifo, .idx, .dict, .dz, .syn, .index, .slob, .bgl, .css, .zip, .rdict',

@@ -9,13 +9,8 @@ import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
-import {
-  getMstransVoiceStyles,
-  MSTRANS_STYLE_DEGREES,
-} from '@/services/tts/providers/mstransVoiceStyles';
-import { getXunfeiVoiceStyles } from '@/services/tts/providers/xunfeiVoices';
-import { XUNFEI_TTS_ENGINE } from '@/services/tts/voicePreview';
 import { getVoiceStyleOptions, setVoiceStyleOptions } from '@/services/tts/voiceStyleSettings';
+import { voicePluginRegistry } from '@/services/tts/voicePlugin/pluginRegistry';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import type { VoiceLibrary } from '@/services/tts/voiceLibrary';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
@@ -120,32 +115,28 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
     onDefaultChange();
   };
 
-  // Style settings exist only where the engine supports them (the Microsoft
-  // Translator and 讯飞配音 catalogs); the select labels are the source
-  // catalogs' own zh names. 讯飞配音 has no style strength, so no degree
-  // ladder: its style select leads with 'Default' (the voice's own sound).
+  // Style settings exist only where the engine offers a catalog: an imported
+  // engine reports its own through getVoiceStyles (and getVoiceStyleDegrees
+  // when its styles have a strength ladder). Select labels are the source
+  // catalogs' own names.
   const styleSettings = useMemo(
     () => ({
       getStyles: (group: TTSVoicesGroup, voice: TTSVoice) => {
-        if (group.engine === 'mstrans-tts') {
-          const styles = getMstransVoiceStyles(voice.id);
+        if (!group.engine) return null;
+        // Imported engines carry their own style catalog, if they have one.
+        const plugin = voicePluginRegistry.get(group.engine);
+        if (plugin?.getVoiceStyles) {
+          const styles = plugin.getVoiceStyles(voice.id);
           return styles?.map(([code, label]) => ({ code, label })) ?? null;
-        }
-        if (group.engine === XUNFEI_TTS_ENGINE) {
-          const styles = getXunfeiVoiceStyles(voice.id);
-          return styles
-            ? [
-                { code: 'Default', label: '默认' },
-                ...styles.map(([code, label]) => ({ code, label })),
-              ]
-            : null;
         }
         return null;
       },
-      getDegrees: (group: TTSVoicesGroup, _voice: TTSVoice) =>
-        group.engine === 'mstrans-tts'
-          ? MSTRANS_STYLE_DEGREES.map(([code, label]) => ({ code, label }))
-          : null,
+      getDegrees: (group: TTSVoicesGroup, _voice: TTSVoice) => {
+        if (!group.engine) return null;
+        const plugin = voicePluginRegistry.get(group.engine);
+        const degrees = plugin?.getVoiceStyleDegrees?.();
+        return degrees?.map(([code, label]) => ({ code, label })) ?? null;
+      },
       getOptions: getVoiceStyleOptions,
       setOption: setVoiceStyleOptions,
     }),

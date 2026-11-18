@@ -31,6 +31,7 @@ import {
   SettingsSwitchRow,
 } from './primitives';
 import CustomTTSServices from './CustomTTSServices';
+import VoicePlugins from './VoicePlugins';
 import TTSVoicesPage from './TTSVoicesPage';
 import TTSHighlightStyleEditor, { TTSHighlightStyle } from './theme/TTSHighlightStyleEditor';
 
@@ -47,6 +48,10 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const { token, user } = useAuth();
   const hasPremium = isCustomTTSAllowed(token);
   const [showCustomServices, setShowCustomServices] = useState(false);
+  // Imported voice engines: a sub-page of their own, and a counter that
+  // rebuilds the voice library when one is imported or deleted.
+  const [showVoicePlugins, setShowVoicePlugins] = useState(false);
+  const [voiceLibraryVersion, setVoiceLibraryVersion] = useState(0);
   const [returnTo, setReturnTo] = useState(() => returnToVoices);
   const [showVoices, setShowVoices] = useState(returnTo !== null);
   // Spent on this mount: a later open of Settings starts on this panel again.
@@ -154,6 +159,10 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     enabled: showCustomServices,
     onCancel: () => setShowCustomServices(false),
   });
+  useKeyDownActions({
+    enabled: showVoicePlugins,
+    onCancel: () => setShowVoicePlugins(false),
+  });
 
   // Every engine's voices, for the Voices page and to name the default here.
   useEffect(() => {
@@ -166,7 +175,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     return () => {
       current = false;
     };
-  }, [appService, hasPremium]);
+  }, [appService, hasPremium, voiceLibraryVersion]);
 
   const refreshDefaultVoiceName = async () => {
     const chosen = TTSUtils.getDefaultVoice(voiceLang);
@@ -261,6 +270,17 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     );
   }
 
+  if (showVoicePlugins) {
+    return (
+      <div className='w-full'>
+        <VoicePlugins
+          onBack={() => setShowVoicePlugins(false)}
+          onChanged={() => setVoiceLibraryVersion((version) => version + 1)}
+        />
+      </div>
+    );
+  }
+
   return (
     <div className='my-4 w-full space-y-6'>
       <BoxedList title={_('Voices')} cardClassName='overflow-hidden'>
@@ -276,6 +296,12 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           badge={hasPremium ? undefined : _('Premium')}
           onClick={handleOpenCustomServices}
           data-setting-id='settings.tts.customServices'
+        />
+        <NavigationRow
+          title={_('Manage Voice Engines')}
+          status={_('Import voice engine packages for this device only')}
+          onClick={() => setShowVoicePlugins(true)}
+          data-setting-id='settings.tts.voicePlugins'
         />
       </BoxedList>
 

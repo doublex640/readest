@@ -94,6 +94,12 @@ export interface SpeechProvider {
   // picker shows separately (one per configured service). Absent: one group
   // of the voices that match the book's language.
   groupVoices?(voices: TTSVoice[]): Omit<TTSVoicesGroup, 'disabled'>[];
+  // Engine-specific pronunciation styles for a voice, as [code, label] in the
+  // engine's own catalog order. Absent: the picker offers no style select.
+  getVoiceStyles?(voiceId: string): [string, string][] | null;
+  // Strength ladder for a style (mstrans), [code, label]. Absent: no degree
+  // select beside the style.
+  getVoiceStyleDegrees?(): [string, string][] | null;
   // Last-resort voice when nothing matched and no voice was ever selected.
   readonly fallbackVoiceId?: string;
   // Never voice a sentence with a voice of another language: when a language

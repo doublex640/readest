@@ -1,41 +1,40 @@
+// The client an imported engine speaks through. Built-in engines each have a
+// subclass like this because each had a different init policy; imports all
+// share one policy: list voices, probe, and — when the engine is unreachable
+// but a persistent cache exists — stay initialized as cache-only so a
+// downloaded book still plays offline.
+
 import { AppService } from '@/types/system';
 import { BufferedTTSClient } from './BufferedTTSClient';
 import { createBookTTSCacheStore } from './providers/bookCacheStore';
-import { XunfeiSpeechProvider } from './providers/xunfei';
 import { CachingProvider, type TTSCacheStore } from './providers/cache';
 import { SpeechProvider } from './providers/types';
 import { TTSController } from './TTSController';
 
-// Engine-independent scheduling/playout lives in BufferedTTSClient; the
-// xunfei specifics live in XunfeiSpeechProvider. Like the other network
-// engines, an unreachable service still inits as cache-only so a downloaded
-// book keeps playing from the persistent cache.
-export { DEFAULT_SENTENCE_GAP_SEC } from './BufferedTTSClient';
-
-export class XunfeiTTSClient extends BufferedTTSClient {
-  #xunfeiProvider: XunfeiSpeechProvider;
+export class PluginTTSClient extends BufferedTTSClient {
+  readonly #pluginProvider: SpeechProvider;
 
   constructor(
+    provider: SpeechProvider,
     controller?: TTSController,
     appService?: AppService | null,
     store?: TTSCacheStore | null,
   ) {
-    const xunfeiProvider = new XunfeiSpeechProvider();
-    let provider: SpeechProvider = xunfeiProvider;
+    let wrapped: SpeechProvider = provider;
     const cacheStore =
       store === undefined
         ? createBookTTSCacheStore(appService, () => controller?.bookKey?.split('-')[0] || null)
         : store;
     if (cacheStore) {
-      provider = new CachingProvider(xunfeiProvider, cacheStore);
+      wrapped = new CachingProvider(provider, cacheStore);
     }
-    super(provider, controller, appService);
-    this.#xunfeiProvider = xunfeiProvider;
+    super(wrapped, controller, appService);
+    this.#pluginProvider = provider;
   }
 
   override async init(): Promise<boolean> {
-    this.voices = await this.#xunfeiProvider.getAllVoices();
-    if (await this.#xunfeiProvider.init()) {
+    this.voices = await this.#pluginProvider.getAllVoices().catch(() => []);
+    if (await this.#pluginProvider.init()) {
       this.initialized = true;
       return true;
     }

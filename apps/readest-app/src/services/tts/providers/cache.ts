@@ -48,6 +48,9 @@ export interface TTSCacheStore {
   completeDownloadSections?(sections: number[]): Promise<void>;
   cancelDownloadSections?(sections: number[]): Promise<void>;
   clearDownloads?(): Promise<void>;
+  // Drop everything one engine cached: an imported engine can be removed, and
+  // its audio is then dead weight no other provider can ever hit.
+  deleteByProvider?(providerId: string): Promise<void>;
   hasDownloads?(): Promise<boolean>;
   // Force completed sections to compact into packs now (and push if sync is
   // on), rather than waiting for the debounced timer. Used by downloads.

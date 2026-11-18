@@ -3,6 +3,9 @@ import { MULTILINGUAL_LANG, TTSVoice } from './types';
 export class TTSUtils {
   private static readonly LOCAL_STORAGE_KEY = 'ttsPreferredVoices';
   private static readonly PREFERRED_CLIENT_KEY = 'preferredClient';
+  // The engine the reader falls back to when the chosen one is gone (an
+  // imported engine removed, a package that no longer loads).
+  static readonly FALLBACK_ENGINE = 'edge-tts';
 
   private static normalizeLanguage(language: string): string {
     if (!language) return 'n/a';
@@ -47,6 +50,34 @@ export class TTSUtils {
     const preferences = this.getPreferences();
     const lang = this.normalizeLanguage(language);
     return preferences[`${engine}-${lang}`] || null;
+  }
+
+  // Drop every preference that names `engine`. Called when a voice engine is
+  // removed. A preference that selected the removed engine is REPOINTED, not
+  // deleted: deleting it would let the global preference (often another engine
+  // the reader had chosen before) take over, and the reader would silently
+  // start speaking with a different engine than the fallback we promise.
+  static forgetEngine(engine: string, fallbackEngine: string = this.FALLBACK_ENGINE): void {
+    if (!engine) return;
+    const preferences = this.getPreferences();
+    let changed = false;
+    for (const key of Object.keys(preferences)) {
+      const namesEngine =
+        key === this.PREFERRED_CLIENT_KEY || key.startsWith(`${this.PREFERRED_CLIENT_KEY}-`)
+          ? preferences[key] === engine
+          : key.startsWith(`${engine}-`);
+      if (!namesEngine) continue;
+      if (key.startsWith(`${engine}-`)) {
+        // That engine's voice ids mean nothing to another engine.
+        delete preferences[key];
+      } else {
+        preferences[key] = fallbackEngine;
+      }
+      changed = true;
+    }
+    if (changed) {
+      localStorage.setItem(this.LOCAL_STORAGE_KEY, JSON.stringify(preferences));
+    }
   }
 
   // A language's default voice, set in Settings: its engine for that language

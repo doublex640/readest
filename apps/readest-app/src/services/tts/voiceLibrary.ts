@@ -1,9 +1,8 @@
 import type { AppService } from '@/types/system';
 import type { CustomTTSService } from '@/types/customTTS';
+import { ensureVoicePluginsLoaded } from '@/store/voicePluginStore';
+import { voicePluginRegistry } from './voicePlugin/pluginRegistry';
 import { EdgeSpeechProvider } from './providers/edge';
-import { BaiduSpeechProvider } from './providers/baidu';
-import { MstransSpeechProvider } from './providers/mstrans';
-import { XunfeiSpeechProvider } from './providers/xunfei';
 import {
   CUSTOM_TTS_PROVIDER_ID,
   OpenAICompatibleSpeechProvider,
@@ -16,8 +15,8 @@ import { WebSpeechClient } from './WebSpeechClient';
 
 // Every voice this device can read with, for choosing a language's default
 // voice outside a reading session (Settings opened from the library). Groups
-// come in the reading picker's order: custom services, Readest Voice, Edge,
-// then the system voices.
+// come in the reading picker's order: custom services, imported engines,
+// Readest Voice, Edge, then the system voices.
 
 export interface VoiceLibrary {
   // Primary language codes with at least one voice, multilingual ones aside.
@@ -34,42 +33,35 @@ export const loadVoiceLibrary = async ({
   customServices: () => CustomTTSService[];
   customAllowed: boolean;
 }): Promise<VoiceLibrary> => {
+  // Imported engines register themselves; loading them here is what makes a
+  // just-imported package show up in the picker without a restart.
+  await ensureVoicePluginsLoaded(appService);
+  const plugins = voicePluginRegistry.list();
+  const pluginVoices = await Promise.all(
+    plugins.map((plugin) => plugin.provider.getAllVoices().catch(() => [] as TTSVoice[])),
+  );
+
   const edge = new EdgeSpeechProvider();
   const readest = new ReadestVoiceProvider();
-  const baidu = new BaiduSpeechProvider();
-  const mstrans = new MstransSpeechProvider();
-  const xunfei = new XunfeiSpeechProvider();
   const custom = new OpenAICompatibleSpeechProvider(customServices, async () => customAllowed);
   const web = new WebSpeechClient();
   const native =
     appService?.isAndroidApp || appService?.isIOSApp || appService?.isLinuxApp
       ? getNativeClient()
       : null;
-  const [edgeVoices, readestVoices, customVoices, baiduVoices, mstransVoices, xunfeiVoices] =
-    await Promise.all([
-      edge.getAllVoices(),
-      readest.getAllVoices().catch(() => [] as TTSVoice[]),
-      custom.getAllVoices().catch(() => [] as TTSVoice[]),
-      baidu.getAllVoices().catch(() => [] as TTSVoice[]),
-      mstrans.getAllVoices().catch(() => [] as TTSVoice[]),
-      xunfei.getAllVoices().catch(() => [] as TTSVoice[]),
-      web.init(),
-      native && !native.initialized ? native.init().catch(() => false) : null,
-    ]);
+  const [edgeVoices, readestVoices, customVoices] = await Promise.all([
+    edge.getAllVoices(),
+    readest.getAllVoices().catch(() => [] as TTSVoice[]),
+    custom.getAllVoices().catch(() => [] as TTSVoice[]),
+    web.init(),
+    native && !native.initialized ? native.init().catch(() => false) : null,
+  ]);
   const systemVoices = [
     ...(await web.getAllVoices()),
     ...(native?.initialized ? await native.getAllVoices() : []),
   ];
   const languages = new Set(
-    [
-      ...customVoices,
-      ...readestVoices,
-      ...baiduVoices,
-      ...mstransVoices,
-      ...xunfeiVoices,
-      ...edgeVoices,
-      ...systemVoices,
-    ]
+    [...customVoices, ...pluginVoices.flat(), ...readestVoices, ...edgeVoices, ...systemVoices]
       .map((voice) => voice.lang.split('-')[0]!.toLowerCase())
       .filter((lang) => lang && lang !== MULTILINGUAL_LANG),
   );
@@ -78,10 +70,12 @@ export const loadVoiceLibrary = async ({
     getVoices: async (lang) =>
       [
         ...group(custom, CUSTOM_TTS_PROVIDER_ID, customVoices, lang, false),
+        // Imported engines sit beside the user's own services: both are engines
+        // this device added, ahead of the ones the app ships with.
+        ...plugins.flatMap((plugin, index) =>
+          group(plugin.provider, plugin.manifest.id, pluginVoices[index] ?? [], lang, false),
+        ),
         ...group(readest, READEST_TTS_ENGINE, readestVoices, lang, false),
-        ...group(baidu, baidu.id, baiduVoices, lang, false),
-        ...group(mstrans, mstrans.id, mstransVoices, lang, false),
-        ...group(xunfei, xunfei.id, xunfeiVoices, lang, false),
         ...group(edge, edge.id, edgeVoices, lang, false),
         ...(native?.initialized ? await native.getVoices(lang) : []),
         ...(await web.getVoices(lang)),
