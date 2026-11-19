@@ -99,16 +99,13 @@ const customLibrary: VoiceLibrary = {
   ],
 };
 
-// SettingsSelect renders a labelled button plus a hidden uncontrolled select
-// that carries the options and fires `change`.
-const engineSelect = () =>
-  screen
-    .getByLabelText('Voice Engine')
-    .parentElement?.parentElement?.querySelector('select') as HTMLSelectElement | null;
-const engineButton = () => screen.getByLabelText('Voice Engine');
-// The visible button label is driven by the React `value` prop, so it reflects
-// the current section even when the hidden uncontrolled select is stale.
-const engineLabel = () => engineButton().textContent?.trim() ?? '';
+// SettingsSelect is a native labelled select; the chosen option carries the
+// visible engine name.
+const engineSelect = () => screen.getByLabelText('Voice Engine') as HTMLSelectElement | null;
+const engineLabel = () => {
+  const el = engineSelect();
+  return el?.options[el.selectedIndex]?.text?.trim() ?? '';
+};
 const pickEngine = (label: string) => {
   const option = [...engineSelect()!.options].find((o) => o.text === label)!;
   fireEvent.change(engineSelect()!, { target: { value: option.value } });

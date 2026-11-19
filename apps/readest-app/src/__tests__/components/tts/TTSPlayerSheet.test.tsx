@@ -708,7 +708,10 @@ describe('TTSPlayerSheet', () => {
     // Re-enter: the picker follows the voice in use (Ava, Edge TTS), dropping
     // the engine that was only browsed.
     fireEvent.click(screen.getByLabelText('Voice'));
-    await waitFor(() => expect(screen.getByLabelText('Voice Engine').textContent).toBe('Edge TTS'));
+    await waitFor(() => {
+      const el = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
+      expect(el.options[el.selectedIndex]?.text).toBe('Edge TTS');
+    });
     expect(screen.getByText('Guy')).toBeTruthy();
     expect(screen.queryByText('Aseng')).toBeNull();
     expect((screen.getByLabelText('Filter voices') as HTMLInputElement).value).toBe('');
@@ -882,6 +885,12 @@ describe('TTSPlayerSheet', () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(narrationGroups) });
     render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
+    // The picker opens on the current voice's engine; widen to All to reach
+    // the book's own narration group.
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    fireEvent.change(engineSelect!, { target: { value: '' } });
     fireEvent.click(await waitFor(() => screen.getByText('Jane Reader')));
 
     expect(props.onSetVoice).toHaveBeenCalledWith('media-overlay', 'en', false);
@@ -1040,6 +1049,10 @@ describe('TTSPlayerSheet', () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(narrationGroups) });
     render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    fireEvent.change(engineSelect!, { target: { value: '' } });
     await waitFor(() => screen.getByText('Jane Reader'));
     expect(screen.queryByLabelText('Preview Jane Reader')).toBeNull();
     expect(screen.getByLabelText('Preview Guy')).toBeTruthy();
