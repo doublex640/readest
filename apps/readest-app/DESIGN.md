@@ -572,12 +572,13 @@ When a control sits inside a bordered card, it shouldn't carry its own
 border or fill. The card supplies the visual boundary; the control just
 sits on the row.
 
-- **Selects:** use `SettingsSelect` — one slightly raised button
-  (`bg-base-200/70`, `hover:bg-base-300/70`) wrapping the value and
-  `<MdArrowDropDown>` as a single hit area, like the font pickers. A hidden
-  native `<select>` still owns the value and `onChange` contract. Standalone
-  daisyUI selects (AI model, WebDAV sort) keep `appearance: base-select` for
-  the themed in-page popup (#5587); never add `appearance-none!` to those.
+- **Selects:** drop `eink-bordered`. Add
+  `bg-transparent! bg-none!` to suppress daisyui's background chevron (its
+  `.select` already hides the native arrow; never add `appearance-none!`, that
+  would cancel the `appearance: base-select` popup that keeps the options
+  themed instead of OS-drawn, #5587). Render a real `<MdArrowDropDown>`
+  icon at the cell's trailing edge for the affordance — see "End-aligned
+  values" below.
 - **Inputs:** drop `eink-bordered`. Add `bg-transparent!`
   with `hover:bg-base-200/60! focus:bg-base-200/60!` so the field still
   signals interactability. Use `text-end` and `pe-0!` so the value sits
@@ -593,45 +594,51 @@ The selected value of a select/input MUST end-align (`text-end`). The
 **visible right edge** of every row's value (toggle, chevron icon, input
 text) MUST land at the same X — the row's trailing padding.
 
-`SettingsSelect` puts the value and the chevron in one button with a subtle
-fill; the menu is anchored to that button's trailing edge so its right edge
-lines up with toggles in adjacent rows. One click opens, a second click on
-the same button dismisses — the native `<select>` popup can't be closed from
-script (`blur()` and synthetic outside clicks don't dismiss it), so the menu
-is painted by the component instead.
+The trap: daisyui's select renders its chevron via background-image at
+`calc(100% - 1rem) center`, which floats the glyph 16px _inside_ the
+select's right edge. So if the toggle in row 1 ends at the row's `pe-4`
+edge, the chevron in row 2 ends 16px before that — visibly misaligned.
+
+**Fix:** suppress daisyui's bg-image chevron and render an explicit icon at
+the cell's trailing edge. The select's own daisyui focus chrome (outline +
+box-shadow + ring) is suppressed; **no focus ring** on controls inside the
+boxed list — focus state is signaled by a subtle wrapper bg-shift instead
+(hover and focus-within both lift to `bg-base-200/60`). Rings would compete
+with the card's own border and double-stack with adjacent rows.
 
 ```tsx
-<div className='flex max-w-[60%] items-center justify-end'>
-  <div className='relative inline-flex max-w-full'>
-    <button
-      type='button'
-      aria-expanded={open}
-      onClick={() => setOpen((wasOpen) => !wasOpen)}
-      className='flex h-9 max-w-full items-center gap-1 rounded-md bg-base-200/70 px-2 text-end hover:bg-base-300/70'
-    >
-      <span className='min-w-0 truncate text-sm'>{selected.label}</span>
-      <MdArrowDropDown aria-hidden='true' className='h-5 w-5 shrink-0' />
-    </button>
-    {open && (
-      <ul className='absolute end-0 top-full z-50 mt-1 min-w-full rounded-md bg-base-100 p-1 shadow-lg ring-1 ring-base-300'>
-        {/* options */}
-      </ul>
-    )}
-  </div>
-  <select className='sr-only' value={value} onChange={onChange} />
+<div className='hover:bg-base-200/60 focus-within:bg-base-200/60 flex max-w-[60%] items-center rounded-md'>
+  <select className='select h-9 min-w-0 cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end text-sm focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'>
+    {/* options */}
+  </select>
+  <MdArrowDropDown
+    aria-hidden='true'
+    className='text-base-content/55 pointer-events-none -ms-5 h-5 w-5 shrink-0'
+  />
 </div>
 ```
 
-The chevron keeps the existing `MdArrowDropDown` glyph and 20px size. The
-hidden `<select>` stays in the tree so callers keep their
-`onChange={(e) => e.target.value}` shape; picking an option writes through
-the native value setter before dispatching `change`, otherwise React's value
-tracker swallows the event.
+The chevron is pulled back over the select's own end padding (`pe-6!` on the
+select, `-ms-5` on the icon), so it sits at the same X as before but inside
+the select's hit area: with `pointer-events-none`, a press on it lands on the
+select and opens the native picker, and a second press closes it (#7650 — a
+chevron drawn *beside* the select looked like a button and did nothing).
 
-For standalone daisyUI selects and inputs inside a boxed list, suppress the
-focus chrome with `border-0! focus:shadow-none! focus:outline-hidden!
-focus:ring-0!` — missing any of them leaves a visible focus border leaking
-through. `SettingsSelect` needs none of these overrides.
+Escape in the open picker must close only the picker. `Dialog` listens for
+Escape on its `<dialog>` element natively, which runs before any React
+`onKeyDown` on the select, so `SettingsSelect` stops the key with a native
+listener while the picker is `:open`.
+
+> **Why so many `!` overrides?** daisyui's `.select` and `.input` apply
+> `border-width: 1px` + `border-color` (base-content/20 at rest, `var(--color-base-content)` on
+> focus), plus `outline`, `box-shadow`, and `ring` chrome on focus. To make
+> the control truly chromeless inside a boxed list, you need to kill all
+> four properties. Missing any of them — especially `border-0` — leaves a
+> visible focus border leaking through.
+
+The `<MdArrowDropDown>` icon's trailing edge now lives at the same X as the
+toggle's trailing edge in adjacent rows, because both are flush with the
+row's `pe-4` padding.
 
 For inputs, no wrapper is needed — the input is one element, so put the
 hover/focus bg directly on it. Suppress daisyui's own focus chrome the

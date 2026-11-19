@@ -220,6 +220,13 @@ const FooterBar: React.FC<FooterBarProps> = ({
 
   const isMobile = appService?.isMobile || window.innerWidth < 640;
 
+  // The mobile footer chrome carries no page-progression semantics, so a
+  // vertical-rl book must not mirror it: keep the same button order as the
+  // horizontal layout (NavigationPanel keeps its icons unswapped too). A
+  // horizontal RTL book keeps the usual mirroring.
+  const isVerticalRtl = !!viewSettings?.vertical && !!viewSettings?.rtl;
+  const footerDir = viewSettings?.rtl && !(isMobile && isVerticalRtl) ? 'rtl' : 'ltr';
+
   return (
     <>
       {/* Hover trigger area */}
@@ -254,7 +261,7 @@ const FooterBar: React.FC<FooterBarProps> = ({
         role='contentinfo'
         aria-label={_('Footer Bar')}
         className={containerClasses}
-        dir={viewSettings?.rtl ? 'rtl' : 'ltr'}
+        dir={footerDir}
         onFocus={() =>
           !appService?.isMobile && !isWindowFocusRestore() && setHoveredBookKey(bookKey)
         }

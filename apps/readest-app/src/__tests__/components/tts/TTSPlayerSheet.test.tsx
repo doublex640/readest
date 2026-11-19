@@ -706,17 +706,15 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(screen.getByLabelText('Go Back'));
 
     // Re-enter: the picker follows the voice in use (Ava, Edge TTS), dropping
-    // the engine that was only browsed. The button label is driven by the
-    // value prop, so it is correct even before the async options land.
+    // the engine that was only browsed.
     fireEvent.click(screen.getByLabelText('Voice'));
     await waitFor(() => expect(screen.getByLabelText('Voice Engine').textContent).toBe('Edge TTS'));
     expect(screen.getByText('Guy')).toBeTruthy();
     expect(screen.queryByText('Aseng')).toBeNull();
+    expect((screen.getByLabelText('Filter voices') as HTMLInputElement).value).toBe('');
   });
 
   test('browsing another engine leaves the persisted voice preference alone', async () => {
-    // The Settings voice library derives its engine display from this exact
-    // preference, so browsing here must never touch it.
     TTSUtils.setDefaultVoice('edge-tts', 'en', 'ava');
     const twoEngines = [
       ...voiceGroups,
@@ -735,12 +733,64 @@ describe('TTSPlayerSheet', () => {
     const engineSelect = screen
       .getByLabelText('Voice Engine')
       .parentElement?.parentElement?.querySelector('select');
-    // Browse Xunfei without picking a voice, then leave.
     fireEvent.change(engineSelect!, { target: { value: 'xunfei-tts/xunfei' } });
     expect(screen.getByText('Aseng')).toBeTruthy();
     unmount();
 
     expect(TTSUtils.getDefaultVoice('en')).toEqual({ engine: 'edge-tts', voiceId: 'ava' });
+  });
+
+  test('escape in the filter field does not dismiss the player sheet', async () => {
+    const props = makeProps();
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Voice'));
+    await waitFor(() => screen.getByText('Ava'));
+    fireEvent.keyDown(screen.getByLabelText('Filter voices'), { key: 'Escape' });
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  test('the gender tab survives an engine switch and genderless groups stay visible', async () => {
+    const engines = [
+      voiceGroups[0],
+      {
+        id: 'custom',
+        name: 'My Service',
+        engine: 'custom-tts',
+        voices: [{ id: 'aseng', name: 'Aseng', lang: 'zh-CN', disabled: false }],
+      },
+      {
+        id: 'maleonly',
+        name: 'Male Only',
+        engine: 'male-tts',
+        voices: [
+          { id: 'male1', name: 'MaleOne', lang: 'en-US', disabled: false, gender: 'male' as const },
+        ],
+      },
+    ];
+    const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(engines) });
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Voice'));
+    await waitFor(() => screen.getByText('Guy'));
+    fireEvent.click(screen.getByRole('radio', { name: 'Female' }));
+    expect(screen.getByText('Ava')).toBeTruthy();
+    expect(screen.queryByText('Guy')).toBeNull();
+
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    // The genderless engine has no gender metadata; its voices must still
+    // list although the retained tab is Female and the tabs are hidden.
+    fireEvent.change(engineSelect!, { target: { value: 'custom-tts/custom' } });
+    await waitFor(() => screen.getByText('Aseng'));
+    // An engine with only male voices must not hide behind the retained
+    // Female tab either: its voices stay listed, with "All" shown selected.
+    fireEvent.change(engineSelect!, { target: { value: 'male-tts/maleonly' } });
+    await waitFor(() => screen.getByText('MaleOne'));
+    expect(screen.getByRole('radio', { name: 'All' }).getAttribute('aria-checked')).toBe('true');
+    // Back to the gendered engine: the retained Female tab narrows it again.
+    fireEvent.change(engineSelect!, { target: { value: 'edge-tts/edge' } });
+    expect(screen.getByText('Ava')).toBeTruthy();
+    expect(screen.queryByText('Guy')).toBeNull();
   });
 
   test('timer button drills into the timer list and selects a timeout', async () => {
@@ -832,13 +882,6 @@ describe('TTSPlayerSheet', () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(narrationGroups) });
     render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
-    // The picker opens on the current voice's engine; once the groups land,
-    // widen to All to reach the narrator group.
-    await waitFor(() => screen.getByText('Guy'));
-    const engineSelect = screen
-      .getByLabelText('Voice Engine')
-      .parentElement?.parentElement?.querySelector('select');
-    fireEvent.change(engineSelect!, { target: { value: '' } });
     fireEvent.click(await waitFor(() => screen.getByText('Jane Reader')));
 
     expect(props.onSetVoice).toHaveBeenCalledWith('media-overlay', 'en', false);
@@ -997,13 +1040,6 @@ describe('TTSPlayerSheet', () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(narrationGroups) });
     render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
-    // The picker opens on the current voice's engine; once the groups land,
-    // widen to All to reach the narrator group.
-    await waitFor(() => screen.getByText('Guy'));
-    const engineSelect = screen
-      .getByLabelText('Voice Engine')
-      .parentElement?.parentElement?.querySelector('select');
-    fireEvent.change(engineSelect!, { target: { value: '' } });
     await waitFor(() => screen.getByText('Jane Reader'));
     expect(screen.queryByLabelText('Preview Jane Reader')).toBeNull();
     expect(screen.getByLabelText('Preview Guy')).toBeTruthy();

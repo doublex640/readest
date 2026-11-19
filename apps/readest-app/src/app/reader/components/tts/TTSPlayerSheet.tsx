@@ -202,9 +202,8 @@ const TTSPlayerSheet = ({
   const [view, setView] = useState<SheetView>('main');
   const [voiceGroups, setVoiceGroups] = useState<TTSVoicesGroup[]>([]);
   // What the engine picker shows. `null` means no browsing yet, and the value
-  // falls back to the engine of the voice currently in use (derived during
-  // render below, so the list is never filtered a beat after the user has
-  // already clicked) — not on whatever engine was last browsed.
+  // falls back to the engine of the voice currently in use — not on whatever
+  // engine was last browsed.
   const [browsedSection, setBrowsedSection] = useState<string | null>(null);
   const [voiceQuery, setVoiceQuery] = useState('');
   const [rate, setRate] = useState(viewSettings?.ttsRate ?? 1.0);
@@ -288,8 +287,7 @@ const TTSPlayerSheet = ({
   );
   const isNarrating = selectedVoice === MEDIA_OVERLAY_VOICE_ID;
 
-  // Fresh open: land on the main view with current rate/voice, and drop any
-  // browsing so the engine picker re-derives from the voice in use.
+  // Fresh open: land on the main view with current rate/voice.
   useEffect(() => {
     if (!isOpen) return;
     setView('main');
@@ -328,9 +326,7 @@ const TTSPlayerSheet = ({
     setBrowsedSection(null);
   }, [ttsLang]);
 
-  // Opens on the engine of the voice currently in use — not on whatever engine
-  // was last browsed. Computed during render, so the filtered list and the
-  // picker value land together.
+  // Opens on the engine of the voice currently in use, never on a browsed one.
   const derivedSection = useMemo(() => {
     if (!selectedVoice) return '';
     const group = voiceGroups.find((g) => g.voices.some((v) => v.id === selectedVoice));
@@ -357,8 +353,7 @@ const TTSPlayerSheet = ({
 
   const handleSectionChange = (event: ChangeEvent<HTMLSelectElement>) => {
     voicePreview.stop();
-    // Browsing an engine is local only: the picker reopens on the engine of
-    // the voice in use, unless a voice is picked.
+    // Browsing an engine is local only: the picker reopens on the voice in use.
     setBrowsedSection(event.target.value);
   };
 
@@ -381,8 +376,7 @@ const TTSPlayerSheet = ({
   };
 
   // A preview plays only while the voice list is up. Leaving the list also
-  // drops any engine browsing: re-entering must re-derive the picker from the
-  // voice in use, not the engine last glanced at.
+  // drops engine browsing: re-entering re-derives from the voice in use.
   const { stop: stopPreview, clearPausedReading } = voicePreview;
   useEffect(() => {
     if (!isOpen || view !== 'voice') {
@@ -512,6 +506,9 @@ const TTSPlayerSheet = ({
     <Dialog
       id='tts_player_sheet'
       isOpen={isOpen}
+      // The voice filter field must stay reachable while the software
+      // keyboard is up on short mobile viewports.
+      aboveKeyboard
       // The lyric sheet needs room to read as one: at the cover player's 0.65
       // it collapses to two or three visible lines.
       snapHeight={showLyrics ? 0.8 : 0.65}
@@ -756,7 +753,12 @@ const TTSPlayerSheet = ({
             <button
               type='button'
               aria-label={_('Voice')}
-              onClick={() => setView('voice')}
+              onClick={() => {
+                // Clear the filter; the engine re-derives from the voice in use.
+                setBrowsedSection(null);
+                setVoiceQuery('');
+                setView('voice');
+              }}
               className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
             >
               <RiVoiceAiFill size={iconSize18} />
@@ -835,9 +837,14 @@ const TTSPlayerSheet = ({
               value={voiceQuery}
               spellCheck={false}
               onChange={(event) => setVoiceQuery(event.target.value)}
-              // Keep typed keys and Esc from reaching the player Dialog's
-              // window-level handler, which would dismiss the whole sheet.
-              onKeyDown={(event) => event.stopPropagation()}
+              // Capture phase: the Dialog listens natively on the sheet
+              // element itself, and its bubble handler runs before React's
+              // root one — a bubble-phase stopPropagation here never fires
+              // for the keys Dialog swallows (Esc dismisses the sheet).
+              onKeyDownCapture={(event) => {
+                event.stopPropagation();
+                if (event.key === 'Escape') event.preventDefault();
+              }}
               placeholder={_('Filter voices')}
               aria-label={_('Filter voices')}
               className='settings-content min-w-0 flex-1 bg-transparent px-2 focus:outline-hidden'
@@ -855,7 +862,6 @@ const TTSPlayerSheet = ({
             )}
           </div>
           <VoiceList
-            key={activeSection}
             groups={shownGroups}
             query={voiceQuery}
             selected={{ voiceId: selectedVoice }}
