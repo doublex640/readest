@@ -118,6 +118,7 @@ vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
 }));
 
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
+import { TTSUtils } from '@/services/tts/TTSUtils';
 
 const waitFor = <T,>(callback: () => T | Promise<T>) =>
   waitForWithOptions(callback, { interval: 1 });
@@ -714,6 +715,35 @@ describe('TTSPlayerSheet', () => {
     await waitFor(() => expect(screen.getByLabelText('Voice Engine').textContent).toBe('Edge TTS'));
     expect(screen.getByText('Guy')).toBeTruthy();
     expect(screen.queryByText('Aseng')).toBeNull();
+  });
+
+  test('browsing another engine leaves the persisted voice preference alone', async () => {
+    // The Settings voice library derives its engine display from this exact
+    // preference, so browsing here must never touch it.
+    TTSUtils.setDefaultVoice('edge-tts', 'en', 'ava');
+    const twoEngines = [
+      ...voiceGroups,
+      {
+        id: 'xunfei',
+        name: 'Xunfei Speech',
+        engine: 'xunfei-tts',
+        voices: [{ id: 'aseng', name: 'Aseng', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    const { unmount } = render(
+      <TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) })} />,
+    );
+    fireEvent.click(screen.getByLabelText('Voice'));
+    await waitFor(() => screen.getByText('Guy'));
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    // Browse Xunfei without picking a voice, then leave.
+    fireEvent.change(engineSelect!, { target: { value: 'xunfei-tts/xunfei' } });
+    expect(screen.getByText('Aseng')).toBeTruthy();
+    unmount();
+
+    expect(TTSUtils.getDefaultVoice('en')).toEqual({ engine: 'edge-tts', voiceId: 'ava' });
   });
 
   test('timer button drills into the timer list and selects a timeout', async () => {
