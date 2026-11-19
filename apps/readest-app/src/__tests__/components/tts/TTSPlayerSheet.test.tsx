@@ -694,23 +694,20 @@ describe('TTSPlayerSheet', () => {
       },
     ];
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) });
-    const { unmount } = render(<TTSPlayerSheet {...props} />);
+    render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
     await waitFor(() => screen.getByText('Guy'));
     const engineSelect = screen
       .getByLabelText('Voice Engine')
       .parentElement?.parentElement?.querySelector('select');
-    // Browse Xunfei without picking a voice, then leave.
+    // Browse Xunfei without picking a voice, then leave the picker.
     fireEvent.change(engineSelect!, { target: { value: 'xunfei-tts/xunfei' } });
     expect(screen.getByText('Aseng')).toBeTruthy();
-    unmount();
+    fireEvent.click(screen.getByLabelText('Go Back'));
 
-    // Reopen: the picker follows the voice in use (Ava, Edge TTS), dropping
+    // Re-enter: the picker follows the voice in use (Ava, Edge TTS), dropping
     // the engine that was only browsed. The button label is driven by the
     // value prop, so it is correct even before the async options land.
-    render(
-      <TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) })} />,
-    );
     fireEvent.click(screen.getByLabelText('Voice'));
     await waitFor(() => expect(screen.getByLabelText('Voice Engine').textContent).toBe('Edge TTS'));
     expect(screen.getByText('Guy')).toBeTruthy();

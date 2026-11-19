@@ -380,10 +380,15 @@ const TTSPlayerSheet = ({
     saveSettings(envConfig, settings);
   };
 
-  // A preview plays only while the voice list is up.
+  // A preview plays only while the voice list is up. Leaving the list also
+  // drops any engine browsing: re-entering must re-derive the picker from the
+  // voice in use, not the engine last glanced at.
   const { stop: stopPreview, clearPausedReading } = voicePreview;
   useEffect(() => {
-    if (!isOpen || view !== 'voice') stopPreview();
+    if (!isOpen || view !== 'voice') {
+      stopPreview();
+      setBrowsedSection(null);
+    }
   }, [isOpen, view, stopPreview]);
   useEffect(() => {
     if (isPlaying) clearPausedReading();
