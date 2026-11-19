@@ -3,9 +3,29 @@ import { MULTILINGUAL_LANG, TTSVoice } from './types';
 export class TTSUtils {
   private static readonly LOCAL_STORAGE_KEY = 'ttsPreferredVoices';
   private static readonly PREFERRED_CLIENT_KEY = 'preferredClient';
+  // The engine section last shown in a voice picker (Settings' voice library
+  // and the reader's voice sheet share it), so leaving a page and coming back
+  // keeps the engine in use instead of dropping back to "All".
+  private static readonly VOICE_SECTION_KEY = 'ttsVoiceSection';
   // The engine the reader falls back to when the chosen one is gone (an
   // imported engine removed, a package that no longer loads).
   static readonly FALLBACK_ENGINE = 'edge-tts';
+
+  static getSavedVoiceSection(): string {
+    try {
+      return localStorage.getItem(this.VOICE_SECTION_KEY) || '';
+    } catch {
+      return '';
+    }
+  }
+
+  static setSavedVoiceSection(section: string): void {
+    try {
+      localStorage.setItem(this.VOICE_SECTION_KEY, section);
+    } catch {
+      // Storage may be blocked; the picker still works for this session.
+    }
+  }
 
   private static normalizeLanguage(language: string): string {
     if (!language) return 'n/a';

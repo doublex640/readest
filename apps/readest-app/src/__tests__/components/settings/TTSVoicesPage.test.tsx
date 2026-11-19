@@ -99,10 +99,19 @@ const customLibrary: VoiceLibrary = {
   ],
 };
 
-const engineSelect = () => screen.getByLabelText('Voice Engine') as HTMLSelectElement;
+// SettingsSelect renders a labelled button plus a hidden uncontrolled select
+// that carries the options and fires `change`.
+const engineSelect = () =>
+  screen
+    .getByLabelText('Voice Engine')
+    .parentElement?.parentElement?.querySelector('select') as HTMLSelectElement | null;
+const engineButton = () => screen.getByLabelText('Voice Engine');
+// The visible button label is driven by the React `value` prop, so it reflects
+// the current section even when the hidden uncontrolled select is stale.
+const engineLabel = () => engineButton().textContent?.trim() ?? '';
 const pickEngine = (label: string) => {
-  const option = [...engineSelect().options].find((o) => o.text === label)!;
-  fireEvent.change(engineSelect(), { target: { value: option.value } });
+  const option = [...engineSelect()!.options].find((o) => o.text === label)!;
+  fireEvent.change(engineSelect()!, { target: { value: option.value } });
 };
 
 const renderPage = (props: Partial<React.ComponentProps<typeof TTSVoicesPage>> = {}) => {
@@ -142,7 +151,10 @@ describe('TTSVoicesPage', () => {
     expect(onDefaultChange).toHaveBeenCalled();
     expect(screen.getByText('Ryan').closest('button')!.getAttribute('aria-current')).toBe('true');
 
-    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'fr' } });
+    const langSelect = screen
+      .getByLabelText('Language')
+      .parentElement?.parentElement?.querySelector('select');
+    fireEvent.change(langSelect!, { target: { value: 'fr' } });
     fireEvent.click(await screen.findByText('Denise'));
     expect(TTSUtils.getDefaultVoice('fr')?.voiceId).toBe('fr-FR-DeniseNeural');
     expect(TTSUtils.getDefaultVoice('en')?.voiceId).toBe('en-GB-RyanNeural');
@@ -201,7 +213,7 @@ describe('TTSVoicesPage', () => {
     renderPage();
     expect(await screen.findByText('Heart')).toBeTruthy();
     expect(screen.getByText('Ryan')).toBeTruthy();
-    expect(engineSelect().selectedOptions[0]!.text).toBe('All');
+    expect(engineLabel()).toBe('All');
 
     pickEngine('Edge TTS');
     expect(screen.getByText('Ryan')).toBeTruthy();
@@ -214,7 +226,7 @@ describe('TTSVoicesPage', () => {
   it('offers each custom service on its own, by its name', async () => {
     renderPage({ library: customLibrary });
     await screen.findByText('Alloy');
-    expect([...engineSelect().options].map((o) => o.text)).toEqual([
+    expect([...engineSelect()!.options].map((o) => o.text)).toEqual([
       'All',
       'Kokoro',
       'OpenAI',
@@ -271,7 +283,7 @@ describe('TTSVoicesPage', () => {
     renderPage({ onLeave });
     await screen.findByText('Heart');
     pickEngine('Readest Voice');
-    const shown = engineSelect().value;
+    const shown = engineSelect()!.value;
     fireEvent.click(screen.getByText('Ethan'));
     expect(onLeave).toHaveBeenCalledWith(shown);
     cleanup();
@@ -279,6 +291,33 @@ describe('TTSVoicesPage', () => {
     renderPage({ initialSection: shown });
     expect(await screen.findByText('Heart')).toBeTruthy();
     expect(screen.queryByText('Ryan')).toBeNull();
-    expect(engineSelect().selectedOptions[0]!.text).toBe('Readest Voice');
+    expect(engineLabel()).toBe('Readest Voice');
+  });
+
+  it('reopens on the engine last shown instead of "All"', async () => {
+    renderPage();
+    await screen.findByText('Heart');
+    pickEngine('Edge TTS');
+    expect(screen.queryByText('Heart')).toBeNull();
+    cleanup();
+
+    // No sign-in round trip (no initialSection): the saved engine still wins.
+    renderPage();
+    expect(await screen.findByText('Ryan')).toBeTruthy();
+    expect(screen.queryByText('Heart')).toBeNull();
+    expect(engineLabel()).toBe('Edge TTS');
+  });
+
+  it("picking a voice from the full list reopens on that voice's engine", async () => {
+    renderPage();
+    await screen.findByText('Heart');
+    // Pick a voice from the full list without touching the engine picker.
+    fireEvent.click(screen.getByText('Ryan'));
+    cleanup();
+
+    renderPage();
+    expect(await screen.findByText('Ryan')).toBeTruthy();
+    expect(screen.queryByText('Heart')).toBeNull();
+    expect(engineLabel()).toBe('Edge TTS');
   });
 });

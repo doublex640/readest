@@ -57,7 +57,9 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   const { user } = useAuth();
   const [lang, setLang] = useState(initialLang);
   const [groups, setGroups] = useState<TTSVoicesGroup[] | null>(null);
-  const [section, setSection] = useState(initialSection);
+  // A sign-in round trip (initialSection) wins; otherwise reopen on the engine
+  // the reader last chose, which is the one the current voice belongs to.
+  const [section, setSection] = useState(() => initialSection || TTSUtils.getSavedVoiceSection());
   const [query, setQuery] = useState('');
   const [defaultVoice, setDefaultVoice] = useState(() => TTSUtils.getDefaultVoice(initialLang));
 
@@ -112,6 +114,9 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
     if (!group.engine) return;
     TTSUtils.setDefaultVoice(group.engine, lang, voice.id);
     setDefaultVoice({ engine: group.engine, voiceId: voice.id });
+    // Remember the engine the chosen voice uses for the next visit. The list
+    // itself is left as-is, so picking voices across engines stays possible.
+    TTSUtils.setSavedVoiceSection(sectionKey(group));
     onDefaultChange();
   };
 
@@ -158,6 +163,7 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   const handleSectionChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     preview.stop();
     setSection(event.target.value);
+    TTSUtils.setSavedVoiceSection(event.target.value);
   };
 
   return (
