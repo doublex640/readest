@@ -41,7 +41,6 @@ import { formatPlaybackTime } from '@/utils/time';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
-import { TTSUtils } from '@/services/tts/TTSUtils';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
 import Dialog from '@/components/Dialog';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
@@ -202,9 +201,11 @@ const TTSPlayerSheet = ({
   const [coverFailed, setCoverFailed] = useState(false);
   const [view, setView] = useState<SheetView>('main');
   const [voiceGroups, setVoiceGroups] = useState<TTSVoicesGroup[]>([]);
-  // Reopen on the engine last shown in either voice picker (Settings shares
-  // this preference), instead of dropping back to "All".
-  const [voiceSection, setVoiceSection] = useState(() => TTSUtils.getSavedVoiceSection());
+  // What the engine picker shows. `null` means no browsing yet, and the value
+  // falls back to the engine of the voice currently in use (derived during
+  // render below, so the list is never filtered a beat after the user has
+  // already clicked) — not on whatever engine was last browsed.
+  const [browsedSection, setBrowsedSection] = useState<string | null>(null);
   const [voiceQuery, setVoiceQuery] = useState('');
   const [rate, setRate] = useState(viewSettings?.ttsRate ?? 1.0);
   const [selectedVoice, setSelectedVoice] = useState('');
@@ -287,14 +288,14 @@ const TTSPlayerSheet = ({
   );
   const isNarrating = selectedVoice === MEDIA_OVERLAY_VOICE_ID;
 
-  // Fresh open: land on the main view with current rate/voice, and resync the
-  // engine picker with the preference Settings may have changed meanwhile.
+  // Fresh open: land on the main view with current rate/voice, and drop any
+  // browsing so the engine picker re-derives from the voice in use.
   useEffect(() => {
     if (!isOpen) return;
     setView('main');
     setRate(getViewSettings(bookKey)?.ttsRate ?? 1.0);
     setSelectedVoice(onGetVoiceId());
-    setVoiceSection(TTSUtils.getSavedVoiceSection());
+    setBrowsedSection(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -321,6 +322,22 @@ const TTSPlayerSheet = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, ttsLang, clientsReady]);
 
+  // Each language has its own voice; drop the browsing so the picker reopens
+  // on that voice's engine.
+  useEffect(() => {
+    setBrowsedSection(null);
+  }, [ttsLang]);
+
+  // Opens on the engine of the voice currently in use — not on whatever engine
+  // was last browsed. Computed during render, so the filtered list and the
+  // picker value land together.
+  const derivedSection = useMemo(() => {
+    if (!selectedVoice) return '';
+    const group = voiceGroups.find((g) => g.voices.some((v) => v.id === selectedVoice));
+    return group ? sectionKey(group) : '';
+  }, [voiceGroups, selectedVoice]);
+  const voiceSection = browsedSection ?? derivedSection;
+
   // The engine picker narrows the list to one section; the text filter (and
   // VoiceList's gender tabs) narrow it further. Same model as the Settings
   // voice library, so the two pages behave identically.
@@ -340,8 +357,9 @@ const TTSPlayerSheet = ({
 
   const handleSectionChange = (event: ChangeEvent<HTMLSelectElement>) => {
     voicePreview.stop();
-    setVoiceSection(event.target.value);
-    TTSUtils.setSavedVoiceSection(event.target.value);
+    // Browsing an engine is local only: the picker reopens on the engine of
+    // the voice in use, unless a voice is picked.
+    setBrowsedSection(event.target.value);
   };
 
   const handleSelectRate = (value: number) => {
@@ -374,10 +392,6 @@ const TTSPlayerSheet = ({
   const handleSelectVoice = (voice: string, lang: string) => {
     onSetVoice(voice, lang, voicePreview.pausedReading);
     setSelectedVoice(voice);
-    // Remember the engine the chosen voice uses for the next open here or in
-    // Settings. Leave the list filter untouched so voices stay comparable.
-    const group = voiceGroups.find((g) => g.voices.some((v) => v.id === voice));
-    if (group) TTSUtils.setSavedVoiceSection(sectionKey(group));
     const vs = getViewSettings(bookKey)!;
     vs.ttsVoice = voice;
     // Remember per book whether the reader wants its own narrator or a

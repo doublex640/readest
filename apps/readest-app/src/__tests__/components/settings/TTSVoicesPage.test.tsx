@@ -123,7 +123,6 @@ const renderPage = (props: Partial<React.ComponentProps<typeof TTSVoicesPage>> =
       bookKey={null}
       onBack={vi.fn()}
       onDefaultChange={onDefaultChange}
-      initialSection=''
       onLeave={vi.fn()}
       {...props}
     />,
@@ -294,14 +293,18 @@ describe('TTSVoicesPage', () => {
     expect(engineLabel()).toBe('Readest Voice');
   });
 
-  it('reopens on the engine last shown instead of "All"', async () => {
+  it('reopens on the engine of the voice in use, not the one last browsed', async () => {
     renderPage();
     await screen.findByText('Heart');
-    pickEngine('Edge TTS');
-    expect(screen.queryByText('Heart')).toBeNull();
+    // The voice in use is Ryan (Edge TTS). Browse Readest Voice without
+    // picking a voice, then leave.
+    fireEvent.click(screen.getByText('Ryan'));
+    pickEngine('Readest Voice');
+    expect(screen.queryByText('Ryan')).toBeNull();
     cleanup();
 
-    // No sign-in round trip (no initialSection): the saved engine still wins.
+    // No sign-in round trip (no initialSection): the picker follows the voice
+    // in use, dropping the engine that was only browsed.
     renderPage();
     expect(await screen.findByText('Ryan')).toBeTruthy();
     expect(screen.queryByText('Heart')).toBeNull();
@@ -309,8 +312,10 @@ describe('TTSVoicesPage', () => {
   });
 
   it("picking a voice from the full list reopens on that voice's engine", async () => {
+    // No voice in use yet, so the picker starts on every engine.
     renderPage();
-    await screen.findByText('Heart');
+    expect(await screen.findByText('Heart')).toBeTruthy();
+    expect(engineLabel()).toBe('All');
     // Pick a voice from the full list without touching the engine picker.
     fireEvent.click(screen.getByText('Ryan'));
     cleanup();

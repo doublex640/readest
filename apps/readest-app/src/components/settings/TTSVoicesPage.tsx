@@ -29,8 +29,9 @@ interface TTSVoicesPageProps {
   onBack: () => void;
   onDefaultChange: () => void;
   // The engine to show at first ('' for all of them): the one on show before a
-  // sign-in round trip.
-  initialSection: string;
+  // sign-in round trip. Undefined when there was no round trip, letting the
+  // picker fall back to the engine of the voice currently in use.
+  initialSection?: string;
   // Runs just before the page leaves for sign-in or the plans page (a locked
   // voice, or a Readest Voice preview signed out), with the engine on show.
   onLeave: (section: string) => void;
@@ -57,9 +58,11 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   const { user } = useAuth();
   const [lang, setLang] = useState(initialLang);
   const [groups, setGroups] = useState<TTSVoicesGroup[] | null>(null);
-  // A sign-in round trip (initialSection) wins; otherwise reopen on the engine
-  // the reader last chose, which is the one the current voice belongs to.
-  const [section, setSection] = useState(() => initialSection || TTSUtils.getSavedVoiceSection());
+  // What the engine picker shows. `null` means no browsing yet, and the value
+  // falls back to a sign-in round trip (initialSection) or — its absence — the
+  // engine of the voice currently in use (derived below during render, so the
+  // list is never filtered a beat after the user has already clicked).
+  const [browsedSection, setBrowsedSection] = useState<string | null>(null);
   const [query, setQuery] = useState('');
   const [defaultVoice, setDefaultVoice] = useState(() => TTSUtils.getDefaultVoice(initialLang));
 
@@ -74,6 +77,19 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
       current = false;
     };
   }, [library, lang]);
+
+  // Reopen on the engine of the voice currently in use — not on whatever
+  // engine was last browsed — so leaving and returning still shows the engine
+  // behind the chosen voice.
+  const derivedSection = useMemo(() => {
+    if (!groups || !defaultVoice) return '';
+    const group = groups.find(
+      (g) =>
+        g.engine === defaultVoice.engine && g.voices.some((v) => v.id === defaultVoice.voiceId),
+    );
+    return group ? sectionKey(group) : '';
+  }, [groups, defaultVoice]);
+  const section = browsedSection ?? initialSection ?? derivedSection;
 
   // The section picked while this language has it, else every engine.
   const activeSection = groups?.some((group) => sectionKey(group) === section) ? section : '';
@@ -114,9 +130,6 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
     if (!group.engine) return;
     TTSUtils.setDefaultVoice(group.engine, lang, voice.id);
     setDefaultVoice({ engine: group.engine, voiceId: voice.id });
-    // Remember the engine the chosen voice uses for the next visit. The list
-    // itself is left as-is, so picking voices across engines stays possible.
-    TTSUtils.setSavedVoiceSection(sectionKey(group));
     onDefaultChange();
   };
 
@@ -157,13 +170,17 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   const handleLangChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     preview.stop();
     setLang(event.target.value);
+    // Each language has its own default voice; drop the browsing so the picker
+    // reopens on that voice's engine.
+    setBrowsedSection(null);
     setDefaultVoice(TTSUtils.getDefaultVoice(event.target.value));
   };
 
   const handleSectionChange = (event: React.ChangeEvent<HTMLSelectElement>) => {
     preview.stop();
-    setSection(event.target.value);
-    TTSUtils.setSavedVoiceSection(event.target.value);
+    // Browsing an engine is local only: the picker reopens on the engine of
+    // the voice in use, unless a voice is picked.
+    setBrowsedSection(event.target.value);
   };
 
   return (

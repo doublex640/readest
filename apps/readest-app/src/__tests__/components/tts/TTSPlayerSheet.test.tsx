@@ -672,16 +672,17 @@ describe('TTSPlayerSheet', () => {
       <TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) })} />,
     );
     fireEvent.click(screen.getByLabelText('Voice'));
-    await waitFor(() => screen.getByText('Aseng'));
+    // The picker opens on the current voice's engine, so Ava and Guy show.
+    await waitFor(() => screen.getByText('Guy'));
     const engineSelect = screen
       .getByLabelText('Voice Engine')
       .parentElement?.parentElement?.querySelector('select');
-    fireEvent.change(engineSelect!, { target: { value: 'edge-tts/edge' } });
-    expect(screen.getByText('Guy')).toBeTruthy();
-    expect(screen.queryByText('Aseng')).toBeNull();
+    fireEvent.change(engineSelect!, { target: { value: 'xunfei-tts/xunfei' } });
+    expect(screen.getByText('Aseng')).toBeTruthy();
+    expect(screen.queryByText('Guy')).toBeNull();
   });
 
-  test('the voice picker reopens on the last engine shown, not "All"', async () => {
+  test('the voice picker reopens on the engine of the voice in use, not the one last browsed', async () => {
     const twoEngines = [
       ...voiceGroups,
       {
@@ -694,24 +695,25 @@ describe('TTSPlayerSheet', () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) });
     const { unmount } = render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
-    await waitFor(() => screen.getByText('Aseng'));
+    await waitFor(() => screen.getByText('Guy'));
     const engineSelect = screen
       .getByLabelText('Voice Engine')
       .parentElement?.parentElement?.querySelector('select');
+    // Browse Xunfei without picking a voice, then leave.
     fireEvent.change(engineSelect!, { target: { value: 'xunfei-tts/xunfei' } });
+    expect(screen.getByText('Aseng')).toBeTruthy();
     unmount();
 
-    // Reopen: the saved engine wins over "All". The button label is driven by
-    // the value prop, so it is correct even before the async options land.
+    // Reopen: the picker follows the voice in use (Ava, Edge TTS), dropping
+    // the engine that was only browsed. The button label is driven by the
+    // value prop, so it is correct even before the async options land.
     render(
       <TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) })} />,
     );
     fireEvent.click(screen.getByLabelText('Voice'));
-    await waitFor(() =>
-      expect(screen.getByLabelText('Voice Engine').textContent).toBe('Xunfei Speech'),
-    );
-    expect(screen.getByText('Aseng')).toBeTruthy();
-    expect(screen.queryByText('Guy')).toBeNull();
+    await waitFor(() => expect(screen.getByLabelText('Voice Engine').textContent).toBe('Edge TTS'));
+    expect(screen.getByText('Guy')).toBeTruthy();
+    expect(screen.queryByText('Aseng')).toBeNull();
   });
 
   test('timer button drills into the timer list and selects a timeout', async () => {
@@ -803,6 +805,13 @@ describe('TTSPlayerSheet', () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(narrationGroups) });
     render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
+    // The picker opens on the current voice's engine; once the groups land,
+    // widen to All to reach the narrator group.
+    await waitFor(() => screen.getByText('Guy'));
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    fireEvent.change(engineSelect!, { target: { value: '' } });
     fireEvent.click(await waitFor(() => screen.getByText('Jane Reader')));
 
     expect(props.onSetVoice).toHaveBeenCalledWith('media-overlay', 'en', false);
@@ -961,6 +970,13 @@ describe('TTSPlayerSheet', () => {
     const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(narrationGroups) });
     render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
+    // The picker opens on the current voice's engine; once the groups land,
+    // widen to All to reach the narrator group.
+    await waitFor(() => screen.getByText('Guy'));
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    fireEvent.change(engineSelect!, { target: { value: '' } });
     await waitFor(() => screen.getByText('Jane Reader'));
     expect(screen.queryByLabelText('Preview Jane Reader')).toBeNull();
     expect(screen.getByLabelText('Preview Guy')).toBeTruthy();

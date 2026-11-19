@@ -214,11 +214,12 @@ describe('TTSPanel sign-in round trip from the voice library', () => {
     expect(screen.getByLabelText('Voice Engine').textContent).toBe('Readest Voice');
     expect(screen.queryByText('Aria')).toBeNull();
 
-    // The engine choice is remembered, so a later visit reopens on it too.
+    // A later visit without a sign-in round trip follows the voice in use —
+    // none was picked, so every engine shows again.
     fireEvent.click(screen.getByText('TTS'));
     fireEvent.click(await screen.findByText('Voice Library'));
     await screen.findByText('Ethan');
-    expect(screen.getByLabelText('Voice Engine').textContent).toBe('Readest Voice');
+    expect(screen.getByLabelText('Voice Engine').textContent).toBe('All');
   });
 
   it('a preview that plays stays on the page, so a later open starts on the panel', async () => {
