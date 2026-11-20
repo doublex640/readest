@@ -235,6 +235,22 @@ const VoiceList: React.FC<VoiceListProps> = ({
               {isSelected && <MdCheck className='h-5 w-5' aria-hidden='true' />}
             </span>
           </button>
+          {styles && (
+            <button
+              type='button'
+              aria-label={_('Voice Style Settings')}
+              title={_('Voice Style Settings')}
+              aria-expanded={styleExpanded}
+              onClick={() => toggleStyleExpanded(voice.id)}
+              className={clsx(
+                'text-base-content/70 hover:text-base-content flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
+                'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                styleExpanded && 'text-base-content bg-base-200',
+              )}
+            >
+              <MdMoreHoriz className='h-5 w-5' aria-hidden='true' />
+            </button>
+          )}
           {isNarration(voice) ? (
             // Keeps the check at the same place as in the rows with a heart.
             <span className='w-10 shrink-0' aria-hidden='true' />
@@ -259,22 +275,6 @@ const VoiceList: React.FC<VoiceListProps> = ({
               ) : (
                 <MdFavoriteBorder className='h-5 w-5' aria-hidden='true' />
               )}
-            </button>
-          )}
-          {styles && (
-            <button
-              type='button'
-              aria-label={_('Voice Style Settings')}
-              title={_('Voice Style Settings')}
-              aria-expanded={styleExpanded}
-              onClick={() => toggleStyleExpanded(voice.id)}
-              className={clsx(
-                'text-base-content/70 hover:text-base-content flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
-                'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                styleExpanded && 'text-base-content bg-base-200',
-              )}
-            >
-              <MdMoreHoriz className='h-5 w-5' aria-hidden='true' />
             </button>
           )}
         </div>

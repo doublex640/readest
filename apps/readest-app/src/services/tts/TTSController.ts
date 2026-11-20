@@ -2641,6 +2641,13 @@ export class TTSController extends EventTarget {
     return this.ttsClient.getVoiceId();
   }
 
+  // The engine actually speaking right now. Voice ids are not globally unique
+  // (e.g. Edge's Yunjian and the mstrans 云健 share 'zh-CN-YunjianNeural'), so
+  // the picker needs this to mark only the voice in use, not its lookalikes.
+  getEngineName() {
+    return this.ttsClient.name;
+  }
+
   getSpeakingLang() {
     return this.ttsClient.getSpeakingLang();
   }

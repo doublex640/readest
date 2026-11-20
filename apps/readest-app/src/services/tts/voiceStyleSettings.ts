@@ -36,7 +36,30 @@ export const createVoiceStyleSettings = (): VoiceStyleSettings => ({
   getStyles: (group, voice) => {
     if (!group.engine) return null;
     const styles = voicePluginRegistry.get(group.engine)?.getVoiceStyles?.(voice.id);
-    return styles?.map(([code, label]) => ({ code, label })) ?? null;
+    if (!styles) return null;
+    const options = styles.map(([code, label]) => ({ code, label }));
+    // A style's code is the synthesis parameter and must never change. Only
+    // the display label and ordering are adjusted here.
+    // Some catalogs (e.g. 讯飞) ship two options labelled 默认: the engine's
+    // native voice (code 'Default') and a catalog style with its own code.
+    // Number them so the user can tell them apart; the codes stay untouched.
+    const defaultCount = options.filter((style) => style.label === '默认').length;
+    if (defaultCount > 1) {
+      let slot = 2;
+      for (const style of options) {
+        if (style.label !== '默认') continue;
+        // The engine-native 'Default' always takes the first slot.
+        style.label = style.code === 'Default' ? '风格1' : `风格${slot++}`;
+      }
+    }
+    // All engines: lead with the native 'Default' option wherever it was in
+    // the catalog, so the natural voice is the first choice in the menu.
+    const native = options.findIndex((style) => style.code === 'Default');
+    if (native > 0) {
+      const [item] = options.splice(native, 1);
+      options.unshift(item!);
+    }
+    return options;
   },
   getDegrees: (group, _voice) => {
     if (!group.engine) return null;

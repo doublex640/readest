@@ -115,6 +115,9 @@ type TTSPlayerSheetProps = {
   // `resume`: start reading again with the voice (a preview stopped reading).
   onSetVoice: (voice: string, lang: string, resume?: boolean) => void;
   onGetVoiceId: () => string;
+  // The engine actually in use, so same-id voices from other engines are not
+  // also marked selected. Optional for hosts without engine tracking.
+  onGetEngineName?: () => string;
   onSelectTimeout: (bookKey: string, value: number) => void;
   onSeek: (seconds: number) => Promise<void>;
   onSeekPreview: (seconds: number) => void;
@@ -162,6 +165,7 @@ const TTSPlayerSheet = ({
   onGetVoices,
   onSetVoice,
   onGetVoiceId,
+  onGetEngineName,
   onSelectTimeout,
   onSeek,
   onSeekPreview,
@@ -209,6 +213,10 @@ const TTSPlayerSheet = ({
   const [voiceQuery, setVoiceQuery] = useState('');
   const [rate, setRate] = useState(viewSettings?.ttsRate ?? 1.0);
   const [selectedVoice, setSelectedVoice] = useState('');
+  // The engine of the voice in use. Voice ids are not unique across engines
+  // (Edge's Yunjian and mstrans' 云健 share one), so the id alone would mark
+  // both rows selected; the engine disambiguates them in the voice list.
+  const [selectedEngine, setSelectedEngine] = useState('');
   // Previews read the page being read aloud, else a sample in the voice's
   // language; one stops reading first, and picking a voice then resumes it.
   const voicePreview = useVoicePreview((voice) => {
@@ -298,6 +306,7 @@ const TTSPlayerSheet = ({
     setView('main');
     setRate(getViewSettings(bookKey)?.ttsRate ?? 1.0);
     setSelectedVoice(onGetVoiceId());
+    setSelectedEngine(onGetEngineName?.() ?? '');
     setBrowsedSection(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
@@ -305,7 +314,10 @@ const TTSPlayerSheet = ({
   // Opened while the clients initialized: pick up the voice once they are
   // ready, without leaving the view the user is on.
   useEffect(() => {
-    if (isOpen && clientsReady) setSelectedVoice(onGetVoiceId());
+    if (isOpen && clientsReady) {
+      setSelectedVoice(onGetVoiceId());
+      setSelectedEngine(onGetEngineName?.() ?? '');
+    }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [clientsReady]);
 
@@ -334,9 +346,14 @@ const TTSPlayerSheet = ({
   // Opens on the engine of the voice currently in use, never on a browsed one.
   const derivedSection = useMemo(() => {
     if (!selectedVoice) return '';
-    const group = voiceGroups.find((g) => g.voices.some((v) => v.id === selectedVoice));
+    // Same id can exist in several engines; prefer the one actually in use,
+    // then fall back to the first group owning the id.
+    const group =
+      voiceGroups.find(
+        (g) => g.engine === selectedEngine && g.voices.some((v) => v.id === selectedVoice),
+      ) ?? voiceGroups.find((g) => g.voices.some((v) => v.id === selectedVoice));
     return group ? sectionKey(group) : '';
-  }, [voiceGroups, selectedVoice]);
+  }, [voiceGroups, selectedVoice, selectedEngine]);
   const voiceSection = browsedSection ?? derivedSection;
 
   // The engine picker narrows the list to one section; the text filter (and
@@ -393,9 +410,10 @@ const TTSPlayerSheet = ({
     if (isPlaying) clearPausedReading();
   }, [isPlaying, clearPausedReading]);
 
-  const handleSelectVoice = (voice: string, lang: string) => {
+  const handleSelectVoice = (voice: string, lang: string, engine?: string) => {
     onSetVoice(voice, lang, voicePreview.pausedReading);
     setSelectedVoice(voice);
+    setSelectedEngine(engine ?? '');
     const vs = getViewSettings(bookKey)!;
     vs.ttsVoice = voice;
     // Remember per book whether the reader wants its own narrator or a
@@ -870,8 +888,10 @@ const TTSPlayerSheet = ({
             groups={shownGroups}
             query={voiceQuery}
             showFavorites={!activeSection}
-            selected={{ voiceId: selectedVoice }}
-            onSelect={(_group, voice) => handleSelectVoice(voice.id, voice.lang)}
+            selected={{ engine: selectedEngine, voiceId: selectedVoice }}
+            onSelect={(group, voice) =>
+              handleSelectVoice(voice.id, voice.lang, group.engine ?? group.id)
+            }
             onUpgrade={handleUpgrade}
             preview={voicePreview}
             styleSettings={styleSettings}

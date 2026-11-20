@@ -194,6 +194,34 @@ describe('VoiceList favorites', () => {
     expect(document.querySelectorAll('[aria-current]')).toHaveLength(1);
     expect(favorites.querySelector('[aria-current]')).toBeNull();
   });
+
+  // Same voice id exists in two engines (Edge Yunjian / mstrans 云健 both use
+  // zh-CN-YunjianNeural). Only the engine actually in use may show the check.
+  it('does not cross-select the same voice id from another engine', () => {
+    const groups: TTSVoicesGroup[] = [
+      {
+        id: 'mstrans-tts',
+        name: 'Microsoft Translator',
+        engine: 'mstrans-tts',
+        voices: [{ id: 'zh-CN-YunjianNeural', name: '云健', lang: 'zh-CN' }],
+      },
+      {
+        id: 'edge-tts',
+        name: 'Edge TTS',
+        engine: 'edge-tts',
+        voices: [{ id: 'zh-CN-YunjianNeural', name: 'Yunjian', lang: 'zh-CN' }],
+      },
+    ];
+    renderList(vi.fn(), {
+      groups,
+      selected: { engine: 'edge-tts', voiceId: 'zh-CN-YunjianNeural' },
+      showFavorites: false,
+    });
+
+    const current = document.querySelectorAll('[aria-current]');
+    expect(current).toHaveLength(1);
+    expect(current[0]?.textContent).toContain('Yunjian');
+  });
 });
 
 // Local-only: per-voice style selection (styles + strength) on voices that
@@ -271,5 +299,15 @@ describe('VoiceList voice style', () => {
   it('hides the style button when the host has no style settings', () => {
     renderListWithStyles(false);
     expect(screen.queryByLabelText('Voice Style Settings')).toBeNull();
+  });
+
+  it('places the style button before the favorite button on a row', () => {
+    renderListWithStyles();
+    const styleBtn = screen.getByLabelText('Voice Style Settings');
+    const favoriteBtn = screen.getByRole('button', { name: 'Add Morning to favorites' });
+    // compareDocumentPosition: 4 means styleBtn precedes favoriteBtn.
+    expect(styleBtn.compareDocumentPosition(favoriteBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
+      Node.DOCUMENT_POSITION_FOLLOWING,
+    );
   });
 });

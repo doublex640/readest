@@ -1395,6 +1395,14 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     return '';
   };
 
+  const handleGetEngineName = () => {
+    const ttsController = ttsControllerRef.current;
+    if (ttsController) {
+      return ttsController.getEngineName();
+    }
+    return '';
+  };
+
   // The timer lives in the session manager so it survives reader unmount and
   // stops a background session (a hook-local timer would fire into a dead
   // closure and orphan the audio). TTS_STOP_AT_CHAPTER_END is a sentinel
@@ -1445,6 +1453,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     handleSetVoice,
     handleGetVoices,
     handleGetVoiceId,
+    handleGetEngineName,
     handleSelectTimeout,
     handleBackToCurrentTTSLocation,
     handleSeekTo,
