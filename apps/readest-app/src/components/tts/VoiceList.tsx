@@ -1,6 +1,13 @@
 import clsx from 'clsx';
 import React, { useState } from 'react';
-import { MdCheck, MdFavorite, MdFavoriteBorder, MdMoreHoriz, MdPlayArrow, MdStop } from 'react-icons/md';
+import {
+  MdCheck,
+  MdFavorite,
+  MdFavoriteBorder,
+  MdMoreHoriz,
+  MdPlayArrow,
+  MdStop,
+} from 'react-icons/md';
 import { PiSpinner } from 'react-icons/pi';
 import { BoxedList, SettingLabel, SettingsSelect } from '@/components/settings/primitives';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -196,7 +203,10 @@ const VoiceList: React.FC<VoiceListProps> = ({
             <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
               <span className='flex min-w-0 items-center gap-1.5'>
                 <SettingLabel
-                  className={clsx('line-clamp-1! min-w-0', voice.disabled && 'text-base-content/60')}
+                  className={clsx(
+                    'line-clamp-1! min-w-0',
+                    voice.disabled && 'text-base-content/60',
+                  )}
                 >
                   {nameOf(voice)}
                 </SettingLabel>
