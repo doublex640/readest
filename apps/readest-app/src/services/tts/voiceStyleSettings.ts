@@ -1,7 +1,11 @@
 // Per-voice style options for providers whose voices support speaking styles
-// (currently Microsoft Translator only). Kept in localStorage so they survive
-// restarts; the provider reads them at synthesis time and feeds them into its
-// cacheScope, so a changed style never replays audio made under the old one.
+// (currently the imported voice engines that report a style catalog). Kept in
+// localStorage so they survive restarts; the provider reads them at synthesis
+// time and feeds them into its cacheScope, so a changed style never replays
+// audio made under the old one.
+
+import type { TTSVoice, TTSVoicesGroup } from './types';
+import { voicePluginRegistry } from './voicePlugin/pluginRegistry';
 
 export interface VoiceStyleOption {
   code: string;
@@ -14,6 +18,34 @@ export interface VoiceStyleOptions {
   // Style strength as a decimal string; '1.0' is the style's natural strength.
   styleDegree: string;
 }
+
+// The catalog and persistence contract shared by every voice-list host: the
+// reader's voice picker and the settings voice library must offer exactly the
+// same styles for a voice, and write to the same per-voice options.
+export interface VoiceStyleSettings {
+  getStyles: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
+  getDegrees: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
+  getOptions: (voiceId: string) => VoiceStyleOptions | null;
+  setOption: (voiceId: string, patch: Partial<VoiceStyleOptions>) => void;
+}
+
+// One settings object per host. Imported engines carry their own style
+// catalog through getVoiceStyles / getVoiceStyleDegrees; built-in engines have
+// none, so their voices get no style UI.
+export const createVoiceStyleSettings = (): VoiceStyleSettings => ({
+  getStyles: (group, voice) => {
+    if (!group.engine) return null;
+    const styles = voicePluginRegistry.get(group.engine)?.getVoiceStyles?.(voice.id);
+    return styles?.map(([code, label]) => ({ code, label })) ?? null;
+  },
+  getDegrees: (group, _voice) => {
+    if (!group.engine) return null;
+    const degrees = voicePluginRegistry.get(group.engine)?.getVoiceStyleDegrees?.();
+    return degrees?.map(([code, label]) => ({ code, label })) ?? null;
+  },
+  getOptions: getVoiceStyleOptions,
+  setOption: setVoiceStyleOptions,
+});
 
 const STORAGE_KEY = 'ttsVoiceStyleOptions';
 

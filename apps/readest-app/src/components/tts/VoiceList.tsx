@@ -6,26 +6,13 @@ import { BoxedList, SettingLabel, SettingsSelect } from '@/components/settings/p
 import { useTranslation } from '@/hooks/useTranslation';
 import type { VoicePreviewStatus } from '@/hooks/useVoicePreview';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
-import type { VoiceStyleOption, VoiceStyleOptions } from '@/services/tts/voiceStyleSettings';
+import type { VoiceStyleOptions, VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { canPreviewEngine } from '@/services/tts/voicePreview';
 import { getLanguageName } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
 
 type GenderFilter = 'all' | 'female' | 'male';
 
-// Per-voice style configuration, wired by the owner page: getStyles returns
-// the voice's style options (null = this voice has none, so no settings UI),
-// getDegrees the engine's style-strength ladder (null = the engine has none,
-// so the strength row is hidden), get/setOptions the persisted per-voice
-// selection.
-export interface VoiceStyleSettings {
-  getStyles: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
-  getDegrees: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
-  getOptions: (voiceId: string) => VoiceStyleOptions | null;
-  setOption: (voiceId: string, patch: Partial<VoiceStyleOptions>) => void;
-}
-
-// "English (United States)" in the reader's UI language.
 export const getVoiceLanguageName = (lang: string): string => {
   try {
     const names = new Intl.DisplayNames([getLocale()], {
@@ -77,6 +64,16 @@ const VoiceList: React.FC<VoiceListProps> = ({
   // button toggles its entry: no other interaction (preview, selection,
   // scrolling, expanding another voice) collapses it.
   const [expandedStyles, setExpandedStyles] = useState<ReadonlySet<string>>(() => new Set());
+  // Style options live in localStorage rather than React state. A controlled
+  // select snaps back to its old `value` unless the write also re-renders us,
+  // so bump this after each change (previously only a preview click, which
+  // re-rendered the host by accident, made the new style appear).
+  const [, setStyleRevision] = useState(0);
+  const changeStyleOption = (voiceId: string, patch: Partial<VoiceStyleOptions>) => {
+    if (!styleSettings) return;
+    styleSettings.setOption(voiceId, patch);
+    setStyleRevision((revision) => revision + 1);
+  };
   const toggleStyleExpanded = (voiceId: string) =>
     setExpandedStyles((prev) => {
       const next = new Set(prev);
@@ -255,7 +252,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
                       <SettingsSelect
                         value={styleOptions?.style ?? 'Default'}
                         onChange={(event) =>
-                          styleSettings.setOption(voice.id, { style: event.target.value })
+                          changeStyleOption(voice.id, { style: event.target.value })
                         }
                         ariaLabel={_('Voice Style')}
                         options={styles.map((style) => ({
@@ -272,7 +269,7 @@ const VoiceList: React.FC<VoiceListProps> = ({
                         <SettingsSelect
                           value={styleOptions?.styleDegree ?? '1.0'}
                           onChange={(event) =>
-                            styleSettings.setOption(voice.id, { styleDegree: event.target.value })
+                            changeStyleOption(voice.id, { styleDegree: event.target.value })
                           }
                           ariaLabel={_('Style Strength')}
                           options={degrees.map((degree) => ({

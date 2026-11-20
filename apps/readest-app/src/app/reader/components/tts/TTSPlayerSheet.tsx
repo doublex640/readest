@@ -41,6 +41,7 @@ import { formatPlaybackTime } from '@/utils/time';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
+import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
 import Dialog from '@/components/Dialog';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
@@ -216,6 +217,10 @@ const TTSPlayerSheet = ({
     const lang = voice.lang === MULTILINGUAL_LANG ? ttsLang : voice.lang;
     return { text: getSampleText(lang), lang };
   });
+  // Styles for the in-reader picker come from the same engine catalog and
+  // storage as the settings voice library, so a style chosen here also applies
+  // to playback (and vice versa).
+  const styleSettings = useMemo(createVoiceStyleSettings, []);
   const timerLabel = useCountdownLabel(timeoutTimestamp);
   const iconSize18 = useResponsiveSize(18);
   const iconSize24 = useResponsiveSize(24);
@@ -868,6 +873,7 @@ const TTSPlayerSheet = ({
             onSelect={(_group, voice) => handleSelectVoice(voice.id, voice.lang)}
             onUpgrade={handleUpgrade}
             preview={voicePreview}
+            styleSettings={styleSettings}
           />
         </div>
       )}

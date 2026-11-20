@@ -9,8 +9,7 @@ import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
-import { getVoiceStyleOptions, setVoiceStyleOptions } from '@/services/tts/voiceStyleSettings';
-import { voicePluginRegistry } from '@/services/tts/voicePlugin/pluginRegistry';
+import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import type { VoiceLibrary } from '@/services/tts/voiceLibrary';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
@@ -133,33 +132,8 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
     onDefaultChange();
   };
 
-  // Style settings exist only where the engine offers a catalog: an imported
-  // engine reports its own through getVoiceStyles (and getVoiceStyleDegrees
-  // when its styles have a strength ladder). Select labels are the source
-  // catalogs' own names.
-  const styleSettings = useMemo(
-    () => ({
-      getStyles: (group: TTSVoicesGroup, voice: TTSVoice) => {
-        if (!group.engine) return null;
-        // Imported engines carry their own style catalog, if they have one.
-        const plugin = voicePluginRegistry.get(group.engine);
-        if (plugin?.getVoiceStyles) {
-          const styles = plugin.getVoiceStyles(voice.id);
-          return styles?.map(([code, label]) => ({ code, label })) ?? null;
-        }
-        return null;
-      },
-      getDegrees: (group: TTSVoicesGroup, _voice: TTSVoice) => {
-        if (!group.engine) return null;
-        const plugin = voicePluginRegistry.get(group.engine);
-        const degrees = plugin?.getVoiceStyleDegrees?.();
-        return degrees?.map(([code, label]) => ({ code, label })) ?? null;
-      },
-      getOptions: getVoiceStyleOptions,
-      setOption: setVoiceStyleOptions,
-    }),
-    [],
-  );
+  // The same style catalog/persistence the reader's voice picker uses.
+  const styleSettings = useMemo(createVoiceStyleSettings, []);
 
   const handleUpgrade = () => {
     onLeave(activeSection);

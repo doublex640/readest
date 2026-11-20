@@ -119,6 +119,8 @@ vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
 
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
 import { TTSUtils } from '@/services/tts/TTSUtils';
+import { getVoiceStyleOptions } from '@/services/tts/voiceStyleSettings';
+import { voicePluginRegistry } from '@/services/tts/voicePlugin/pluginRegistry';
 
 const waitFor = <T,>(callback: () => T | Promise<T>) =>
   waitForWithOptions(callback, { interval: 1 });
@@ -647,6 +649,40 @@ describe('TTSPlayerSheet', () => {
       .parentElement?.parentElement?.querySelector('select');
     expect(select?.querySelectorAll('option').length).toBe(2);
     expect(screen.getByLabelText('Filter voices')).toBeTruthy();
+  });
+
+  test('the voice picker exposes per-voice styles from the engine catalog', async () => {
+    voicePluginRegistry.register({
+      manifest: { format: 1, id: 'styled-tts', name: 'Styled', version: '1.0.0' },
+      provider: {
+        getVoiceStyles: () => [
+          ['Default', '默认'],
+          ['documentary', '纪录片'],
+        ],
+      } as never,
+    });
+    try {
+      const styledGroups = [
+        {
+          id: 'styled',
+          name: 'Styled',
+          engine: 'styled-tts',
+          voices: [{ id: 'styled-voice', name: 'Ava', lang: 'zh-CN' }],
+        },
+      ];
+      render(
+        <TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(styledGroups) })} />,
+      );
+      fireEvent.click(screen.getByLabelText('Voice'));
+      await waitFor(() => screen.getByText('Ava'));
+      fireEvent.click(screen.getByLabelText('Voice Style Settings'));
+      const select = screen.getByLabelText('Voice Style') as HTMLSelectElement;
+      fireEvent.change(select, { target: { value: 'documentary' } });
+      expect(select.value).toBe('documentary');
+      expect(getVoiceStyleOptions('styled-voice')?.style).toBe('documentary');
+    } finally {
+      voicePluginRegistry.unregister('styled-tts');
+    }
   });
 
   test('the voice filter narrows the list by name', async () => {
