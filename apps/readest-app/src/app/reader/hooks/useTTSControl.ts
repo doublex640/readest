@@ -27,6 +27,7 @@ import { isCfiInLocation } from '@/utils/cfi';
 import { getLocale } from '@/utils/misc';
 import { getPDFSpeechLang } from '@/utils/lang';
 import { estimateTTSTime } from '@/utils/ttsTime';
+import { TTS_VOICE_STYLE_CHANGED } from '@/services/tts/voiceStyleSettings';
 import { pageBreakFraction } from '@/utils/ttsPageFollow';
 import { getTextSubRange, rangeTextExcludingInert } from '@/services/tts/wordHighlight';
 import { releaseUnblockAudio, ttsMediaBridge, unblockAudio } from '@/services/tts/ttsMediaBridge';
@@ -1378,6 +1379,46 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     }, 3000),
     [],
   );
+
+  // A style change rewrites localStorage, but a running session has already
+  // preloaded audio made under the previous style. Re-applying the voice makes
+  // setVoice() drop those preloads and the following start() synthesise with
+  // the new style — the same path as re-picking the voice in the picker, only
+  // without the voice-selection throttle so the change is heard at once.
+  // It is deliberately not throttled: picking a style is a discrete, rare act.
+  // Only the voice actually speaking is restarted; editing a style for a voice
+  // in the settings library must not interrupt a different book's reading.
+  const handleTTSVoiceStyleChanged = useCallback(
+    (event: CustomEvent) => {
+      const { voiceId } = (event.detail ?? {}) as { voiceId?: string };
+      const ttsController = ttsControllerRef.current;
+      if (!ttsController || !voiceId || ttsController.getVoiceId() !== voiceId) return;
+      const speakingLang = ttsController.getSpeakingLang() || 'en';
+      const resume = async () => {
+        if (ttsController.state === 'playing') {
+          ttsController.unblockSilentAudio();
+          await ttsController.stop();
+          await ttsController.setVoice(voiceId, speakingLang);
+          await ttsController.start();
+        } else {
+          await ttsController.setVoice(voiceId, speakingLang);
+        }
+        syncClientCapabilities();
+        // Audio is cached per style (part of the provider's cache scope), so a
+        // download in progress must start over with the new style's audio.
+        ttsDownloadManager.restartBook(getBookHashFromKey(bookKey));
+      };
+      void resume();
+    },
+    [bookKey, syncClientCapabilities],
+  );
+
+  useEffect(() => {
+    eventDispatcher.on(TTS_VOICE_STYLE_CHANGED, handleTTSVoiceStyleChanged);
+    return () => {
+      eventDispatcher.off(TTS_VOICE_STYLE_CHANGED, handleTTSVoiceStyleChanged);
+    };
+  }, [handleTTSVoiceStyleChanged]);
 
   const handleGetVoices = async (lang: string): Promise<TTSVoicesGroup[]> => {
     const ttsController = ttsControllerRef.current;

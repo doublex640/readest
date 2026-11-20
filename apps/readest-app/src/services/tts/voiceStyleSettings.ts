@@ -4,6 +4,7 @@
 // time and feeds them into its cacheScope, so a changed style never replays
 // audio made under the old one.
 
+import { eventDispatcher } from '@/utils/event';
 import type { TTSVoice, TTSVoicesGroup } from './types';
 import { voicePluginRegistry } from './voicePlugin/pluginRegistry';
 
@@ -72,6 +73,13 @@ export const createVoiceStyleSettings = (): VoiceStyleSettings => ({
 
 const STORAGE_KEY = 'ttsVoiceStyleOptions';
 
+// Fired after a style/strength is written. A running session has already
+// preloaded audio synthesised under the previous style, so the style by itself
+// does not change what is being heard — the reader must re-apply the voice to
+// drop those preloads and synthesise again. The event carries the voice id so
+// only the voice actually speaking is restarted (see useTTSControl).
+export const TTS_VOICE_STYLE_CHANGED = 'tts-voice-style-changed';
+
 const read = (): Record<string, VoiceStyleOptions> => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY);
@@ -95,10 +103,16 @@ export const setVoiceStyleOptions = (voiceId: string, patch: Partial<VoiceStyleO
     ...all[voiceId],
     ...patch,
   };
+  const before = all[voiceId];
   if (next.style === 'Default' && next.styleDegree === '1.0') {
     delete all[voiceId];
   } else {
     all[voiceId] = next;
   }
   localStorage.setItem(STORAGE_KEY, JSON.stringify(all));
+  // Only announce a real change: toggling a select back to its current value
+  // must not restart the voice the reader is listening to.
+  if (before?.style !== next.style || before?.styleDegree !== next.styleDegree) {
+    void eventDispatcher.dispatch(TTS_VOICE_STYLE_CHANGED, { voiceId });
+  }
 };

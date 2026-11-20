@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 // localStorage-backed per-voice style options (happy-dom provides storage).
 import {
@@ -6,6 +6,7 @@ import {
   getVoiceStyleOptions,
   setVoiceStyleOptions,
 } from '@/services/tts/voiceStyleSettings';
+import { eventDispatcher } from '@/utils/event';
 import { voicePluginRegistry } from '@/services/tts/voicePlugin/pluginRegistry';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 
@@ -35,6 +36,23 @@ describe('voiceStyleSettings', () => {
   });
   afterEach(() => {
     voicePluginRegistry.unregister('styled-tts');
+  });
+
+  it('announces a changed style with the voice id so reading can re-apply it', async () => {
+    const dispatched = vi.spyOn(eventDispatcher, 'dispatch').mockResolvedValue();
+    try {
+      setVoiceStyleOptions('zh-CN-XiaoxiaoNeural', { style: 'cheerful' });
+      expect(dispatched).toHaveBeenCalledWith('tts-voice-style-changed', {
+        voiceId: 'zh-CN-XiaoxiaoNeural',
+      });
+
+      dispatched.mockClear();
+      // Writing the same value is not a change: no needless restart.
+      setVoiceStyleOptions('zh-CN-XiaoxiaoNeural', { style: 'cheerful' });
+      expect(dispatched).not.toHaveBeenCalled();
+    } finally {
+      dispatched.mockRestore();
+    }
   });
 
   it('returns null for a voice with no stored options', () => {

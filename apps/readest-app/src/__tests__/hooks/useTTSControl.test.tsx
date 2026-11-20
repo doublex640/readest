@@ -512,6 +512,74 @@ describe('useTTSControl changing the voice', () => {
   });
 });
 
+describe('useTTSControl a voice style change', () => {
+  // Bring up a playing session the same way the other suites do, then expose
+  // its controller so the style-change event has a voice to match.
+  const startPlaying = async (voiceId: string) => {
+    render(<ApiHarness />);
+    await act(async () => {
+      const started = eventDispatcher.dispatch('tts-speak', { bookKey: 'book-1' });
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+      while (pendingInitResolvers.length > 0) pendingInitResolvers.shift()!();
+      await started;
+    });
+    const controller = ttsControllerInstances.at(-1) as {
+      state: string;
+      getVoiceId: ReturnType<typeof vi.fn>;
+      stop: ReturnType<typeof vi.fn>;
+      setVoice: ReturnType<typeof vi.fn>;
+      start: ReturnType<typeof vi.fn>;
+      unblockSilentAudio: ReturnType<typeof vi.fn>;
+    };
+    controller.getVoiceId.mockReturnValue(voiceId);
+    controller.state = 'playing';
+    return controller;
+  };
+
+  beforeEach(() => {
+    ttsControllerInstances.length = 0;
+    pendingInitResolvers.length = 0;
+    mockDownloadManager.restartBook.mockClear();
+  });
+
+  afterEach(() => {
+    cleanup();
+  });
+
+  it('re-applies the speaking voice so the new style is heard at once', async () => {
+    const controller = await startPlaying('styled-voice');
+    await act(async () => {
+      await eventDispatcher.dispatch('tts-voice-style-changed', { voiceId: 'styled-voice' });
+    });
+    expect(controller.unblockSilentAudio).toHaveBeenCalled();
+    expect(controller.stop).toHaveBeenCalled();
+    expect(controller.setVoice).toHaveBeenCalledWith('styled-voice', 'en');
+    expect(controller.start).toHaveBeenCalled();
+    expect(mockDownloadManager.restartBook).toHaveBeenCalledWith('book');
+  });
+
+  it('ignores a style change for a different voice so reading is not interrupted', async () => {
+    const controller = await startPlaying('styled-voice');
+    await act(async () => {
+      await eventDispatcher.dispatch('tts-voice-style-changed', { voiceId: 'other-voice' });
+    });
+    expect(controller.stop).not.toHaveBeenCalled();
+    expect(controller.setVoice).not.toHaveBeenCalled();
+    expect(controller.start).not.toHaveBeenCalled();
+  });
+
+  it('updates the voice without restarting when nothing is playing', async () => {
+    const controller = await startPlaying('styled-voice');
+    controller.state = 'stopped';
+    controller.start.mockClear();
+    await act(async () => {
+      await eventDispatcher.dispatch('tts-voice-style-changed', { voiceId: 'styled-voice' });
+    });
+    expect(controller.setVoice).toHaveBeenCalledWith('styled-voice', 'en');
+    expect(controller.start).not.toHaveBeenCalled();
+  });
+});
+
 describe('useTTSControl a start that fails', () => {
   beforeEach(() => {
     ttsControllerInstances.length = 0;
