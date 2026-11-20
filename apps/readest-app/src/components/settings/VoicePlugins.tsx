@@ -105,7 +105,7 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
           onClick={handleImport}
           disabled={!!importing}
           className={clsx(
-            'bg-base-100 eink-bordered group flex h-12 items-center justify-center gap-2 rounded-2xl',
+            'bg-base-100 eink-bordered group flex min-h-12 items-center justify-center gap-2 rounded-2xl',
             'border-base-200 hover:border-base-300 hover:bg-base-300/40 border',
             'text-base-content text-sm font-medium',
             'transition-colors duration-150',
@@ -127,7 +127,7 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
         </button>
 
         {importing && (
-          <div className='card border-base-200 bg-base-100 h-12 border shadow-xs'>
+          <div className='card border-base-200 bg-base-100 min-h-12 border shadow-xs'>
             <div className='card-body flex items-center justify-center p-2'>
               <div className='flex items-center gap-2 text-sm text-base-content/60'>
                 <svg className='h-4 w-4 animate-spin' viewBox='0 0 24 24' fill='none'>
@@ -156,7 +156,7 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
             role='none'
             key={plugin.id}
             className={clsx(
-              'card h-12 border shadow-xs',
+              'card min-h-12 border shadow-xs',
               plugin.error ? 'border-error/50 bg-base-100' : 'border-base-200 bg-base-100',
             )}
             title={plugin.error || plugin.description || plugin.id}
@@ -165,7 +165,7 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
               <div className='min-w-0 text-center'>
                 <div
                   className={clsx(
-                    'line-clamp-1 break-all text-sm',
+                    'truncate text-sm',
                     plugin.error ? 'text-error' : 'text-base-content',
                   )}
                 >
