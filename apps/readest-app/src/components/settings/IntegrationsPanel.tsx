@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MdChevronRight } from 'react-icons/md';
 import {
   RiBookOpenLine,
@@ -61,8 +61,6 @@ import ObsidianForm from './integrations/ObsidianForm';
 import SendToReadestForm from './integrations/SendToReadestForm';
 import LocalSendForm from './integrations/LocalSendForm';
 import WebDAVForm from './integrations/WebDAVForm';
-import NutstoreForm from './integrations/NutstoreForm';
-import NutstoreIcon from './integrations/NutstoreIcon';
 import GoogleDriveForm from './integrations/GoogleDriveForm';
 import OneDriveForm from './integrations/OneDriveForm';
 import ICloudForm from './integrations/ICloudForm';
@@ -76,8 +74,6 @@ import {
 } from './integrations/cloudSyncStatus';
 import {
   getCloudSyncProviders,
-  isCloudSyncBackendAllowed,
-  isCloudSyncBackendPaused,
   isReadestCloudEnabled,
   resolveCloudSyncGate,
   settingsKeyForBackend,
@@ -95,7 +91,6 @@ type SubPage =
   | 'kosync'
   | 'bookorbit'
   | 'grimmory'
-  | 'nutstore'
   | 'webdav'
   | 'gdrive'
   | 's3'
@@ -150,12 +145,10 @@ const IntegrationsPanel: React.FC = () => {
   // Surface a library-wide WebDAV sync that's mid-flight in the row's
   // status line. Keeps the user from feeling like the run was lost
   // when they back out of the WebDAV sub-page or close the dialog.
-  const isNutstoreSyncing = useFileSyncStore((s) => s.byKind.nutstore?.isSyncing ?? false);
   const isWebDAVSyncing = useFileSyncStore((s) => s.byKind.webdav?.isSyncing ?? false);
   const isGDriveSyncing = useFileSyncStore((s) => s.byKind.gdrive?.isSyncing ?? false);
   const isS3Syncing = useFileSyncStore((s) => s.byKind.s3?.isSyncing ?? false);
   const isOneDriveSyncing = useFileSyncStore((s) => s.byKind.onedrive?.isSyncing ?? false);
-  const nutstoreLastError = useFileSyncStore((s) => s.lastErrorByKind.nutstore);
   const webdavLastError = useFileSyncStore((s) => s.lastErrorByKind.webdav);
   const gdriveLastError = useFileSyncStore((s) => s.lastErrorByKind.gdrive);
   const s3LastError = useFileSyncStore((s) => s.lastErrorByKind.s3);
@@ -184,59 +177,10 @@ const IntegrationsPanel: React.FC = () => {
   })
     ? _('Premium')
     : undefined;
-  // LOCAL CUSTOMIZATION: Nutstore skips the cloud-sync paywall (see
-  // `UNGATED_CLOUD_SYNC_BACKENDS`), so its row carries no Premium chip and
-  // opens its config sub-page on any plan. Every other provider keeps the
-  // shared gate above.
-  const isNutstorePremium = isCloudSyncBackendAllowed(
-    'nutstore',
-    userProfilePlan ?? 'free',
-    customizationPurchased,
-  );
-  const nutstoreBadge = shouldShowCloudProviderBadge({
-    signedIn: !!user,
-    planLoading: userProfilePlan === undefined,
-    isPremium: isNutstorePremium,
-  })
-    ? _('Premium')
-    : undefined;
 
   const [subPage, setSubPage] = useState<SubPage>(null);
   const flowConnectors = useFlowConnectors();
   const flowState = useFlowState();
-
-  // A sub-page is its own scroll surface. The list is tall enough that rows
-  // below the fold (Nutstore, WebDAV, S3…) are reached by scrolling, and the
-  // Dialog's scroller keeps that offset across the swap — so opening one used
-  // to land the user mid-form, past the title and the first switches. Reset to
-  // the top on entry and, on Back, put the row they came from back under their
-  // eye instead of dumping them at the top of the list.
-  const panelRootRef = useRef<HTMLDivElement>(null);
-  const listScrollTopRef = useRef(0);
-  const restoreListScrollRef = useRef(false);
-
-  useEffect(() => {
-    const scroller = panelRootRef.current?.closest<HTMLElement>(
-      '[data-overlayscrollbars-contents]',
-    );
-    if (!scroller) return;
-    if (subPage !== null) {
-      restoreListScrollRef.current = true;
-      scroller.scrollTop = 0;
-      return;
-    }
-    if (restoreListScrollRef.current) {
-      restoreListScrollRef.current = false;
-      scroller.scrollTop = listScrollTopRef.current;
-    }
-    // Track the list's offset while it is the visible surface; the scroller
-    // outlives the swap, so it cannot be read back once the sub-page is up.
-    const remember = () => {
-      listScrollTopRef.current = scroller.scrollTop;
-    };
-    scroller.addEventListener('scroll', remember, { passive: true });
-    return () => scroller.removeEventListener('scroll', remember);
-  }, [subPage]);
 
   // Hydrate the OPDS store from settings so the row's catalog count is
   // accurate on first open. Without this the store starts empty and the
@@ -253,11 +197,6 @@ const IntegrationsPanel: React.FC = () => {
     void useABSServerStore.getState().loadABSServers(envConfig);
   }, [envConfig]);
 
-  // Android Back / Esc: each integrations sub-page (KOSync, WebDAV, Readwise,
-  // Hardcover, OPDS, Send-to-Readest…) registers itself on the Settings back
-  // stack through its SubPageHeader, so the dialog steps back to the list
-  // instead of closing. See settingsSubPageBack.tsx.
-
   const toggleDiscordPresence = () => {
     const discordRichPresenceEnabled = !settings.discordRichPresenceEnabled;
     saveSysSettings(envConfig, 'discordRichPresenceEnabled', discordRichPresenceEnabled);
@@ -272,8 +211,6 @@ const IntegrationsPanel: React.FC = () => {
   // stick to the next open. Recognised values match the SubPage union.
   useEffect(() => {
     if (!requestedSubPage) return;
-    // Nutstore is deliberately absent: its backend skips the paywall, so a
-    // deep link into it must be honoured on any plan.
     const isCloudRequest =
       requestedSubPage === 'webdav' ||
       requestedSubPage === 'gdrive' ||
@@ -292,7 +229,6 @@ const IntegrationsPanel: React.FC = () => {
       requestedSubPage === 'kosync' ||
       requestedSubPage === 'bookorbit' ||
       requestedSubPage === 'grimmory' ||
-      requestedSubPage === 'nutstore' ||
       requestedSubPage === 'webdav' ||
       requestedSubPage === 'gdrive' ||
       requestedSubPage === 's3' ||
@@ -321,43 +257,31 @@ const IntegrationsPanel: React.FC = () => {
   // rather than a layout shift.
   if (subPage === 'kosync')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <KOSyncForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'localsend')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <LocalSendForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'bookorbit')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <BookOrbitForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'grimmory')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <GrimmoryForm onBack={() => setSubPage(null)} />
-      </div>
-    );
-  if (subPage === 'nutstore')
-    return (
-      <div ref={panelRootRef} className='my-4 w-full'>
-        <SubPageHeader
-          parentLabel={_('Integrations')}
-          currentLabel={_('Nutstore')}
-          description={_('Sync your library, reading progress, and highlights with Nutstore.')}
-          onBack={() => setSubPage(null)}
-        />
-        <NutstoreForm />
       </div>
     );
   if (subPage === 'webdav')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('WebDAV')}
@@ -387,7 +311,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'gdrive')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('Google Drive')}
@@ -417,7 +341,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 's3')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('S3-Compatible Storage')}
@@ -461,7 +385,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'onedrive')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('OneDrive')}
@@ -491,7 +415,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'icloud')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('iCloud')}
@@ -521,7 +445,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'readest-cloud')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('Readest Cloud')}
@@ -539,37 +463,37 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'readwise')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <ReadwiseForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'hardcover')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <HardcoverForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'pagebound')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <PageboundForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'notion')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <NotionForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'obsidian')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <ObsidianForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'opds')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('OPDS Catalogs')}
@@ -581,20 +505,16 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'audiobookshelf')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <ABSForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'data-flow')
-    return (
-      <div ref={panelRootRef} className='w-full'>
-        <DataFlowPage onBack={() => setSubPage(null)} onOpenSettings={setSubPage} />
-      </div>
-    );
+    return <DataFlowPage onBack={() => setSubPage(null)} onOpenSettings={setSubPage} />;
 
   if (subPage === 'send')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SendToReadestForm onBack={() => setSubPage(null)} />
       </div>
     );
@@ -637,8 +557,8 @@ const IntegrationsPanel: React.FC = () => {
     settings.obsidian?.enabled && settings.obsidian.folder ? _('On') : _('Off');
 
   // Cloud sync providers are independently selectable (#5062): any subset of
-  // {Readest Cloud, Nutstore, WebDAV, Google Drive, S3, OneDrive, iCloud} can
-  // sync the library at once. A "configured" third-party provider (WebDAV creds / a Drive
+  // {Readest Cloud, WebDAV, Google Drive, S3, OneDrive, iCloud} can sync the
+  // library at once. A "configured" third-party provider (WebDAV creds / a Drive
   // token) can be switched on inline; an unconfigured one must be opened to
   // connect.
   const providers = getCloudSyncProviders(settings);
@@ -653,22 +573,6 @@ const IntegrationsPanel: React.FC = () => {
       (k) => k !== kind && (settings[settingsKeyForBackend(k)]?.syncBooks ?? false),
     );
 
-  const nutstoreConfigured = !!(settings.nutstore?.username && settings.nutstore?.password);
-  const nutstoreStatus = getThirdPartyRowStatus(_, {
-    enabled: !!settings.nutstore?.enabled,
-    configured: nutstoreConfigured,
-    syncing: isNutstoreSyncing,
-    // Per-backend: Nutstore is paywall-exempt, so it is never "Paused".
-    paused: isCloudSyncBackendPaused(
-      settings,
-      'nutstore',
-      userProfilePlan ?? 'free',
-      customizationPurchased,
-    ),
-    lastError: nutstoreLastError,
-    syncBooks: settings.nutstore?.syncBooks ?? false,
-    booksBackedUpElsewhere: booksBackedUpBy('nutstore'),
-  });
   const webdavConfigured = !!(settings.webdav?.serverUrl && settings.webdav?.username);
   const gdriveConfigured = !!settings.googleDrive?.accountLabel;
   const webdavStatus = getThirdPartyRowStatus(_, {
@@ -753,7 +657,7 @@ const IntegrationsPanel: React.FC = () => {
   };
 
   return (
-    <div ref={panelRootRef} className='my-4 w-full space-y-6'>
+    <div className='my-4 w-full space-y-6'>
       <div className='w-full px-4'>
         <div className='mb-1.5 flex items-center justify-between gap-2'>
           <h2 className='text-lg font-semibold tracking-tight'>{_('Integrations')}</h2>
@@ -876,25 +780,6 @@ const IntegrationsPanel: React.FC = () => {
               onToggle={(next) => toggleCloudProvider('readest', next)}
               onOpen={() => (user ? setSubPage('readest-cloud') : navigateToLogin(router))}
               toggleLabel={_('Sync with Readest Cloud')}
-            />
-            {/* Nutstore sits directly below Readest Cloud and above Google Drive.
-                It is the one provider exempt from the cloud-sync paywall. */}
-            <CloudProviderRow
-              icon={NutstoreIcon}
-              title={_('Nutstore')}
-              status={nutstoreStatus}
-              badge={nutstoreBadge}
-              checked={!!settings.nutstore?.enabled}
-              canToggle={canToggleCloudProvider({
-                isPremium: isNutstorePremium,
-                isConfigured: nutstoreConfigured,
-                isEnabled: !!settings.nutstore?.enabled,
-              })}
-              onToggle={(next) => toggleCloudProvider('nutstore', next)}
-              onOpen={() =>
-                isNutstorePremium ? setSubPage('nutstore') : navigateToProfile(router)
-              }
-              toggleLabel={_('Sync with Nutstore')}
             />
             {/* Third-party providers are premium: every row carries the tier
                 badge; on a free plan the checkbox is disabled and opening a

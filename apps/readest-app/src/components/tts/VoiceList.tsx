@@ -1,18 +1,21 @@
 import clsx from 'clsx';
 import React, { useState } from 'react';
-import { MdCheck, MdMoreHoriz, MdPlayArrow, MdStop } from 'react-icons/md';
+import { MdCheck, MdFavorite, MdFavoriteBorder, MdMoreHoriz, MdPlayArrow, MdStop } from 'react-icons/md';
 import { PiSpinner } from 'react-icons/pi';
 import { BoxedList, SettingLabel, SettingsSelect } from '@/components/settings/primitives';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { VoicePreviewStatus } from '@/hooks/useVoicePreview';
+import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
-import type { VoiceStyleOptions, VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
+import { TTSUtils } from '@/services/tts/TTSUtils';
 import { canPreviewEngine } from '@/services/tts/voicePreview';
+import type { VoiceStyleOptions, VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { getLanguageName } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
 
 type GenderFilter = 'all' | 'female' | 'male';
 
+// "English (United States)" in the reader's UI language.
 export const getVoiceLanguageName = (lang: string): string => {
   try {
     const names = new Intl.DisplayNames([getLocale()], {
@@ -40,6 +43,8 @@ interface VoiceListProps {
   // Only the voices whose name or language contains it, in any case; the
   // gender tab narrows them further.
   query?: string;
+  // Off while one engine is picked: its favorites are in the list below.
+  showFavorites: boolean;
   // Per-voice style settings (style + strength): voices that support them get
   // a "..." button expanding two selects below the row. Expansion is
   // independent per voice: nothing but its own button collapses it, so
@@ -47,8 +52,20 @@ interface VoiceListProps {
   styleSettings?: VoiceStyleSettings;
 }
 
-// Voices by engine, one boxed list each, filterable by gender. A row's round
-// button previews the voice; the rest of the row picks it.
+// Every group names its engine, though the type leaves it optional.
+const engineOf = (group: TTSVoicesGroup) => group.engine ?? group.id;
+const favoriteKeyOf = (group: TTSVoicesGroup, voice: TTSVoice) =>
+  TTSUtils.favoriteVoiceKey(engineOf(group), voice.id);
+
+// The book's own recording. It leads the list (TTSController.getVoices) and
+// has no heart: its id is the same in every narrated book.
+const isNarration = (voice: TTSVoice) => voice.id === MEDIA_OVERLAY_VOICE_ID;
+
+// Voices by engine, one boxed list each, filterable by gender, with the
+// favorited ones repeated in a Favorites list above the engines. A row's round
+// button previews the voice and its heart favorites it; the rest of the row
+// picks it. Voices with style options also get a "..." button expanding two
+// selects below the row.
 const VoiceList: React.FC<VoiceListProps> = ({
   groups,
   selected,
@@ -56,10 +73,16 @@ const VoiceList: React.FC<VoiceListProps> = ({
   onUpgrade,
   preview,
   query = '',
+  showFavorites,
   styleSettings,
 }) => {
   const _ = useTranslation();
   const [gender, setGender] = useState<GenderFilter>('all');
+  const [favorites, setFavorites] = useState(() => TTSUtils.getFavoriteVoices());
+  // The Favorites list keeps the voices it opened with: a row coming or going
+  // above the heart being tapped would move the rows under the finger. Hearts
+  // still show each change at once, and the list catches up on the next open.
+  const [listed] = useState(favorites);
   // Voice ids whose style settings are expanded. Only the voice's own "..."
   // button toggles its entry: no other interaction (preview, selection,
   // scrolling, expanding another voice) collapses it.
@@ -101,9 +124,191 @@ const VoiceList: React.FC<VoiceListProps> = ({
   const shown = groups
     .map((group) => ({ group, voices: group.voices.filter(matches) }))
     .filter(({ voices }) => voices.length > 0);
+  const favoriteRows = showFavorites
+    ? shown.flatMap(({ group, voices }) =>
+        voices
+          .filter((voice) => listed.includes(favoriteKeyOf(group, voice)))
+          .map((voice) => ({ group, voice })),
+      )
+    : [];
+  const narration = shown.filter(({ voices }) => voices.some(isNarration));
+  const engines = shown.filter(({ voices }) => !voices.some(isNarration));
 
   const genderLabel = (value: TTSVoice['gender'] | GenderFilter) =>
     value === 'female' ? _('Female') : value === 'male' ? _('Male') : _('All');
+
+  const toggleFavorite = (group: TTSVoicesGroup, voice: TTSVoice) => {
+    TTSUtils.toggleFavoriteVoice(engineOf(group), voice.id);
+    setFavorites(TTSUtils.getFavoriteVoices());
+  };
+
+  const renderRow = (group: TTSVoicesGroup, voice: TTSVoice, section: string) => {
+    const isSelected =
+      !!selected &&
+      selected.voiceId === voice.id &&
+      (!selected.engine || selected.engine === group.engine);
+    // A voice the plan lacks stays tappable: it leads to the upgrade.
+    const locked = !!voice.disabled && !!voice.tier;
+    const status = preview.statusOf(group, voice);
+    const canPreview = canPreviewEngine(group.engine) && (!voice.disabled || locked);
+    const isFavorite = favorites.includes(favoriteKeyOf(group, voice));
+    const styles = styleSettings?.getStyles(group, voice) ?? null;
+    const degrees = styles ? (styleSettings?.getDegrees(group, voice) ?? null) : null;
+    const styleOptions = styles ? (styleSettings?.getOptions(voice.id) ?? null) : null;
+    const styleExpanded = !!styles && expandedStyles.has(voice.id);
+    return (
+      <React.Fragment key={`${section}:${group.id}:${voice.id}`}>
+        <div className='flex min-h-14 items-center gap-3 pe-4'>
+          {canPreview && (
+            <button
+              type='button'
+              aria-label={
+                status ? _('Stop Preview') : _('Preview {{voice}}', { voice: nameOf(voice) })
+              }
+              title={status ? _('Stop Preview') : _('Preview')}
+              aria-pressed={!!status}
+              onClick={() => preview.toggle(group, voice)}
+              className={clsx(
+                'eink-bordered flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+                'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                status
+                  ? 'bg-base-content text-base-100 eink-inverted'
+                  : 'not-eink:bg-base-200 hover:bg-base-300',
+              )}
+            >
+              {status === 'loading' ? (
+                <PiSpinner className='h-5 w-5 animate-spin' />
+              ) : status === 'playing' ? (
+                <MdStop className='h-5 w-5' />
+              ) : (
+                <MdPlayArrow className='h-5 w-5' />
+              )}
+            </button>
+          )}
+          <button
+            type='button'
+            disabled={voice.disabled && !locked}
+            // The Favorites copy shows the check too, but only one row is current.
+            aria-current={(isSelected && section !== 'favorites') || undefined}
+            onClick={() => (locked ? onUpgrade() : onSelect(group, voice))}
+            className='flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 text-start disabled:cursor-not-allowed'
+          >
+            <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
+              <span className='flex min-w-0 items-center gap-1.5'>
+                <SettingLabel
+                  className={clsx('line-clamp-1! min-w-0', voice.disabled && 'text-base-content/60')}
+                >
+                  {nameOf(voice)}
+                </SettingLabel>
+                {voice.gender && (
+                  <span className='badge badge-sm badge-ghost shrink-0'>
+                    {genderLabel(voice.gender)}
+                  </span>
+                )}
+              </span>
+              <span className='text-base-content/65 truncate text-[0.85em]'>
+                {[
+                  getVoiceLanguageName(voice.lang),
+                  voice.variant === 'multilingual' && _('Multilingual'),
+                  voice.variant === 'expressive' && _('Expressive'),
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
+              </span>
+            </span>
+            {voice.tier && (
+              <span className='badge badge-sm badge-ghost shrink-0'>
+                {voice.tier === 'pro' ? _('Pro') : _('Plus')}
+              </span>
+            )}
+            <span className='flex w-5 shrink-0 justify-center'>
+              {isSelected && <MdCheck className='h-5 w-5' aria-hidden='true' />}
+            </span>
+          </button>
+          {isNarration(voice) ? (
+            // Keeps the check at the same place as in the rows with a heart.
+            <span className='w-10 shrink-0' aria-hidden='true' />
+          ) : (
+            <button
+              type='button'
+              aria-label={
+                isFavorite
+                  ? _('Remove {{voice}} from favorites', { voice: nameOf(voice) })
+                  : _('Add {{voice}} to favorites', { voice: nameOf(voice) })
+              }
+              title={isFavorite ? _('Remove from favorites') : _('Add to favorites')}
+              onClick={() => toggleFavorite(group, voice)}
+              className={clsx(
+                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+                'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                isFavorite ? 'text-base-content' : 'text-base-content/50 hover:text-base-content',
+              )}
+            >
+              {isFavorite ? (
+                <MdFavorite className='h-5 w-5' aria-hidden='true' />
+              ) : (
+                <MdFavoriteBorder className='h-5 w-5' aria-hidden='true' />
+              )}
+            </button>
+          )}
+          {styles && (
+            <button
+              type='button'
+              aria-label={_('Voice Style Settings')}
+              title={_('Voice Style Settings')}
+              aria-expanded={styleExpanded}
+              onClick={() => toggleStyleExpanded(voice.id)}
+              className={clsx(
+                'text-base-content/70 hover:text-base-content flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
+                'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+                styleExpanded && 'text-base-content bg-base-200',
+              )}
+            >
+              <MdMoreHoriz className='h-5 w-5' aria-hidden='true' />
+            </button>
+          )}
+        </div>
+        {styleExpanded && styles && styleSettings && (
+          <div className='mb-2 ms-14 me-6 flex flex-col gap-1'>
+            <div className='flex min-h-9 items-center justify-between gap-3'>
+              <span className='text-base-content/70 text-[0.85em]'>{_('Voice Style')}</span>
+              <SettingsSelect
+                value={styleOptions?.style ?? 'Default'}
+                onChange={(event) => changeStyleOption(voice.id, { style: event.target.value })}
+                ariaLabel={_('Voice Style')}
+                options={styles.map((style) => ({
+                  value: style.code,
+                  label: style.label,
+                }))}
+              />
+            </div>
+            {degrees && (
+              <div className='flex min-h-9 items-center justify-between gap-3'>
+                <span className='text-base-content/70 text-[0.85em]'>{_('Style Strength')}</span>
+                <SettingsSelect
+                  value={styleOptions?.styleDegree ?? '1.0'}
+                  onChange={(event) =>
+                    changeStyleOption(voice.id, { styleDegree: event.target.value })
+                  }
+                  ariaLabel={_('Style Strength')}
+                  options={degrees.map((degree) => ({
+                    value: degree.code,
+                    label: degree.label,
+                  }))}
+                />
+              </div>
+            )}
+          </div>
+        )}
+      </React.Fragment>
+    );
+  };
+
+  const renderGroup = ({ group, voices }: (typeof shown)[number]) => (
+    <BoxedList key={group.id} title={nameOf(group)}>
+      {voices.map((voice) => renderRow(group, voice, 'group'))}
+    </BoxedList>
+  );
 
   return (
     <div className='flex w-full flex-col gap-4'>
@@ -140,152 +345,13 @@ const VoiceList: React.FC<VoiceListProps> = ({
             : _('No voices match this filter')}
         </p>
       )}
-      {shown.map(({ group, voices }) => (
-        <BoxedList key={group.id} title={nameOf(group)}>
-          {voices.map((voice) => {
-            const isSelected =
-              !!selected &&
-              selected.voiceId === voice.id &&
-              (!selected.engine || selected.engine === group.engine);
-            // A voice the plan lacks stays tappable: it leads to the upgrade.
-            const locked = !!voice.disabled && !!voice.tier;
-            const status = preview.statusOf(group, voice);
-            const canPreview = canPreviewEngine(group.engine) && (!voice.disabled || locked);
-            const styles = styleSettings?.getStyles(group, voice) ?? null;
-            const degrees = styles ? (styleSettings?.getDegrees(group, voice) ?? null) : null;
-            const styleOptions = styles ? (styleSettings?.getOptions(voice.id) ?? null) : null;
-            const styleExpanded = !!styles && expandedStyles.has(voice.id);
-            return (
-              <React.Fragment key={voice.id}>
-                <div className='flex min-h-14 items-center gap-3 pe-4'>
-                  {canPreview && (
-                    <button
-                      type='button'
-                      aria-label={
-                        status
-                          ? _('Stop Preview')
-                          : _('Preview {{voice}}', { voice: nameOf(voice) })
-                      }
-                      title={status ? _('Stop Preview') : _('Preview')}
-                      aria-pressed={!!status}
-                      onClick={() => preview.toggle(group, voice)}
-                      className={clsx(
-                        'eink-bordered flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
-                        'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                        status
-                          ? 'bg-base-content text-base-100 eink-inverted'
-                          : 'not-eink:bg-base-200 hover:bg-base-300',
-                      )}
-                    >
-                      {status === 'loading' ? (
-                        <PiSpinner className='h-5 w-5 animate-spin' />
-                      ) : status === 'playing' ? (
-                        <MdStop className='h-5 w-5' />
-                      ) : (
-                        <MdPlayArrow className='h-5 w-5' />
-                      )}
-                    </button>
-                  )}
-                  <button
-                    type='button'
-                    disabled={voice.disabled && !locked}
-                    aria-current={isSelected || undefined}
-                    onClick={() => (locked ? onUpgrade() : onSelect(group, voice))}
-                    className='flex min-w-0 flex-1 items-center gap-2 self-stretch py-2 text-start disabled:cursor-not-allowed'
-                  >
-                    <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
-                      <span className='flex min-w-0 items-center gap-1.5'>
-                        <SettingLabel
-                          className={clsx(
-                            'line-clamp-1! min-w-0',
-                            voice.disabled && 'text-base-content/60',
-                          )}
-                        >
-                          {nameOf(voice)}
-                        </SettingLabel>
-                        {voice.gender && (
-                          <span className='badge badge-sm badge-ghost shrink-0'>
-                            {genderLabel(voice.gender)}
-                          </span>
-                        )}
-                      </span>
-                      <span className='text-base-content/65 truncate text-[0.85em]'>
-                        {[
-                          getVoiceLanguageName(voice.lang),
-                          voice.variant === 'multilingual' && _('Multilingual'),
-                          voice.variant === 'expressive' && _('Expressive'),
-                        ]
-                          .filter(Boolean)
-                          .join(' · ')}
-                      </span>
-                    </span>
-                    {voice.tier && (
-                      <span className='badge badge-sm badge-ghost shrink-0'>
-                        {voice.tier === 'pro' ? _('Pro') : _('Plus')}
-                      </span>
-                    )}
-                    <span className='flex w-5 shrink-0 justify-center'>
-                      {isSelected && <MdCheck className='h-5 w-5' aria-hidden='true' />}
-                    </span>
-                  </button>
-                  {styles && (
-                    <button
-                      type='button'
-                      aria-label={_('Voice Style Settings')}
-                      title={_('Voice Style Settings')}
-                      aria-expanded={styleExpanded}
-                      onClick={() => toggleStyleExpanded(voice.id)}
-                      className={clsx(
-                        'text-base-content/70 hover:text-base-content flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
-                        'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                        styleExpanded && 'text-base-content bg-base-200',
-                      )}
-                    >
-                      <MdMoreHoriz className='h-5 w-5' aria-hidden='true' />
-                    </button>
-                  )}
-                </div>
-                {styleExpanded && styles && styleSettings && (
-                  <div className='mb-2 ms-14 me-6 flex flex-col gap-1'>
-                    <div className='flex min-h-9 items-center justify-between gap-3'>
-                      <span className='text-base-content/70 text-[0.85em]'>{_('Voice Style')}</span>
-                      <SettingsSelect
-                        value={styleOptions?.style ?? 'Default'}
-                        onChange={(event) =>
-                          changeStyleOption(voice.id, { style: event.target.value })
-                        }
-                        ariaLabel={_('Voice Style')}
-                        options={styles.map((style) => ({
-                          value: style.code,
-                          label: style.label,
-                        }))}
-                      />
-                    </div>
-                    {degrees && (
-                      <div className='flex min-h-9 items-center justify-between gap-3'>
-                        <span className='text-base-content/70 text-[0.85em]'>
-                          {_('Style Strength')}
-                        </span>
-                        <SettingsSelect
-                          value={styleOptions?.styleDegree ?? '1.0'}
-                          onChange={(event) =>
-                            changeStyleOption(voice.id, { styleDegree: event.target.value })
-                          }
-                          ariaLabel={_('Style Strength')}
-                          options={degrees.map((degree) => ({
-                            value: degree.code,
-                            label: degree.label,
-                          }))}
-                        />
-                      </div>
-                    )}
-                  </div>
-                )}
-              </React.Fragment>
-            );
-          })}
+      {narration.map(renderGroup)}
+      {favoriteRows.length > 0 && (
+        <BoxedList title={_('Favorites')}>
+          {favoriteRows.map(({ group, voice }) => renderRow(group, voice, 'favorites'))}
         </BoxedList>
-      ))}
+      )}
+      {engines.map(renderGroup)}
     </div>
   );
 };
