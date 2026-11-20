@@ -272,9 +272,7 @@ describe('getScrolledBottomReserve', () => {
   });
 
   it('keeps the historical reserve when the bar is hidden', () => {
-    expect(
-      getScrolledBottomReserve({ ...base, navBarInset: 0, bottomBarClearance: 0 }),
-    ).toBe(44);
+    expect(getScrolledBottomReserve({ ...base, navBarInset: 0, bottomBarClearance: 0 })).toBe(44);
   });
 
   it('keeps the text out of the bar when no band is drawn', () => {
@@ -292,12 +290,12 @@ describe('getScrolledBottomReserve', () => {
   });
 
   it('lets the TTS mini player and the drawing dock win when they need more', () => {
-    expect(getScrolledBottomReserve({ ...base, bottomBarClearance: 48, miniPlayerClearance: 120 })).toBe(
-      120,
-    );
-    expect(getScrolledBottomReserve({ ...base, bottomBarClearance: 48, drawingDockBottom: 160 })).toBe(
-      160,
-    );
+    expect(
+      getScrolledBottomReserve({ ...base, bottomBarClearance: 48, miniPlayerClearance: 120 }),
+    ).toBe(120);
+    expect(
+      getScrolledBottomReserve({ ...base, bottomBarClearance: 48, drawingDockBottom: 160 }),
+    ).toBe(160);
   });
 });
 

@@ -146,7 +146,10 @@ test('a tap on the back edge at the head of chapter 2', async ({ openBook }) => 
   await mountHud(reader.page);
 
   await goToChapterTwo(reader);
-  await hud(reader.page, `[${LABEL}]\nchapter 2 reached by TOC\nnow reopen to restore the saved CFI…`);
+  await hud(
+    reader.page,
+    `[${LABEL}]\nchapter 2 reached by TOC\nnow reopen to restore the saved CFI…`,
+  );
   await reader.page.waitForTimeout(1500);
 
   // Reopening restores the saved CFI through #scrollToRect, which is what parks
@@ -179,8 +182,8 @@ test('a tap on the back edge at the head of chapter 2', async ({ openBook }) => 
   await reader.page.waitForTimeout(2000);
 
   const after = await readState(reader.page);
-  const crossed = after.section !== null && before.section !== null
-    && after.section < before.section;
+  const crossed =
+    after.section !== null && before.section !== null && after.section < before.section;
   await hud(
     reader.page,
     `[${LABEL}]\nafter one tap:  section=${after.section}  scrollLeft=${after.left}\n${crossed ? 'CROSSED into the previous chapter' : 'still in chapter 2 — tap swallowed'}`,
@@ -189,5 +192,7 @@ test('a tap on the back edge at the head of chapter 2', async ({ openBook }) => 
 
   // Recorded, not asserted: a failing build still has to finish the take.
   // eslint-disable-next-line no-console
-  console.log(`VIDEO ${LABEL}: before=${JSON.stringify(before)} after=${JSON.stringify(after)} crossed=${crossed}`);
+  console.log(
+    `VIDEO ${LABEL}: before=${JSON.stringify(before)} after=${JSON.stringify(after)} crossed=${crossed}`,
+  );
 });

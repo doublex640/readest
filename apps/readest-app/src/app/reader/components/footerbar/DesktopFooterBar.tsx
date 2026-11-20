@@ -129,7 +129,11 @@ const DesktopFooterBar: React.FC<FooterBarChildProps> = ({
           label={_('Go Forward')}
           disabled={!view?.history.canGoForward}
         />
-        <PageJumpInput bookKey={bookKey} previewFraction={previewFraction} className='mx-2 text-sm' />
+        <PageJumpInput
+          bookKey={bookKey}
+          previewFraction={previewFraction}
+          className='mx-2 text-sm'
+        />
         <input
           ref={rangeInputRef}
           type='range'

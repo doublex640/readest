@@ -169,7 +169,8 @@ test('a ceiling narrower than the page still centres it after the window grows',
 test('a window resize rewrites the ceiling a vertical book is laid out against', async ({
   openBook,
   page,
-}) => {  await page.setViewportSize({ width: 900, height: 1000 });
+}) => {
+  await page.setViewportSize({ width: 900, height: 1000 });
   const reader = await openBook(VERTICAL_EPUB);
   await reader.hideChrome();
   await page.waitForTimeout(1200);

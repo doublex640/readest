@@ -104,11 +104,7 @@ export const useTheme = ({
         // resolves — no need to wait for the system's show/hide animation.
         // Skipping this re-read left the reading area with the previous
         // state's inset: a dead strip at the bottom in fullscreen mode.
-        if (
-          updateInsets ||
-          appService?.isAndroidApp ||
-          useThemeStore.getState().isIPhoneDuo
-        ) {
+        if (updateInsets || appService?.isAndroidApp || useThemeStore.getState().isIPhoneDuo) {
           onUpdateInsets();
         }
       });

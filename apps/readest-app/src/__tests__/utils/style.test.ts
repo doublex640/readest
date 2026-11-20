@@ -17,7 +17,6 @@ import {
 } from '@/utils/style';
 
 describe('transformStylesheet', () => {
-
   describe('font-size relative units are not clamped', () => {
     it('leaves em untouched', () => {
       const css = '.note { font-size: 0.6em; }';

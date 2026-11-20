@@ -122,11 +122,7 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
       </div>
       <div className='flex w-full items-center justify-between gap-x-6'>
         <Button
-          icon={getNavigationIcon(
-            navRtl,
-            <RiArrowLeftDoubleLine />,
-            <RiArrowRightDoubleLine />,
-          )}
+          icon={getNavigationIcon(navRtl, <RiArrowLeftDoubleLine />, <RiArrowRightDoubleLine />)}
           onClick={navigationHandlers.onPrevSection}
           label={_('Previous Section')}
         />
@@ -136,21 +132,13 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
           label={_('Previous Page')}
         />
         <Button
-          icon={getNavigationIcon(
-            navRtl,
-            <RiArrowGoBackLine />,
-            <RiArrowGoForwardLine />,
-          )}
+          icon={getNavigationIcon(navRtl, <RiArrowGoBackLine />, <RiArrowGoForwardLine />)}
           onClick={navigationHandlers.onGoBack}
           label={_('Go Back')}
           disabled={!view?.history.canGoBack}
         />
         <Button
-          icon={getNavigationIcon(
-            navRtl,
-            <RiArrowGoForwardLine />,
-            <RiArrowGoBackLine />,
-          )}
+          icon={getNavigationIcon(navRtl, <RiArrowGoForwardLine />, <RiArrowGoBackLine />)}
           onClick={navigationHandlers.onGoForward}
           label={_('Go Forward')}
           disabled={!view?.history.canGoForward}
@@ -161,11 +149,7 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
           label={_('Next Page')}
         />
         <Button
-          icon={getNavigationIcon(
-            navRtl,
-            <RiArrowRightDoubleLine />,
-            <RiArrowLeftDoubleLine />,
-          )}
+          icon={getNavigationIcon(navRtl, <RiArrowRightDoubleLine />, <RiArrowLeftDoubleLine />)}
           onClick={navigationHandlers.onNextSection}
           label={_('Next Section')}
         />

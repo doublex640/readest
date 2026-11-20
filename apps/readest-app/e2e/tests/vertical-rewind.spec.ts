@@ -185,9 +185,7 @@ test('a backward turn at a section start crosses into the previous section', asy
   expect(after.section).toBeLessThan(before.section!);
 });
 
-test('a backward turn after reopening at a section start crosses as well', async ({
-  openBook,
-}) => {
+test('a backward turn after reopening at a section start crosses as well', async ({ openBook }) => {
   const reader = await openVerticalScrolled(openBook);
   await goToChapterTwo(reader);
   const landed = await readState(reader.page);

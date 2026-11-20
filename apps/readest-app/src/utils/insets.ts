@@ -350,8 +350,5 @@ export const getPanelTopInset = ({
  * panels used — left the tab row half under the system keys (the table of
  * contents' list/edit/bookmark row).
  */
-export const getPanelBottomInset = (
-  insetPx: number,
-  isAndroid: boolean,
-  fraction = 0.5,
-): number => (isAndroid ? insetPx : insetPx * fraction);
+export const getPanelBottomInset = (insetPx: number, isAndroid: boolean, fraction = 0.5): number =>
+  isAndroid ? insetPx : insetPx * fraction;
