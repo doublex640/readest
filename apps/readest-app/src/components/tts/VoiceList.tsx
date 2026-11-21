@@ -50,7 +50,9 @@ interface VoiceListProps {
   // Only the voices whose name or language contains it, in any case; the
   // gender tab narrows them further.
   query?: string;
-  // Off while one engine is picked: its favorites are in the list below.
+  // Whether the favorited ones are repeated in a Favorites list above the
+  // engines. The reader's sheet leaves it off while one engine is picked (its
+  // favorites are already in the list below); Settings always shows it.
   showFavorites: boolean;
   // Per-voice style settings (style + strength): voices that support them get
   // a "..." button expanding two selects below the row. Expansion is
