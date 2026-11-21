@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import { MdChevronRight } from 'react-icons/md';
 import {
   RiBookOpenLine,
@@ -205,38 +205,9 @@ const IntegrationsPanel: React.FC = () => {
   const flowConnectors = useFlowConnectors();
   const flowState = useFlowState();
 
-  // A sub-page is its own scroll surface. The list is tall enough that rows
-  // below the fold (Nutstore, WebDAV, S3…) are reached by scrolling, and the
-  // Dialog's scroller keeps that offset across the swap — so opening one used
-  // to land the user mid-form, past the title and the first switches. Reset to
-  // the top on entry and, on Back, put the row they came from back under their
-  // eye instead of dumping them at the top of the list.
-  const panelRootRef = useRef<HTMLDivElement>(null);
-  const listScrollTopRef = useRef(0);
-  const restoreListScrollRef = useRef(false);
-
-  useEffect(() => {
-    const scroller = panelRootRef.current?.closest<HTMLElement>(
-      '[data-overlayscrollbars-contents]',
-    );
-    if (!scroller) return;
-    if (subPage !== null) {
-      restoreListScrollRef.current = true;
-      scroller.scrollTop = 0;
-      return;
-    }
-    if (restoreListScrollRef.current) {
-      restoreListScrollRef.current = false;
-      scroller.scrollTop = listScrollTopRef.current;
-    }
-    // Track the list's offset while it is the visible surface; the scroller
-    // outlives the swap, so it cannot be read back once the sub-page is up.
-    const remember = () => {
-      listScrollTopRef.current = scroller.scrollTop;
-    };
-    scroller.addEventListener('scroll', remember, { passive: true });
-    return () => scroller.removeEventListener('scroll', remember);
-  }, [subPage]);
+  // Scroll place-keeping for these sub-pages is the Settings dialog's job:
+  // every page here renders a SubPageHeader, which keeps the offset of the page
+  // it was opened from on the dialog's back stack (settingsSubPageBack.tsx).
 
   // Hydrate the OPDS store from settings so the row's catalog count is
   // accurate on first open. Without this the store starts empty and the
@@ -321,31 +292,31 @@ const IntegrationsPanel: React.FC = () => {
   // rather than a layout shift.
   if (subPage === 'kosync')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <KOSyncForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'localsend')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <LocalSendForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'bookorbit')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <BookOrbitForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'grimmory')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <GrimmoryForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'nutstore')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('Nutstore')}
@@ -357,7 +328,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'webdav')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('WebDAV')}
@@ -387,7 +358,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'gdrive')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('Google Drive')}
@@ -417,7 +388,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 's3')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('S3-Compatible Storage')}
@@ -461,7 +432,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'onedrive')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('OneDrive')}
@@ -491,7 +462,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'icloud')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('iCloud')}
@@ -521,7 +492,7 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'readest-cloud')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('Readest Cloud')}
@@ -539,37 +510,37 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'readwise')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <ReadwiseForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'hardcover')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <HardcoverForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'pagebound')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <PageboundForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'notion')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <NotionForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'obsidian')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <ObsidianForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'opds')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SubPageHeader
           parentLabel={_('Integrations')}
           currentLabel={_('OPDS Catalogs')}
@@ -581,20 +552,20 @@ const IntegrationsPanel: React.FC = () => {
     );
   if (subPage === 'audiobookshelf')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <ABSForm onBack={() => setSubPage(null)} />
       </div>
     );
   if (subPage === 'data-flow')
     return (
-      <div ref={panelRootRef} className='w-full'>
+      <div className='w-full'>
         <DataFlowPage onBack={() => setSubPage(null)} onOpenSettings={setSubPage} />
       </div>
     );
 
   if (subPage === 'send')
     return (
-      <div ref={panelRootRef} className='my-4 w-full'>
+      <div className='my-4 w-full'>
         <SendToReadestForm onBack={() => setSubPage(null)} />
       </div>
     );
@@ -753,7 +724,7 @@ const IntegrationsPanel: React.FC = () => {
   };
 
   return (
-    <div ref={panelRootRef} className='my-4 w-full space-y-6'>
+    <div className='my-4 w-full space-y-6'>
       <div className='w-full px-4'>
         <div className='mb-1.5 flex items-center justify-between gap-2'>
           <h2 className='text-lg font-semibold tracking-tight'>{_('Integrations')}</h2>

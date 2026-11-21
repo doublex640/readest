@@ -33,7 +33,11 @@ import LangPanel from './LangPanel';
 import MiscPanel from './MiscPanel';
 import AIPanel from './AIPanel';
 import TTSPanel from './TTSPanel';
-import { SettingsSubPageBackScope, stepBackSettingsSubPage } from './settingsSubPageBack';
+import {
+  SettingsSubPageBackScope,
+  stepBackSettingsSubPage,
+  trackSettingsScroll,
+} from './settingsSubPageBack';
 
 export type SettingsPanelType =
   | 'Font'
@@ -185,6 +189,32 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
       panel.style.visibility = '';
     };
   }, [activePanel]);
+
+  // Sub-pages render inside this same scroller, so the offset has to be
+  // watched from here: a page's own position cannot be read back once its
+  // replacement is on screen. See settingsSubPageBack.tsx.
+  useEffect(() => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    let stop: (() => void) | null = null;
+    let frame = 0;
+    let frames = 0;
+    // OverlayScrollbars builds its viewport deferred, so keep looking for a
+    // few frames after the dialog opens.
+    const attach = () => {
+      const scroller = panel.closest<HTMLElement>('[data-overlayscrollbars-contents]');
+      if (scroller) {
+        stop = trackSettingsScroll(scroller);
+        return;
+      }
+      if (frames++ < 120) frame = requestAnimationFrame(attach);
+    };
+    attach();
+    return () => {
+      cancelAnimationFrame(frame);
+      stop?.();
+    };
+  }, []);
 
   // Android WebView does not rubber-band nested scrollers. Move only the
   // Settings content at its edges; the header and sheet stay in place.
