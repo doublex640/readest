@@ -832,6 +832,38 @@ describe('TTSPlayerSheet', () => {
     expect(screen.queryByText('Guy')).toBeNull();
   });
 
+  test("leads a picked engine with that engine's favorites, like Settings", async () => {
+    const engines = [
+      voiceGroups[0],
+      {
+        id: 'custom',
+        name: 'My Service',
+        engine: 'custom-tts',
+        voices: [{ id: 'aseng', name: 'Aseng', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    TTSUtils.toggleFavoriteVoice('edge-tts', 'guy');
+    TTSUtils.toggleFavoriteVoice('custom-tts', 'aseng');
+    render(<TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(engines) })} />);
+    fireEvent.click(screen.getByLabelText('Voice'));
+    // Both engines' favorites show in the All view, so the name appears twice.
+    await waitFor(() => expect(screen.getAllByText('Guy')).toHaveLength(2));
+
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    fireEvent.change(engineSelect!, { target: { value: 'edge-tts/edge' } });
+
+    // Favorites lead the engine's own list, and hold that engine's voice only.
+    const titles = screen
+      .queryAllByRole('heading', { level: 3 })
+      .map((heading) => heading.textContent)
+      .filter(Boolean);
+    expect(titles).toEqual(['Favorites', 'Edge TTS']);
+    expect(screen.getAllByText('Guy')).toHaveLength(2);
+    expect(screen.queryByText('Aseng')).toBeNull();
+  });
+
   test('timer button drills into the timer list and selects a timeout', async () => {
     const props = makeProps();
     render(<TTSPlayerSheet {...props} />);

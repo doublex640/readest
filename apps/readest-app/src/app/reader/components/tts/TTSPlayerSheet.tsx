@@ -887,7 +887,10 @@ const TTSPlayerSheet = ({
           <VoiceList
             groups={shownGroups}
             query={voiceQuery}
-            showFavorites={!activeSection}
+            // Favorites lead every view here too, one engine's or all of
+            // them: with one engine picked the list below is that engine
+            // alone, so its Favorites section holds just its own voices.
+            showFavorites
             selected={{ engine: selectedEngine, voiceId: selectedVoice }}
             onSelect={(group, voice) =>
               handleSelectVoice(voice.id, voice.lang, group.engine ?? group.id)
