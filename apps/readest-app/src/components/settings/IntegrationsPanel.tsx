@@ -36,7 +36,7 @@ import { useFileSyncStore } from '@/store/fileSyncStore';
 import { useLocalSendStore } from '@/store/localsendStore';
 import { CatalogManager } from '@/app/opds/components/CatalogManager';
 import { saveSysSettings } from '@/helpers/settings';
-import { isCloudSyncAllowed } from '@/utils/access';
+import { isCloudSyncAllowed, isCloudSyncBackendUngated } from '@/utils/access';
 import { isTauriAppPlatform, isWebAppPlatform } from '@/services/environment';
 import {
   getLocalSendAlias,
@@ -290,8 +290,14 @@ const IntegrationsPanel: React.FC = () => {
   // once there is an account to upgrade. Signed out it goes straight to the
   // login page: /user would otherwise park the visitor on its "Loading
   // profile..." screen for a second before handing off to /auth.
+  //
+  // An ungated backend (Nutstore) is a client for the user's own WebDAV
+  // account, so no Readest account is involved: it opens straight away, on any
+  // plan and signed out.
   const openCloudProvider = (page: Exclude<SubPage, null>, isPremium: boolean) => {
-    if (!user) {
+    if (isCloudSyncBackendUngated(page)) {
+      setSubPage(page);
+    } else if (!user) {
       navigateToLogin(router);
     } else if (isPremium) {
       setSubPage(page);

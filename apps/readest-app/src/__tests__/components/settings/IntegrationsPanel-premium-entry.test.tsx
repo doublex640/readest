@@ -54,6 +54,10 @@ vi.mock('@/services/environment', async (importOriginal) => ({
   isWebAppPlatform: () => false,
 }));
 vi.mock('@/app/opds/components/CatalogManager', () => ({ CatalogManager: () => null }));
+// Only the routing is under test; the form itself needs a live WebDAV probe.
+vi.mock('@/components/settings/integrations/NutstoreForm', () => ({
+  default: () => <div>nutstore-form</div>,
+}));
 
 import IntegrationsPanel from '@/components/settings/IntegrationsPanel';
 
@@ -90,5 +94,18 @@ describe('IntegrationsPanel premium rows', () => {
 
     expect(mocks.navigateToProfile).toHaveBeenCalledTimes(1);
     expect(mocks.navigateToLogin).not.toHaveBeenCalled();
+  });
+
+  // Nutstore talks to the user's own Nutstore account over WebDAV, so it is
+  // exempt from the paywall and never needed a Readest account. The login
+  // branch above must not swallow it.
+  it('opens the Nutstore page signed out, without a login detour', () => {
+    render(<IntegrationsPanel />);
+
+    openProviderRow('Nutstore');
+
+    expect(screen.getByText('nutstore-form')).toBeTruthy();
+    expect(mocks.navigateToLogin).not.toHaveBeenCalled();
+    expect(mocks.navigateToProfile).not.toHaveBeenCalled();
   });
 });
