@@ -168,9 +168,11 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     eventDispatcher.dispatch('navigate', { bookKey, cfi });
 
     onClick?.();
-    // Match the bottom notes bar: select() both jumps to the passage and marks
-    // it as the current text selection, so the reader can see which paragraph
-    // this note belongs to. goTo() only navigates and leaves nothing selected.
+    // LOCAL CUSTOMIZATION: match the bottom notes bar — select() both jumps to
+    // the passage and marks it as the current text selection, so the reader can
+    // see which paragraph this note belongs to. Upstream's goTo(cfi, { focus })
+    // would hand focus to the passage instead, which would break the two-click
+    // expansion rule below (the card has to keep the focus).
     getView(bookKey)?.select(cfi);
     // Every click selects this card, whether it expands, collapses or just
     // navigates. Selection is independent of the two-click expansion rule.

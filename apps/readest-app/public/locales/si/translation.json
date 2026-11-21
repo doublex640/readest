@@ -6,19 +6,43 @@
   "Your email address": "ඔබේ ඊමේල් ලිපිනය",
   "Your password": "ඔබේ මුරපදය",
   "Sign in": "ඇතුල් වන්න",
-  "Signing in...": "ඇතුල් වෙමින්...",
+  "Signing in": {
+    "": {
+      "": {
+        "": "ඇතුල් වෙමින්..."
+      }
+    }
+  },
   "Sign in with {{provider}}": "{{provider}} සමඟ ඇතුල් වන්න",
   "Already have an account? Sign in": "දැනටමත් ගිණුමක් තිබේද? ඇතුල් වන්න",
   "Create a Password": "මුරපදයක් සාදන්න",
   "Sign up": "ලියාපදිංචි වන්න",
-  "Signing up...": "ලියාපදිංචි වෙමින්...",
+  "Signing up": {
+    "": {
+      "": {
+        "": "ලියාපදිංචි වෙමින්..."
+      }
+    }
+  },
   "Don't have an account? Sign up": "ගිණුමක් නැද්ද? ලියාපදිංචි වන්න",
   "Check your email for the confirmation link": "තහවුරු කිරීමේ සබැඳිය සඳහා ඔබේ ඊමේල් පරීක්ෂා කරන්න",
-  "Signing in ...": "ඇතුල් වෙමින්...",
+  "Signing in ": {
+    "": {
+      "": {
+        "": "ඇතුල් වෙමින්..."
+      }
+    }
+  },
   "Send a magic link email": "මැජික් සබැඳි ඊමේල් යවන්න",
   "Check your email for the magic link": "මැජික් සබැඳිය සඳහා ඔබේ ඊමේල් පරීක්ෂා කරන්න",
   "Send reset password instructions": "මුරපදය නැවත සැකසීමේ උපදෙස් යවන්න",
-  "Sending reset instructions ...": "නැවත සැකසීමේ උපදෙස් යවමින්...",
+  "Sending reset instructions ": {
+    "": {
+      "": {
+        "": "නැවත සැකසීමේ උපදෙස් යවමින්..."
+      }
+    }
+  },
   "Forgot your password?": "මුරපදය අමතකද?",
   "Check your email for the password reset link": "මුරපදය නැවත සැකසීමේ සබැඳිය සඳහා ඊමේල් පරීක්ෂා කරන්න",
   "Phone number": "දුරකථන අංකය",
@@ -29,9 +53,19 @@
   "New Password": "නව මුරපදය",
   "Your new password": "ඔබේ නව මුරපදය",
   "Update password": "මුරපදය යාවත්කාලීන කරන්න",
-  "Updating password ...": "මුරපදය යාවත්කාලීන කරමින්...",
+  "Updating password ": {
+    "": {
+      "": {
+        "": "මුරපදය යාවත්කාලීන කරමින්..."
+      }
+    }
+  },
   "Your password has been updated": "ඔබේ මුරපදය යාවත්කාලීන කරන ලදී",
-  "Something went wrong. Don't worry, our team has been notified and we're working on a fix.": "යමක් වැරදුණි. කනගාටු නොවන්න, අපේ කණ්ඩායමට දැනුම් දී ඇති අතර අපි විසඳුමක් සඳහා කටයුතු කරමින් සිටිමු.",
+  "Something went wrong": {
+    " Don't worry, our team has been notified and we're working on a fix": {
+      "": "යමක් වැරදුණි. කනගාටු නොවන්න, අපේ කණ්ඩායමට දැනුම් දී ඇති අතර අපි විසඳුමක් සඳහා කටයුතු කරමින් සිටිමු."
+    }
+  },
   "Error Details:": "දෝෂ විස්තර:",
   "Try Again": "නැවත උත්සාහ කරන්න",
   "Go Back": "ආපසු යන්න",
@@ -60,9 +94,15 @@
   "Save": "සුරකින්න",
   "Confirm": "තහවුරු කරන්න",
   "From Local File": "දේශීය ගොනුවෙන්",
-  "Search in {{count}} Book(s)..._one": "පොතක සොයන්න...",
-  "Search in {{count}} Book(s)..._other": "පොත් {{count}} කින් සොයන්න...",
-  "Search Books...": "පොත් සොයන්න...",
+  "Search in {{count}} Book(s)": {
+    "": {
+      "": {
+        "_one": "පොතක සොයන්න...",
+        "_other": "පොත් {{count}} කින් සොයන්න..."
+      }
+    }
+  },
+  "Search Books": "පොත් සොයන්න",
   "Clear Search": "සෙවීම මකන්න",
   "Import Books": "පොත් ආයාත කරන්න",
   "Select Books": "පොත් තෝරන්න",
@@ -100,8 +140,10 @@
   "Date Added": "එක් කළ දිනය",
   "Ascending": "ආරෝහණ",
   "Descending": "අවරෝහණ",
-  "Sort by...": "අනුව සකස් කරන්න...",
-  "No supported files found. Supported formats: {{formats}}": "සහාය දක්වන ගොනු හමුනොවිණි. සහාය දක්වන ආකෘති: {{formats}}",
+  "Sort by": "අනුව සකසන්න",
+  "No supported files found": {
+    " Supported formats: {{formats}}": "සහාය දක්වන ගොනු හමුනොවිණි. සහාය දක්වන ආකෘති: {{formats}}"
+  },
   "No chapters detected": "කොටස් හඳුනානොගැනිණි",
   "Failed to parse the EPUB file": "EPUB ගොනුව විග්‍රහ කිරීමට අසමත්",
   "This book format is not supported": "මෙම පොත ආකෘතියට සහාය නොදක්වයි",
@@ -127,23 +169,39 @@
   "Delete Highlight": "ඉස්මතු කිරීම මකන්න",
   "Highlight": "ඉස්මතු කරන්න",
   "Annotate": "සටහන් තබන්න",
-  "Search": "සොයන්න",
+  "Search": {
+    "": {
+      "": {
+        "": "සොයන්න..."
+      }
+    }
+  },
   "Dictionary": "ශබ්දකෝෂය",
   "Wikipedia": "විකිපීඩියා",
   "Translate": "පරිවර්තනය කරන්න",
   "Speak": "කථා කරන්න",
   "Login Required": "පිවිසීම අවශ්‍ය",
   "Quota Exceeded": "ප්‍රමාණය ඉක්මවන ලදී",
-  "Unable to fetch the translation. Please log in first and try again.": "පරිවර්තනය ලබා ගැනීමට නොහැකි. කරුණාකර පළමුව ඇතුල් වී නැවත උත්සාහ කරන්න.",
-  "Unable to fetch the translation. Try again later.": "පරිවර්තනය ලබා ගැනීමට නොහැකි. පසුව නැවත උත්සාහ කරන්න.",
+  "Unable to fetch the translation": {
+    " Please log in first and try again": {
+      "": "පරිවර්තනය ලබා ගැනීමට නොහැකි. කරුණාකර පළමුව ඇතුල් වී නැවත උත්සාහ කරන්න."
+    },
+    " Try again later": {
+      "": "පරිවර්තනය ලබා ගැනීමට නොහැකි. පසුව නැවත උත්සාහ කරන්න."
+    }
+  },
   "Original Text": "මුල් පෙළ",
   "Auto Detect": "ස්වයංක්‍රීයව අනාවරණය",
   "(detected)": "(අනාවරණය විය)",
   "Translated Text": "පරිවර්තනය කළ පෙළ",
   "System Language": "පද්ධති භාෂාව",
-  "Loading...": "පූරණය වෙමින්...",
-  "No translation available.": "පරිවර්තනය ලබා ගත නොහැක.",
-  "Translated by {{provider}}.": "{{provider}} විසින් පරිවර්තනය කරන ලදී.",
+  "Loading": "පූරණය වෙමින් පවතී...",
+  "No translation available": {
+    "": "පරිවර්තනය ලබා ගත නොහැක."
+  },
+  "Translated by {{provider}}": {
+    "": "{{provider}} විසින් පරිවර්තනය කරන ලදී."
+  },
   "Bookmark": "පොත් සලකුණ",
   "Next Section": "ඊළඟ කොටස",
   "Previous Section": "පෙර කොටස",
@@ -167,7 +225,9 @@
   "Checksum Method": "පරීක්ෂණ ක්‍රමය",
   "File Name": "ගොනුවේ නම",
   "Device Name": "උපකරණයේ නම",
-  "Connect to your KOReader Sync server.": "ඔබේ KOReader සමමුහුර්ත සේවාදායකයට සම්බන්ධ වන්න.",
+  "Connect to your KOReader Sync server": {
+    "": "ඔබේ KOReader සමමුහුර්ත සේවාදායකයට සම්බන්ධ වන්න."
+  },
   "Server URL": "සේවාදායක URL",
   "Username": "පරිශීලක නම",
   "Your Username": "ඔබේ පරිශීලක නම",
@@ -176,7 +236,13 @@
   "Notebook": "සටහන් පොත",
   "Excerpts": "උදාහරණ",
   "Notes": "සටහන්",
-  "Add your notes here...": "මෙහි ඔබේ සටහන් එක් කරන්න...",
+  "Add your notes here": {
+    "": {
+      "": {
+        "": "මෙහි ඔබේ සටහන් එක් කරන්න..."
+      }
+    }
+  },
   "{{count}} pages left in chapter_one": "<1>පරිච්ඡේදයේ පිටුව 1 ක් ඉතිරි</1>",
   "{{count}} pages left in chapter_other": "<1>පරිච්ඡේදයේ පිටු </1><0>{{count}}</0><1> ක් ඉතිරි</1>",
   "Theme Mode": "තේමා ආකාරය",
@@ -196,14 +262,24 @@
   "Paging Animation": "පිටු සජීවිකරණය",
   "Security": "ආරක්ෂාව",
   "Allow JavaScript": "JavaScript ට ඉඩ දෙන්න",
-  "Enable only if you trust the file.": "ගොනුව විශ්වාසදායක නම් පමණක් සක්‍රීය කරන්න.",
+  "Enable only if you trust the file": {
+    "": "ගොනුව විශ්වාසදායක නම් පමණක් සක්‍රීය කරන්න."
+  },
   "Font": "අකුරු වර්ගය",
   "Custom Fonts": "අභිරුචි අකුරු",
   "Cancel Delete": "මකා දැමීම අවලංගු කරන්න",
   "Delete Font": "අකුරු මකන්න",
   "Import Font": "අකුරු ආයාත කරන්න",
   "Tips": "ඉඟි",
-  "Supported font formats: .ttf, .otf, .woff, .woff2": "සහාය දක්වන අකුරු ආකෘති: .ttf, .otf, .woff, .woff2",
+  "Supported font formats: ": {
+    "ttf, ": {
+      "otf, ": {
+        "woff, ": {
+          "woff2": "සහාය දක්වන අකුරු ආකෘති: .ttf, .otf, .woff, .woff2"
+        }
+      }
+    }
+  },
   "Custom fonts can be selected from the font lists in the Font panel": "අභිරුචි අකුරු, අකුරු පැනලයේ අකුරු ලැයිස්තුවෙන් තෝරා ගත හැක",
   "Apply to All Books": "සියලු පොත් වලට අනුගත කරන්න",
   "Apply to This Book": "මෙම පොතට අනුගත කරන්න",
@@ -263,9 +339,21 @@
   "Landscape": "තිරස්",
   "Apply": "අනුගත කරන්න",
   "Custom Content CSS": "අභිරුචි අන්තර්ගත CSS",
-  "Enter CSS for book content styling...": "පොතේ අන්තර්ගත ශෛලිකරණය සඳහා CSS ඇතුල් කරන්න...",
+  "Enter CSS for book content styling": {
+    "": {
+      "": {
+        "": "පොතේ අන්තර්ගත ශෛලිකරණය සඳහා CSS ඇතුල් කරන්න..."
+      }
+    }
+  },
   "Custom Reader UI CSS": "අභිරුචි කියවන්නා UI CSS",
-  "Enter CSS for reader interface styling...": "කියවන්නා අතුරුමුහුණත ශෛලිකරණය සඳහා CSS ඇතුල් කරන්න...",
+  "Enter CSS for reader interface styling": {
+    "": {
+      "": {
+        "": "කියවන්නා අතුරුමුහුණත ශෛලිකරණය සඳහා CSS ඇතුල් කරන්න..."
+      }
+    }
+  },
   "Layout": "පිරිසැලසුම",
   "Color": "වර්ණය",
   "Behavior": "හැසිරීම",
@@ -289,7 +377,6 @@
   "Export Annotations": "සටහන් නිර්යාත කරන්න",
   "Sort TOC by Page": "පිටුව අනුව TOC සකස් කරන්න",
   "Edit": "සංස්කරණය",
-  "Search...": "සොයන්න...",
   "Book": "පොත",
   "Chapter": "පරිච්ඡේදය",
   "Match Case": "අකුරු ගැළපීම",
@@ -311,7 +398,18 @@
   "Approximately page {{page}} of {{total}} ({{percentage}}%)": "දළ වශයෙන් {{total}} න් {{page}} පිටුව ({{percentage}}%)",
   "Approximately {{percentage}}%": "දළ වශයෙන් {{percentage}}%",
   "Delete Your Account?": "ඔබේ ගිණුම මකන්නද?",
-  "This action cannot be undone. All your data in the cloud will be permanently deleted.": "මෙම ක්‍රියාව අවලංගු කළ නොහැක. cloud හි ඔබේ සියලු දත්ත ස්ථිරවම මකා දැමෙනු ඇත.",
+  "This action cannot be undone": {
+    " All your data in the cloud will be permanently deleted": {
+      "": "මෙම ක්‍රියාව අවලංගු කළ නොහැක. cloud හි ඔබේ සියලු දත්ත ස්ථිරවම මකා දැමෙනු ඇත."
+    },
+    " Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations": {
+      " Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage": {
+        " Other signed-in devices keep their own copies": {
+          "": "මෙම ක්‍රියාව අහෝසි කළ නොහැක. කියවීමේ ප්‍රගතිය, පිටු සලකුණු සහ විවරණ සමඟ සෑම පොතක්ම මෙම උපාංගයෙන් සහ ඔබේ Readest වලාකුළු පුස්තකාලයෙන් ඉවත් කරනු ලැබේ. ඔබ එහිම ආයාත කළ පොත්වල මුල් ගොනු පවතී, සහ වලාකුළු ගබඩාවට උඩුගත කළ පොත් ඔබ «ගබඩා කළමනාකරණය කරන්න» තුළින් ඉවත් කරන තුරු එහි පවතී. පුරනය වී ඇති අනෙකුත් උපාංග ඒවායේම පිටපත් තබා ගනී."
+        }
+      }
+    }
+  },
   "Delete Permanently": "ස්ථිරවම මකන්න",
   "Restore Purchase": "මිලදී ගැනීම ප්‍රතිෂ්ඨාපනය කරන්න",
   "Manage Subscription": "දායකත්වය කළමනාකරණය කරන්න",
@@ -323,65 +421,137 @@
   "Coming Soon": "ඉක්මනින් පැමිණේ",
   "Current Plan": "වර්තමාන සැලැස්ම",
   "What's Included": "ඇතුළත් වන දේ",
-  "Failed to delete user. Please try again later.": "පරිශීලකයා මකා දැමීමට අසමත්. කරුණාකර පසුව නැවත උත්සාහ කරන්න.",
+  "Failed to delete user": {
+    " Please try again later": {
+      "": "පරිශීලකයා මකා දැමීමට අසමත්. කරුණාකර පසුව නැවත උත්සාහ කරන්න."
+    }
+  },
   "Failed to create checkout session": "checkout session නිර්මාණය කිරීමට අසමත්",
-  "No purchases found to restore.": "ප්‍රතිෂ්ඨාපනය කිරීමට මිලදී ගැනීම් නොමැත.",
-  "Failed to restore purchases.": "මිලදී ගැනීම් ප්‍රතිෂ්ඨාපනය කිරීමට අසමත්.",
-  "Failed to manage subscription.": "දායකත්වය කළමනාකරණය කිරීමට අසමත්.",
-  "Failed to load subscription plans.": "දායකත්ව සැලැස්ම් පූරණය කිරීමට අසමත්.",
-  "Loading profile...": "පැතිකඩ පූරණය වෙමින්...",
-  "Processing your payment...": "ඔබේ ගෙවීම සැකසෙමින්...",
-  "Please wait while we confirm your subscription.": "අපි ඔබේ දායකත්වය තහවුරු කරන අතරතුර කරුණාකර රැඳී සිටින්න.",
+  "No purchases found to restore": {
+    "": "ප්‍රතිෂ්ඨාපනය කිරීමට මිලදී ගැනීම් නොමැත."
+  },
+  "Failed to restore purchases": {
+    "": "මිලදී ගැනීම් ප්‍රතිෂ්ඨාපනය කිරීමට අසමත්."
+  },
+  "Failed to manage subscription": {
+    "": "දායකත්වය කළමනාකරණය කිරීමට අසමත්."
+  },
+  "Failed to load subscription plans": {
+    "": "දායකත්ව සැලැස්ම් පූරණය කිරීමට අසමත්."
+  },
+  "Loading profile": {
+    "": {
+      "": {
+        "": "පැතිකඩ පූරණය වෙමින්..."
+      }
+    }
+  },
+  "Processing your payment": {
+    "": {
+      "": {
+        "": "ඔබේ ගෙවීම සැකසෙමින්..."
+      }
+    }
+  },
+  "Please wait while we confirm your subscription": {
+    "": "අපි ඔබේ දායකත්වය තහවුරු කරන අතරතුර කරුණාකර රැඳී සිටින්න."
+  },
   "Payment Processing": "ගෙවීම් සැකසීම",
-  "Your payment is being processed. This usually takes a few moments.": "ඔබේ ගෙවීම සැකසෙමින් පවතී. මෙය සාමාන්‍යයෙන් මොහොතකින් සිදු වේ.",
+  "Your payment is being processed": {
+    " This usually takes a few moments": {
+      "": "ඔබේ ගෙවීම සැකසෙමින් පවතී. මෙය සාමාන්‍යයෙන් මොහොතකින් සිදු වේ."
+    }
+  },
   "Payment Failed": "ගෙවීම අසමත්",
-  "We couldn't process your subscription. Please try again or contact support if the issue persists.": "අපට ඔබේ දායකත්වය සැකසීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න හෝ ගැටලුව දිගටම පවතින්නේ නම් සහාය සඳහා සම්බන්ධ වන්න.",
+  "We couldn't process your subscription": {
+    " Please try again or contact support if the issue persists": {
+      "": "අපට ඔබේ දායකත්වය සැකසීමට නොහැකි විය. කරුණාකර නැවත උත්සාහ කරන්න හෝ ගැටලුව දිගටම පවතින්නේ නම් සහාය සඳහා සම්බන්ධ වන්න."
+    }
+  },
   "Back to Profile": "පැතිකඩට ආපසු",
   "Subscription Successful!": "දායකත්වය සාර්ථක!",
-  "Thank you for your subscription! Your payment has been processed successfully.": "ඔබේ දායකත්වයට ස්තූතිය! ඔබේ ගෙවීම සාර්ථකව සැකසිණි.",
+  "Thank you for your subscription! Your payment has been processed successfully": {
+    "": "ඔබේ දායකත්වයට ස්තූතිය! ඔබේ ගෙවීම සාර්ථකව සැකසිණි."
+  },
   "Email:": "ඊමේල්:",
   "Plan:": "සැලැස්ම:",
   "Amount:": "මුදල:",
   "Go to Library": "පුස්තකාලයට යන්න",
-  "Need help? Contact our support team at support@readest.com": "උදව් අවශ්‍යද? support@readest.com හි අපගේ සහාය කණ්ඩායමට සම්බන්ධ වන්න",
+  "Need help? Contact our support team at support@readest": {
+    "com": "උදව් අවශ්‍යද? support@readest.com හි අපගේ සහාය කණ්ඩායමට සම්බන්ධ වන්න"
+  },
   "Free Plan": "නොමිලේ සැලැස්ම",
   "month": "මාසය",
   "year": "වර්ෂය",
   "Cross-Platform Sync": "හරස් වේදිකා සමමුහුර්තය",
-  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again.": "ඔබේ සියලු උපකරණ හරහා ඔබේ පුස්තකාලය, ප්‍රගතිය, ඉස්මතු කිරීම් සහ සටහන් බාධාවකින් තොරව සමමුහුර්ත කරන්න - ඔබේ ස්ථානය නැවත කිසි දිනෙක නැති නොකරන්න.",
+  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again": {
+    "": "ඔබේ සියලු උපකරණ හරහා ඔබේ පුස්තකාලය, ප්‍රගතිය, ඉස්මතු කිරීම් සහ සටහන් බාධාවකින් තොරව සමමුහුර්ත කරන්න - ඔබේ ස්ථානය නැවත කිසි දිනෙක නැති නොකරන්න."
+  },
   "Customizable Reading": "අභිරුචිකරණය කළ හැකි කියවීම",
-  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience.": "පරිපූර්ණ කියවීමේ අත්දැකීම සඳහා සකස් කළ හැකි අකුරු, පිරිසැලසුම්, තේමා සහ උසස් ප්‍රදර්ශන සැකසුම් සමඟ සෑම විස්තරයක්ම පුද්ගලීකරණය කරන්න.",
+  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience": {
+    "": "පරිපූර්ණ කියවීමේ අත්දැකීම සඳහා සකස් කළ හැකි අකුරු, පිරිසැලසුම්, තේමා සහ උසස් ප්‍රදර්ශන සැකසුම් සමඟ සෑම විස්තරයක්ම පුද්ගලීකරණය කරන්න."
+  },
   "AI Read Aloud": "AI පවසා කියවීම",
-  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life.": "ඔබේ පොත් ජීවයට ගෙන එන ස්වභාවික ශබ්ද සහිත AI හඬ සමඟ අත් නිදහස් කියවීම රස විඳින්න.",
+  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life": {
+    "": "ඔබේ පොත් ජීවයට ගෙන එන ස්වභාවික ශබ්ද සහිත AI හඬ සමඟ අත් නිදහස් කියවීම රස විඳින්න."
+  },
   "AI Translations": "AI පරිවර්තන",
-  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language.": "Google, Azure, හෝ DeepL හි බලය සමඟ ඕනෑම පෙළක් ක්ෂණිකව පරිවර්තනය කරන්න - ඕනෑම භාෂාවකින් අන්තර්ගතය තේරුම් ගන්න.",
+  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language": {
+    "": "Google, Azure, හෝ DeepL හි බලය සමඟ ඕනෑම පෙළක් ක්ෂණිකව පරිවර්තනය කරන්න - ඕනෑම භාෂාවකින් අන්තර්ගතය තේරුම් ගන්න."
+  },
   "Community Support": "ප්‍රජා සහාය",
-  "Connect with fellow readers and get help fast in our friendly community channels.": "සහෘදී පාඨකයන් සමඟ සම්බන්ධ වන්න සහ අපගේ මිත්‍රශීලී ප්‍රජා නාලිකා වල ඉක්මනින් උදව් ලබා ගන්න.",
+  "Connect with fellow readers and get help fast in our friendly community channels": {
+    "": "සහෘදී පාඨකයන් සමඟ සම්බන්ධ වන්න සහ අපගේ මිත්‍රශීලී ප්‍රජා නාලිකා වල ඉක්මනින් උදව් ලබා ගන්න."
+  },
   "Cloud Sync Storage": "Cloud සමමුහුර්ත ගබඩාව",
   "AI Translations (per day)": "AI පරිවර්තන (දිනකට)",
   "Plus Plan": "Plus සැලැස්ම",
   "Includes All Free Plan Benefits": "සියලු නොමිලේ සැලැස්මේ ප්‍රතිලාභ ඇතුළත්",
   "Unlimited AI Read Aloud Hours": "අසීමිත AI පවසා කියවීමේ පැය",
-  "Listen without limits—convert as much text as you like into immersive audio.": "සීමාවකින් තොරව සවන් දෙන්න - ඔබට අවශ්‍ය තරම් පෙළ ගිලී යන ශ්‍රව්‍ය බවට පරිවර්තනය කරන්න.",
+  "Listen without limits—convert as much text as you like into immersive audio": {
+    "": "සීමාවකින් තොරව සවන් දෙන්න - ඔබට අවශ්‍ය තරම් පෙළ ගිලී යන ශ්‍රව්‍ය බවට පරිවර්තනය කරන්න."
+  },
   "More AI Translations": "තවත් AI පරිවර්තන",
-  "Unlock enhanced translation capabilities with more daily usage and advanced options.": "වැඩි දෛනික භාවිතය සහ උසස් විකල්ප සමඟ වැඩිදියුණු කළ පරිවර්තන හැකියාවන් අනවරණය කරන්න.",
+  "Unlock enhanced translation capabilities with more daily usage and advanced options": {
+    "": "වැඩි දෛනික භාවිතය සහ උසස් විකල්ප සමඟ වැඩිදියුණු කළ පරිවර්තන හැකියාවන් අනවරණය කරන්න."
+  },
   "DeepL Pro Access": "DeepL Pro ප්‍රවේශය",
-  "Translate up to 100,000 characters daily with the most accurate translation engine available.": "ලබා ගත හැකි වඩාත් නිරවද්‍ය පරිවර්තන එන්ජිම සමඟ දිනකට අක්ෂර 100,000 ක් දක්වා පරිවර්තනය කරන්න.",
-  "Securely store and access your entire reading collection with up to 5 GB of cloud storage.": "GB 5 ක් දක්වා cloud ගබඩාව සමඟ ඔබේ සම්පූර්ණ කියවීමේ එකතුව ආරක්ෂිතව ගබඩා කරන්න සහ ප්‍රවේශ වන්න.",
+  "Translate up to 100,000 characters daily with the most accurate translation engine available": {
+    "": "ලබා ගත හැකි වඩාත් නිරවද්‍ය පරිවර්තන එන්ජිම සමඟ දිනකට අක්ෂර 100,000 ක් දක්වා පරිවර්තනය කරන්න."
+  },
+  "Securely store and access your entire reading collection with up to 5 GB of cloud storage": {
+    "": "GB 5 ක් දක්වා cloud ගබඩාව සමඟ ඔබේ සම්පූර්ණ කියවීමේ එකතුව ආරක්ෂිතව ගබඩා කරන්න සහ ප්‍රවේශ වන්න."
+  },
   "Priority Support": "ප්‍රමුඛතා සහාය",
-  "Enjoy faster responses and dedicated assistance whenever you need help.": "ඔබට උදව් අවශ්‍ය වන විට ඉක්මන් ප්‍රතිචාර සහ කැප වූ සහාය රස විඳින්න.",
+  "Enjoy faster responses and dedicated assistance whenever you need help": {
+    "": "ඔබට උදව් අවශ්‍ය වන විට ඉක්මන් ප්‍රතිචාර සහ කැප වූ සහාය රස විඳින්න."
+  },
   "Pro Plan": "Pro සැලැස්ම",
   "Includes All Plus Plan Benefits": "සියලු Plus සැලැස්මේ ප්‍රතිලාභ ඇතුළත්",
   "Early Feature Access": "පූර්ව විශේෂාංග ප්‍රවේශය",
-  "Be the first to explore new features, updates, and innovations before anyone else.": "අන් කවුරුන්ටත් වඩා පළමුව නව විශේෂාංග, යාවත්කාලීන සහ නවෝත්පාදන ගවේෂණය කරන්න.",
+  "Be the first to explore new features, updates, and innovations before anyone else": {
+    "": "අන් කවුරුන්ටත් වඩා පළමුව නව විශේෂාංග, යාවත්කාලීන සහ නවෝත්පාදන ගවේෂණය කරන්න."
+  },
   "Advanced AI Tools": "උසස් AI මෙවලම්",
-  "Harness powerful AI tools for smarter reading, translation, and content discovery.": "දක්ෂ කියවීම, පරිවර්තනය සහ අන්තර්ගත සොයාගැනීම සඳහා ප්‍රබල AI මෙවලම් භාවිතා කරන්න.",
-  "Translate up to 500,000 characters daily with the most accurate translation engine available.": "ලබා ගත හැකි වඩාත් නිරවද්‍ය පරිවර්තන එන්ජිම සමඟ දිනකට අක්ෂර 500,000 ක් දක්වා පරිවර්තනය කරන්න.",
-  "Securely store and access your entire reading collection with up to 20 GB of cloud storage.": "GB 20 ක් දක්වා cloud ගබඩාව සමඟ ඔබේ සම්පූර්ණ කියවීමේ එකතුව ආරක්ෂිතව ගබඩා කරන්න සහ ප්‍රවේශ වන්න.",
+  "Harness powerful AI tools for smarter reading, translation, and content discovery": {
+    "": "දක්ෂ කියවීම, පරිවර්තනය සහ අන්තර්ගත සොයාගැනීම සඳහා ප්‍රබල AI මෙවලම් භාවිතා කරන්න."
+  },
+  "Translate up to 500,000 characters daily with the most accurate translation engine available": {
+    "": "ලබා ගත හැකි වඩාත් නිරවද්‍ය පරිවර්තන එන්ජිම සමඟ දිනකට අක්ෂර 500,000 ක් දක්වා පරිවර්තනය කරන්න."
+  },
+  "Securely store and access your entire reading collection with up to 20 GB of cloud storage": {
+    "": "GB 20 ක් දක්වා cloud ගබඩාව සමඟ ඔබේ සම්පූර්ණ කියවීමේ එකතුව ආරක්ෂිතව ගබඩා කරන්න සහ ප්‍රවේශ වන්න."
+  },
   "Version {{version}}": "සංස්කරණය {{version}}",
   "Check Update": "යාවත්කාලීන පරීක්ෂා කරන්න",
   "Already the latest version": "දැනටමත් නවතම සංස්කරණය",
-  "Checking for updates...": "යාවත්කාලීන සඳහා පරීක්ෂා කරමින්...",
+  "Checking for updates": {
+    "": {
+      "": {
+        "": "යාවත්කාලීන සඳහා පරීක්ෂා කරමින්..."
+      }
+    }
+  },
   "Error checking for updates": "යාවත්කාලීන පරීක්ෂා කිරීමේ දෝෂය",
   "Drop to Import Books": "පොත් ආයාත කිරීමට අතහරින්න",
   "Terms of Service": "සේවා නියමයන්",
@@ -434,7 +604,9 @@
   "Select Metadata Source": "Metadata මූලාශ්‍රය තෝරන්න",
   "Keep manual input": "අතින් ඇතුල් කළ දේ තබාගන්න",
   "A new version of Readest is available!": "Readest හි නව සංස්කරණයක් ලබා ගත හැක!",
-  "Readest {{newVersion}} is available (installed version {{currentVersion}}).": "Readest {{newVersion}} ලබා ගත හැක (ස්ථාපිත සංස්කරණය {{currentVersion}}).",
+  "Readest {{newVersion}} is available (installed version {{currentVersion}})": {
+    "": "Readest {{newVersion}} ලබා ගත හැක (ස්ථාපිත සංස්කරණය {{currentVersion}})."
+  },
   "Download and install now?": "දැන් බාගන්න සහ ස්ථාපනය කරන්නද?",
   "Downloading {{downloaded}} of {{contentLength}}": "{{contentLength}} න් {{downloaded}} බාගනිමින්",
   "Download finished": "බාගැනීම සම්පූර්ණයි",
@@ -448,10 +620,18 @@
   "Select Audio": "ශ්‍රව්‍ය තෝරන්න",
   "Select Fonts": "අකුරු තෝරන්න",
   "Storage": "ගබඩාව",
-  "{{percentage}}% of Cloud Sync Space Used.": "Cloud සමමුහුර්ත ඉඩෙන් {{percentage}}% භාවිතා කර ඇත.",
+  "{{percentage}}% of Cloud Sync Space Used": {
+    "": "Cloud සමමුහුර්ත ඉඩෙන් {{percentage}}% භාවිතා කර ඇත."
+  },
   "Translation Characters": "පරිවර්තන අක්ෂර",
-  "{{percentage}}% of Daily Translation Characters Used.": "දෛනික පරිවර්තන අක්ෂර වලින් {{percentage}}% භාවිතා කර ඇත.",
-  "Daily translation quota reached. Upgrade your plan to continue using AI translations.": "දෛනික පරිවර්තන කෝටාව ළඟා විය. AI පරිවර්තන භාවිතා කරමින් සිටීමට ඔබේ සැලැස්ම උසස් කරන්න.",
+  "{{percentage}}% of Daily Translation Characters Used": {
+    "": "දෛනික පරිවර්තන අක්ෂර වලින් {{percentage}}% භාවිතා කර ඇත."
+  },
+  "Daily translation quota reached": {
+    " Upgrade your plan to continue using AI translations": {
+      "": "දෛනික පරිවර්තන කෝටාව ළඟා විය. AI පරිවර්තන භාවිතා කරමින් සිටීමට ඔබේ සැලැස්ම උසස් කරන්න."
+    }
+  },
   "LXGW WenKai GB Screen": "LXGW WenKai GB Screen",
   "LXGW WenKai TC": "LXGW WenKai TC",
   "GuanKiapTsingKhai-T": "GuanKiapTsingKhai-T",
@@ -536,23 +716,45 @@
   "Fit Page": "පිටුවට ගැලපෙන ලෙස",
   "Fit Width": "පැතිකඩට ගැලපෙන ලෙස",
   "Failed to select directory": "ෆෝල්ඩරය තෝරා ගැනීමට අසමත්",
-  "The new data directory must be different from the current one.": "නව දත්ත ෆෝල්ඩරය වර්තමාන ෆෝල්ඩරයෙන් වෙනස් විය යුතුය.",
+  "The new data directory must be different from the current one": {
+    "": "නව දත්ත ෆෝල්ඩරය වර්තමාන ෆෝල්ඩරයෙන් වෙනස් විය යුතුය."
+  },
   "Migration failed: {{error}}": "මැතිවරණය අසමත් විය: {{error}}",
   "Change Data Location": "දත්ත ස්ථානය වෙනස් කරන්න",
   "Current Data Location": "වර්තමාන දත්ත ස්ථානය",
   "Total size: {{size}}": "මුළු ප්‍රමාණය: {{size}}",
-  "Calculating file info...": "ගොනු තොරතුරු ගණනය කරමින්...",
+  "Calculating file info": {
+    "": {
+      "": {
+        "": "ගොනු තොරතුරු ගණනය කරමින්..."
+      }
+    }
+  },
   "New Data Location": "නව දත්ත ස්ථානය",
   "Choose Different Folder": "වෙනත් ෆෝල්ඩරයක් තෝරන්න",
   "Choose New Folder": "නව ෆෝල්ඩරයක් තෝරන්න",
-  "Migrating data...": "දත්ත මැතිවරණය කරමින්...",
+  "Migrating data": {
+    "": {
+      "": {
+        "": "දත්ත මැතිවරණය කරමින්..."
+      }
+    }
+  },
   "Copying: {{file}}": "පිටපත් කරමින්: {{file}}",
   "{{current}} of {{total}} files": "{{current}}/{{total}} ගොනු",
   "Migration completed successfully!": "මැතිවරණය සාර්ථකව නිමවිය!",
-  "Your data has been moved to the new location. Please restart the application to complete the process.": "ඔබගේ දත්ත නව ස්ථානයට මාරු කර ඇත. ක්‍රියාවලිය සම්පූර්ණ කිරීමට කරුණාකර යෙදුම නැවත ආරම්භ කරන්න.",
+  "Your data has been moved to the new location": {
+    " Please restart the application to complete the process": {
+      "": "ඔබගේ දත්ත නව ස්ථානයට මාරු කර ඇත. ක්‍රියාවලිය සම්පූර්ණ කිරීමට කරුණාකර යෙදුම නැවත ආරම්භ කරන්න."
+    }
+  },
   "Migration failed": "මැතිවරණය අසමත් විය",
   "Important Notice": "මහත් අවධානයක්",
-  "This will move all your app data to the new location. Make sure the destination has enough free space.": "මෙය ඔබගේ යෙදුම් දත්ත සියල්ල නව ස්ථානයට මාරු කරනු ඇත. ගමන් මාර්ගය ප්‍රමාණවත් නිදහස් ස්ථානයක් ඇති බවට සහතික වන්න.",
+  "This will move all your app data to the new location": {
+    " Make sure the destination has enough free space": {
+      "": "මෙය ඔබගේ යෙදුම් දත්ත සියල්ල නව ස්ථානයට මාරු කරනු ඇත. ගමන් මාර්ගය ප්‍රමාණවත් නිදහස් ස්ථානයක් ඇති බවට සහතික වන්න."
+    }
+  },
   "Restart App": "යෙදුම නැවත ආරම්භ කරන්න",
   "Start Migration": "මැතිවරණය ආරම්භ කරන්න",
   "Advanced Settings": "උසස් සැකසුම්",
@@ -590,14 +792,26 @@
   "Full Customization": "සම්පූර්ණ අභිරුචි",
   "Lifetime Plan": "පොදුකාලීන සැලැස්ම",
   "One-Time Payment": "එක්වර ගෙවීම",
-  "Make a single payment to enjoy lifetime access to specific features on all devices. Purchase specific features or services only when you need them.": "සියලු උපකරණ සඳහා විශේෂිත විශේෂාංග සඳහා පොදුකාලීන ප්‍රවේශය ලබා ගැනීමට එක්වර ගෙවීමක් කරන්න. ඔබට අවශ්‍ය වන විශේෂිත විශේෂාංග හෝ සේවා මිලදී ගන්න.",
+  "Make a single payment to enjoy lifetime access to specific features on all devices": {
+    " Purchase specific features or services only when you need them": {
+      "": "සියලු උපකරණ සඳහා විශේෂිත විශේෂාංග සඳහා පොදුකාලීන ප්‍රවේශය ලබා ගැනීමට එක්වර ගෙවීමක් කරන්න. ඔබට අවශ්‍ය වන විශේෂිත විශේෂාංග හෝ සේවා මිලදී ගන්න."
+    }
+  },
   "Expand Cloud Sync Storage": "කලාප සමාන්‍ය ගබඩා විශාල කරන්න",
-  "Expand your cloud storage forever with a one-time purchase. Each additional purchase adds more space.": "එක්වර මිලදී ගැනීමක් මඟින් ඔබගේ කලාප ගබඩාව සදාකාලිකව විශාල කරන්න. එක් එක් අමතර මිලදී ගැනීමක් තවත් ස්ථානයක් එක් කරයි.",
+  "Expand your cloud storage forever with a one-time purchase": {
+    " Each additional purchase adds more space": {
+      "": "එක්වර මිලදී ගැනීමක් මඟින් ඔබගේ කලාප ගබඩාව සදාකාලිකව විශාල කරන්න. එක් එක් අමතර මිලදී ගැනීමක් තවත් ස්ථානයක් එක් කරයි."
+    }
+  },
   "Unlock All Customization Options": "සියලු අභිරුචි විකල්ප විවෘත කරන්න",
-  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services.": "අමතර තේමාවන්, ෆොන්ට්, ආකෘති විකල්ප සහ පවසා කියවීම, පරිවර්තක, කලාප ගබඩා සේවා විවෘත කරන්න.",
+  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services": {
+    "": "අමතර තේමාවන්, ෆොන්ට්, ආකෘති විකල්ප සහ පවසා කියවීම, පරිවර්තක, කලාප ගබඩා සේවා විවෘත කරන්න."
+  },
   "Purchase Successful!": "මිලදී ගැනීම සාර්ථකයි!",
   "lifetime": "පොදුකාලීන",
-  "Thank you for your purchase! Your payment has been processed successfully.": "ඔබේ මිලදී ගැනීමට ස්තූතියි! ඔබේ ගෙවීම සාර්ථකව සැකසිණි.",
+  "Thank you for your purchase! Your payment has been processed successfully": {
+    "": "ඔබේ මිලදී ගැනීමට ස්තූතියි! ඔබේ ගෙවීම සාර්ථකව සැකසිණි."
+  },
   "Order ID:": "ඇණවුම් හැඳුනුම්පත:",
   "TTS Highlighting": "TTS උද්දීපනය",
   "Style": "රූපය",
@@ -611,11 +825,19 @@
   "Auto-save last book cover": "අවසන් පොත් ආවරණය ස්වයංක්‍රීයව සුරකින්න",
   "Back": "ආපසු",
   "Back / Close": "ආපසු / වසන්න",
-  "Confirmation email sent! Please check your old and new email addresses to confirm the change.": "තහවුරු කිරීමේ විද්‍යුත් තැපැල් පණිවිඩය යවන්නා! වෙනස්කම තහවුරු කිරීම සඳහා ඔබගේ පැරණි සහ නව විද්‍යුත් තැපැල් ලිපින පරීක්ෂා කරන්න.",
+  "Confirmation email sent! Please check your old and new email addresses to confirm the change": {
+    "": "තහවුරු කිරීමේ විද්‍යුත් තැපැල් පණිවිඩය යවන්නා! වෙනස්කම තහවුරු කිරීම සඳහා ඔබගේ පැරණි සහ නව විද්‍යුත් තැපැල් ලිපින පරීක්ෂා කරන්න."
+  },
   "Failed to update email": "විද්‍යුත් තැපැල් යාවත්කාලීන කිරීමට අසමත් විය",
   "New Email": "නව විද්‍යුත් තැපැල්",
   "Your new email": "ඔබේ නව විද්‍යුත් තැපැල්",
-  "Updating email ...": "විද්‍යුත් තැපැල් යාවත්කාලීන කරමින් ...",
+  "Updating email ": {
+    "": {
+      "": {
+        "": "විද්‍යුත් තැපැල් යාවත්කාලීන කරමින් ..."
+      }
+    }
+  },
   "Update email": "විද්‍යුත් තැපැල් යාවත්කාලීන කරන්න",
   "Current email": "වත්මන් විද්‍යුත් තැපැල්",
   "Update Email": "විද්‍යුත් තැපැල් යාවත්කාලීන කරන්න",
@@ -623,7 +845,9 @@
   "Unable to open book": "පොත විවෘත කිරීමට නොහැක",
   "Punctuation": "ලකුණු",
   "Replace Quotation Marks": "උද්ධෘත ලකුණු ප්‍රතිස්ථාපනය කරන්න",
-  "Enabled only in vertical layout.": "සිරස් ආකෘතියේ පමණක් සක්‍රීයයි.",
+  "Enabled only in vertical layout": {
+    "": "සිරස් ආකෘතියේ පමණක් සක්‍රීයයි."
+  },
   "No Conversion": "ප්‍රතිවර්තනයක් නැත",
   "Simplified to Traditional": "සරල → සාම්ප්‍රදායික",
   "Traditional to Simplified": "සාම්ප්‍රදායික → සරල",
@@ -641,9 +865,17 @@
   "Clear Custom Fonts": "අභිරුචි අකුරු පැහැදිලි කරන්න",
   "Columns": "තීරු",
   "OPDS Catalogs": "OPDS දත්තසමුදා",
-  "Adding LAN addresses is not supported in the web app version.": "වෙබ් යෙදුම් අනුවාදයේ LAN ලිපින එක් කිරීම සහය නොදක්වයි.",
-  "Invalid OPDS catalog. Please check the URL.": "අවලංගු OPDS දත්තසමුදායකි. කරුණාකර URL පරීක්ෂා කරන්න.",
-  "Browse and download books from online catalogs": "ඔන්ලයින් දත්තසමුදා වලින් පොත් බ්‍රවුස් සහ බාගන්න",
+  "Adding LAN addresses is not supported in the web app version": {
+    "": "වෙබ් යෙදුම් අනුවාදයේ LAN ලිපින එක් කිරීම සහය නොදක්වයි."
+  },
+  "Invalid OPDS catalog": {
+    " Please check the URL": {
+      "": "අවලංගු OPDS දත්තසමුදායකි. කරුණාකර URL පරීක්ෂා කරන්න."
+    }
+  },
+  "Browse and download books from online catalogs": {
+    "": "ඔන්ලයින් නාමාවලි වලින් පොත් පිරික්සා බාගත කරන්න."
+  },
   "My Catalogs": "මගේ දත්තසමුදා",
   "Add Catalog": "දත්තසමුදා එක් කරන්න",
   "No catalogs yet": "තවම දත්තසමුදා නැත",
@@ -660,7 +892,13 @@
   "Password (optional)": "මුරපදය (අත්‍යාවශ්‍ය නොවේ)",
   "Description (optional)": "විස්තරය (අත්‍යාවශ්‍ය නොවේ)",
   "A brief description of this catalog": "මෙම දත්තසමුදායේ කෙටි විස්තරයක්",
-  "Validating...": "තහවුරු කරමින්...",
+  "Validating": {
+    "": {
+      "": {
+        "": "තහවුරු කරමින්..."
+      }
+    }
+  },
   "View All": "සියල්ල බලන්න",
   "Forward": "ඉදිරියට",
   "Home": "මුල් පිටුව",
@@ -685,7 +923,13 @@
   "An error occurred": "දෝෂයක් සිදු විය",
   "Online Library": "ඔන්ලයින් පුස්තකාලය",
   "URL must start with http:// or https://": "URL එක http:// හෝ https:// සමඟ ආරම්භ විය යුතුය",
-  "Title, Author, Tag, etc...": "ශීර්ෂය, කතුවරයා, ටැග්, ආදිය...",
+  "Title, Author, Tag, etc": {
+    "": {
+      "": {
+        "": "ශීර්ෂය, කතුවරයා, ටැග්, ආදිය..."
+      }
+    }
+  },
   "Query": "විමසුම",
   "Subject": "විෂය",
   "Enter {{terms}}": "{{terms}} ඇතුළත් කරන්න",
@@ -704,7 +948,13 @@
   "Quota": "කොටස",
   "Used": "භාවිතා කරන ලදී",
   "Files": "ගොනු",
-  "Search files...": "ගොනු සොයන්න...",
+  "Search files": {
+    "": {
+      "": {
+        "": "ගොනු සොයන්න..."
+      }
+    }
+  },
   "Newest First": "නවතම පළමුව",
   "Oldest First": "පැරණිම පළමුව",
   "Largest First": "විශාලතම පළමුව",
@@ -728,16 +978,30 @@
   "Successfully imported {{count}} book(s)_other": "සාර්ථකව ආයාත කළ {{count}} පොත්",
   "Count": "ගණන",
   "Start Page": "ආරම්භක පිටුව",
-  "Search in OPDS Catalog...": "OPDS දත්තසමුදා තුළ සෙවීම...",
+  "Search in OPDS Catalog": {
+    "": {
+      "": {
+        "": "OPDS දත්තසමුදා තුළ සෙවීම..."
+      }
+    }
+  },
   "Please log in to use advanced TTS features": "උසස් TTS විශේෂාංග භාවිතා කිරීමට කරුණාකර පිවිසෙන්න",
-  "Word limit of 30 words exceeded.": "වචන 30ක සීමාව ඉක්මවා ඇත.",
+  "Word limit of 30 words exceeded": {
+    "": "වචන 30ක සීමාව ඉක්මවා ඇත."
+  },
   "Proofread": "සංශෝධනය",
   "Current selection": "වත්මන් තේරීම",
   "All occurrences in this book": "මෙම පොත තුළ ඇති සියලුම පෙනීම්",
   "All occurrences in your library": "ඔබගේ පුස්තකාලයේ ඇති සියලුම පෙනීම්",
   "Selected text:": "තේරූ පෙළ:",
   "Replace with:": "මෙයින් ප්‍රතිස්ථාපනය කරන්න:",
-  "Enter text...": "පෙළ ඇතුළත් කරන්න…",
+  "Enter text": {
+    "": {
+      "": {
+        "": "පෙළ ඇතුළත් කරන්න…"
+      }
+    }
+  },
   "Case sensitive:": "අකුරු විශාල/කුඩා භේදය සලකා බලන්න:",
   "Scope:": "පරාසය:",
   "Selection": "තේරීම",
@@ -764,7 +1028,13 @@
   "Proofread text after selection": "තේරීමෙන් පසු පෙළ සංශෝධනය කරන්න",
   "{{activeCount}} active, {{pendingCount}} pending": "{{activeCount}} සක්‍රීය, {{pendingCount}} බලාපොරොත්තුවේ",
   "{{failedCount}} failed": "{{failedCount}} අසාර්ථක",
-  "Waiting...": "බලාපොරොත්තුවේ...",
+  "Waiting": {
+    "": {
+      "": {
+        "": "බලාපොරොත්තුවේ..."
+      }
+    }
+  },
   "Failed": "අසාර්ථකයි",
   "Completed": "සම්පූර්ණයි",
   "Cancelled": "අවලංගුයි",
@@ -797,8 +1067,12 @@
   "Clear search history": "සෙවුම් ඉතිහාසය හිස් කරන්න",
   "Use 24 Hour Clock": "පැය 24 ඔරලෝසුව භාවිතා කරන්න",
   "Exported successfully": "සාර්ථකව අපනයනය කරන ලදී",
-  "Book exported successfully.": "පොත සාර්ථකව අපනයනය කරන ලදී.",
-  "Failed to export the book.": "පොත අපනයනය කිරීමට අසමත් විය.",
+  "Book exported successfully": {
+    "": "පොත සාර්ථකව අපනයනය කරන ලදී."
+  },
+  "Failed to export the book": {
+    "": "පොත අපනයනය කිරීමට අසමත් විය."
+  },
   "Export Book": "පොත අපනයනය කරන්න",
   "Whole word:": "සම්පූර්ණ වචනය:",
   "Date Published": "ප්‍රකාශන දිනය",
@@ -861,8 +1135,20 @@
   "Index This Book": "මෙම පොත දර්ශකය කරන්න",
   "Enable AI search and chat for this book": "මෙම පොත සඳහා AI සෙවීම සහ කතාබස් සක්‍රීය කරන්න",
   "Start Indexing": "දර්ශකය කිරීම ආරම්භ කරන්න",
-  "Indexing book...": "පොත දර්ශකය කරමින්...",
-  "Preparing...": "සූදානම් වෙමින්...",
+  "Indexing book": {
+    "": {
+      "": {
+        "": "පොත දර්ශකය කරමින්..."
+      }
+    }
+  },
+  "Preparing": {
+    "": {
+      "": {
+        "": "සූදානම් වෙමින්..."
+      }
+    }
+  },
   "Delete this conversation?": "මෙම සංවාදය මකා දමන්නද?",
   "No conversations yet": "තවම සංවාද නැත",
   "Start a new chat to ask questions about this book": "මෙම පොත ගැන ප්‍රශ්න ඇසීමට නව කතාබහක් ආරම්භ කරන්න",
@@ -872,7 +1158,9 @@
   "Please enter a model ID": "කරුණාකර මාදිලි හැඳුනුම්පතක් ඇතුළත් කරන්න",
   "Model not available or invalid": "මාදිලිය ලබා ගත නොහැක හෝ අවලංගුයි",
   "Failed to validate model": "මාදිලිය තහවුරු කිරීමට අසමත් විය",
-  "Couldn't connect to Ollama. Is it running?": "Ollama වෙත සම්බන්ධ වීමට නොහැකි විය. එය ක්‍රියාත්මක වේද?",
+  "Couldn't connect to Ollama": {
+    " Is it running?": "Ollama වෙත සම්බන්ධ වීමට නොහැකි විය. එය ක්‍රියාත්මක වේද?"
+  },
   "Invalid API key or connection failed": "අවලංගු API යතුරක් හෝ සම්බන්ධතාවය අසාර්ථක විය",
   "Connection failed": "සම්බන්ධතාවය අසාර්ථක විය",
   "AI Assistant": "AI සහායකයා",
@@ -885,11 +1173,21 @@
   "AI Model": "AI මාදිලිය",
   "No models detected": "කිසිදු මාදිලියක් හඳුනාගෙන නැත",
   "AI Gateway Configuration": "AI Gateway වින්‍යාසය",
-  "Choose from a selection of high-quality, economical AI models. You can also bring your own model by selecting \"Custom Model\" below.": "උසස් තත්ත්වයේ, ලාභදායී AI මාදිලි එකතුවකින් තෝරන්න. පහතින් \"අභිරුචි මාදිලිය\" තේරීමෙන් ඔබට ඔබේම මාදිලියක් ද ගෙන ඒමට හැකිය.",
+  "Choose from a selection of high-quality, economical AI models": {
+    " You can also bring your own model by selecting \"Custom Model\" below": {
+      "": "උසස් තත්ත්වයේ, ලාභදායී AI මාදිලි එකතුවකින් තෝරන්න. පහතින් \"අභිරුචි මාදිලිය\" තේරීමෙන් ඔබට ඔබේම මාදිලියක් ද ගෙන ඒමට හැකිය."
+    }
+  },
   "API Key": "API යතුර",
   "Get Key": "යතුර ලබා ගන්න",
   "Model": "මාදිලිය",
-  "Custom Model...": "අභිරුචි මාදිලිය...",
+  "Custom Model": {
+    "": {
+      "": {
+        "": "අභිරුචි මාදිලිය..."
+      }
+    }
+  },
   "Custom Model ID": "අභිරුචි මාදිලි හැඳුනුම්පත",
   "Validate": "තහවුරු කරන්න",
   "Model available": "මාදිලිය ලබා ගත හැකිය",
@@ -903,7 +1201,13 @@
   "Lines to Highlight": "මතුකර පෙන්විය යුතු පේළි",
   "Ruler Color": "රූලේ වර්ණය",
   "Command Palette": "විධාන පුවරුව",
-  "Search settings and actions...": "සැකසුම් සහ ක්‍රියා සොයන්න...",
+  "Search settings and actions": {
+    "": {
+      "": {
+        "": "සැකසුම් සහ ක්‍රියා සොයන්න..."
+      }
+    }
+  },
   "No results found for": "සඳහා ප්‍රතිඵල හමු නොවීය",
   "Type to search settings and actions": "සැකසුම් සහ ක්‍රියා සෙවීමට ටයිප් කරන්න",
   "Recent": "මෑත කාලීන",
@@ -926,7 +1230,6 @@
   "Unread": "නොකියවූ",
   "Clear Status": "තත්ත්වය හිස් කරන්න",
   "Status": "තත්ත්වය",
-  "Loading": "පූරණය වෙමින් පවතී...",
   "Exit Paragraph Mode": "ඡේද ප්‍රකාරයෙන් ඉවත් වන්න",
   "Paragraph Mode": "ඡේද ප්‍රකාරය",
   "Embedding Model": "එබ්බවීමේ ආකෘතිය",
@@ -965,7 +1268,7 @@
   "Scroll right": "දකුණට අනුචලනය කරන්න",
   "Library Sync Progress": "පුස්තකාල සමමුහුර්ත කිරීමේ ප්‍රගතිය",
   "Back to library": "පුස්තකාලයට ආපසු",
-  "Group by...": "මගින් සමූහනය කරන්න...",
+  "Group by": "මගින් සමූහනය කරන්න",
   "Show Page Navigation Buttons": "සංචාලන බොත්තම්",
   "Page {{number}}": "පිටුව {{number}}",
   "highlight": "මතුකර පෙන්වීම",
@@ -991,13 +1294,19 @@
   "Zoomed": "විශාලනය කරන ලදී",
   "Zoom level": "විශාලන මට්ටම",
   "Table viewer": "වගු නරඹන්නා",
-  "Unable to connect to Readwise. Please check your network connection.": "Readwise වෙත සම්බන්ධ වීමට නොහැක. කරුණාකර ඔබගේ ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.",
+  "Unable to connect to Readwise": {
+    " Please check your network connection": {
+      "": "Readwise වෙත සම්බන්ධ වීමට නොහැක. කරුණාකර ඔබගේ ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න."
+    }
+  },
   "Invalid Readwise access token": "අවලංගු Readwise ප්‍රවේශ ටෝකනය",
   "Disconnected from Readwise": "Readwise වෙතින් විසන්ධි විය",
   "Never": "කවදාවත් නැහැ",
   "Sync Enabled": "සමමුහුර්ත කිරීම සබල කර ඇත",
   "Disconnect": "විසන්ධි කරන්න",
-  "Connect your Readwise account to sync highlights.": "විශේෂ අවස්ථා සමමුහුර්ත කිරීමට ඔබගේ Readwise ගිණුම සම්බන්ධ කරන්න.",
+  "Connect your Readwise account to sync highlights": {
+    "": "විශේෂ අවස්ථා සමමුහුර්ත කිරීමට ඔබගේ Readwise ගිණුම සම්බන්ධ කරන්න."
+  },
   "Get your access token at": "ඔබගේ ප්‍රවේශ ටෝකනය මෙතැනින් ලබා ගන්න",
   "Access Token": "ප්‍රවේශ ටෝකනය",
   "Paste your Readwise access token": "ඔබගේ Readwise ප්‍රවේශ ටෝකනය මෙහි අලවන්න",
@@ -1010,7 +1319,13 @@
   "Page:": "පිටුව:",
   "Page: {{number}}": "පිටුව: {{number}}",
   "Annotation page number": "විවරණ පිටු අංකය",
-  "Translating...": "පරිවර්තනය වෙමින් පවතී...",
+  "Translating": {
+    "": {
+      "": {
+        "": "පරිවර්තනය වෙමින් පවතී..."
+      }
+    }
+  },
   "Hide Scrollbar": "අනුචලන තීරුව සඟවන්න",
   "Skip to last reading position": "අවසන් කියවීමේ ස්ථානයට යන්න",
   "Show context": "සන්දර්භය පෙන්වන්න",
@@ -1038,14 +1353,34 @@
   "Backup & Restore": "උපස්ථ සහ ප්‍රතිසාධනය",
   "Backup Library": "පුස්තකාලය උපස්ථ කරන්න",
   "Restore Library": "පුස්තකාලය ප්‍රතිසාධනය කරන්න",
-  "Creating backup...": "උපස්ථය සාදමින්...",
-  "Restoring library...": "පුස්තකාලය ප්‍රතිසාධනය කරමින්...",
+  "Creating backup": {
+    "": {
+      "": {
+        "": "උපස්ථය සාදමින්..."
+      }
+    }
+  },
+  "Restoring library": {
+    "": {
+      "": {
+        "": "පුස්තකාලය ප්‍රතිසාධනය කරමින්..."
+      }
+    }
+  },
   "{{current}} of {{total}} items": "{{current}} / {{total}} අයිතම",
   "Backup completed successfully!": "උපස්ථය සාර්ථකව සම්පූර්ණයි!",
   "Restore completed successfully!": "ප්‍රතිසාධනය සාර්ථකව සම්පූර්ණයි!",
-  "{{added}} books added, {{updated}} books updated.": "පොත් {{added}}ක් එකතු විය, {{updated}}ක් යාවත්කාලීන විය.",
+  "{{added}} books added, {{updated}} books updated": {
+    "": "පොත් {{added}}ක් එකතු විය, {{updated}}ක් යාවත්කාලීන විය."
+  },
   "Operation failed": "මෙහෙයුම අසාර්ථකයි",
-  "Loading library...": "පුස්තකාලය පූරණය වෙමින්...",
+  "Loading library": {
+    "": {
+      "": {
+        "": "පුස්තකාලය පූරණය වෙමින්..."
+      }
+    }
+  },
   "{{count}} books refreshed_one": "පොත් {{count}}ක් යාවත්කාලීන විය",
   "{{count}} books refreshed_other": "පොත් {{count}}ක් යාවත්කාලීන විය",
   "Failed to refresh metadata": "පාරදත්ත යාවත්කාලීන කිරීම අසාර්ථකයි",
@@ -1102,18 +1437,38 @@
   "Select reading speed": "කියවීමේ වේගය තෝරන්න",
   "Drag to seek": "සෙවීමට ඇදගන්න",
   "Punctuation Delay": "විරාම ලකුණු ප්‍රමාදය",
-  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing.": "ඉදිරියට යාමට පෙර මෙම OPDS සම්බන්ධතාවය වෙබ් යෙදුමේ Readest සේවාදායක හරහා ප්‍රොක්සි කරන බව තහවුරු කරන්න.",
+  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing": {
+    "": "ඉදිරියට යාමට පෙර මෙම OPDS සම්බන්ධතාවය වෙබ් යෙදුමේ Readest සේවාදායක හරහා ප්‍රොක්සි කරන බව තහවුරු කරන්න."
+  },
   "Custom Headers (optional)": "අභිරුචි ශීර්ෂ (විකල්ප)",
-  "Add one header per line using \"Header-Name: value\".": "\"Header-Name: value\" භාවිතයෙන් පේළියකට එක ශීර්ෂයක් එක් කරන්න.",
-  "I understand this OPDS connection will be proxied through Readest servers on the web app. If I do not trust Readest with these credentials or headers, I should use the native app instead.": "මෙම OPDS සම්බන්ධතාවය වෙබ් යෙදුමේ Readest සේවාදායක හරහා ප්‍රොක්සි කරන බව මට තේරෙනවා. මෙම අක්තපත්‍ර හෝ ශීර්ෂ සමඟ Readest විශ්වාස නොකරන්නේ නම්, මම ස්වදේශීය යෙදුම භාවිතා කළ යුතුය.",
-  "Unable to connect to Hardcover. Please check your network connection.": "Hardcover වෙත සම්බන්ධ විය නොහැක. ඔබේ ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.",
+  "Add one header per line using \"Header-Name: value\"": {
+    "": "\"Header-Name: value\" භාවිතයෙන් පේළියකට එක ශීර්ෂයක් එක් කරන්න."
+  },
+  "I understand this OPDS connection will be proxied through Readest servers on the web app": {
+    " If I do not trust Readest with these credentials or headers, I should use the native app instead": {
+      "": "මෙම OPDS සම්බන්ධතාවය වෙබ් යෙදුමේ Readest සේවාදායක හරහා ප්‍රොක්සි කරන බව මට තේරෙනවා. මෙම අක්තපත්‍ර හෝ ශීර්ෂ සමඟ Readest විශ්වාස නොකරන්නේ නම්, මම ස්වදේශීය යෙදුම භාවිතා කළ යුතුය."
+    }
+  },
+  "Unable to connect to Hardcover": {
+    " Please check your network connection": {
+      "": "Hardcover වෙත සම්බන්ධ විය නොහැක. ඔබේ ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න."
+    }
+  },
   "Disconnected from Hardcover": "Hardcover වෙතින් විසන්ධි විය",
-  "Connect your Hardcover account to sync reading progress and notes.": "කියවීමේ ප්‍රගතිය සහ සටහන් සමමුහුර්ත කිරීමට ඔබේ Hardcover ගිණුම සම්බන්ධ කරන්න.",
+  "Connect your Hardcover account to sync reading progress and notes": {
+    "": "කියවීමේ ප්‍රගතිය සහ සටහන් සමමුහුර්ත කිරීමට ඔබේ Hardcover ගිණුම සම්බන්ධ කරන්න."
+  },
   "Hardcover Sync": "Hardcover සමමුහුර්තකරණය",
   "Push Notes": "සටහන් යවන්න",
-  "No annotations or excerpts to sync for this book.": "මෙම පොත සඳහා සමමුහුර්ත කිරීමට සටහන් හෝ උපුටා ගැනීම් නැත.",
-  "Configure Hardcover in Settings first.": "පළමුව සැකසීම් තුළ Hardcover වින්‍යාස කරන්න.",
-  "No new Hardcover note changes to sync.": "සමමුහුර්ත කිරීමට නව Hardcover සටහන් වෙනස්කම් නැත.",
+  "No annotations or excerpts to sync for this book": {
+    "": "මෙම පොත සඳහා සමමුහුර්ත කිරීමට සටහන් හෝ උපුටා ගැනීම් නැත."
+  },
+  "Configure Hardcover in Settings first": {
+    "": "පළමුව සැකසීම් තුළ Hardcover වින්‍යාස කරන්න."
+  },
+  "No new Hardcover note changes to sync": {
+    "": "සමමුහුර්ත කිරීමට නව Hardcover සටහන් වෙනස්කම් නැත."
+  },
   "Hardcover synced: {{inserted}} new, {{updated}} updated, {{skipped}} unchanged": "Hardcover සමමුහුර්ත විය: {{inserted}} නව, {{updated}} යාවත්කාලීන, {{skipped}} වෙනස් නොවූ",
   "Hardcover notes sync failed: {{error}}": "Hardcover සටහන් සමමුහුර්තකරණය අසාර්ථකයි: {{error}}",
   "Reading progress synced to Hardcover": "කියවීමේ ප්‍රගතිය Hardcover වෙත සමමුහුර්ත විය",
@@ -1127,7 +1482,11 @@
   "Edit OPDS Catalog": "OPDS නාමාවලිය සංස්කරණය",
   "Save Changes": "වෙනස්කම් සුරකින්න",
   "Use Book Layout": "පොතේ සැකැස්ම භාවිත කරන්න",
-  "End of this section. Continue to the next.": "මෙම කොටසේ අවසානයයි. ඊළඟ කොටසට ඉදිරියට යන්න.",
+  "End of this section": {
+    " Continue to the next": {
+      "": "මෙම කොටසේ අවසානයයි. ඊළඟ කොටසට ඉදිරියට යන්න."
+    }
+  },
   "Auto-download": "ස්වයංක්‍රීය බාගත කිරීම",
   "Auto-download new items": "නව අයිතම ස්වයංක්‍රීයව බාගත කරන්න",
   "Automatically download new publications when the app syncs": "යෙදුම සමමුහුර්ත වන විට නව ප්‍රකාශන ස්වයංක්‍රීයව බාගත කරන්න",
@@ -1150,12 +1509,20 @@
   "Read (Stream)": "කියවන්න (ස්ට්‍රීම්)",
   "Failed to start stream": "ස්ට්‍රීම් ආරම්භ කිරීම අසාර්ථකයි",
   "No dictionaries enabled": "ශබ්දකෝෂ සක්‍රීය කර නැත",
-  "Enable a dictionary in Settings → Language → Dictionaries.": "සැකසීම් → භාෂාව → ශබ්දකෝෂ වෙත ගොස් ශබ්දකෝෂයක් සක්‍රීය කරන්න.",
+  "Enable a dictionary in Settings → Language → Dictionaries": {
+    "": "සැකසීම් → භාෂාව → ශබ්දකෝෂ වෙත ගොස් ශබ්දකෝෂයක් සක්‍රීය කරන්න."
+  },
   "Wiktionary": "Wiktionary",
   "Drag to reorder": "නැවත සකස් කිරීමට අදින්න",
   "Built-in": "සාමාන්‍ය",
-  "Bundle is missing on this device. Re-import to use it.": "මෙම උපාංගයේ බණ්ඩලය නැත. භාවිතයට නැවත ආයාත කරන්න.",
-  "This dictionary format is not supported.": "මෙම ශබ්දකෝෂ ආකෘතියට සහාය නොදක්වයි.",
+  "Bundle is missing on this device": {
+    " Re-import to use it": {
+      "": "මෙම උපාංගයේ බණ්ඩලය නැත. භාවිතයට නැවත ආයාත කරන්න."
+    }
+  },
+  "This dictionary format is not supported": {
+    "": "මෙම ශබ්දකෝෂ ආකෘතියට සහාය නොදක්වයි."
+  },
   "MDict": "MDict",
   "StarDict": "StarDict",
   "Imported {{count}} dictionary_one": "ශබ්දකෝෂ {{count}}ක් ආයාත කළා",
@@ -1166,21 +1533,51 @@
   "Delete Dictionary": "ශබ්දකෝෂය මකන්න",
   "Importing…": "ආයාත වෙමින්…",
   "Import Dictionary": "ශබ්දකෝෂයක් ආයාත කරන්න",
-  "No dictionaries available.": "ලබා ගත හැකි ශබ්දකෝෂ නැත.",
-  "StarDict bundles need .ifo, .idx, and .dict.dz files (.syn optional).": "StarDict බණ්ඩලවලට .ifo, .idx සහ .dict.dz ගොනු අවශ්‍යය (.syn විකල්ප).",
-  "Select all the bundle files together when importing.": "ආයාත කරන විට බණ්ඩලේ සියලු ගොනු එකවර තෝරන්න.",
+  "No dictionaries available": {
+    "": "ලබා ගත හැකි ශබ්දකෝෂ නැත."
+  },
+  "StarDict bundles need ": {
+    "ifo, ": {
+      "idx, and ": {
+        "dict": {
+          "dz files (": {
+            "syn optional)": {
+              "": "StarDict බණ්ඩලවලට .ifo, .idx සහ .dict.dz ගොනු අවශ්‍යය (.syn විකල්ප)."
+            }
+          }
+        }
+      }
+    }
+  },
+  "Select all the bundle files together when importing": {
+    "": "ආයාත කරන විට බණ්ඩලේ සියලු ගොනු එකවර තෝරන්න."
+  },
   "Manage Dictionaries": "ශබ්දකෝෂ කළමනාකරණය",
   "Select Dictionary Files": "ශබ්දකෝෂ ගොනු තෝරන්න",
   "Read on Wikipedia →": "Wikipedia හි කියවන්න →",
   "This link can't be opened": "මෙම සබැඳිය විවෘත කළ නොහැක",
-  "The annotation link is missing required information. The original link may have been truncated.": "අනුසටහන් සබැඳියට අවශ්‍ය තොරතුරු නොමැත. මුල් සබැඳිය කපා ඇතිවා විය හැක.",
+  "The annotation link is missing required information": {
+    " The original link may have been truncated": {
+      "": "අනුසටහන් සබැඳියට අවශ්‍ය තොරතුරු නොමැත. මුල් සබැඳිය කපා ඇතිවා විය හැක."
+    }
+  },
   "Go to Readest": "Readest වෙත යන්න",
-  "Open-source ebook reader for everyone, on every device.": "හැම කෙනෙකුට, හැම උපාංගයකම — විවෘත මූල කේත ඉ-පොත් කියවනය.",
+  "Open-source ebook reader for everyone, on every device": {
+    "": "හැම කෙනෙකුට, හැම උපාංගයකම — විවෘත මූල කේත ඉ-පොත් කියවනය."
+  },
   "Open in Readest": "Readest තුළ විවෘත කරන්න",
   "If Readest didn't open automatically, choose an option below:": "Readest ස්වයංක්‍රීයව විවෘත නොවුණි නම්, පහත විකල්පයක් තෝරන්න:",
-  "Continue reading where you left off.": "ඔබ නැවතුණු තැනින් ම කියවීම ආරම්භ කරන්න.",
+  "Continue reading where you left off": {
+    "": "ඔබ නැවතුණු තැනින් ම කියවීම ආරම්භ කරන්න."
+  },
   "Readest logo": "Readest ලාංඡනය",
-  "Opening Readest...": "Readest විවෘත කරමින්…",
+  "Opening Readest": {
+    "": {
+      "": {
+        "": "Readest විවෘත කරමින්…"
+      }
+    }
+  },
   "Open in Readest app": "Readest යෙදුමෙහි විවෘත කරන්න",
   "Continue in browser": "බ්‍රවුසරයේ දිගටම යන්න",
   "Don't have Readest?": "Readest නැද්ද?",
@@ -1206,7 +1603,9 @@
   "Missing share token": "බෙදාගැනීමේ ටෝකනය නොමැත",
   "Could not add to your library": "ඔබගේ පුස්තකාලයට එක් කළ නොහැක",
   "This share link is no longer available": "මෙම බෙදාගැනීමේ සබැඳිය තවදුරටත් නොමැත",
-  "The original link may have expired or been revoked.": "මුල් සබැඳිය කල් ඉකුත් වී හෝ අවලංගු වී ඇත.",
+  "The original link may have expired or been revoked": {
+    "": "මුල් සබැඳිය කල් ඉකුත් වී හෝ අවලංගු වී ඇත."
+  },
   "Get Readest": "Readest ලබාගන්න",
   "Loading shared book…": "බෙදාගත් පොත පූරණය වෙමින්…",
   "Adding…": "එක් කරමින්…",
@@ -1216,7 +1615,9 @@
   "Expired": "කල් ඉකුත්",
   "Shared books": "බෙදාගත් පොත්",
   "You haven't shared any books yet": "ඔබ තවම පොත් කිසිවක් බෙදාගෙන නැත",
-  "Open a book and tap Share to send it to a friend.": "පොතක් විවෘත කර එය මිතුරෙකුට යවන්න බෙදාගන්න ටැප් කරන්න.",
+  "Open a book and tap Share to send it to a friend": {
+    "": "පොතක් විවෘත කර එය මිතුරෙකුට යවන්න බෙදාගන්න ටැප් කරන්න."
+  },
   "{{count}} active_one": "සක්‍රිය {{count}}ක්",
   "{{count}} active_other": "සක්‍රිය {{count}}ක්",
   "{{count}} downloads_one": "බාගත {{count}}ක්",
@@ -1226,11 +1627,19 @@
   "Loading…": "පූරණය වෙමින්…",
   "Load more": "තවත් පූරණය කරන්න",
   "Could not load shared book": "බෙදාගත් පොත පූරණය කළ නොහැක",
-  "The share link is missing required information.": "බෙදාගැනීමේ සබැඳියෙහි අවශ්‍ය තොරතුරු නොමැත.",
-  "Please check your connection and try again.": "කරුණාකර ඔබගේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+  "The share link is missing required information": {
+    "": "බෙදාගැනීමේ සබැඳියෙහි අවශ්‍ය තොරතුරු නොමැත."
+  },
+  "Please check your connection and try again": {
+    "": "කරුණාකර ඔබගේ සම්බන්ධතාවය පරීක්ෂා කර නැවත උත්සාහ කරන්න."
+  },
   "Sign in to import shared books": "බෙදාගත් පොත් ආයාත කිරීමට පුරනය වන්න",
   "Already in your library": "දැනටමත් ඔබගේ පුස්තකාලයේ ඇත",
-  "Added to your library": "ඔබගේ පුස්තකාලයට එක් කළා",
+  "Added to your library": {
+    " It will sync to your other devices": {
+      "": "ඔබේ පුස්තකාලයට එක් කරන ලදී. එය ඔබේ අනෙකුත් උපාංගවලට සමමුහුර්ත වේ."
+    }
+  },
   "Could not import shared book": "බෙදාගත් පොත ආයාත කළ නොහැක",
   "Manage Shared Links": "බෙදාගැනීමේ සබැඳි කළමනාකරණය",
   "Expires in": "කල් ඉකුත් වේ",
@@ -1251,29 +1660,63 @@
   "Last Synced": "අවසන් සමමුහුර්තය",
   "DICT": "DICT",
   "Slob": "Slob",
-  "DICT bundles need a .index file and a .dict.dz file.": "DICT පැකේජ සඳහා .index ගොනුවක් සහ .dict.dz ගොනුවක් අවශ්‍ය වේ.",
-  "Slob bundles need a .slob file.": "Slob පැකේජ සඳහා .slob ගොනුවක් අවශ්‍ය වේ.",
-  "URL template must start with http(s):// and contain %WORD%.": "URL අච්චුව http(s):// වලින් ආරම්භ විය යුතු අතර %WORD% අඩංගු විය යුතුය.",
+  "DICT bundles need a ": {
+    "index file and a ": {
+      "dict": {
+        "dz file": {
+          "": "DICT පැකේජ සඳහා .index ගොනුවක් සහ .dict.dz ගොනුවක් අවශ්‍ය වේ."
+        }
+      }
+    }
+  },
+  "Slob bundles need a ": {
+    "slob file": {
+      "": "Slob පැකේජ සඳහා .slob ගොනුවක් අවශ්‍ය වේ."
+    }
+  },
+  "URL template must start with http(s):// and contain %WORD%": {
+    "": "URL අච්චුව http(s):// වලින් ආරම්භ විය යුතු අතර %WORD% අඩංගු විය යුතුය."
+  },
   "Web": "වෙබ්",
   "Add Web Search": "වෙබ් සෙවුම එක් කරන්න",
   "Edit Web Search": "වෙබ් සෙවුම සංස්කරණය කරන්න",
-  "e.g. Google": "උදා. Google",
+  "e": {
+    "g": {
+      " Google": "උදා. Google"
+    }
+  },
   "URL Template": "URL අච්චුව",
-  "Use %WORD% where the looked-up word should appear.": "සොයන වචනය දිස්විය යුතු තැන %WORD% භාවිතා කරන්න.",
+  "Use %WORD% where the looked-up word should appear": {
+    "": "සොයන වචනය දිස්විය යුතු තැන %WORD% භාවිතා කරන්න."
+  },
   "Open the search result in your browser:": "ඔබේ බ්‍රවුසරයේ සෙවුම් ප්‍රතිඵලය විවෘත කරන්න:",
   "Open in {{name}}": "{{name}} වල විවෘත කරන්න",
   "Book Fingerprint": "පොතේ ඇඟිලි සලකුණ",
   "Search the web": "වෙබයේ සොයන්න",
   "App deeplink (readest://)": "යෙදුම් ගැඹුරු සබැඳිය (readest://)",
   "Universal web link (https://)": "සර්වත්‍ර වෙබ් සබැඳිය (https://)",
-  "Name cannot be empty.": "නම හිස් විය නොහැක.",
+  "Name cannot be empty": {
+    "": "නම හිස් විය නොහැක."
+  },
   "Replaced {{count}} existing dictionary_one": "පවතින ශබ්දකෝෂ {{count}}ක් ප්‍රතිස්ථාපනය කරන ලදී",
   "Replaced {{count}} existing dictionary_other": "පවතින ශබ්දකෝෂ {{count}}ක් ප්‍රතිස්ථාපනය කරන ලදී",
   "Cancel Edit": "සංස්කරණය අවලංගු කරන්න",
   "Edit Dictionary": "ශබ්දකෝෂය සංස්කරණය කරන්න",
-  "MDict bundles use .mdx files; companion .mdd and .css files are optional.": "MDict පැකේජ .mdx ගොනු භාවිතා කරයි; සහායක .mdd සහ .css ගොනු විකල්පීය වේ.",
+  "MDict bundles use ": {
+    "mdx files; companion ": {
+      "mdd and ": {
+        "css files are optional": {
+          "": "MDict පැකේජ .mdx ගොනු භාවිතා කරයි; සහායක .mdd සහ .css ගොනු විකල්පීය වේ."
+        }
+      }
+    }
+  },
   "Dictionary name": "ශබ්දකෝෂයේ නම",
-  "This audio can't play here — the dictionary uses an outdated format. Try one with Opus, MP3, or WAV audio.": "මෙම ශබ්දය මෙහි වාදනය කළ නොහැක — ශබ්දකෝෂය යල් පැන ගිය ආකෘතියක් භාවිතා කරයි. Opus, MP3 හෝ WAV ශබ්ද සහිත එකක් උත්සාහ කරන්න.",
+  "This audio can't play here — the dictionary uses an outdated format": {
+    " Try one with Opus, MP3, or WAV audio": {
+      "": "මෙම ශබ්දය මෙහි වාදනය කළ නොහැක — ශබ්දකෝෂය යල් පැන ගිය ආකෘතියක් භාවිතා කරයි. Opus, MP3 හෝ WAV ශබ්ද සහිත එකක් උත්සාහ කරන්න."
+    }
+  },
   "File uploaded: {{title}}": "ගොනුව උඩුගත විය: {{title}}",
   "File downloaded: {{title}}": "ගොනුව බාගන්නා ලදී: {{title}}",
   "Deleted cloud copy of the file: {{title}}": "ගොනුවේ cloud පිටපත මකා දමන ලදී: {{title}}",
@@ -1286,29 +1729,59 @@
   "Change PIN…": "PIN වෙනස් කරන්න…",
   "Disable PIN…": "PIN අක්‍රිය කරන්න…",
   "Sync passphrase ready": "සමමුහුර්ත මුරපදය සූදානම්",
-  "This permanently deletes the encrypted credentials we sync (e.g., OPDS catalog passwords) on every device. Local copies are preserved. You will need to re-enter the sync passphrase or set a new one. Continue?": "මෙය සෑම උපාංගයකම අප සමමුහුර්ත කරන සංකේතාංකිත අක්තපත්‍ර (උදා., OPDS නාමාවලි මුරපද) ස්ථිරවම මකා දමයි. දේශීය පිටපත් රැකේ. ඔබට සමමුහුර්ත මුරපදය නැවත ඇතුළත් කිරීමට හෝ අලුත් එකක් සැකසීමට සිදුවේ. ඉදිරියට යන්නද?",
+  "This permanently deletes the encrypted credentials we sync (e": {
+    "g": {
+      ", OPDS catalog passwords) on every device": {
+        " Local copies are preserved": {
+          " You will need to re-enter the sync passphrase or set a new one": {
+            " Continue?": "මෙය සෑම උපාංගයකම අප සමමුහුර්ත කරන සංකේතාංකිත අක්තපත්‍ර (උදා., OPDS නාමාවලි මුරපද) ස්ථිරවම මකා දමයි. දේශීය පිටපත් රැකේ. ඔබට සමමුහුර්ත මුරපදය නැවත ඇතුළත් කිරීමට හෝ අලුත් එකක් සැකසීමට සිදුවේ. ඉදිරියට යන්නද?"
+          }
+        }
+      }
+    }
+  },
   "Sync passphrase": "සමමුහුර්ත මුරපදය",
   "Set passphrase": "මුරපදය සකසන්න",
   "Forgot passphrase": "මුරපදය අමතකද",
   "Incorrect PIN": "වැරදි PIN",
   "App locked": "යෙදුම අගුළු දමා ඇත",
   "Enter your PIN": "ඔබගේ PIN ඇතුළත් කරන්න",
-  "Readest is locked. Enter your 4-digit PIN to continue.": "Readest අගුළු දමා ඇත. ඉදිරියට යාමට ඔබගේ ඉලක්කම් 4ක PIN ඇතුළත් කරන්න.",
+  "Readest is locked": {
+    " Enter your 4-digit PIN to continue": {
+      "": "Readest අගුළු දමා ඇත. ඉදිරියට යාමට ඔබගේ ඉලක්කම් 4ක PIN ඇතුළත් කරන්න."
+    }
+  },
   "PIN code": "PIN කේතය",
-  "Forgetting your PIN locks you out of this device. You'll need to clear the app's data to reset it.": "PIN අමතක වීම ඔබව මෙම උපාංගයෙන් අගුළු දමයි. එය යළි පිහිටුවීමට යෙදුමේ දත්ත හිස් කිරීමට අවශ්‍ය වේ.",
+  "Forgetting your PIN locks you out of this device": {
+    " You'll need to clear the app's data to reset it": {
+      "": "PIN අමතක වීම ඔබව මෙම උපාංගයෙන් අගුළු දමයි. එය යළි පිහිටුවීමට යෙදුමේ දත්ත හිස් කිරීමට අවශ්‍ය වේ."
+    }
+  },
   "Passphrase must be at least 8 characters": "මුරපදය අවම වශයෙන් අක්ෂර 8 ක් විය යුතුය",
   "Passphrases do not match": "මුරපද ගැළපෙන්නේ නැත",
   "Set sync passphrase": "සමමුහුර්ත මුරපදය සකසන්න",
   "Enter sync passphrase": "සමමුහුර්ත මුරපදය ඇතුළත් කරන්න",
-  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync. We never see this passphrase. Pick something memorable — there is no recovery without it.": "සමමුහුර්ත මුරපදයක් ඔබේ සංවේදී ක්ෂේත්‍ර (OPDS නාමාවලි අක්තපත්‍ර වැනි) සමමුහුර්ත වීමට පෙර සංකේතාංකනය කරයි. අපි කිසිදා මෙම මුරපදය නොදකිමු. මතක තබාගත හැකි දෙයක් තෝරන්න — එය නොමැතිව ප්‍රතිසාධනයක් නොමැත.",
-  "Enter the sync passphrase you set on another device to decrypt your synced credentials.": "ඔබේ සමමුහුර්ත අක්තපත්‍ර විකේතනය කිරීමට වෙනත් උපාංගයක ඔබ සැකසූ සමමුහුර්ත මුරපදය ඇතුළත් කරන්න.",
+  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync": {
+    " We never see this passphrase": {
+      " Pick something memorable — there is no recovery without it": {
+        "": "සමමුහුර්ත මුරපදයක් ඔබේ සංවේදී ක්ෂේත්‍ර (OPDS නාමාවලි අක්තපත්‍ර වැනි) සමමුහුර්ත වීමට පෙර සංකේතාංකනය කරයි. අපි කිසිදා මෙම මුරපදය නොදකිමු. මතක තබාගත හැකි දෙයක් තෝරන්න — එය නොමැතිව ප්‍රතිසාධනයක් නොමැත."
+      }
+    }
+  },
+  "Enter the sync passphrase you set on another device to decrypt your synced credentials": {
+    "": "ඔබේ සමමුහුර්ත අක්තපත්‍ර විකේතනය කිරීමට වෙනත් උපාංගයක ඔබ සැකසූ සමමුහුර්ත මුරපදය ඇතුළත් කරන්න."
+  },
   "Confirm passphrase": "මුරපදය තහවුරු කරන්න",
   "Unlock": "අගුළු හරින්න",
   "Set PIN": "PIN සකසන්න",
   "Change PIN": "PIN වෙනස් කරන්න",
   "Disable PIN": "PIN අක්‍රිය කරන්න",
-  "Enter your current PIN, then choose a new 4-digit PIN.": "ඔබගේ වත්මන් PIN ඇතුළත් කර, පසුව නව ඉලක්කම් 4ක PIN එකක් තෝරන්න.",
-  "Enter your current PIN to disable the app lock.": "යෙදුම් අගුල අක්‍රිය කිරීමට ඔබගේ වත්මන් PIN ඇතුළත් කරන්න.",
+  "Enter your current PIN, then choose a new 4-digit PIN": {
+    "": "ඔබගේ වත්මන් PIN ඇතුළත් කර, පසුව නව ඉලක්කම් 4ක PIN එකක් තෝරන්න."
+  },
+  "Enter your current PIN to disable the app lock": {
+    "": "යෙදුම් අගුල අක්‍රිය කිරීමට ඔබගේ වත්මන් PIN ඇතුළත් කරන්න."
+  },
   "PIN must be {{length}} digits": "PIN ඉලක්කම් {{length}}ක් විය යුතුය",
   "PINs do not match": "PINs නොගැලපේ",
   "Current PIN": "වත්මන් PIN",
@@ -1324,20 +1797,46 @@
   "Custom background textures": "අභිරුචි පසුබිම් වයන",
   "OPDS catalogs": "OPDS නාමාවලි",
   "Saved catalog URLs and (encrypted) credentials": "සුරකින ලද නාමාවලි URL සහ (සංකේතන කළ) අක්තපත්‍ර",
-  "Sync passphrase data on the server was reset. Re-encrypting your credentials under the new passphrase…": "සේවාදායකයේ සමමුහූර්ත මුරපද දත්ත යළි සැකසීය. නව මුරපදය යටතේ ඔබේ අක්තපත්‍ර යළි සංකේතනය වෙමින්…",
+  "Sync passphrase data on the server was reset": {
+    " Re-encrypting your credentials under the new passphrase…": "සේවාදායකයේ සමමුහූර්ත මුරපද දත්ත යළි සැකසීය. නව මුරපදය යටතේ ඔබේ අක්තපත්‍ර යළි සංකේතනය වෙමින්…"
+  },
   "Failed to decrypt synced credentials": "සමමුහූර්ත කළ අක්තපත්‍ර විකේතනය කිරීමට අසමත් විය",
   "Imported dictionary bundles and settings": "ආයාතිත ශබ්දකෝෂ පැකේජ සහ සැකසීම්",
-  "Choose what syncs across your devices. Disabling a category stops this device from sending or receiving rows of that kind. Anything already on the server is left alone, re-enabling resumes from where you stopped.": "ඔබේ උපාංග අතර කුමක් සමමුහූර්ත කළ යුතුද යන්න තෝරන්න. කාණ්ඩයක් අක්‍රිය කිරීමෙන් මෙම උපාංගයෙන් එම වර්ගයේ පේළි යැවීම හෝ ලැබීම නවතී. සේවාදායකයේ දැනටමත් ඇති දේ එලෙසම පවතී, නැවත සක්‍රිය කළ විට ඔබ නැවැත්වූ තැනින් යළි ආරම්භ වේ.",
+  "Choose what syncs across your devices": {
+    " Disabling a category stops this device from sending or receiving rows of that kind": {
+      " Anything already on the server is left alone, re-enabling resumes from where you stopped": {
+        "": "ඔබේ උපාංග අතර කුමක් සමමුහූර්ත කළ යුතුද යන්න තෝරන්න. කාණ්ඩයක් අක්‍රිය කිරීමෙන් මෙම උපාංගයෙන් එම වර්ගයේ පේළි යැවීම හෝ ලැබීම නවතී. සේවාදායකයේ දැනටමත් ඇති දේ එලෙසම පවතී, නැවත සක්‍රිය කළ විට ඔබ නැවැත්වූ තැනින් යළි ආරම්භ වේ."
+      }
+    }
+  },
   "Data Sync": "දත්ත සමමුහූර්තය",
   "Manage Fonts": "අකුරු කළමනාකරණය",
   "App settings": "යෙදුමේ සැකසුම්",
   "Theme, highlight colours, and integrations (KOSync, Readwise, Hardcover)": "තේමාව, උද්දීපන වර්ණ සහ ඒකාබද්ධතා (KOSync, Readwise, Hardcover)",
   "Required while Dictionaries sync is enabled": "ශබ්දකෝෂ සමමුහූර්තය සක්‍රිය වී ඇති විට අවශ්‍යයි",
-  "Pick a 4-digit PIN. You will need to enter it every time you open Readest. There is no way to recover a forgotten PIN. Clearing the app data is the only way to reset it.": "අංක 4ක PIN එකක් තෝරන්න. ඔබ Readest විවෘත කරන සෑම විටම ඔබට එය ඇතුළත් කිරීමට අවශ්‍ය වේ. අමතක වූ PIN එකක් ලබා ගැනීමට ක්‍රමයක් නැත. එය යළි පිහිටුවීමට ඇති එකම ක්‍රමය යෙදුම් දත්ත මකා දැමීමයි.",
+  "Pick a 4-digit PIN": {
+    " You will need to enter it every time you open Readest": {
+      " There is no way to recover a forgotten PIN": {
+        " Clearing the app data is the only way to reset it": {
+          "": "අංක 4ක PIN එකක් තෝරන්න. ඔබ Readest විවෘත කරන සෑම විටම ඔබට එය ඇතුළත් කිරීමට අවශ්‍ය වේ. අමතක වූ PIN එකක් ලබා ගැනීමට ක්‍රමයක් නැත. එය යළි පිහිටුවීමට ඇති එකම ක්‍රමය යෙදුම් දත්ත මකා දැමීමයි."
+        }
+      }
+    }
+  },
   "Credentials": "අක්තපත්‍ර",
-  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV. When disabled, credentials remain on this device only and are never uploaded.": "OPDS, KOReader, Hardcover, Readwise, සහ WebDAV සඳහා ටෝකන, පරිශීලක නාම සහ මුරපද. අක්‍රිය කළ විට, අක්තපත්‍ර මෙම උපාංගයේ පමණක් රැඳී පවතින අතර කිසිදා උඩුගත නොකෙරේ.",
-  "Sensitive synced fields are encrypted before upload. Set a passphrase now or later when encryption is needed.": "සංවේදී සමමුහූර්ත ක්ෂේත්‍ර උඩුගත කිරීමට පෙර සංකේතනය වේ. සංකේතනය අවශ්‍ය වූ විට දැන් හෝ පසුව මුර වැකියක් සකසන්න.",
-  "Reading progress on this device differs from \"{{deviceName}}\".": "මෙම උපාංගයේ කියවීමේ ප්‍රගතිය \"{{deviceName}}\" වලින් වෙනස් වේ.",
+  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV": {
+    " When disabled, credentials remain on this device only and are never uploaded": {
+      "": "OPDS, KOReader, Hardcover, Readwise, සහ WebDAV සඳහා ටෝකන, පරිශීලක නාම සහ මුරපද. අක්‍රිය කළ විට, අක්තපත්‍ර මෙම උපාංගයේ පමණක් රැඳී පවතින අතර කිසිදා උඩුගත නොකෙරේ."
+    }
+  },
+  "Sensitive synced fields are encrypted before upload": {
+    " Set a passphrase now or later when encryption is needed": {
+      "": "සංවේදී සමමුහූර්ත ක්ෂේත්‍ර උඩුගත කිරීමට පෙර සංකේතනය වේ. සංකේතනය අවශ්‍ය වූ විට දැන් හෝ පසුව මුර වැකියක් සකසන්න."
+    }
+  },
+  "Reading progress on this device differs from \"{{deviceName}}\"": {
+    "": "මෙම උපාංගයේ කියවීමේ ප්‍රගතිය \"{{deviceName}}\" වලින් වෙනස් වේ."
+  },
   "This device": "මෙම උපාංගය",
   "Red": "රතු",
   "Yellow": "කහ",
@@ -1348,26 +1847,39 @@
   "Add custom color": "අභිමත වර්ණයක් එක් කරන්න",
   "Add label": "ලේබලයක් එක් කරන්න",
   "Choose color": "වර්ණයක් තෝරන්න",
-  "Connected to Hardcover. Last synced {{time}}.": "Hardcover වෙත සම්බන්ධිතයි. අවසන් සමමුහුර්ත කිරීම {{time}}.",
+  "Connected to Hardcover": {
+    " Last synced {{time}}": {
+      "": "Hardcover වෙත සම්බන්ධිතයි. අවසන් සමමුහුර්ත කිරීම {{time}}."
+    }
+  },
   "Integrations": "ඒකාබද්ධ කිරීම්",
   "Hardcover": "Hardcover",
-  "Connected to Readwise. Last synced {{time}}.": "Readwise වෙත සම්බන්ධිතයි. අවසන් සමමුහුර්ත කිරීම {{time}}.",
+  "Connected to Readwise": {
+    " Last synced {{time}}": {
+      "": "Readwise වෙත සම්බන්ධිතයි. අවසන් සමමුහුර්ත කිරීම {{time}}."
+    }
+  },
   "Readwise": "Readwise",
-  "Browse and download books from online catalogs.": "ඔන්ලයින් නාමාවලි වලින් පොත් පිරික්සා බාගත කරන්න.",
   "Connected as {{user}}": "{{user}} ලෙස සම්බන්ධිතයි",
   "Not connected": "සම්බන්ධ වී නැත",
   "{{count}} catalog_one": "නාමාවලි {{count}}",
   "{{count}} catalog_other": "නාමාවලි {{count}}",
   "No catalogs": "නාමාවලි නැත",
-  "Connect Readest to external services for sync, highlights, and catalogs.": "සමමුහුර්ත කිරීම, ඉස්මතු කිරීම් සහ නාමාවලි සඳහා Readest බාහිර සේවාවන්ට සම්බන්ධ කරන්න.",
+  "Connect Readest to external services for sync, highlights, and catalogs": {
+    "": "සමමුහුර්ත කිරීම, ඉස්මතු කිරීම් සහ නාමාවලි සඳහා Readest බාහිර සේවාවන්ට සම්බන්ධ කරන්න."
+  },
   "Reading Sync": "කියවීමේ සමමුහුර්ත කිරීම",
   "Content Sources": "අන්තර්ගත මූලාශ්‍ර",
   "Scroll tabs": "ටැබ් අනුචලනය කරන්න",
   "Catalog actions": "නාමාවලි ක්‍රියා",
   "File Content": "ගොනුවේ අන්තර්ගතය",
   "Start your library": "ඔබේ පුස්තකාලය ආරම්භ කරන්න",
-  "Pick a book from your device to add it to your library.": "ඔබේ පුස්තකාලයට එක් කිරීමට ඔබේ උපාංගයෙන් පොතක් තෝරන්න.",
-  "Drop a book anywhere on this window, or pick one from your computer.": "මෙම කවුළුවේ ඕනෑම තැනක පොතක් දමන්න, නැතහොත් ඔබේ පරිගණකයෙන් එකක් තෝරන්න.",
+  "Pick a book from your device to add it to your library": {
+    "": "ඔබේ පුස්තකාලයට එක් කිරීමට ඔබේ උපාංගයෙන් පොතක් තෝරන්න."
+  },
+  "Drop a book anywhere on this window, or pick one from your computer": {
+    "": "මෙම කවුළුවේ ඕනෑම තැනක පොතක් දමන්න, නැතහොත් ඔබේ පරිගණකයෙන් එකක් තෝරන්න."
+  },
   "Sign in to sync your library": "ඔබේ පුස්තකාලය සමමුහුර්ත කිරීමට පුරනය වන්න",
   "Clear": "හිස් කරන්න",
   "Listening…": "සවන් දෙමින්…",
@@ -1388,36 +1900,72 @@
   "Page Down": "පිටුව පහළට",
   "Space": "අවකාශය",
   "Enter": "Enter",
-  "Press a button on your remote controller or keyboard after tapping \"Set key\".": "\"යතුර සකසන්න\" තට්ටු කිරීමෙන් පසු ඔබේ දුරස්ථ පාලකයේ හෝ යතුරු පුවරුවේ බොත්තමක් එබෙන්න.",
+  "Press a button on your remote controller or keyboard after tapping \"Set key\"": {
+    "": "\"යතුර සකසන්න\" තට්ටු කිරීමෙන් පසු ඔබේ දුරස්ථ පාලකයේ හෝ යතුරු පුවරුවේ බොත්තමක් එබෙන්න."
+  },
   "Use Volume Keys": "ශබ්ද කතා යතුරු භාවිතා කරන්න",
   "Custom Page Turner": "අභිරුචි පිටු හරවනය",
-  "Cleared {{count}} highlights and notes._one": "ඉස්මතු කිරීම් සහ සටහන් {{count}}ක් හිස් කරන ලදී.",
-  "Cleared {{count}} highlights and notes._other": "ඉස්මතු කිරීම් සහ සටහන් {{count}}ක් හිස් කරන ලදී.",
+  "Cleared {{count}} highlights and notes": {
+    "_one": "ඉස්මතු කිරීම් සහ සටහන් {{count}}ක් හිස් කරන ලදී.",
+    "_other": "ඉස්මතු කිරීම් සහ සටහන් {{count}}ක් හිස් කරන ලදී."
+  },
   "Clear Annotations": "විවරණ හිස් කරන්න",
   "Are you sure to clear all {{count}} highlights and notes?_one": "ඉස්මතු කිරීම් සහ සටහන් {{count}}ක් හිස් කිරීමට අවශ්‍ය බව විශ්වාසද?",
   "Are you sure to clear all {{count}} highlights and notes?_other": "ඉස්මතු කිරීම් සහ සටහන් {{count}}ම හිස් කිරීමට අවශ්‍ය බව විශ්වාසද?",
   "Discord": "Discord",
-  "Leave blank to use the official Readwise API. Set a custom URL only to target a self-hosted, Readwise-compatible service.": "නිල Readwise API භාවිතා කිරීමට හිස්ව තබන්න. ස්වයං-සත්කාරක, Readwise-අනුකූල සේවාවක් ඉලක්ක කිරීමට පමණක් අභිරුචි URL එකක් සකසන්න.",
+  "Leave blank to use the official Readwise API": {
+    " Set a custom URL only to target a self-hosted, Readwise-compatible service": {
+      "": "නිල Readwise API භාවිතා කිරීමට හිස්ව තබන්න. ස්වයං-සත්කාරක, Readwise-අනුකූල සේවාවක් ඉලක්ක කිරීමට පමණක් අභිරුචි URL එකක් සකසන්න."
+    }
+  },
   "Custom URL": "අභිරුචි URL",
-  "Book is not ready yet, please try again.": "පොත තවම සූදානම් නැත, කරුණාකර නැවත උත්සාහ කරන්න.",
+  "Book is not ready yet, please try again": {
+    "": "පොත තවම සූදානම් නැත, කරුණාකර නැවත උත්සාහ කරන්න."
+  },
   "Select Moon+ Reader Export File": "Moon+ Reader නිර්යාත ගොනුව තෝරන්න",
-  "Failed to read the selected file.": "තෝරාගත් ගොනුව කියවීමට අසමත් විය.",
-  "No annotations found in the file.": "ගොනුවේ සටහන් කිසිවක් හමු නොවීය.",
-  "Failed to import annotations.": "සටහන් ආයාත කිරීමට අසමත් විය.",
-  "No annotations could be located in this book.": "මෙම පොතේ සටහන් කිසිවක් සොයාගත නොහැකි විය.",
+  "Failed to read the selected file": {
+    "": "තෝරාගත් ගොනුව කියවීමට අසමත් විය."
+  },
+  "No annotations found in the file": {
+    "": "ගොනුවේ සටහන් කිසිවක් හමු නොවීය."
+  },
+  "Failed to import annotations": {
+    "": "සටහන් ආයාත කිරීමට අසමත් විය."
+  },
+  "No annotations could be located in this book": {
+    "": "මෙම පොතේ සටහන් කිසිවක් සොයාගත නොහැකි විය."
+  },
   "Imported {{count}} annotations_one": "සටහන් {{count}}ක් ආයාත කරන ලදී",
   "Imported {{count}} annotations_other": "සටහන් {{count}}ක් ආයාත කරන ලදී",
   "No new annotations to import": "ආයාත කිරීමට නව සටහන් නැත",
   "Character Mode": "අක්ෂර ප්‍රකාරය",
   "Highlight Word": "වචනය උද්දීපනය",
-  "Create a backup of your library and settings or restore from a previous backup. Restoring will merge with your current library.": "ඔබගේ පුස්තකාලයේ සහ සැකසීම්වල උපස්ථයක් සාදන්න හෝ පෙර උපස්ථයකින් ප්‍රතිස්ථාපනය කරන්න. ප්‍රතිස්ථාපනය ඔබගේ වත්මන් පුස්තකාලය සමඟ ඒකාබද්ධ වේ.",
-  "Include account credentials (sync tokens, passwords). The backup file is not encrypted.": "ගිණුම් අක්තපත්‍ර (සමමුහුර්ත ටෝකන, මුරපද) ඇතුළත් කරන්න. උපස්ථ ගොනුව සංකේතනය කර නැත.",
-  "Your library and settings have been saved to the selected location.": "ඔබගේ පුස්තකාලය සහ සැකසීම් තෝරාගත් ස්ථානයට සුරැකී ඇත.",
-  "Settings have been restored.": "සැකසීම් ප්‍රතිස්ථාපනය කර ඇත.",
+  "Create a backup of your library and settings or restore from a previous backup": {
+    " Restoring will merge with your current library": {
+      "": "ඔබගේ පුස්තකාලයේ සහ සැකසීම්වල උපස්ථයක් සාදන්න හෝ පෙර උපස්ථයකින් ප්‍රතිස්ථාපනය කරන්න. ප්‍රතිස්ථාපනය ඔබගේ වත්මන් පුස්තකාලය සමඟ ඒකාබද්ධ වේ."
+    }
+  },
+  "Include account credentials (sync tokens, passwords)": {
+    " The backup file is not encrypted": {
+      "": "ගිණුම් අක්තපත්‍ර (සමමුහුර්ත ටෝකන, මුරපද) ඇතුළත් කරන්න. උපස්ථ ගොනුව සංකේතනය කර නැත."
+    }
+  },
+  "Your library and settings have been saved to the selected location": {
+    "": "ඔබගේ පුස්තකාලය සහ සැකසීම් තෝරාගත් ස්ථානයට සුරැකී ඇත."
+  },
+  "Settings have been restored": {
+    "": "සැකසීම් ප්‍රතිස්ථාපනය කර ඇත."
+  },
   "Could not fetch this page": "මෙම පිටුව ලබා ගත නොහැකි විය",
   "Send to Readest": "Readest වෙත යවන්න",
-  "Sign in to send books and articles to your library.": "ඔබේ පුස්තකාලයට පොත් සහ ලිපි යැවීමට ඇතුල් වන්න.",
-  "Drop a book or document, or paste an article link. It syncs to all your devices.": "පොතක් හෝ ලේඛනයක් දමන්න, නැතහොත් ලිපි සබැඳියක් අලවන්න. එය ඔබේ සියලු උපාංගවලට සමමුහුර්ත වේ.",
+  "Sign in to send books and articles to your library": {
+    "": "ඔබේ පුස්තකාලයට පොත් සහ ලිපි යැවීමට ඇතුල් වන්න."
+  },
+  "Drop a book or document, or paste an article link": {
+    " It syncs to all your devices": {
+      "": "පොතක් හෝ ලේඛනයක් දමන්න, නැතහොත් ලිපි සබැඳියක් අලවන්න. එය ඔබේ සියලු උපාංගවලට සමමුහුර්ත වේ."
+    }
+  },
   "Drop a book or document, or tap to choose": "පොතක් හෝ ලේඛනයක් දමන්න, නැතහොත් තෝරා ගැනීමට තට්ටු කරන්න",
   "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML": "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML",
   "Paste an article URL": "ලිපියක URL එකක් අලවන්න",
@@ -1432,27 +1980,45 @@
   "Could not add sender": "යවන්නා එක් කළ නොහැකි විය",
   "Could not approve sender": "යවන්නා අනුමත කළ නොහැකි විය",
   "Could not remove sender": "යවන්නා ඉවත් කළ නොහැකි විය",
-  "Email books and articles straight into your library.": "පොත් සහ ලිපි සෘජුවම ඔබේ පුස්තකාලයට විද්‍යුත් තැපැල් කරන්න.",
+  "Email books and articles straight into your library": {
+    "": "පොත් සහ ලිපි සෘජුවම ඔබේ පුස්තකාලයට විද්‍යුත් තැපැල් කරන්න."
+  },
   "Your inbound address": "ඔබේ ලැබෙන ලිපිනය",
   "Change address name": "ලිපිනයේ නම වෙනස් කරන්න",
   "Copy address": "ලිපිනය පිටපත් කරන්න",
   "Customize your address name": "ඔබේ ලිපිනයේ නම අභිරුචිකරණය කරන්න",
   "your-name": "your-name",
   "Approved senders": "අනුමත යවන්නන්",
-  "No approved senders yet. Add an email to let it send to your library.": "තවම අනුමත යවන්නන් නැත. ඔබේ පුස්තකාලයට යැවීමට ඉඩ දීමට විද්‍යුත් තැපෑලක් එක් කරන්න.",
+  "No approved senders yet": {
+    " Add an email to let it send to your library": {
+      "": "තවම අනුමත යවන්නන් නැත. ඔබේ පුස්තකාලයට යැවීමට ඉඩ දීමට විද්‍යුත් තැපෑලක් එක් කරන්න."
+    }
+  },
   "Pending approval": "අනුමැතිය බලාපොරොත්තුවෙන්",
   "Approve": "අනුමත කරන්න",
   "Add a sender": "යවන්නෙකු එක් කරන්න",
-  "name@example.com": "name@example.com",
+  "name@example": {
+    "com": "name@example.com"
+  },
   "Recent activity": "මෑත ක්‍රියාකාරකම්",
-  "Nothing sent yet. Email a book to your address above.": "තවම කිසිවක් යවා නැත. ඉහත ඔබේ ලිපිනයට පොතක් විද්‍යුත් තැපැල් කරන්න.",
+  "Nothing sent yet": {
+    " Email a book to your address above": {
+      "": "තවම කිසිවක් යවා නැත. ඉහත ඔබේ ලිපිනයට පොතක් විද්‍යුත් තැපැල් කරන්න."
+    }
+  },
   "Process incoming items on this device": "මෙම උපාංගයේ පැමිණෙන අයිතම සකසන්න",
   "Email books to your library": "ඔබේ පුස්තකාලයට පොත් විද්‍යුත් තැපැල් කරන්න",
-  "Email a book or document to this address from an approved sender below.": "පහත අනුමත එවන්නෙකුගෙන් මෙම ලිපිනයට පොතක් හෝ ලේඛනයක් විද්‍යුත් තැපෑලෙන් එවන්න.",
-  "Download and import books emailed to your address.": "ඔබේ ලිපිනයට විද්‍යුත් තැපෑලෙන් එවූ පොත් බාගත කර ආයාත කරන්න.",
+  "Email a book or document to this address from an approved sender below": {
+    "": "පහත අනුමත එවන්නෙකුගෙන් මෙම ලිපිනයට පොතක් හෝ ලේඛනයක් විද්‍යුත් තැපෑලෙන් එවන්න."
+  },
+  "Download and import books emailed to your address": {
+    "": "ඔබේ ලිපිනයට විද්‍යුත් තැපෑලෙන් එවූ පොත් බාගත කර ආයාත කරන්න."
+  },
   "System Dictionary": "පද්ධතියේ ශබ්දකෝෂය",
   "System": "පද්ධතිය",
-  "System dictionary integration is coming soon on this platform.": "මෙම වේදිකාවේ පද්ධති ශබ්දකෝෂ ඒකාබද්ධතාව ඉක්මනින් පැමිණේ.",
+  "System dictionary integration is coming soon on this platform": {
+    "": "මෙම වේදිකාවේ පද්ධති ශබ්දකෝෂ ඒකාබද්ධතාව ඉක්මනින් පැමිණේ."
+  },
   "Waiting to be processed": "සැකසීමට බලාපොරොත්තු වෙමින්",
   "Processing…": "සැකසෙමින්…",
   "Folder": "ෆෝල්ඩරය",
@@ -1463,11 +2029,17 @@
   "KB": "KB",
   "Folder Structure": "ෆෝල්ඩර ව්‍යුහය",
   "Create groups from subfolders": "උපෆෝල්ඩරවලින් කණ්ඩායම් සාදන්න",
-  "Each first-level subfolder becomes a library group.": "පළමු මට්ටමේ එක් එක් උපෆෝල්ඩරය පුස්තකාල කණ්ඩායමක් වේ.",
+  "Each first-level subfolder becomes a library group": {
+    "": "පළමු මට්ටමේ එක් එක් උපෆෝල්ඩරය පුස්තකාල කණ්ඩායමක් වේ."
+  },
   "Import all into library": "සියල්ල පුස්තකාලයට ආයාත කරන්න",
-  "Recursively add every matching file directly to the library.": "ගැලපෙන සෑම ගොනුවක්ම පුස්තකාලයට කෙළින්ම පුනරාවර්තනීයව එක් කරන්න.",
+  "Recursively add every matching file directly to the library": {
+    "": "ගැලපෙන සෑම ගොනුවක්ම පුස්තකාලයට කෙළින්ම පුනරාවර්තනීයව එක් කරන්න."
+  },
   "OK": "හරි",
-  "No matching books found in the selected folder.": "තෝරාගත් ෆෝල්ඩරයේ ගැලපෙන පොත් කිසිවක් හමු නොවීය.",
+  "No matching books found in the selected folder": {
+    "": "තෝරාගත් ෆෝල්ඩරයේ ගැලපෙන පොත් කිසිවක් හමු නොවීය."
+  },
   "Send a web article": "වෙබ් ලිපියක් යවන්න",
   "Enter a URL starting with http:// or https://": "http:// හෝ https:// වලින් ආරම්භ වන URL එකක් ඇතුළත් කරන්න",
   "Import": "ආයාත කරන්න",
@@ -1478,11 +2050,21 @@
   "Saved to Readest": "Readest හි සුරැකිණි",
   "Apply to every occurrence in the book": "පොතේ සෑම සිදුවීමකටම යොදන්න",
   "Saving article from share…": "බෙදාගැනීමෙන් ලිපිය සුරකිමින්…",
-  "Saved “{{title}}” to your library.": "\"{{title}}\" ඔබේ පුස්තකාලයට සුරැකිණි.",
-  "WebDAV authentication failed. Reconnect in Settings.": "WebDAV සත්‍යාපනය අසාර්ථකයි. සැකසුම් තුළ නැවත සම්බන්ධ වන්න.",
+  "Saved “{{title}}” to your library": {
+    "": "\"{{title}}\" ඔබේ පුස්තකාලයට සුරැකිණි."
+  },
+  "WebDAV authentication failed": {
+    " Reconnect in Settings": {
+      "": "WebDAV සත්‍යාපනය අසාර්ථකයි. සැකසුම් තුළ නැවත සම්බන්ධ වන්න."
+    }
+  },
   "Downloading": "බාගත වෙමින්",
   "Uploading": "උඩුගත වෙමින්",
-  "Sync finished with {{failed}} failure(s). {{ok}} ok.": "සමමුහුර්තකරණය අසාර්ථකතා {{failed}}ක් සමඟ අවසන් විය. {{ok}} සාර්ථකයි.",
+  "Sync finished with {{failed}} failure(s)": {
+    " {{ok}} ok": {
+      "": "සමමුහුර්තකරණය අසාර්ථකතා {{failed}}ක් සමඟ අවසන් විය. {{ok}} සාර්ථකයි."
+    }
+  },
   "WebDAV": "WebDAV",
   "Upload Book Files": "පොත් ගොනු උඩුගත කරන්න",
   "Sync now": "දැන් සමමුහුර්ත කරන්න",
@@ -1491,11 +2073,19 @@
   "Root Directory": "මූල නාමාවලිය",
   "Syncing…": "සමමුහුර්ත කරමින්…",
   "Cleanup": "පිරිසිදු කිරීම",
-  "Sync failed": "සමමුහුර්තකරණය අසාර්ථකයි",
-  "Deleted {{n}} book(s) from server.": "සේවාදායකයෙන් පොත් {{n}} මකන ලදී.",
+  "Sync failed": {
+    "": "සමමුහුර්තකරණය අසාර්ථකයි."
+  },
+  "Deleted {{n}} book(s) from server": {
+    "": "සේවාදායකයෙන් පොත් {{n}} මකන ලදී."
+  },
   "Failed to load directory": "නාමාවලිය පූරණය කිරීමට අසමත් විය",
-  "File download is only supported on the desktop and mobile apps.": "ගොනු බාගත කිරීම සඳහා සහාය වන්නේ ඩෙස්ක්ටොප් සහ ජංගම යෙදුම්වල පමණි.",
-  "Downloaded \"{{title}}\" to your library.": "\"{{title}}\" ඔබේ පුස්තකාලයට බාගත කරන ලදී.",
+  "File download is only supported on the desktop and mobile apps": {
+    "": "ගොනු බාගත කිරීම සඳහා සහාය වන්නේ ඩෙස්ක්ටොප් සහ ජංගම යෙදුම්වල පමණි."
+  },
+  "Downloaded \"{{title}}\" to your library": {
+    "": "\"{{title}}\" ඔබේ පුස්තකාලයට බාගත කරන ලදී."
+  },
   "Failed to download \"{{name}}\": {{error}}": "\"{{name}}\" බාගත කිරීමට අසමත් විය: {{error}}",
   "Up": "ඉහළට",
   "Cleanup · {{count}} book(s)_one": "පිරිසිදු කිරීම · පොත් {{count}}",
@@ -1513,68 +2103,150 @@
   "Select all": "සියල්ල තෝරන්න",
   "{{n}} selected": "{{n}} තෝරාගත්තා",
   "Delete from server": "සේවාදායකයෙන් මකන්න",
-  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\").": "සේවාදායකයෙන් පොත් {{total}}ක් අතරින් {{ok}}ක් මකන ලදී; {{n}} අසාර්ථකයි (පළමු: \"{{first}}\").",
-  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\").": "සේවාදායකයේ {{n}} පොත්වලින් කිසිවක් මැකීමට නොහැකි විය (පළමු: \"{{first}}\").",
+  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\")": {
+    "": "සේවාදායකයෙන් පොත් {{total}}ක් අතරින් {{ok}}ක් මකන ලදී; {{n}} අසාර්ථකයි (පළමු: \"{{first}}\")."
+  },
+  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\")": {
+    "": "සේවාදායකයේ {{n}} පොත්වලින් කිසිවක් මැකීමට නොහැකි විය (පළමු: \"{{first}}\")."
+  },
   "Syncing {{n}} / {{total}}": "සමමුහුර්ත කරමින් {{n}} / {{total}}",
-  "Install the Readest browser extension to send the article you are reading to your library. It clips the page from your browser so paywalled and login-only sites still work.": "ඔබ කියවන ලිපිය ඔබේ පුස්තකාලයට යැවීමට Readest බ්‍රවුසර දිගුව ස්ථාපනය කරන්න. එය ඔබේ බ්‍රවුසරයේ සිට පිටුව කපා ගන්නා නිසා ගෙවීම් සහ පිවිසුම් අවශ්‍ය වෙබ් අඩවි ද ක්‍රියා කරයි.",
-  "Added to your library. It will sync to your other devices.": "ඔබේ පුස්තකාලයට එක් කරන ලදී. එය ඔබේ අනෙකුත් උපාංගවලට සමමුහුර්ත වේ.",
-  "Sync passphrase forgotten. All encrypted fields cleared.": "සමමුහුර්ත මුරපදය අමතක කරන ලදී. සියලුම සංකේතාංකන ක්ෂේත්‍ර හිස් කරන ලදී.",
-  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected. The deletion cannot be undone. The bytes on the server will be permanently gone.": "WebDAV සේවාදායකයෙන් පොත් {{n}}ක් මකන්න ද?\n\nමෙය දුරස්ථ ගොනු පමණක් ඉවත් කරයි; ඔබේ දේශීය පුස්තකාලය බලපාන්නේ නැත. මැකීම අහෝසි කළ නොහැක. සේවාදායකයේ දත්ත සදහටම නැති වේ.",
+  "Install the Readest browser extension to send the article you are reading to your library": {
+    " It clips the page from your browser so paywalled and login-only sites still work": {
+      "": "ඔබ කියවන ලිපිය ඔබේ පුස්තකාලයට යැවීමට Readest බ්‍රවුසර දිගුව ස්ථාපනය කරන්න. එය ඔබේ බ්‍රවුසරයේ සිට පිටුව කපා ගන්නා නිසා ගෙවීම් සහ පිවිසුම් අවශ්‍ය වෙබ් අඩවි ද ක්‍රියා කරයි."
+    }
+  },
+  "Sync passphrase forgotten": {
+    " All encrypted fields cleared": {
+      "": "සමමුහුර්ත මුරපදය අමතක කරන ලදී. සියලුම සංකේතාංකන ක්ෂේත්‍ර හිස් කරන ලදී."
+    }
+  },
+  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected": {
+    " The deletion cannot be undone": {
+      " The bytes on the server will be permanently gone": {
+        "": "WebDAV සේවාදායකයෙන් පොත් {{n}}ක් මකන්න ද?\n\nමෙය දුරස්ථ ගොනු පමණක් ඉවත් කරයි; ඔබේ දේශීය පුස්තකාලය බලපාන්නේ නැත. මැකීම අහෝසි කළ නොහැක. සේවාදායකයේ දත්ත සදහටම නැති වේ."
+      }
+    }
+  },
   "{{action}} {{n}} / {{total}}": "{{action}} {{n}} / {{total}}",
   "Email books straight to your library": "ඊමේල් මගින් ඔබේ පුස්තකාලයට කෙලින්ම පොත් යවන්න",
-  "Forward attachments and articles to your private Readest address. Available on the Plus, Pro, and Lifetime plans.": "ඇමුණුම් සහ ලිපි ඔබේ පෞද්ගලික Readest ලිපිනය වෙත ඉදිරියට යවන්න. Plus, Pro සහ Lifetime සැලසුම් වල ලබා ගත හැක.",
+  "Forward attachments and articles to your private Readest address": {
+    " Available on the Plus, Pro, and Lifetime plans": {
+      "": "ඇමුණුම් සහ ලිපි ඔබේ පෞද්ගලික Readest ලිපිනය වෙත ඉදිරියට යවන්න. Plus, Pro සහ Lifetime සැලසුම් වල ලබා ගත හැක."
+    }
+  },
   "View plans": "සැලසුම් බලන්න",
-  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension.": "තවමත් ඔබට යෙදුම තුළ ඇති Send බොත්තම, ජංගම Share මෙනුව, හෝ බ්‍රවුසර දිගුව භාවිතයෙන් නොමිලේ ලිපි කපා ගත හැක.",
-  "...": "…",
+  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension": {
+    "": "තවමත් ඔබට යෙදුම තුළ ඇති Send බොත්තම, ජංගම Share මෙනුව, හෝ බ්‍රවුසර දිගුව භාවිතයෙන් නොමිලේ ලිපි කපා ගත හැක."
+  },
+  "": {
+    "": {
+      "": {
+        "": "…"
+      }
+    }
+  },
   "Server URL is required": "සේවාදායක URL අවශ්‍යයි",
-  "Authentication failed": "සත්‍යාපනය අසාර්ථකයි",
+  "Authentication failed": {
+    " Reconnect in Settings": {
+      "": "සත්‍යාපනය අසාර්ථක විය. සැකසුම් තුළ නැවත සම්බන්ධ වන්න."
+    }
+  },
   "Root directory not found": "මූල නාමාවලිය හමු නොවීය",
   "Unexpected server response (status {{status}})": "සේවාදායකයේ අනපේක්ෂිත ප්‍රතිචාරය (තත්ත්වය {{status}})",
   "Network error": "ජාල දෝෂයක්",
   "Remote resource not found": "දුරස්ථ සම්පත හමු නොවීය",
   "Sync failed (status {{status}})": "සමමුහුර්තකරණය අසාර්ථකයි (තත්ත්වය {{status}})",
-  "Sync failed.": "සමමුහුර්තකරණය අසාර්ථකයි.",
-  "Book file no longer exists. Confirm deletion to remove it from the library.": "පොත් ගොනුව තවදුරටත් නොපවතී. පුස්තකාලයෙන් ඉවත් කිරීමට මැකීම තහවුරු කරන්න.",
+  "Book file no longer exists": {
+    " Confirm deletion to remove it from the library": {
+      "": "පොත් ගොනුව තවදුරටත් නොපවතී. පුස්තකාලයෙන් ඉවත් කිරීමට මැකීම තහවුරු කරන්න."
+    }
+  },
   "Read books in place": "පොත් එතැනම කියවන්න",
-  "iOS doesn't allow importing the \"On My iPhone\" root. Open it and pick a specific subfolder (e.g. Readest, Downloads), then try again.": "iOS \"On My iPhone\" මූලය ආයාත කිරීමට ඉඩ නොදේ. එය විවෘත කර නිශ්චිත උප-ෆෝල්ඩරයක් (උදා. Readest, Downloads) තෝරාගෙන, නැවත උත්සාහ කරන්න.",
-  "Couldn't read this folder. Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again.": "මෙම ෆෝල්ඩරය කියවිය නොහැකි විය. සමහර iOS ස්ථාන (\"On My iPhone\" මූලය හෝ iCloud Drive හි ඉහළම මට්ටම වැනි) පරිලෝකනය කළ නොහැක — කරුණාකර නිශ්චිත උප-ෆෝල්ඩරයක් තෝරා නැවත උත්සාහ කරන්න.",
-  "Couldn't read this folder. Please pick the folder again, or choose a different location.": "මෙම ෆෝල්ඩරය කියවිය නොහැකි විය. කරුණාකර ෆෝල්ඩරය නැවත තෝරන්න, හෝ වෙනත් ස්ථානයක් තෝරන්න.",
+  "iOS doesn't allow importing the \"On My iPhone\" root": {
+    " Open it and pick a specific subfolder (e": {
+      "g": {
+        " Readest, Downloads), then try again": {
+          "": "iOS \"On My iPhone\" මූලය ආයාත කිරීමට ඉඩ නොදේ. එය විවෘත කර නිශ්චිත උප-ෆෝල්ඩරයක් (උදා. Readest, Downloads) තෝරාගෙන, නැවත උත්සාහ කරන්න."
+        }
+      }
+    }
+  },
+  "Couldn't read this folder": {
+    " Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again": {
+      "": "මෙම ෆෝල්ඩරය කියවිය නොහැකි විය. සමහර iOS ස්ථාන (\"On My iPhone\" මූලය හෝ iCloud Drive හි ඉහළම මට්ටම වැනි) පරිලෝකනය කළ නොහැක — කරුණාකර නිශ්චිත උප-ෆෝල්ඩරයක් තෝරා නැවත උත්සාහ කරන්න."
+    },
+    " Please pick the folder again, or choose a different location": {
+      "": "මෙම ෆෝල්ඩරය කියවිය නොහැකි විය. කරුණාකර ෆෝල්ඩරය නැවත තෝරන්න, හෝ වෙනත් ස්ථානයක් තෝරන්න."
+    }
+  },
   "Download Again": "නැවත බාගන්න",
   "Failed to fetch models": "ආකෘති ලබා ගැනීමට අසමත් විය",
   "OpenAI Compatible": "OpenAI අනුකූල",
   "OpenAI Compatible Configuration": "OpenAI අනුකූල වින්‍යාසය",
-  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint. Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services. The model list is fetched live from the endpoint you configure.": "OpenAI හෝ ඕනෑම OpenAI-අනුකූල endpoint සඳහා ඔබේම API යතුර භාවිතා කරන්න. Together / Groq / vLLM / OpenRouter සහ අනෙකුත් OpenAI-අනුකූල සේවාවන් සමඟද ක්‍රියා කරයි. ආකෘති ලැයිස්තුව ඔබ වින්‍යාස කරන endpoint හි සිට සජීවීව ලබා ගනී.",
+  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint": {
+    " Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services": {
+      " The model list is fetched live from the endpoint you configure": {
+        "": "OpenAI හෝ ඕනෑම OpenAI-අනුකූල endpoint සඳහා ඔබේම API යතුර භාවිතා කරන්න. Together / Groq / vLLM / OpenRouter සහ අනෙකුත් OpenAI-අනුකූල සේවාවන් සමඟද ක්‍රියා කරයි. ආකෘති ලැයිස්තුව ඔබ වින්‍යාස කරන endpoint හි සිට සජීවීව ලබා ගනී."
+      }
+    }
+  },
   "Base URL": "මූල URL",
   "LLM Model": "LLM ආකෘතිය",
-  "Enter an API key, then refresh to load available models.": "API යතුරක් ඇතුළත් කරන්න, පසුව තිබෙන ආකෘති පූරණය කිරීමට නැවුම් කරන්න.",
+  "Enter an API key, then refresh to load available models": {
+    "": "API යතුරක් ඇතුළත් කරන්න, පසුව තිබෙන ආකෘති පූරණය කිරීමට නැවුම් කරන්න."
+  },
   "None (disable RAG)": "කිසිවක් නැත (RAG අක්‍රීය කරන්න)",
-  "Optional. Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable.": "විකල්ප. ඔබේ endpoint embedding සහාය නොදක්වයි නම් හිස්ව තබන්න — කතාබස් ක්‍රියා කරයි, නමුත් RAG විශේෂාංග ලබා ගත නොහැක.",
+  "Optional": {
+    " Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable": {
+      "": "විකල්ප. ඔබේ endpoint embedding සහාය නොදක්වයි නම් හිස්ව තබන්න — කතාබස් ක්‍රියා කරයි, නමුත් RAG විශේෂාංග ලබා ගත නොහැක."
+    }
+  },
   "Reedy Retrieval (Beta)": "Reedy ලබා ගැනීම (බීටා)",
-  "Uses Turso vector search + CFI-anchored citations. The model decides when to look up passages instead of getting them stuffed into the system prompt.": "Turso දෛශික සෙවීම + CFI-රඳවා තබන ලද උපුටා දැක්වීම් භාවිතා කරයි. ආකෘතිය පද්ධති ඉල්ලුම තුළට ඡේද ඇතුළු කරනවාට වඩා කවදා ඒවා සොයන්නේද යන්න තීරණය කරයි.",
-  "Reedy is desktop-only in this beta. Use the Readest desktop app to try it.": "මෙම බීටා හි Reedy ඩෙස්ක්ටොප් සඳහා පමණි. එය උත්සාහ කිරීමට Readest ඩෙස්ක්ටොප් යෙදුම භාවිතා කරන්න.",
+  "Uses Turso vector search + CFI-anchored citations": {
+    " The model decides when to look up passages instead of getting them stuffed into the system prompt": {
+      "": "Turso දෛශික සෙවීම + CFI-රඳවා තබන ලද උපුටා දැක්වීම් භාවිතා කරයි. ආකෘතිය පද්ධති ඉල්ලුම තුළට ඡේද ඇතුළු කරනවාට වඩා කවදා ඒවා සොයන්නේද යන්න තීරණය කරයි."
+    }
+  },
+  "Reedy is desktop-only in this beta": {
+    " Use the Readest desktop app to try it": {
+      "": "මෙම බීටා හි Reedy ඩෙස්ක්ටොප් සඳහා පමණි. එය උත්සාහ කිරීමට Readest ඩෙස්ක්ටොප් යෙදුම භාවිතා කරන්න."
+    }
+  },
   "Use Reedy retrieval": "Reedy ලබා ගැනීම භාවිතා කරන්න",
   "Use agent runtime (experimental)": "නියෝජිත ධාවන කාලය භාවිතා කරන්න (පරීක්ෂණාත්මක)",
   "Send Reedy feedback": "Reedy ප්‍රතිපෝෂණ යවන්න",
   "OpenRouter API Key": "OpenRouter API යතුර",
   "OpenRouter Base URL": "OpenRouter මූල URL",
   "OpenRouter Model": "OpenRouter ආකෘතිය",
-  "Disable System Dictionary first to change this.": "මෙය වෙනස් කිරීමට පළමුව පද්ධති ශබ්දකෝෂය අක්‍රිය කරන්න.",
+  "Disable System Dictionary first to change this": {
+    "": "මෙය වෙනස් කිරීමට පළමුව පද්ධති ශබ්දකෝෂය අක්‍රිය කරන්න."
+  },
   "App service is not available": "යෙදුම් සේවාව ලබා ගත නොහැක",
   "Unsupported dictionary: {{reason}}": "සහාය නොදක්වන ශබ්දකෝෂය: {{reason}}",
   "{{count}} dictionary is unsupported and disabled_one": "ශබ්දකෝෂ {{count}}ක් සහාය නොදක්වන අතර අක්‍රිය කර ඇත",
   "{{count}} dictionary is unsupported and disabled_other": "ශබ්දකෝෂ {{count}}ක් සහාය නොදක්වන අතර අක්‍රිය කර ඇත",
   "No new dictionaries were imported": "නව ශබ්දකෝෂ ආයාත කර නැත",
-  "Read books from their original folders instead of copying them into the library. Saves disk space; cloud auto-upload still works if enabled.": "පොත් පුස්තකාලයට පිටපත් කරනවාට වඩා ඒවායේ මුල් ෆෝල්ඩරවලින් කියවන්න. තැටි ඉඩ ඉතිරි කරයි; සක්‍රිය නම් වලාකුළු ස්වයංක්‍රීය උඩුගත කිරීම තවමත් ක්‍රියා කරයි.",
+  "Read books from their original folders instead of copying them into the library": {
+    " Saves disk space; cloud auto-upload still works if enabled": {
+      "": "පොත් පුස්තකාලයට පිටපත් කරනවාට වඩා ඒවායේ මුල් ෆෝල්ඩරවලින් කියවන්න. තැටි ඉඩ ඉතිරි කරයි; සක්‍රිය නම් වලාකුළු ස්වයංක්‍රීය උඩුගත කිරීම තවමත් ක්‍රියා කරයි."
+    }
+  },
   "Swipe to Paginate": "පිටු මාරුවට ස්වයිප් කරන්න",
-  "Share anonymous usage data so we can understand how Readest is used and make it better.": "Readest භාවිතය වටහාගෙන එය වඩාත් යහපත් කිරීමට අපට හැකි වන පරිදි අනාමික භාවිත දත්ත බෙදාගන්න.",
+  "Share anonymous usage data so we can understand how Readest is used and make it better": {
+    "": "Readest භාවිතය වටහාගෙන එය වඩාත් යහපත් කිරීමට අපට හැකි වන පරිදි අනාමික භාවිත දත්ත බෙදාගන්න."
+  },
   "Anonymous, aggregated feature usage": "අනාමික, ඒකරාශී වූ විශේෂාංග භාවිතය",
   "No personal information": "පුද්ගලික තොරතුරු නැත",
   "No book content or reading data": "පොත් අන්තර්ගතය හෝ කියවීමේ දත්ත නැත",
   "Share anonymous data": "අනාමික දත්ත බෙදාගන්න",
   "Not now": "දැන් නොවේ",
-  "You can change this anytime in Settings.": "ඔබට මෙය ඕනෑම විටක සැකසුම් තුළ වෙනස් කළ හැකිය.",
-  "Then by...": "ඉන්පසු...",
-  "Some files could not be added to your library.": "සමහර ගොනු ඔබේ පුස්තකාලයට එක් කළ නොහැකි විය.",
+  "You can change this anytime in Settings": {
+    "": "ඔබට මෙය ඕනෑම විටක සැකසුම් තුළ වෙනස් කළ හැකිය."
+  },
+  "Then by": "ඉන්පසු අනුව",
+  "Some files could not be added to your library": {
+    "": "සමහර ගොනු ඔබේ පුස්තකාලයට එක් කළ නොහැකි විය."
+  },
   "Failed to import {{count}} books_one": "පොත් {{count}}ක් ආයාත කිරීමට අසමත් විය",
   "Failed to import {{count}} books_other": "පොත් {{count}}ක් ආයාත කිරීමට අසමත් විය",
   "Add to My Catalogs": "මගේ දත්තසමුදාවලට එක් කරන්න",
@@ -1583,7 +2255,13 @@
   "New Catalog": "නව දත්තසමුදාව",
   "Catalog already in My Catalogs": "දත්තසමුදාව දැනටමත් මගේ දත්තසමුදාවල ඇත",
   "Catalog added successfully": "දත්තසමුදාව සාර්ථකව එක් කරන ලදී",
-  "Importing annotations...": "විවරණ ආයාත වෙමින්...",
+  "Importing annotations": {
+    "": {
+      "": {
+        "": "විවරණ ආයාත වෙමින්..."
+      }
+    }
+  },
   "Annotation Link": "විවරණ සබැඳිය",
   "App Link": "යෙදුම් සබැඳිය",
   "Web Link": "වෙබ් සබැඳිය",
@@ -1591,22 +2269,46 @@
   "Import Annotations": "විවරණ ආයාත කරන්න",
   "Import From": "ආයාත කරන්නේ",
   "Moon+ Reader": "Moon+ Reader",
-  "Moon+ Reader export file (.mrexpt)": "Moon+ Reader නිර්යාත ගොනුව (.mrexpt)",
-  "Importing...": "ආයාත වෙමින්...",
+  "Moon+ Reader export file (": {
+    "mrexpt)": "Moon+ Reader නිර්යාත ගොනුව (.mrexpt)"
+  },
+  "Importing": "ආයාත කරමින්",
   "Swipe for Brightness": "දීප්තිය සඳහා ස්වයිප් කරන්න",
   "Slide along the left edge": "වම් කෙළවර දිගේ අදින්න",
   "Failed to read cache": "හැඹිලිය කියවීමට අසමත් විය",
   "Failed to clear cache": "හැඹිලිය හිස් කිරීමට අසමත් විය",
-  "Calculating cache size...": "හැඹිලි ප්‍රමාණය ගණනය කරමින්…",
+  "Calculating cache size": {
+    "": {
+      "": {
+        "": "හැඹිලි ප්‍රමාණය ගණනය කරමින්…"
+      }
+    }
+  },
   "Cache cleared": "හැඹිලිය හිස් කරන ලදී",
   "{{count}} files_one": "ගොනු {{count}}",
   "{{count}} files_other": "ගොනු {{count}}",
   "Manage Cache": "හැඹිලිය කළමනාකරණය",
   "Deleting: {{file}}": "මකමින්: {{file}}",
-  "Clearing cache...": "හැඹිලිය හිස් කරමින්…",
-  "This will delete all cached files. This cannot be undone.": "මෙය සියලුම හැඹිලිගත ගොනු මකා දමයි. මෙය පෙරළිය නොහැක.",
+  "Clearing cache": {
+    "": {
+      "": {
+        "": "හැඹිලිය හිස් කරමින්…"
+      }
+    }
+  },
+  "This will delete all cached files": {
+    " This cannot be undone": {
+      "": "මෙය සියලුම හැඹිලිගත ගොනු මකා දමයි. මෙය පෙරළිය නොහැක."
+    }
+  },
   "Confirm Clear": "හිස් කිරීම තහවුරු කරන්න",
-  "Clearing...": "හිස් කරමින්…",
+  "Clearing": {
+    "": {
+      "": {
+        "": "හිස් කරමින්…"
+      }
+    }
+  },
   "Clear Cache": "හැඹිලිය හිස් කරන්න",
   "No Annotations": "අනුසටහන් නැත",
   "No Bookmarks": "පොත් සලකුණු නැත",
@@ -1620,7 +2322,9 @@
   "Previous word": "පෙර වචනය",
   "Previous word (,)": "පෙර වචනය (,)",
   "Next word": "ඊළඟ වචනය",
-  "Next word (.)": "ඊළඟ වචනය (.)",
+  "Next word (": {
+    ")": "ඊළඟ වචනය (.)"
+  },
   "Start Delay": "ආරම්භක ප්‍රමාදය",
   "Off": "අක්‍රිය",
   "Look up": "සොයන්න",
@@ -1630,10 +2334,16 @@
   "Share": "බෙදාගන්න",
   "Share text after selection": "තේරීමෙන් පසු පෙළ බෙදාගන්න",
   "Customize Toolbar": "මෙවලම් තීරුව අභිරුචිකරණය කරන්න",
-  "Drag tools between the rows to show or hide them and reorder the toolbar. You can also tap a tool to move it.": "මෙවලම් පේළි අතර ඇද දමා ඒවා පෙන්වන්න හෝ සඟවන්න සහ මෙවලම් තීරුව නැවත පිළිවෙළට සකසන්න. මෙවලමක් ගෙනයාමට ඔබට එය මත තට්ටු කළ හැක.",
+  "Drag tools between the rows to show or hide them and reorder the toolbar": {
+    " You can also tap a tool to move it": {
+      "": "මෙවලම් පේළි අතර ඇද දමා ඒවා පෙන්වන්න හෝ සඟවන්න සහ මෙවලම් තීරුව නැවත පිළිවෙළට සකසන්න. මෙවලමක් ගෙනයාමට ඔබට එය මත තට්ටු කළ හැක."
+    }
+  },
   "In toolbar": "මෙවලම් තීරුවේ",
   "Available": "ලබා ගත හැකි",
-  "All tools are in the toolbar.": "සියලුම මෙවලම් මෙවලම් තීරුවේ ඇත.",
+  "All tools are in the toolbar": {
+    "": "සියලුම මෙවලම් මෙවලම් තීරුවේ ඇත."
+  },
   "Add all": "සියල්ල එක් කරන්න",
   "Clear all": "සියල්ල හිස් කරන්න",
   "No tools, drag one here": "මෙවලම් නැත, මෙතැනට එකක් ඇද දමන්න",
@@ -1647,13 +2357,22 @@
   " · estimated": " · ඇස්තමේන්තුගත",
   "Downloading Word Lens data…": "Word Lens දත්ත බාගත වෙමින්…",
   "Word Lens": "Word Lens",
-  "Show a short native-language hint above difficult words.": "අසීරු වචන ඉහළින් මව්බසින් කෙටි ඉඟියක් පෙන්වන්න.",
+  "Show a short native-language hint above difficult words": {
+    "": "අසීරු වචන ඉහළින් මව්බසින් කෙටි ඉඟියක් පෙන්වන්න.",
+    " Words above your level get a hint": {
+      "": "අසීරු වචන මත ඔබේ මව් භාෂාවෙන් කෙටි ඉඟියක් පෙන්වයි. ඔබේ මට්ටමට වඩා ඉහළ වචනවලට ඉඟියක් ලැබේ."
+    }
+  },
   "Word Lens data downloaded": "Word Lens දත්ත බාගත කරන ලදී",
   "Failed to download Word Lens data": "Word Lens දත්ත බාගත කිරීමට අසමත් විය",
   "Word Lens data removed": "Word Lens දත්ත ඉවත් කරන ලදී",
   "Data pack": "දත්ත පැකේජය",
-  "Open a book to manage its data pack.": "එහි දත්ත පැකේජය කළමනාකරණය කිරීමට පොතක් විවෘත කරන්න.",
-  "No data available for this language pair yet.": "මෙම භාෂා යුගලය සඳහා තවම දත්ත නොමැත.",
+  "Open a book to manage its data pack": {
+    "": "එහි දත්ත පැකේජය කළමනාකරණය කිරීමට පොතක් විවෘත කරන්න."
+  },
+  "No data available for this language pair yet": {
+    "": "මෙම භාෂා යුගලය සඳහා තවම දත්ත නොමැත."
+  },
   "Enable Word Lens": "Word Lens සක්‍රීය කරන්න",
   "Vocabulary level": "වචන මාලා මට්ටම",
   "Data": "දත්ත",
@@ -1666,7 +2385,9 @@
   "Content is neither valid XML nor JSON": "අන්තර්ගතය වලංගු XML හෝ JSON නොවේ",
   "Clear Pending": "බලාපොරොත්තුවේ ඇති ඒවා මකන්න",
   "Reading statistics": "කියවීමේ සංඛ්‍යාලේඛන",
-  "Reading time and pages read, synced across your devices and KOReader.": "කියවීමේ කාලය සහ කියවූ පිටු, ඔබේ උපාංග සහ KOReader හරහා සමමුහුර්ත වේ.",
+  "Reading time and pages read, synced across your devices and KOReader": {
+    "": "කියවීමේ කාලය සහ කියවූ පිටු, ඔබේ උපාංග සහ KOReader හරහා සමමුහුර්ත වේ."
+  },
   "Auto Sync": "ස්වයංක්‍රීය සමමුහුර්තය",
   "Purged book data: {{title}}": "පොතේ දත්ත මකා දමන ලදී: {{title}}",
   "Failed to purge book data: {{title}}": "පොතේ දත්ත මැකීමට අසමත් විය: {{title}}",
@@ -1680,7 +2401,6 @@
   "Face ID": "Face ID",
   "Touch ID": "Touch ID",
   "biometrics": "ජෛව මිතික",
-  "Show a short native-language hint above difficult words. Words above your level get a hint.": "අසීරු වචන මත ඔබේ මව් භාෂාවෙන් කෙටි ඉඟියක් පෙන්වයි. ඔබේ මට්ටමට වඩා ඉහළ වචනවලට ඉඟියක් ලැබේ.",
   "Level": "මට්ටම",
   "CEFR level": "CEFR මට්ටම",
   "Webtoon Mode": "Webtoon ආකාරය",
@@ -1689,19 +2409,26 @@
   "Share Image": "රූපය බෙදාගන්න",
   "Save Image": "රූපය සුරකින්න",
   "Image saved to gallery": "රූපය ගැලරියට සුරැකිණි",
-  "Please select a whole word or uncheck the \"Whole word\" option.": "සම්පූර්ණ වචනයක් තෝරන්න හෝ \"සම්පූර්ණ වචනය\" විකල්පය ඉවත් කරන්න.",
+  "Please select a whole word or uncheck the \"Whole word\" option": {
+    "": "සම්පූර්ණ වචනයක් තෝරන්න හෝ \"සම්පූර්ණ වචනය\" විකල්පය ඉවත් කරන්න."
+  },
   "Regex:": "Regex:",
   "Invalid regular expression": "වලංගු නොවන නිත්‍ය ප්‍රකාශනය",
   "Find pattern cannot be empty": "සෙවුම් රටාව හිස් විය නොහැක",
   "Add Rule": "රීතිය එක් කරන්න",
-  "Find...": "සොයන්න…",
-  "Replace with...": "ප්‍රතිස්ථාපනය කරන්න…",
+  "Find": "සොයන්න",
+  "Replace with": "මෙයින් ප්‍රතිස්ථාපනය කරන්න",
   "Purge & Delete": "ඉවත් කර මකන්න",
   "Purge all reading data": "සියලු කියවීම් දත්ත ඉවත් කරන්න",
-  "This permanently erases reading progress, notes, and bookmarks. This cannot be undone.": "මෙය කියවීමේ ප්‍රගතිය, සටහන් සහ පොත් සලකුණු ස්ථිරවම මකා දමයි. මෙය අහෝසි කළ නොහැක.",
-  "Also erase reading progress, notes, and bookmarks.": "කියවීමේ ප්‍රගතිය, සටහන් සහ පොත් සලකුණු ද මකා දමයි.",
+  "This permanently erases reading progress, notes, and bookmarks": {
+    " This cannot be undone": {
+      "": "මෙය කියවීමේ ප්‍රගතිය, සටහන් සහ පොත් සලකුණු ස්ථිරවම මකා දමයි. මෙය අහෝසි කළ නොහැක."
+    }
+  },
+  "Also erase reading progress, notes, and bookmarks": {
+    "": "කියවීමේ ප්‍රගතිය, සටහන් සහ පොත් සලකුණු ද මකා දමයි."
+  },
   "Filter": "පෙරහන",
-  "Sort by": "අනුව සකසන්න",
   "Date modified": "වෙනස් කළ දිනය",
   "Date created": "සෑදූ දිනය",
   "Sort ascending": "ආරෝහණව සකසන්න",
@@ -1718,7 +2445,9 @@
   "Disable rule": "නියමය අක්‍රීය කරන්න",
   "Progress Read": "කියවීමේ ප්‍රගතිය",
   "Auto-import new books from this folder": "මෙම ෆෝල්ඩරයෙන් නව පොත් ස්වයංක්‍රීයව ආයාත කරන්න",
-  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground.": "මෙම ෆෝල්ඩරයට නව පොත් එකතු වූ විට, ඊළඟ වතාවේ Readest විවෘත වන විට හෝ ඉදිරිපසට නැවත පැමිණෙන විට ඒවා ස්වයංක්‍රීයව ආයාත කෙරේ.",
+  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground": {
+    "": "මෙම ෆෝල්ඩරයට නව පොත් එකතු වූ විට, ඊළඟ වතාවේ Readest විවෘත වන විට හෝ ඉදිරිපසට නැවත පැමිණෙන විට ඒවා ස්වයංක්‍රීයව ආයාත කෙරේ."
+  },
   "Reading aloud": "පවසා කියවමින්",
   "Open Book": "පොත විවෘත කරන්න",
   "Stop reading aloud": "පවසා කියවීම නවත්වන්න",
@@ -1746,18 +2475,27 @@
   "Page Curl": "පිටු නැමීම",
   "Animation Style": "සජීවිකරණ විලාසය",
   "Appearance": "පෙනුම",
-  "Sets the text size of dictionary results, independent of the reading view.": "කියවීමේ දසුනෙන් ස්වාධීනව ශබ්දකෝෂ ප්‍රතිඵලවල අකුරු ප්‍රමාණය සකසයි.",
-  "Authentication failed. Reconnect in Settings.": "සත්‍යාපනය අසාර්ථක විය. සැකසුම් තුළ නැවත සම්බන්ධ වන්න.",
+  "Sets the text size of dictionary results, independent of the reading view": {
+    "": "කියවීමේ දසුනෙන් ස්වාධීනව ශබ්දකෝෂ ප්‍රතිඵලවල අකුරු ප්‍රමාණය සකසයි."
+  },
   "Full Sync": "සම්පූර්ණ සමමුහුර්තය",
   "Waiting for sign-in…": "ඇතුල් වීම සඳහා රැඳී සිටිමින්…",
   "Reconnect": "නැවත සම්බන්ධ වන්න",
   "Reconnect required": "නැවත සම්බන්ධ වීම අවශ්‍යයි",
   "Use Google Drive": "Google Drive භාවිතා කරන්න",
-  "Sign-in opens in your browser.": "ඇතුල් වීම ඔබේ බ්‍රව්සරයේ විවෘත වේ.",
-  "Readest only accesses the files it creates in your Drive.": "Readest ප්‍රවේශ වන්නේ ඔබේ Drive හි එය සාදන ගොනුවලට පමණි.",
-  "Sync your library, reading progress, and highlights with a WebDAV server.": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් WebDAV සේවාදායකයක් සමඟ සමමුහුර්ත කරන්න.",
+  "Sign-in opens in your browser": {
+    "": "ඇතුල් වීම ඔබේ බ්‍රව්සරයේ විවෘත වේ."
+  },
+  "Readest only accesses the files it creates in your Drive": {
+    "": "Readest ප්‍රවේශ වන්නේ ඔබේ Drive හි එය සාදන ගොනුවලට පමණි."
+  },
+  "Sync your library, reading progress, and highlights with a WebDAV server": {
+    "": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් WebDAV සේවාදායකයක් සමඟ සමමුහුර්ත කරන්න."
+  },
   "Google Drive": "Google Drive",
-  "Sync your library, reading progress, and highlights with your Google Drive.": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ Google Drive සමඟ සමමුහුර්ත කරන්න.",
+  "Sync your library, reading progress, and highlights with your Google Drive": {
+    "": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ Google Drive සමඟ සමමුහුර්ත කරන්න."
+  },
   "Configured": "වින්‍යාස කර ඇත",
   "Cloud Sync": "Cloud සමමුහුර්තය",
   "Extra Large": "ඉතා විශාල",
@@ -1774,9 +2512,13 @@
   "Not signed in": "පුරනය වී නැත",
   "Paused — plan required": "නවතා ඇත — සැලසුමක් අවශ්‍යයි",
   "Active · Book file uploads off": "සක්‍රීය · පොත් ගොනු උඩුගත කිරීම අක්‍රීයයි",
-  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.": "පුරනය වී සිටින අතරතුර යෙදුම් සැකසුම්, කියවීම් සංඛ්‍යාලේඛන සහ ශබ්දකෝෂ ඔබේ Readest ගිණුම හරහා දිගටම සමමුහුර්ත වේ.",
+  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in": {
+    "": "පුරනය වී සිටින අතරතුර යෙදුම් සැකසුම්, කියවීම් සංඛ්‍යාලේඛන සහ ශබ්දකෝෂ ඔබේ Readest ගිණුම හරහා දිගටම සමමුහුර්ත වේ."
+  },
   "Readest Cloud": "Readest Cloud",
-  "Sync your library, reading progress, and highlights with Readest Cloud.": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් Readest Cloud සමඟ සමමුහුර්ත කරන්න.",
+  "Sync your library, reading progress, and highlights with Readest Cloud": {
+    "": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් Readest Cloud සමඟ සමමුහුර්ත කරන්න."
+  },
   "Account and Storage": "ගිණුම සහ ගබඩාව",
   "Manage your plan and stored files": "ඔබේ සැලසුම සහ ගබඩා කළ ගොනු කළමනාකරණය කරන්න",
   "{{count}} uploads failed: insufficient storage quota_one": "උඩුගත කිරීම් {{count}}ක් අසාර්ථකයි: ප්‍රමාණවත් නොවන ගබඩා ප්‍රමාණය",
@@ -1796,9 +2538,15 @@
   "Secret Access Key": "රහස් ප්‍රවේශ යතුර",
   "Your Secret Access Key": "ඔබගේ රහස් ප්‍රවේශ යතුර",
   "S3-Compatible Storage": "S3-ගැළපෙන ගබඩාව",
-  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO.": "Cloudflare R2, AWS S3 හෝ MinIO වැනි S3-ගැළපෙන බකට් එකක් සමඟ ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් සමමුහුර්ත කරන්න.",
-  "In the browser, the bucket must allow this site's origin in its CORS policy.": "බ්‍රවුසරයේදී, බකට් එකේ CORS ප්‍රතිපත්තිය මෙම අඩවියේ origin ට ඉඩ දිය යුතුය.",
-  "Make sure the bucket exists and the credentials have read/write access before connecting.": "සම්බන්ධ වීමට පෙර බකට් එක පවතින බවත්, අක්තපත්‍රවලට කියවීමේ/ලිවීමේ ප්‍රවේශය ඇති බවත් තහවුරු කරගන්න.",
+  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO": {
+    "": "Cloudflare R2, AWS S3 හෝ MinIO වැනි S3-ගැළපෙන බකට් එකක් සමඟ ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් සමමුහුර්ත කරන්න."
+  },
+  "In the browser, the bucket must allow this site's origin in its CORS policy": {
+    "": "බ්‍රවුසරයේදී, බකට් එකේ CORS ප්‍රතිපත්තිය මෙම අඩවියේ origin ට ඉඩ දිය යුතුය."
+  },
+  "Make sure the bucket exists and the credentials have read/write access before connecting": {
+    "": "සම්බන්ධ වීමට පෙර බකට් එක පවතින බවත්, අක්තපත්‍රවලට කියවීමේ/ලිවීමේ ප්‍රවේශය ඇති බවත් තහවුරු කරගන්න."
+  },
   "Premium": "ප්‍රිමියම්",
   "S3 Storage": "S3 ගබඩාව",
   "Speed": "වේගය",
@@ -1816,46 +2564,88 @@
   "Feed added successfully": "සංග්‍රහය සාර්ථකව එක් කරන ලදී",
   "Could not add this feed": "මෙම සංග්‍රහය එක් කළ නොහැකි විය",
   "Add Feed": "සංග්‍රහයක් එක් කරන්න",
-  "Paste an RSS, Atom, or JSON Feed URL to subscribe.": "දායක වීමට RSS, Atom හෝ JSON සංග්‍රහ URL එකක් අලවන්න.",
+  "Paste an RSS, Atom, or JSON Feed URL to subscribe": {
+    "": "දායක වීමට RSS, Atom හෝ JSON සංග්‍රහ URL එකක් අලවන්න."
+  },
   "Opening article…": "ලිපිය විවෘත වෙමින්…",
   "Feeds": "සංග්‍රහ",
   "Back to feed list": "සංග්‍රහ ලැයිස්තුවට ආපසු",
-  "No articles in this feed.": "මෙම සංග්‍රහයේ ලිපි නොමැත.",
-  "No feeds yet.": "තවම සංග්‍රහ නොමැත.",
+  "No articles in this feed": {
+    "": "මෙම සංග්‍රහයේ ලිපි නොමැත."
+  },
+  "No feeds yet": {
+    "": "තවම සංග්‍රහ නොමැත."
+  },
   "Add feed": "සංග්‍රහයක් එක් කරන්න",
-  "Subscribe to a feed to see articles here.": "මෙහි ලිපි බැලීමට සංග්‍රහයකට දායක වන්න.",
+  "Subscribe to a feed to see articles here": {
+    "": "මෙහි ලිපි බැලීමට සංග්‍රහයකට දායක වන්න."
+  },
   "Refresh feed": "සංග්‍රහය නැවුම් කරන්න",
   "Remove feed": "සංග්‍රහය ඉවත් කරන්න",
   "From Feed URL": "සංග්‍රහ URL එකෙන්",
   "Subscribed to \"{{title}}\"": "\"{{title}}\" වෙත දායක විය",
-  "This article has no full content; open it in a browser.": "මෙම ලිපියේ සම්පූර්ණ අන්තර්ගතය නොමැත; බ්‍රව්සරයේ විවෘත කරන්න.",
+  "This article has no full content; open it in a browser": {
+    "": "මෙම ලිපියේ සම්පූර්ණ අන්තර්ගතය නොමැත; බ්‍රව්සරයේ විවෘත කරන්න."
+  },
   "Import produced no book": "ආයාතයෙන් පොතක් සෑදුණේ නැත",
-  "You are already subscribed to this feed.": "ඔබ දැනටමත් මෙම සංග්‍රහයට දායක වී ඇත.",
+  "You are already subscribed to this feed": {
+    "": "ඔබ දැනටමත් මෙම සංග්‍රහයට දායක වී ඇත."
+  },
   "OneDrive": "OneDrive",
   "Use OneDrive": "OneDrive භාවිතා කරන්න",
-  "Sync your library, reading progress, and highlights with your Microsoft OneDrive.": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ Microsoft OneDrive සමඟ සමමුහුර්ත කරන්න.",
-  "Readest only accesses the files it creates in your OneDrive.": "Readest ප්‍රවේශ වන්නේ ඔබේ OneDrive හි එය සාදන ගොනුවලට පමණි.",
+  "Sync your library, reading progress, and highlights with your Microsoft OneDrive": {
+    "": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ Microsoft OneDrive සමඟ සමමුහුර්ත කරන්න."
+  },
+  "Readest only accesses the files it creates in your OneDrive": {
+    "": "Readest ප්‍රවේශ වන්නේ ඔබේ OneDrive හි එය සාදන ගොනුවලට පමණි."
+  },
   "{{minutes}}m left": "මිනිත්තු {{minutes}} ක් ඉතිරි",
   "{{hours}}h left": "පැය {{hours}} ක් ඉතිරි",
   "Time Remaining": "ඉතිරි කාලය",
   "Theme": "තේමාව",
   "Only while reading": "කියවීමේදී පමණි",
-  "Unlocked on this device. Your synced credentials are being decrypted.": "මෙම උපාංගයේ අගුළු හැර ඇත. ඔබේ සමමුහුර්ත අක්තපත්‍ර විකේතනය වෙමින් පවතී.",
-  "Set on this account. Enter it on this device to decrypt your synced credentials.": "මෙම ගිණුමට සකසා ඇත. සමමුහුර්ත අක්තපත්‍ර විකේතනය කිරීමට එය මෙම උපාංගයේ ඇතුළත් කරන්න.",
+  "Unlocked on this device": {
+    " Your synced credentials are being decrypted": {
+      "": "මෙම උපාංගයේ අගුළු හැර ඇත. ඔබේ සමමුහුර්ත අක්තපත්‍ර විකේතනය වෙමින් පවතී."
+    }
+  },
+  "Set on this account": {
+    " Enter it on this device to decrypt your synced credentials": {
+      "": "මෙම ගිණුමට සකසා ඇත. සමමුහුර්ත අක්තපත්‍ර විකේතනය කිරීමට එය මෙම උපාංගයේ ඇතුළත් කරන්න."
+    }
+  },
   "Re-enter passphrase": "මුරපදය නැවත ඇතුළත් කරන්න",
   "Enter passphrase": "මුරපදය ඇතුළත් කරන්න",
-  "Incorrect passphrase. Please try again.": "මුරපදය වැරදියි. නැවත උත්සාහ කරන්න.",
-  "Wrong sync passphrase. Re-enter it in Settings to unlock your credentials.": "සමමුහුර්ත මුරපදය වැරදියි. ඔබේ අක්තපත්‍ර අගුළු ඇරීමට එය සැකසුම් තුළ නැවත ඇතුළත් කරන්න.",
+  "Incorrect passphrase": {
+    " Please try again": {
+      "": "මුරපදය වැරදියි. නැවත උත්සාහ කරන්න."
+    }
+  },
+  "Wrong sync passphrase": {
+    " Re-enter it in Settings to unlock your credentials": {
+      "": "සමමුහුර්ත මුරපදය වැරදියි. ඔබේ අක්තපත්‍ර අගුළු ඇරීමට එය සැකසුම් තුළ නැවත ඇතුළත් කරන්න."
+    }
+  },
   "Turn on a provider in Cloud Sync settings to upload this book": "මෙම පොත උඩුගත කිරීමට “Cloud සමමුහුර්තය” සැකසීම් තුළ සපයන්නෙකු ක්‍රියාත්මක කරන්න.",
-  "Connected as {{account}}. Turn {{provider}} on to start syncing.": "{{account}} ලෙස සම්බන්ධ වී ඇත. සමමුහුර්තකරණය ආරම්භ කිරීමට {{provider}} ක්‍රියාත්මක කරන්න.",
-  "{{provider}} keeps a full copy of your books, progress, and annotations.": "{{provider}} ඔබේ පොත්, ප්‍රගතිය සහ සටහන් වල සම්පූර්ණ පිටපතක් තබා ගනී.",
+  "Connected as {{account}}": {
+    " Turn {{provider}} on to start syncing": {
+      "": "{{account}} ලෙස සම්බන්ධ වී ඇත. සමමුහුර්තකරණය ආරම්භ කිරීමට {{provider}} ක්‍රියාත්මක කරන්න."
+    }
+  },
+  "{{provider}} keeps a full copy of your books, progress, and annotations": {
+    "": "{{provider}} ඔබේ පොත්, ප්‍රගතිය සහ සටහන් වල සම්පූර්ණ පිටපතක් තබා ගනී."
+  },
   "Cloud sync providers": "වලාකුළු සමමුහුර්ත සපයන්නන්",
   "Sync with Readest Cloud": "Readest Cloud සමඟ සමමුහුර්ත කරන්න",
   "Sync with Google Drive": "Google Drive සමඟ සමමුහුර්ත කරන්න",
   "Sync with WebDAV": "WebDAV සමඟ සමමුහුර්ත කරන්න",
   "Sync with S3": "S3 සමඟ සමමුහුර්ත කරන්න",
   "Sync with OneDrive": "OneDrive සමඟ සමමුහුර්ත කරන්න",
-  "Library sync is off. Your books, progress, and annotations stay on this device.": "පුස්තකාල සමමුහුර්තකරණය අක්‍රියයි. ඔබේ පොත්, ප්‍රගතිය සහ සටහන් මෙම උපාංගයේම රැඳී පවතී.",
+  "Library sync is off": {
+    " Your books, progress, and annotations stay on this device": {
+      "": "පුස්තකාල සමමුහුර්තකරණය අක්‍රියයි. ඔබේ පොත්, ප්‍රගතිය සහ සටහන් මෙම උපාංගයේම රැඳී පවතී."
+    }
+  },
   "Library sync via {{count}} providers_one": "සපයන්නන් {{count}}ක් හරහා පුස්තකාල සමමුහූර්තකරණය",
   "Library sync via {{count}} providers_other": "සපයන්නන් {{count}}ක් හරහා පුස්තකාල සමමුහූර්තකරණය",
   "Stop downloading": "බාගැනීම නවත්වන්න",
@@ -1881,38 +2671,61 @@
   "TTS Player Style": "TTS වාදක විලාසය",
   "Show translation": "පරිවර්තනය පෙන්වන්න",
   "Show original": "මුල් පිටපත පෙන්වන්න",
-  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts.": "මුළු ලෝකයම වේදිකාවකි; සියලු පිරිමින් හා ගැහැනුන් හුදෙක් නළු නිළියෝ පමණි; ඔවුනට පිටවීම් හා පිවිසීම් ඇත, එක් මිනිසෙක් තම ජීවිත කාලයේදී භූමිකා රැසක් රඟ දක්වයි.",
+  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts": {
+    "": "මුළු ලෝකයම වේදිකාවකි; සියලු පිරිමින් හා ගැහැනුන් හුදෙක් නළු නිළියෝ පමණි; ඔවුනට පිටවීම් හා පිවිසීම් ඇත, එක් මිනිසෙක් තම ජීවිත කාලයේදී භූමිකා රැසක් රඟ දක්වයි."
+  },
   "— William Shakespeare, As You Like It": "— විලියම් ෂේක්ස්පියර්, As You Like It",
   "Failed to download and install update": "යාවත්කාලීනය බාගත කර ස්ථාපනය කිරීමට අසමත් විය",
   "Additional Margin (%)": "අමතර මායිම (%)",
   "End of Chapter": "පරිච්ඡේදයේ අවසානය",
   "Sign in to capture?": "ලබා ගැනීමට පුරනය වන්නද?",
-  "This page on {{host}} looks like a login or verification screen. Open it to sign in, then capture the article manually.": "{{host}} හි මෙම පිටුව පිවිසුම් හෝ සත්‍යාපන තිරයක් ලෙස පෙනේ. පිටුව විවෘත කර පුරනය වී, පසුව ලිපිය අතින් ලබා ගන්න.",
+  "This page on {{host}} looks like a login or verification screen": {
+    " Open it to sign in, then capture the article manually": {
+      "": "{{host}} හි මෙම පිටුව පිවිසුම් හෝ සත්‍යාපන තිරයක් ලෙස පෙනේ. පිටුව විවෘත කර පුරනය වී, පසුව ලිපිය අතින් ලබා ගන්න."
+    }
+  },
   "Open Page": "පිටුව විවෘත කරන්න",
   "Sign in if needed, then capture": "අවශ්‍ය නම් පුරනය වී, පසුව ලබා ගන්න",
   "Capture": "ලබා ගන්න",
   "From Web Novel": "වෙබ් නවකතාවකින්",
-  "No chapters could be downloaded.": "කිසිදු පරිච්ඡේදයක් බාගත නොහැකි විය.",
-  "{{count}} chapters could not be downloaded._one": "පරිච්ඡේද {{count}}ක් බාගත නොහැකි විය.",
-  "{{count}} chapters could not be downloaded._other": "පරිච්ඡේද {{count}}ක් බාගත නොහැකි විය.",
+  "No chapters could be downloaded": {
+    "": "කිසිදු පරිච්ඡේදයක් බාගත නොහැකි විය."
+  },
+  "{{count}} chapters could not be downloaded": {
+    "_one": "පරිච්ඡේද {{count}}ක් බාගත නොහැකි විය.",
+    "_other": "පරිච්ඡේද {{count}}ක් බාගත නොහැකි විය."
+  },
   "Imported “{{title}}”": "“{{title}}” ආයාත කරන ලදී",
   "Import Web Novel": "වෙබ් නවකතාව ආයාත කරන්න",
   "Fetch Chapters": "පරිච්ඡේද ලබාගන්න",
   "{{count}} chapters_one": "පරිච්ඡේද {{count}}",
   "{{count}} chapters_other": "පරිච්ඡේද {{count}}",
   "Downloading chapters…": "පරිච්ඡේද බාගනිමින්…",
-  "This chapter could not be downloaded.": "මෙම පරිච්ඡේදය බාගත නොහැකි විය.",
+  "This chapter could not be downloaded": {
+    "": "මෙම පරිච්ඡේදය බාගත නොහැකි විය."
+  },
   "Auto-hide Cursor": "කර්සරය ස්වයංක්‍රීයව සඟවන්න",
   "After a moment of inactivity": "මොහොතක් අක්‍රියව සිටි පසු",
   "Ambient Mode": "පරිසර ආලෝක ආකාරය",
   "Search in book contents": "පොත් අන්තර්ගතයේ සොයන්න",
   "Full Text Search": "සම්පූර්ණ පෙළ සෙවීම",
-  "Search Books": "පොත් සොයන්න",
-  "Search contents in {{count}} Book(s)..._one": "පොත් {{count}}ක අන්තර්ගතය සොයන්න...",
-  "Search contents in {{count}} Book(s)..._other": "පොත් {{count}}ක අන්තර්ගතය සොයන්න...",
+  "Search contents in {{count}} Book(s)": {
+    "": {
+      "": {
+        "_one": "පොත් {{count}}ක අන්තර්ගතය සොයන්න...",
+        "_other": "පොත් {{count}}ක අන්තර්ගතය සොයන්න..."
+      }
+    }
+  },
   "Fuzzy": "දළ",
   "Searching {{title}}": "{{title}} සොයමින්",
-  "Searching...": "සොයමින්...",
+  "Searching": {
+    "": {
+      "": {
+        "": "සොයමින්..."
+      }
+    }
+  },
   "{{count}}+ results_one": "ප්‍රතිඵල {{count}}+",
   "{{count}}+ results_other": "ප්‍රතිඵල {{count}}+",
   "Search stopped": "සෙවීම නතර විය",
@@ -1925,38 +2738,70 @@
   "Search query is too long": "සෙවුම් වචනය දිග වැඩියි",
   "Favorites, To Read": "ප්‍රියතම, කියවීමට",
   "Babylon": "Babylon",
-  "Babylon dictionaries are single .bgl files.": "Babylon ශබ්දකෝෂ තනි .bgl ගොනු වේ.",
+  "Babylon dictionaries are single ": {
+    "bgl files": {
+      "": "Babylon ශබ්දකෝෂ තනි .bgl ගොනු වේ."
+    }
+  },
   "Cover Image": "ආවරණ රූපය",
   "Public cover image URL (empty if unavailable)": "පොදු ආවරණ රූප URL (නොමැති නම් හිස්)",
   "Include Book Cover": "පොත් ආවරණය ඇතුළත් කරන්න",
   "Watched Folders": "නිරීක්ෂණය කරන ෆෝල්ඩර",
-  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books. Each folder keeps the structure it was imported with.": "Readest විවෘත වන විට හෝ ඉදිරියට පැමිණෙන විට මෙම ෆෝල්ඩර නැවත පරිලෝකනය කර නව පොත් ආයාත කරයි. සෑම ෆෝල්ඩරයක්ම ආයාත කළ ව්‍යූහය රඳවා ගනී.",
-  "No folders are watched.": "නිරීක්ෂණය කරන ෆෝල්ඩර නැත.",
+  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books": {
+    " Each folder keeps the structure it was imported with": {
+      "": "Readest විවෘත වන විට හෝ ඉදිරියට පැමිණෙන විට මෙම ෆෝල්ඩර නැවත පරිලෝකනය කර නව පොත් ආයාත කරයි. සෑම ෆෝල්ඩරයක්ම ආයාත කළ ව්‍යූහය රඳවා ගනී."
+    }
+  },
+  "No folders are watched": {
+    "": "නිරීක්ෂණය කරන ෆෝල්ඩර නැත."
+  },
   "Flat": "කණ්ඩායම් නැත",
   "Stop watching": "නිරීක්ෂණය නවත්වන්න",
   "Select Readest Annotations File": "Readest සටහන් ගොනුව තෝරන්න",
-  "This is not a Readest annotations file.": "මෙය Readest සටහන් ගොනුවක් නොවේ.",
+  "This is not a Readest annotations file": {
+    "": "මෙය Readest සටහන් ගොනුවක් නොවේ."
+  },
   "{{count}} relocated_one": "{{count}} ක් නැවත ස්ථානගත කරන ලදී",
   "{{count}} relocated_other": "{{count}} ක් නැවත ස්ථානගත කරන ලදී",
   "{{count}} not found in this book_one": "{{count}} ක් මෙම පොතේ හමු නොවීය",
   "{{count}} not found in this book_other": "{{count}} ක් මෙම පොතේ හමු නොවීය",
-  "Failed to export annotations.": "සටහන් නිර්යාත කිරීමට අසමත් විය.",
+  "Failed to export annotations": {
+    "": "සටහන් නිර්යාත කිරීමට අසමත් විය."
+  },
   "Markdown": "Markdown",
   "Plain Text": "සරල පෙළ",
   "JSON (Readest)": "JSON (Readest)",
-  "A machine-readable file that Readest can import back into any book.": "Readest හට ඕනෑම පොතකට නැවත ආයාත කළ හැකි යන්ත්‍ර-කියවිය හැකි ගොනුවකි.",
-  "Import highlights and notes exported from Readest or another reading app.": "Readest වෙතින් හෝ වෙනත් කියවීමේ යෙදුමකින් නිර්යාත කළ උද්දීපන සහ සටහන් ආයාත කරන්න.",
+  "A machine-readable file that Readest can import back into any book": {
+    "": "Readest හට ඕනෑම පොතකට නැවත ආයාත කළ හැකි යන්ත්‍ර-කියවිය හැකි ගොනුවකි."
+  },
+  "Import highlights and notes exported from Readest or another reading app": {
+    "": "Readest වෙතින් හෝ වෙනත් කියවීමේ යෙදුමකින් නිර්යාත කළ උද්දීපන සහ සටහන් ආයාත කරන්න."
+  },
   "Readest": "Readest",
-  "Readest annotations file (.json)": "Readest සටහන් ගොනුව (.json)",
+  "Readest annotations file (": {
+    "json)": "Readest සටහන් ගොනුව (.json)"
+  },
   "Downloading {{count}} book(s)_one": "{{count}} පොත බාගනිමින්",
   "Downloading {{count}} book(s)_other": "{{count}} පොත් බාගනිමින්",
   "Failed to download {{count}} book(s)_one": "{{count}} පොත බාගැනීමට අසමත්",
   "Failed to download {{count}} book(s)_other": "{{count}} පොත් බාගැනීමට අසමත්",
-  "Search annotations...": "සටහන් සොයන්න...",
+  "Search annotations": {
+    "": {
+      "": {
+        "": "සටහන් සොයන්න..."
+      }
+    }
+  },
   "Add Note": "සටහනක් එකතු කරන්න",
   "No Matching Annotations": "ගැලපෙන අනුසටහන් නැත",
   "Reader": "කියවීමේ දසුන",
-  "Search excerpts...": "උදාහරණ සොයන්න...",
+  "Search excerpts": {
+    "": {
+      "": {
+        "": "උදාහරණ සොයන්න..."
+      }
+    }
+  },
   "Copy Link": "සබැඳිය පිටපත් කරන්න",
   "Copy link to text after selection": "තේරීමෙන් පසු පෙළට සබැඳිය පිටපත් කරන්න",
   "Remaining Time": "ඉතිරි වේලාව",
@@ -1965,56 +2810,89 @@
   "Current Time": "වත්මන් වේලාව",
   "Battery Status": "බැටරි තත්ත්වය",
   "Battery Percentage": "බැටරි ප්‍රතිශතය",
-  "The system file picker is not available in Gaming Mode. Please switch to Desktop Mode to select files.": "ක්‍රීඩා ප්‍රකාරයේදී පද්ධති ගොනු තෝරකය නොමැත. ගොනු තේරීමට කරුණාකර ඩෙස්ක්ටොප් ප්‍රකාරයට මාරු වන්න.",
+  "The system file picker is not available in Gaming Mode": {
+    " Please switch to Desktop Mode to select files": {
+      "": "ක්‍රීඩා ප්‍රකාරයේදී පද්ධති ගොනු තෝරකය නොමැත. ගොනු තේරීමට කරුණාකර ඩෙස්ක්ටොප් ප්‍රකාරයට මාරු වන්න."
+    }
+  },
   "Book narration": "පොතේ ආඛ්‍යානය",
   "Narration": "ආඛ්‍යානය",
   "Includes narration": "ආඛ්‍යානය ඇතුළත්",
   "Back to Read Aloud": "ශබ්ද නඟා කියවීමට ආපසු යන්න",
   "Vertical Scrolling": "සිරස් අනුචලනය",
   "Horizontal Scrolling": "තිරස් අනුචලනය",
-  "Connect to your BookOrbit server.": "ඔබගේ BookOrbit සේවාදායකයට සම්බන්ධ වන්න.",
+  "Connect to your BookOrbit server": {
+    "": "ඔබගේ BookOrbit සේවාදායකයට සම්බන්ධ වන්න."
+  },
   "BookOrbit": "BookOrbit",
   "Sync Reading Progress": "කියවීමේ ප්‍රගතිය සමමුහුර්ත කරන්න",
   "Sync Highlights and Bookmarks": "උද්දීපන සහ පිටු සලකුණු සමමුහුර්ත කරන්න",
   "Sync Reading Statistics": "කියවීමේ සංඛ්‍යාලේඛන සමමුහුර්ත කරන්න",
   "Sync Reading Status": "කියවීමේ තත්ත්වය සමමුහුර්ත කරන්න",
-  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address.": "BookOrbit හි සැකසුම් > ඒකාබද්ධතා > KOReader යටතේ KOReader අක්තපත්‍ර සාදා, ඉන්පසු ඒවා ඔබගේ සේවාදායක ලිපිනය සමඟ මෙහි ඇතුළත් කරන්න.",
+  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address": {
+    "": "BookOrbit හි සැකසුම් > ඒකාබද්ධතා > KOReader යටතේ KOReader අක්තපත්‍ර සාදා, ඉන්පසු ඒවා ඔබගේ සේවාදායක ලිපිනය සමඟ මෙහි ඇතුළත් කරන්න."
+  },
   "Release to remove bookmark": "සටහන් ඉවත් කිරීමට අත හරින්න",
   "Pull down to remove bookmark": "සටහන් ඉවත් කිරීමට පහළට අදින්න",
   "Release to add bookmark": "සටහන් එකතු කිරීමට අත හරින්න",
   "Pull down to add bookmark": "සටහන් එකතු කිරීමට පහළට අදින්න",
   "Sign in to Readest": "Readest වෙත පුරන්න",
-  "Sync your library, reading progress, and highlights across your devices.": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ සියලුම උපාංග හරහා සමමුහුර්ත කරන්න.",
+  "Sync your library, reading progress, and highlights across your devices": {
+    "": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ සියලුම උපාංග හරහා සමමුහුර්ත කරන්න."
+  },
   "or continue with email": "නැතහොත් විද්‍යුත් තැපෑලෙන් ඉදිරියට යන්න",
-  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\".": "\"යතුර සකසන්න\" තට්ටු කිරීමෙන් පසු ඔබේ දුරස්ථ පාලකයේ හෝ යතුරු පුවරුවේ බොත්තමක් එබෙන්න, නැතහොත් Apple Pencil ඉංගිතයක් භාවිතා කරන්න.",
+  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\"": {
+    "": "\"යතුර සකසන්න\" තට්ටු කිරීමෙන් පසු ඔබේ දුරස්ථ පාලකයේ හෝ යතුරු පුවරුවේ බොත්තමක් එබෙන්න, නැතහොත් Apple Pencil ඉංගිතයක් භාවිතා කරන්න."
+  },
   "Pencil Double Tap": "Apple Pencil දෙවරක් තට්ටු කිරීම",
   "Pencil Squeeze": "Apple Pencil තද කිරීම",
   "Pages": "පිටු ගණන",
   "Go to Page": "පිටුවට යන්න",
   "Turn Off": "අක්‍රිය කරන්න",
-  "iCloud is not available on this device.": "මෙම උපාංගයේ iCloud ලබා ගත නොහැක.",
-  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on.": "පද්ධති සැකසුම් තුළ iCloud වෙත පිවිසෙන්න සහ iCloud Drive සක්‍රිය කර ඇති බව තහවුරු කරන්න.",
+  "iCloud is not available on this device": {
+    "": "මෙම උපාංගයේ iCloud ලබා ගත නොහැක."
+  },
+  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on": {
+    "": "පද්ධති සැකසුම් තුළ iCloud වෙත පිවිසෙන්න සහ iCloud Drive සක්‍රිය කර ඇති බව තහවුරු කරන්න."
+  },
   "Use iCloud": "iCloud භාවිතා කරන්න",
-  "Your library is stored in your iCloud Drive and counts against its storage.": "ඔබේ පුස්තකාලය ඔබේ iCloud Drive හි ගබඩා වන අතර එහි ආචයනයට ගණන් ගැනේ.",
+  "Your library is stored in your iCloud Drive and counts against its storage": {
+    "": "ඔබේ පුස්තකාලය ඔබේ iCloud Drive හි ගබඩා වන අතර එහි ආචයනයට ගණන් ගැනේ."
+  },
   "iCloud": "iCloud",
-  "Sync your library, reading progress, and highlights with your iCloud Drive.": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ iCloud Drive සමඟ සමමුහුර්ත කරන්න.",
+  "Sync your library, reading progress, and highlights with your iCloud Drive": {
+    "": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ iCloud Drive සමඟ සමමුහුර්ත කරන්න."
+  },
   "Sync with iCloud": "iCloud සමඟ සමමුහුර්ත කරන්න",
   "Delete All Books?": "සියලු පොත් මකන්නද?",
-  "This action cannot be undone. Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations. Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage. Other signed-in devices keep their own copies.": "මෙම ක්‍රියාව අහෝසි කළ නොහැක. කියවීමේ ප්‍රගතිය, පිටු සලකුණු සහ විවරණ සමඟ සෑම පොතක්ම මෙම උපාංගයෙන් සහ ඔබේ Readest වලාකුළු පුස්තකාලයෙන් ඉවත් කරනු ලැබේ. ඔබ එහිම ආයාත කළ පොත්වල මුල් ගොනු පවතී, සහ වලාකුළු ගබඩාවට උඩුගත කළ පොත් ඔබ «ගබඩා කළමනාකරණය කරන්න» තුළින් ඉවත් කරන තුරු එහි පවතී. පුරනය වී ඇති අනෙකුත් උපාංග ඒවායේම පිටපත් තබා ගනී.",
   "Danger Zone": "අනතුරුදායක කලාපය",
   "Delete All Books": "සියලු පොත් මකන්න",
-  "All books deleted.": "සියලු පොත් මකා දමන ලදී.",
-  "Failed to delete books. Please try again later.": "පොත් මැකීමට අසමත් විය. පසුව නැවත උත්සාහ කරන්න.",
+  "All books deleted": {
+    "": "සියලු පොත් මකා දමන ලදී."
+  },
+  "Failed to delete books": {
+    " Please try again later": {
+      "": "පොත් මැකීමට අසමත් විය. පසුව නැවත උත්සාහ කරන්න."
+    }
+  },
   "Download {{format}}": "{{format}} බාගන්න",
   "More formats": "තවත් ආකෘති",
   "Send to Nearby Device": "අසල උපාංගයකට යවන්න",
   "Nearby": "අසල",
   "{{matched}} of {{total}}": "{{total}}න් {{matched}}ක්",
-  "Purchases restored successfully.": "මිලදී ගැනීම් සාර්ථකව ප්‍රතිස්ථාපනය විය.",
+  "Purchases restored successfully": {
+    "": "මිලදී ගැනීම් සාර්ථකව ප්‍රතිස්ථාපනය විය."
+  },
   "Refresh devices": "උපාංග නැවුම් කරන්න",
-  "Enable Nearby BookDrop in Settings to send books.": "පොත් යැවීමට සැකසීම් තුළ Nearby BookDrop සක්‍රිය කරන්න.",
+  "Enable Nearby BookDrop in Settings to send books": {
+    "": "පොත් යැවීමට සැකසීම් තුළ Nearby BookDrop සක්‍රිය කරන්න."
+  },
   "Sending to {{alias}}": "{{alias}} වෙත යවමින්",
-  "No devices found. Make sure Nearby BookDrop or LocalSend is open on the other device.": "උපාංග හමු නොවීය. අනෙක් උපාංගයේ Nearby BookDrop හෝ LocalSend විවෘතව ඇති බව සහතික කරන්න.",
+  "No devices found": {
+    " Make sure Nearby BookDrop or LocalSend is open on the other device": {
+      "": "උපාංග හමු නොවීය. අනෙක් උපාංගයේ Nearby BookDrop හෝ LocalSend විවෘතව ඇති බව සහතික කරන්න."
+    }
+  },
   "{{count}} book(s) skipped (not on this device)_one": "පොත් {{count}}ක් මඟහැරිණි (මෙම උපාංගයේ නැත)",
   "{{count}} book(s) skipped (not on this device)_other": "පොත් {{count}}ක් මඟහැරිණි (මෙම උපාංගයේ නැත)",
   "Failed to import {{filename}}": "{{filename}} ආයාත කිරීම අසාර්ථකයි",
@@ -2036,34 +2914,60 @@
   "{{count}} unsupported file(s) will be skipped_one": "සහාය නොදක්වන ගොනු {{count}}ක් මඟහැරෙනු ඇත",
   "{{count}} unsupported file(s) will be skipped_other": "සහාය නොදක්වන ගොනු {{count}}ක් මඟහැරෙනු ඇත",
   "Nearby BookDrop": "Nearby BookDrop",
-  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network.": "ඔබගේ ප්‍රාදේශීය ජාලය හරහා අසල ඇති Readest උපාංග සහ LocalSend යෙදුම් වෙත පොත් යවන්න.",
+  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network": {
+    "": "ඔබගේ ප්‍රාදේශීය ජාලය හරහා අසල ඇති Readest උපාංග සහ LocalSend යෙදුම් වෙත පොත් යවන්න."
+  },
   "Enable Nearby BookDrop": "Nearby BookDrop සක්‍රිය කරන්න",
   "Receive books while Readest is open": "Readest විවෘතව ඇති විට පොත් ලබාගන්න",
   "Visible as": "පෙනෙන නම",
   "Port {{port}}": "පෝට් {{port}}",
-  "Incoming books are added to your library after you accept each transfer request.": "එක් එක් හුවමාරු ඉල්ලීම පිළිගත් පසු ලැබෙන පොත් ඔබගේ පුස්තකාලයට එකතු වේ.",
-  "Only book files are accepted; other file types are declined automatically.": "පොත් ගොනු පමණක් පිළිගැනේ; වෙනත් ගොනු වර්ග ස්වයංක්‍රීයව ප්‍රතික්ෂේප වේ.",
-  "Device discovery via multicast is unavailable; devices may need a manual refresh.": "Multicast හරහා උපාංග සොයාගැනීම නොමැත; අතින් නැවුම් කිරීමට සිදු විය හැක.",
+  "Incoming books are added to your library after you accept each transfer request": {
+    "": "එක් එක් හුවමාරු ඉල්ලීම පිළිගත් පසු ලැබෙන පොත් ඔබගේ පුස්තකාලයට එකතු වේ."
+  },
+  "Only book files are accepted; other file types are declined automatically": {
+    "": "පොත් ගොනු පමණක් පිළිගැනේ; වෙනත් ගොනු වර්ග ස්වයංක්‍රීයව ප්‍රතික්ෂේප වේ."
+  },
+  "Device discovery via multicast is unavailable; devices may need a manual refresh": {
+    "": "Multicast හරහා උපාංග සොයාගැනීම නොමැත; අතින් නැවුම් කිරීමට සිදු විය හැක."
+  },
   "On": "සක්‍රියයි",
-  "Not available for this book.": "මෙම පොත සඳහා නොමැත.",
+  "Not available for this book": {
+    "": "මෙම පොත සඳහා නොමැත."
+  },
   "Start of Book": "පොතේ ආරම්භය",
   "End of Book": "පොතේ අවසානය",
-  "This folder is an external library. Uncheck to stop reading its books in place; future imports will copy books into the library.": "මෙම ෆෝල්ඩරය බාහිර පුස්තකාලයකි. එහි පොත් ඒවා ඇති තැනින්ම කියවීම නැවැත්වීමට සලකුණ ඉවත් කරන්න; ඉදිරි ආයාත වලදී පොත් පුස්තකාලයට පිටපත් වේ.",
+  "This folder is an external library": {
+    " Uncheck to stop reading its books in place; future imports will copy books into the library": {
+      "": "මෙම ෆෝල්ඩරය බාහිර පුස්තකාලයකි. එහි පොත් ඒවා ඇති තැනින්ම කියවීම නැවැත්වීමට සලකුණ ඉවත් කරන්න; ඉදිරි ආයාත වලදී පොත් පුස්තකාලයට පිටපත් වේ."
+    }
+  },
   "More Settings": "තවත් සැකසුම්",
   "Right-to-Left Pages": "දකුණේ සිට වමට පිටු",
   "Send Document Metadata": "ලේඛන පාරදත්ත යවන්න",
   "Hide covers": "පොත් ආවරණ සඟවන්න",
   "Auto-download from “{{name}}”?": "“{{name}}” වෙතින් ස්වයංක්‍රීයව බාගත කරන්නද?",
   "Stop auto-downloading from “{{name}}”?": "“{{name}}” වෙතින් ස්වයංක්‍රීය බාගැනීම නවත්වන්නද?",
-  "Readest will automatically download every new publication from this catalog when the app syncs. This may download a large number of books.": "යෙදුම සමමුහුර්ත වන විට Readest මෙම නාමාවලියේ සෑම නව ප්‍රකාශනයක්ම ස්වයංක්‍රීයව බාගත කරයි. මෙමගින් විශාල පොත් ගණනක් බාගත විය හැක.",
-  "New publications from this catalog will no longer be downloaded automatically.": "මෙම නාමාවලියේ නව ප්‍රකාශන තවදුරටත් ස්වයංක්‍රීයව බාගත නොවේ.",
+  "Readest will automatically download every new publication from this catalog when the app syncs": {
+    " This may download a large number of books": {
+      "": "යෙදුම සමමුහුර්ත වන විට Readest මෙම නාමාවලියේ සෑම නව ප්‍රකාශනයක්ම ස්වයංක්‍රීයව බාගත කරයි. මෙමගින් විශාල පොත් ගණනක් බාගත විය හැක."
+    }
+  },
+  "New publications from this catalog will no longer be downloaded automatically": {
+    "": "මෙම නාමාවලියේ නව ප්‍රකාශන තවදුරටත් ස්වයංක්‍රීයව බාගත නොවේ."
+  },
   "{{count}} episodes_one": "කථාංග {{count}}",
   "{{count}} episodes_other": "කථාංග {{count}}",
   "Downloading {{title}}": "{{title}} බාගත වෙමින්",
   "Audiobook": "ශ්‍රව්‍ය පොත",
   "Audiobooks open in the player": "ශ්‍රව්‍ය පොත් වාදකයේ විවෘත වේ",
-  "Cannot open the library folder \"{{path}}\". Reconnect it, or choose another folder in Settings.": "පුස්තකාල ෆෝල්ඩරය “{{path}}” විවෘත කළ නොහැක. එය නැවත සම්බන්ධ කරන්න, නැතහොත් සැකසුම් තුළ වෙනත් ෆෝල්ඩරයක් තෝරන්න.",
-  "Failed to load your library.": "ඔබගේ පුස්තකාලය පූරණය කළ නොහැකි විය.",
+  "Cannot open the library folder \"{{path}}\"": {
+    " Reconnect it, or choose another folder in Settings": {
+      "": "පුස්තකාල ෆෝල්ඩරය “{{path}}” විවෘත කළ නොහැක. එය නැවත සම්බන්ධ කරන්න, නැතහොත් සැකසුම් තුළ වෙනත් ෆෝල්ඩරයක් තෝරන්න."
+    }
+  },
+  "Failed to load your library": {
+    "": "ඔබගේ පුස්තකාලය පූරණය කළ නොහැකි විය."
+  },
   "No episodes found": "කථාංග හමු නොවීය",
   "Played": "වාදනය කරන ලදී",
   "Chapters": "පරිච්ඡේද",
@@ -2078,39 +2982,75 @@
   "Preview {{chapter}}": "{{chapter}} හි පෙර දසුන",
   "No matching audio chapters": "ගැලපෙන ශ්‍රව්‍ය පරිච්ඡේද නැත",
   "Book configuration is unavailable": "පොතේ වින්‍යාසය ලබා ගත නොහැක",
-  "This book has no table of contents to map to audio chapters.": "මෙම පොතට ශ්‍රව්‍ය පරිච්ඡේද වෙත සිතියම්ගත කිරීමට සූචියක් නැත.",
+  "This book has no table of contents to map to audio chapters": {
+    "": "මෙම පොතට ශ්‍රව්‍ය පරිච්ඡේද වෙත සිතියම්ගත කිරීමට සූචියක් නැත."
+  },
   "Reading audio metadata {{current}} of {{total}}": "ශ්‍රව්‍ය මෙටාඩේටා කියවමින් {{current}} / {{total}}",
-  "No playable audio chapters were found.": "වාදනය කළ හැකි ශ්‍රව්‍ය පරිච්ඡේද හමු නොවීය.",
-  "Failed to read audiobook files.": "ශ්‍රව්‍ය පොත් ගොනු කියවිය නොහැකි විය.",
-  "Failed to preview the audiobook.": "ශ්‍රව්‍ය පොතේ පෙර දසුන ලබා ගත නොහැකි විය.",
+  "No playable audio chapters were found": {
+    "": "වාදනය කළ හැකි ශ්‍රව්‍ය පරිච්ඡේද හමු නොවීය."
+  },
+  "Failed to read audiobook files": {
+    "": "ශ්‍රව්‍ය පොත් ගොනු කියවිය නොහැකි විය."
+  },
+  "Failed to preview the audiobook": {
+    "": "ශ්‍රව්‍ය පොතේ පෙර දසුන ලබා ගත නොහැකි විය."
+  },
   "Saving audiobook": "ශ්‍රව්‍ය පොත සුරකිමින්",
-  "Select audiobook files before saving.": "සුරැකීමට පෙර ශ්‍රව්‍ය පොත් ගොනු තෝරන්න.",
-  "Audiobook paired successfully.": "ශ්‍රව්‍ය පොත සාර්ථකව යුගල කරන ලදී.",
-  "Failed to save the audiobook.": "ශ්‍රව්‍ය පොත සුරැකිය නොහැකි විය.",
+  "Select audiobook files before saving": {
+    "": "සුරැකීමට පෙර ශ්‍රව්‍ය පොත් ගොනු තෝරන්න."
+  },
+  "Audiobook paired successfully": {
+    "": "ශ්‍රව්‍ය පොත සාර්ථකව යුගල කරන ලදී."
+  },
+  "Failed to save the audiobook": {
+    "": "ශ්‍රව්‍ය පොත සුරැකිය නොහැකි විය."
+  },
   "Removing audiobook": "ශ්‍රව්‍ය පොත ඉවත් කරමින්",
-  "Audiobook removed from this device.": "ශ්‍රව්‍ය පොත මෙම උපාංගයෙන් ඉවත් කරන ලදී.",
-  "Failed to remove the audiobook.": "ශ්‍රව්‍ය පොත ඉවත් කළ නොහැකි විය.",
+  "Audiobook removed from this device": {
+    "": "ශ්‍රව්‍ය පොත මෙම උපාංගයෙන් ඉවත් කරන ලදී."
+  },
+  "Failed to remove the audiobook": {
+    "": "ශ්‍රව්‍ය පොත ඉවත් කළ නොහැකි විය."
+  },
   "Paired Audiobook": "යුගල කළ ශ්‍රව්‍ය පොත",
-  "Manage the local recording paired with this ebook.": "මෙම විද්‍යුත් පොත සමඟ යුගල කළ දේශීය පටිගත කිරීම කළමනාකරණය කරන්න.",
+  "Manage the local recording paired with this ebook": {
+    "": "මෙම විද්‍යුත් පොත සමඟ යුගල කළ දේශීය පටිගත කිරීම කළමනාකරණය කරන්න."
+  },
   "{{files}} files · {{chapters}} audio chapters · {{duration}}": "ගොනු {{files}} · ශ්‍රව්‍ය පරිච්ඡේද {{chapters}} · {{duration}}",
   "Remove audiobook files from this device?": "මෙම උපාංගයෙන් ශ්‍රව්‍ය පොත් ගොනු ඉවත් කරන්නද?",
-  "The ebook, notes, and reading progress will be kept.": "විද්‍යුත් පොත, සටහන් සහ කියවීමේ ප්‍රගතිය තබා ගනු ලැබේ.",
+  "The ebook, notes, and reading progress will be kept": {
+    "": "විද්‍යුත් පොත, සටහන් සහ කියවීමේ ප්‍රගතිය තබා ගනු ලැබේ."
+  },
   "Replace Audio": "ශ්‍රව්‍යය ප්‍රතිස්ථාපනය කරන්න",
   "Edit Mapping": "සිතියම්ගත කිරීම සංස්කරණය කරන්න",
   "Pair Audiobook": "ශ්‍රව්‍ය පොත යුගල කරන්න",
-  "Pair a local recording with “{{book}}”. Select one M4B file or a set of MP3 or M4A tracks in playback order.": "දේශීය පටිගත කිරීමක් “{{book}}” සමඟ යුගල කරන්න. එක් M4B ගොනුවක් හෝ වාදන අනුපිළිවෙළින් MP3 හෝ M4A ට්‍රැක් සමූහයක් තෝරන්න.",
+  "Pair a local recording with “{{book}}”": {
+    " Select one M4B file or a set of MP3 or M4A tracks in playback order": {
+      "": "දේශීය පටිගත කිරීමක් “{{book}}” සමඟ යුගල කරන්න. එක් M4B ගොනුවක් හෝ වාදන අනුපිළිවෙළින් MP3 හෝ M4A ට්‍රැක් සමූහයක් තෝරන්න."
+    }
+  },
   "this ebook": "මෙම විද්‍යුත් පොත",
   "Select Audio Files": "ශ්‍රව්‍ය ගොනු තෝරන්න",
   "Align One Chapter": "එක් පරිච්ඡේදයක් පෙළගස්වන්න",
-  "Choose one known match. Readest will map the remaining chapters sequentially from it.": "දන්නා ගැලපීමක් තෝරන්න. Readest ඉතිරි පරිච්ඡේද එයින් අනුපිළිවෙළින් සිතියම්ගත කරනු ඇත.",
+  "Choose one known match": {
+    " Readest will map the remaining chapters sequentially from it": {
+      "": "දන්නා ගැලපීමක් තෝරන්න. Readest ඉතිරි පරිච්ඡේද එයින් අනුපිළිවෙළින් සිතියම්ගත කරනු ඇත."
+    }
+  },
   "Ebook chapter": "විද්‍යුත් පොත් පරිච්ඡේදය",
   "Audio chapter or track": "ශ්‍රව්‍ය පරිච්ඡේදයක් හෝ ට්‍රැක් එකක්",
   "Stop audio preview": "ශ්‍රව්‍ය පෙර දසුන නවත්වන්න",
   "Preview selected audio chapter": "තෝරාගත් ශ්‍රව්‍ය පරිච්ඡේදයේ පෙර දසුන",
-  "{{ebook}} ebook chapters and {{audio}} audio chapters were found. Unmatched items will stay unpaired.": "විද්‍යුත් පොත් පරිච්ඡේද {{ebook}} ක් සහ ශ්‍රව්‍ය පරිච්ඡේද {{audio}} ක් හමු විය. නොගැලපෙන අයිතම යුගල නොවී පවතිනු ඇත.",
+  "{{ebook}} ebook chapters and {{audio}} audio chapters were found": {
+    " Unmatched items will stay unpaired": {
+      "": "විද්‍යුත් පොත් පරිච්ඡේද {{ebook}} ක් සහ ශ්‍රව්‍ය පරිච්ඡේද {{audio}} ක් හමු විය. නොගැලපෙන අයිතම යුගල නොවී පවතිනු ඇත."
+    }
+  },
   "Review Mapping": "සිතියම්ගත කිරීම සමාලෝචනය කරන්න",
   "Review Chapter Mapping": "පරිච්ඡේද සිතියම්ගත කිරීම සමාලෝචනය කරන්න",
-  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio.": "ඕනෑම පේළියක් සකසන්න, ශ්‍රව්‍ය පරිච්ඡේදයක් නැවත භාවිත කරන්න, නැතහොත් විද්‍යුත් පොත් පරිච්ඡේදයක් ශ්‍රව්‍යයෙන් තොරව තබන්න.",
+  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio": {
+    "": "ඕනෑම පේළියක් සකසන්න, ශ්‍රව්‍ය පරිච්ඡේදයක් නැවත භාවිත කරන්න, නැතහොත් විද්‍යුත් පොත් පරිච්ඡේදයක් ශ්‍රව්‍යයෙන් තොරව තබන්න."
+  },
   "{{mapped}} mapped · {{unmapped}} ebook chapters without audio · {{unused}} unused audio chapters": "සිතියම්ගත {{mapped}} · ශ්‍රව්‍යයෙන් තොර විද්‍යුත් පොත් පරිච්ඡේද {{unmapped}} · භාවිත නොකළ ශ්‍රව්‍ය පරිච්ඡේද {{unused}}",
   "Audio for {{chapter}}": "{{chapter}} සඳහා ශ්‍රව්‍ය",
   "Manage Audiobook": "ශ්‍රව්‍ය පොත කළමනාකරණය කරන්න",
@@ -2127,18 +3067,28 @@
   "Yomitan": "Yomitan",
   "Indexing…": "සුචිගත කරමින්…",
   "Server URL must start with http:// or https://": "සේවාදායක URL එක http:// හෝ https:// වලින් ආරම්භ විය යුතුය",
-  "Failed to connect to the Audiobookshelf server. Check the URL and credentials.": "Audiobookshelf සේවාදායකයට සම්බන්ධ විය නොහැකි විය. URL එක සහ අක්තපත්‍ර පරීක්ෂා කරන්න.",
+  "Failed to connect to the Audiobookshelf server": {
+    " Check the URL and credentials": {
+      "": "Audiobookshelf සේවාදායකයට සම්බන්ධ විය නොහැකි විය. URL එක සහ අක්තපත්‍ර පරීක්ෂා කරන්න."
+    }
+  },
   "Audiobookshelf": "Audiobookshelf",
-  "Sync audiobooks from your Audiobookshelf server into your library.": "ඔබගේ Audiobookshelf සේවාදායකයෙන් ශ්‍රව්‍ය පොත් ඔබගේ පුස්තකාලයට සමමුහුර්ත කරන්න.",
+  "Sync audiobooks from your Audiobookshelf server into your library": {
+    "": "ඔබගේ Audiobookshelf සේවාදායකයෙන් ශ්‍රව්‍ය පොත් ඔබගේ පුස්තකාලයට සමමුහුර්ත කරන්න."
+  },
   "Servers": "සේවාදායකයන්",
   "Connected to {{version}}": "{{version}} වෙත සම්බන්ධ විය",
   "Add Another Server": "තවත් සේවාදායකයක් එකතු කරන්න",
   "Add Server": "සේවාදායකයක් එකතු කරන්න",
-  "Failed to load libraries from the server.": "සේවාදායකයෙන් පුස්තකාල පූරණය කළ නොහැකි විය.",
+  "Failed to load libraries from the server": {
+    "": "සේවාදායකයෙන් පුස්තකාල පූරණය කළ නොහැකි විය."
+  },
   "All Servers": "සියලුම සේවාදායකයන්",
   "Last synced {{time}}": "අවසන් වරට සමමුහුර්ත කළේ {{time}}",
   "Libraries to Sync": "සමමුහුර්ත කළ යුතු පුස්තකාල",
-  "No book libraries found on this server.": "මෙම සේවාදායකයේ පොත් පුස්තකාල හමු නොවීය.",
+  "No book libraries found on this server": {
+    "": "මෙම සේවාදායකයේ පොත් පුස්තකාල හමු නොවීය."
+  },
   "Sync Now": "දැන් සමමුහුර්ත කරන්න",
   "Remove Server": "සේවාදායකය ඉවත් කරන්න",
   "{{count}} server_one": "සේවාදායක {{count}}",
@@ -2152,18 +3102,34 @@
   "View Book Cover": "පොතේ ආවරණය බලන්න",
   "Includes {{count}} orphaned book file(s) not in your library_one": "ඔබේ පුස්තකාලයේ නොමැති අනාථ පොත් ගොනු {{count}} ඇතුළත් වේ",
   "Includes {{count}} orphaned book file(s) not in your library_other": "ඔබේ පුස්තකාලයේ නොමැති අනාථ පොත් ගොනු {{count}} ඇතුළත් වේ",
-  "This will delete all cached files and orphaned book files not in your library. This cannot be undone.": "මෙය සියලුම හැඹිලිගත ගොනු සහ ඔබේ පුස්තකාලයේ නොමැති අනාථ පොත් ගොනු මකා දමයි. මෙය පෙරළිය නොහැක.",
+  "This will delete all cached files and orphaned book files not in your library": {
+    " This cannot be undone": {
+      "": "මෙය සියලුම හැඹිලිගත ගොනු සහ ඔබේ පුස්තකාලයේ නොමැති අනාථ පොත් ගොනු මකා දමයි. මෙය පෙරළිය නොහැක."
+    }
+  },
   "Link Book": "පොත සම්බන්ධ කරන්න",
   "Link Hardcover Book": "Hardcover පොත සම්බන්ධ කරන්න",
-  "Pick the Hardcover book that matches “{{book}}”. Reading progress and notes will sync to it.": "“{{book}}” ට ගැළපෙන Hardcover පොත තෝරන්න. කියවීමේ ප්‍රගතිය සහ සටහන් ඒ සමඟ සමමුහුර්ත වේ.",
+  "Pick the Hardcover book that matches “{{book}}”": {
+    " Reading progress and notes will sync to it": {
+      "": "“{{book}}” ට ගැළපෙන Hardcover පොත තෝරන්න. කියවීමේ ප්‍රගතිය සහ සටහන් ඒ සමඟ සමමුහුර්ත වේ."
+    }
+  },
   "Currently linked": "දැනට සම්බන්ධයි",
   "Unlink": "සම්බන්ධය ඉවත් කරන්න",
   "Search Hardcover": "Hardcover හි සොයන්න",
-  "No matching books found. Try a different title or author.": "ගැළපෙන පොත් හමු නොවීය. වෙනත් මාතෘකාවක් හෝ කතුවරයෙකු උත්සාහ කරන්න.",
+  "No matching books found": {
+    " Try a different title or author": {
+      "": "ගැළපෙන පොත් හමු නොවීය. වෙනත් මාතෘකාවක් හෝ කතුවරයෙකු උත්සාහ කරන්න."
+    }
+  },
   "On your shelf": "ඔබේ රාක්කයේ",
   "Linked": "සම්බන්ධ කර ඇත",
   "Linked to “{{title}}”": "“{{title}}” සමඟ සම්බන්ධ කරන ලදී",
-  "Hardcover link removed. The next sync will match the book again.": "Hardcover සම්බන්ධය ඉවත් කරන ලදී. ඊළඟ සමමුහුර්තකරණයේදී පොත නැවත ගැළපේ.",
+  "Hardcover link removed": {
+    " The next sync will match the book again": {
+      "": "Hardcover සම්බන්ධය ඉවත් කරන ලදී. ඊළඟ සමමුහුර්තකරණයේදී පොත නැවත ගැළපේ."
+    }
+  },
   "{{pages}} pages": "පිටු {{pages}}",
   "{{readers}} readers": "පාඨකයින් {{readers}}",
   "From Web Browser": "වෙබ් බ්‍රව්සරයෙන්",
@@ -2176,29 +3142,38 @@
   "Open in Browser": "බ්‍රව්සරයේ විවෘත කරන්න",
   "Sign out of this site": "මෙම වෙබ් අඩවියෙන් ඉවත් වන්න",
   "Not secure": "ආරක්ෂිත නොවේ",
-  "Importing": "ආයාත කරමින්",
   "Added to library": "පුස්තකාලයට එක් කරන ලදී",
   "Not a supported book format": "සහාය නොදක්වන පොත් ආකෘතියකි",
   "Shortcuts": "කෙටිමං",
   "Customize keyboard and mouse controls": "යතුරුපුවරු සහ මූසික පාලන අභිරුචිකරණය කරන්න",
-  "Choose the keyboard keys or mouse buttons that control Readest.": "Readest පාලනය කරන යතුරුපුවරු යතුරු හෝ මූසික බොත්තම් තෝරන්න.",
+  "Choose the keyboard keys or mouse buttons that control Readest": {
+    "": "Readest පාලනය කරන යතුරුපුවරු යතුරු හෝ මූසික බොත්තම් තෝරන්න."
+  },
   "Reset all": "සියල්ල නැවත සකසන්න",
   "Replace shortcut?": "කෙටිමඟ ආදේශ කරන්නද?",
-  "The shortcut {{shortcut}} is already assigned to {{actions}}.": "{{shortcut}} කෙටිමඟ දැනටමත් {{actions}} සඳහා පවරා ඇත.",
+  "The shortcut {{shortcut}} is already assigned to {{actions}}": {
+    "": "{{shortcut}} කෙටිමඟ දැනටමත් {{actions}} සඳහා පවරා ඇත."
+  },
   "Toggle Table of Contents": "සූචිය මාරු කරන්න",
   "{{title}} Chapter {{chapter}}": "{{title}} පරිච්ඡේදය {{chapter}}",
   "{{title}} Chapters {{first}} - {{last}}": "{{title}} පරිච්ඡේද {{first}} - {{last}}",
   "{{title}} ({{count}} chapters)_one": "{{title}} (පරිච්ඡේද {{count}})",
   "{{title}} ({{count}} chapters)_other": "{{title}} (පරිච්ඡේද {{count}})",
   "Loading audiobook chapters": "ශ්‍රව්‍ය පොතේ පරිච්ඡේද පූරණය වෙමින්",
-  "Failed to load the audiobook.": "ශ්‍රව්‍ය පොත පූරණය කිරීමට නොහැකි විය.",
-  "Audiobook unpaired.": "ශ්‍රව්‍ය පොතේ යුගලනය ඉවත් කරන ලදී.",
+  "Failed to load the audiobook": {
+    "": "ශ්‍රව්‍ය පොත පූරණය කිරීමට නොහැකි විය."
+  },
+  "Audiobook unpaired": {
+    "": "ශ්‍රව්‍ය පොතේ යුගලනය ඉවත් කරන ලදී."
+  },
   "{{chapters}} audio chapters · {{duration}} · Streamed from {{server}}": "ශ්‍රව්‍ය පරිච්ඡේද {{chapters}} · {{duration}} · {{server}} වෙතින් ප්‍රවාහය",
   "Unpair this audiobook?": "මෙම ශ්‍රව්‍ය පොතේ යුගලනය ඉවත් කරන්නද?",
   "Choose from Audiobookshelf": "Audiobookshelf වෙතින් තෝරන්න",
   "Streamed from your server, nothing to download": "ඔබගේ සේවාදායකයෙන් ප්‍රවාහය වේ, බාගත කිරීමට කිසිවක් නැත",
   "Choose Audiobook": "ශ්‍රව්‍ය පොත තෝරන්න",
-  "Pick the Audiobookshelf audiobook to pair with “{{book}}”.": "“{{book}}” සමඟ යුගල කිරීමට Audiobookshelf ශ්‍රව්‍ය පොත තෝරන්න.",
+  "Pick the Audiobookshelf audiobook to pair with “{{book}}”": {
+    "": "“{{book}}” සමඟ යුගල කිරීමට Audiobookshelf ශ්‍රව්‍ය පොත තෝරන්න."
+  },
   "Search audiobooks": "ශ්‍රව්‍ය පොත් සොයන්න",
   "No matching audiobooks": "ගැළපෙන ශ්‍රව්‍ය පොත් නැත",
   "Last Synced — {{provider}}": "අවසන් සමමුහුර්තය — {{provider}}",
@@ -2210,15 +3185,29 @@
   "Couldn't save": "සුරැකිය නොහැකි විය",
   "Waiting for a valid book position": "පොතේ වලංගු ස්ථානයක් සඳහා රැඳී සිටී",
   "Saved": "සුරකින ලදී",
-  "Unsaved Notebook changes conflict with the latest saved version.": "සුරැකෙන්නේ නැති සටහන් පොත් වෙනස්කම් නවතම සුරැකි අනුවාදය සමඟ ගැටේ.",
+  "Unsaved Notebook changes conflict with the latest saved version": {
+    "": "සුරැකෙන්නේ නැති සටහන් පොත් වෙනස්කම් නවතම සුරැකි අනුවාදය සමඟ ගැටේ."
+  },
   "Use latest saved": "නවතම සුරැකි අනුවාදය භාවිතා කරන්න",
   "Recover draft": "කෙටුම්පත ප්‍රතිසාධනය කරන්න",
   "Start writing about this book…": "මෙම පොත ගැන ලිවීම අරඹන්න…",
   "All notes": "සියලු සටහන්",
-  "Notebook is too large to save. Copy or remove some text to continue.": "සටහන් පොත සුරැකීමට තරම් විශාලයි. ඉදිරියට යාමට යම් පෙළක් පිටපත් කරන්න හෝ ඉවත් කරන්න.",
-  "Notebook recovery is unavailable. Keep this book open until it saves.": "සටහන් පොත ප්‍රතිසාධනය කළ නොහැක. එය සුරැකෙන තෙක් මෙම පොත විවෘතව තබන්න.",
+  "Notebook is too large to save": {
+    " Copy or remove some text to continue": {
+      "": "සටහන් පොත සුරැකීමට තරම් විශාලයි. ඉදිරියට යාමට යම් පෙළක් පිටපත් කරන්න හෝ ඉවත් කරන්න."
+    }
+  },
+  "Notebook recovery is unavailable": {
+    " Keep this book open until it saves": {
+      "": "සටහන් පොත ප්‍රතිසාධනය කළ නොහැක. එය සුරැකෙන තෙක් මෙම පොත විවෘතව තබන්න."
+    }
+  },
   "Notebook could not be saved": "සටහන් පොත සුරැකිය නොහැකි විය",
-  "Readest could not save this Notebook or create a local recovery copy. Keep the book open, retry, copy the draft, or discard it before continuing.": "Readest හට මෙම සටහන් පොත සුරැකීමට හෝ ස්ථානීය ප්‍රතිසාධන පිටපතක් සෑදීමට නොහැකි විය. ඉදිරියට යාමට පෙර පොත විවෘතව තබා නැවත උත්සාහ කරන්න, කෙටුම්පත පිටපත් කරන්න, නැතහොත් ඉවත් කරන්න.",
+  "Readest could not save this Notebook or create a local recovery copy": {
+    " Keep the book open, retry, copy the draft, or discard it before continuing": {
+      "": "Readest හට මෙම සටහන් පොත සුරැකීමට හෝ ස්ථානීය ප්‍රතිසාධන පිටපතක් සෑදීමට නොහැකි විය. ඉදිරියට යාමට පෙර පොත විවෘතව තබා නැවත උත්සාහ කරන්න, කෙටුම්පත පිටපත් කරන්න, නැතහොත් ඉවත් කරන්න."
+    }
+  },
   "Keep open": "විවෘතව තබන්න",
   "Copy draft": "කෙටුම්පත පිටපත් කරන්න",
   "Discard & Continue": "ඉවත් කර ඉදිරියට",
@@ -2231,18 +3220,39 @@
   "Notes synced to Notion": "සටහන් Notion වෙත සමමුහූර්ත කරන ලදී",
   "Notion sync failed": "Notion සමමුහූර්තකරණය අසාර්ථක විය",
   "Invalid Notion database ID or URL": "වලංගු නොවන Notion දත්ත සමුදා හැඳුනුම හෝ URL",
-  "Unable to connect to Notion. Please check your network connection.": "Notion වෙත සම්බන්ධ විය නොහැක. ඔබගේ ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න.",
-  "This Notion database has multiple data sources. Paste a data source ID instead.": "මෙම Notion දත්ත සමුදායට දත්ත මූලාශ්‍ර කිහිපයක් ඇත. ඒ වෙනුවට දත්ත මූලාශ්‍ර හැඳුනුමක් අලවන්න.",
-  "The Notion database is unavailable or has not been shared with this integration.": "Notion දත්ත සමුදාය නොමැත හෝ මෙම ඒකාබද්ධතාවය සමඟ බෙදා ගෙන නැත.",
-  "Connected to Notion": "Notion වෙත සම්බන්ධ විය",
+  "Unable to connect to Notion": {
+    " Please check your network connection": {
+      "": "Notion වෙත සම්බන්ධ විය නොහැක. ඔබගේ ජාල සම්බන්ධතාවය පරීක්ෂා කරන්න."
+    }
+  },
+  "This Notion database has multiple data sources": {
+    " Paste a data source ID instead": {
+      "": "මෙම Notion දත්ත සමුදායට දත්ත මූලාශ්‍ර කිහිපයක් ඇත. ඒ වෙනුවට දත්ත මූලාශ්‍ර හැඳුනුමක් අලවන්න."
+    }
+  },
+  "The Notion database is unavailable or has not been shared with this integration": {
+    "": "Notion දත්ත සමුදාය නොමැත හෝ මෙම ඒකාබද්ධතාවය සමඟ බෙදා ගෙන නැත."
+  },
+  "Connected to Notion": {
+    " Last synced {{time}}": {
+      "": "Notion වෙත සම්බන්ධයි. අවසන් සමමුහූර්තකරණය {{time}}."
+    }
+  },
   "Invalid Notion access token": "වලංගු නොවන Notion ප්‍රවේශ ටෝකනය",
   "Disconnected from Notion": "Notion වෙතින් විසන්ධි විය",
-  "Connected to Notion. Last synced {{time}}.": "Notion වෙත සම්බන්ධයි. අවසන් සමමුහූර්තකරණය {{time}}.",
-  "Connect a Notion database to sync highlights and notes.": "ඉස්මතු කිරීම් සහ සටහන් සමමුහූර්ත කිරීමට Notion දත්ත සමුදායක් සම්බන්ධ කරන්න.",
+  "Connect a Notion database to sync highlights and notes": {
+    "": "ඉස්මතු කිරීම් සහ සටහන් සමමුහූර්ත කිරීමට Notion දත්ත සමුදායක් සම්බන්ධ කරන්න."
+  },
   "Create an integration and share a database with it at": "ඒකාබද්ධතාවයක් සාදා එය සමඟ දත්ත සමුදායක් බෙදා ගන්න:",
   "Notion": "Notion",
   "Include Chapter Heading": "පරිච්ඡේද ශීර්ෂය ඇතුළත් කරන්න",
-  "Paste your Notion integration token (secret_...)": "ඔබගේ Notion ඒකාබද්ධතා ටෝකනය අලවන්න (secret_...)",
+  "Paste your Notion integration token (secret_": {
+    "": {
+      "": {
+        ")": "ඔබගේ Notion ඒකාබද්ධතා ටෝකනය අලවන්න (secret_...)"
+      }
+    }
+  },
   "Database ID": "දත්ත සමුදා හැඳුනුම",
   "Paste the Notion database ID to sync into": "සමමුහූර්ත කිරීමට Notion දත්ත සමුදා හැඳුනුම අලවන්න",
   "Billing interval": "බිල්පත් කාල පරාසය",
@@ -2257,21 +3267,37 @@
   "Paired Devices": "යුගල කළ උපාංග",
   "Paired {{date}}": "{{date}} දින යුගල කරන ලදී",
   "Unpair": "යුගලය ඉවත් කරන්න",
-  "Books from paired devices are accepted automatically, without asking.": "යුගල කළ උපාංගවලින් එන පොත් ඇසීමකින් තොරව ස්වයංක්‍රීයව පිළිගැනේ.",
+  "Books from paired devices are accepted automatically, without asking": {
+    "": "යුගල කළ උපාංගවලින් එන පොත් ඇසීමකින් තොරව ස්වයංක්‍රීයව පිළිගැනේ."
+  },
   "As {{alias}}": "{{alias}} ලෙස",
-  "Keep this screen on so nearby devices can find you.": "අවට උපාංගවලට ඔබව සොයාගත හැකි වන පරිදි මෙම තිරය සක්‍රීයව තබා ගන්න.",
-  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible.": "තිරය ක්‍රියාවිරහිත වූ විට උපාංග ලැයිස්තුවෙන් අතුරුදහන් වේ; දෘශ්‍යමානව සිටීමට තිරය සක්‍රීයව තබා ගන්න.",
+  "Keep this screen on so nearby devices can find you": {
+    "": "අවට උපාංගවලට ඔබව සොයාගත හැකි වන පරිදි මෙම තිරය සක්‍රීයව තබා ගන්න."
+  },
+  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible": {
+    "": "තිරය ක්‍රියාවිරහිත වූ විට උපාංග ලැයිස්තුවෙන් අතුරුදහන් වේ; දෘශ්‍යමානව සිටීමට තිරය සක්‍රීයව තබා ගන්න."
+  },
   "{{name}}'s Readest": "{{name}} ගේ Readest",
   "Gamepad Support": "ගේම්පෑඩ් සහාය",
   "Navigate with a connected controller": "සම්බන්ධිත පාලකයක් සමඟ සංචලනය කරන්න",
   "Lock Horizontal Panning": "තිරස් චලනය අගුළු දමන්න",
   "Select ReadEra Backup File": "ReadEra උපස්ථ ගොනුව තෝරන්න",
-  "This is not a ReadEra backup file.": "මෙය ReadEra උපස්ථ ගොනුවක් නොවේ.",
-  "This book was not found in the ReadEra backup.": "මෙම පොත ReadEra උපස්ථයේ හමු නොවීය.",
+  "This is not a ReadEra backup file": {
+    "": "මෙය ReadEra උපස්ථ ගොනුවක් නොවේ."
+  },
+  "This book was not found in the ReadEra backup": {
+    "": "මෙම පොත ReadEra උපස්ථයේ හමු නොවීය."
+  },
   "ReadEra": "ReadEra",
-  "ReadEra backup file (.bak)": "ReadEra උපස්ථ ගොනුව (.bak)",
+  "ReadEra backup file (": {
+    "bak)": "ReadEra උපස්ථ ගොනුව (.bak)"
+  },
   "BookOrbit Sync": "BookOrbit සමමුහුර්තකරණය",
-  "Store your library, reading progress, and highlights in your Readest account. You can change this any time in Settings.": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ Readest ගිණුමේ ගබඩා කරන්න. ඔබට ඕනෑම වේලාවක සැකසුම් තුළ මෙය වෙනස් කළ හැකිය.",
+  "Store your library, reading progress, and highlights in your Readest account": {
+    " You can change this any time in Settings": {
+      "": "ඔබේ පුස්තකාලය, කියවීමේ ප්‍රගතිය සහ ඉස්මතු කිරීම් ඔබේ Readest ගිණුමේ ගබඩා කරන්න. ඔබට ඕනෑම වේලාවක සැකසුම් තුළ මෙය වෙනස් කළ හැකිය."
+    }
+  },
   "{{alias}} wants to send you {{count}} book(s)_one": "{{alias}} ඔබට පොත් {{count}}ක් යැවීමට කැමතියි",
   "{{alias}} wants to send you {{count}} book(s)_other": "{{alias}} ඔබට පොත් {{count}}ක් යැවීමට කැමතියි",
   "Speech": "කථනය",
@@ -2280,24 +3306,40 @@
   "Case sensitive": "අකුරු විශාල/කුඩා භේදය සලකා බලන්න",
   "Only for TTS": "TTS සඳහා පමණක්",
   "(removes the text)": "(පෙළ ඉවත් කරයි)",
-  "Replace text automatically as you read or listen, in this book or your library.": "ඔබ කියවන හෝ අසන අතරතුර පෙළ ස්වයංක්‍රීයව ප්‍රතිස්ථාපනය කරන්න — මෙම පොතේ හෝ ඔබේ මුළු පුස්තකාලයේ.",
-  "Find": "සොයන්න",
-  "Replace with": "මෙයින් ප්‍රතිස්ථාපනය කරන්න",
+  "Replace text automatically as you read or listen, in this book or your library": {
+    "": "ඔබ කියවන හෝ අසන අතරතුර පෙළ ස්වයංක්‍රීයව ප්‍රතිස්ථාපනය කරන්න — මෙම පොතේ හෝ ඔබේ මුළු පුස්තකාලයේ."
+  },
   "Scope": "පරාසය",
   "Changes the spoken text only": "හඬනඟා කියවන පෙළ පමණක් වෙනස් කරයි",
-  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings.": "ඔබ Readest වෙබයේ භාවිත කරනවාද? ඔබේ Audiobookshelf සේවාදායක සැකසුම්වල අවසර දී ඇති CORS මූලාශ්‍රවලට {{origin}} එක් කරන්න.",
+  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings": {
+    "": "ඔබ Readest වෙබයේ භාවිත කරනවාද? ඔබේ Audiobookshelf සේවාදායක සැකසුම්වල අවසර දී ඇති CORS මූලාශ්‍රවලට {{origin}} එක් කරන්න."
+  },
   "View the Audiobookshelf CORS setup guide": "Audiobookshelf CORS සැකසුම් මාර්ගෝපදේශය බලන්න",
   "Selected text": "තේරූ පෙළ",
   "Use Chapter List": "පරිච්ඡේද ලැයිස්තුව භාවිතා කරන්න",
-  "Paste the link to a web novel’s chapter list. For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List.": "වෙබ් නවකතාවක පරිච්ඡේද ලැයිස්තුවට සබැඳිය අලවන්න. සාමාජිකයින්ට-පමණි අඩවි සඳහා, බ්‍රව්සරය සමඟින් පුරනය වන්න, පරිච්ඡේද ලැයිස්තුව විවෘත කරන්න, ඉන්පසු පරිච්ඡේද ලැයිස්තුව භාවිතා කරන්න තෝරන්න.",
+  "Paste the link to a web novel’s chapter list": {
+    " For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List": {
+      "": "වෙබ් නවකතාවක පරිච්ඡේද ලැයිස්තුවට සබැඳිය අලවන්න. සාමාජිකයින්ට-පමණි අඩවි සඳහා, බ්‍රව්සරය සමඟින් පුරනය වන්න, පරිච්ඡේද ලැයිස්තුව විවෘත කරන්න, ඉන්පසු පරිච්ඡේද ලැයිස්තුව භාවිතා කරන්න තෝරන්න."
+    }
+  },
   "Sign in with Browser": "බ්‍රව්සරය සමඟින් පුරනය වන්න",
   "Preparing your book…": "ඔබේ පොත සූදානම් කරමින්…",
-  "Keep Readest open until the import is complete.": "ආයාත කිරීම සම්පූර්ණ වන තෙක් Readest විවෘතව තබන්න.",
-  "Open a website, sign in if needed, then choose Clip Page to save it to your library. Books you download are also imported.": "වෙබ් අඩවියක් විවෘත කරන්න, අවශ්‍ය නම් පුරනය වන්න, ඉන්පසු එය ඔබගේ පුස්තකාලයට සුරැකීමට ක්ලිප් පිටුව තෝරන්න. ඔබ බාගත කරන පොත් ද ආනයනය කරනු ලැබේ.",
+  "Keep Readest open until the import is complete": {
+    "": "ආයාත කිරීම සම්පූර්ණ වන තෙක් Readest විවෘතව තබන්න."
+  },
+  "Open a website, sign in if needed, then choose Clip Page to save it to your library": {
+    " Books you download are also imported": {
+      "": "වෙබ් අඩවියක් විවෘත කරන්න, අවශ්‍ය නම් පුරනය වන්න, ඉන්පසු එය ඔබගේ පුස්තකාලයට සුරැකීමට ක්ලිප් පිටුව තෝරන්න. ඔබ බාගත කරන පොත් ද ආනයනය කරනු ලැබේ."
+    }
+  },
   "Web URL": "වෙබ් URL",
   "Loading chapter…": "පරිච්ඡේදය පූරණය වෙමින්…",
   "Clip Page": "ක්ලිප් පිටුව",
-  "This selection spans formatting or paragraph boundaries. Select a smaller piece of text, or choose another replacement scope.": "මෙම තේරීම හැඩතල හෝ ඡේද මායිම් ඉක්මවා යයි. කෙටි පෙළ කොටසක් තෝරන්න, නැතහොත් වෙනත් ප්‍රතිස්ථාපන පරාසයක් තෝරන්න.",
+  "This selection spans formatting or paragraph boundaries": {
+    " Select a smaller piece of text, or choose another replacement scope": {
+      "": "මෙම තේරීම හැඩතල හෝ ඡේද මායිම් ඉක්මවා යයි. කෙටි පෙළ කොටසක් තෝරන්න, නැතහොත් වෙනත් ප්‍රතිස්ථාපන පරාසයක් තෝරන්න."
+    }
+  },
   "Open External Link": "බාහිර සබැඳිය විවෘත කරන්න",
   "Available Offline": "නොබැඳිව ලබා ගත හැක",
   "Download for Offline": "නොබැඳි භාවිතය සඳහා බාගන්න",
@@ -2306,7 +3348,9 @@
   "Play a sound when a transfer finishes": "හුවමාරුව අවසන් වන විට හඬක් වාදනය කරන්න",
   "Pull-Down to Bookmark": "සටහන් එකතු කිරීමට පහළට අදින්න",
   "Pronunciation": "උච්චාරණය",
-  "Plays the recording a dictionary bundles with the entry, when it has one.": "ශබ්දකෝෂය ප්‍රවේශය සමඟ සපයන පටිගත කිරීමක් ඇත්නම් එය වාදනය කරයි.",
+  "Plays the recording a dictionary bundles with the entry, when it has one": {
+    "": "ශබ්දකෝෂය ප්‍රවේශය සමඟ සපයන පටිගත කිරීමක් ඇත්නම් එය වාදනය කරයි."
+  },
   "Auto-play Pronunciation": "උච්චාරණය ස්වයංක්‍රීයව වාදනය කරන්න",
   "Failed to start playback": "ධාවනය ආරම්භ කිරීම අසාර්ථක විය",
   "Playing this catalog requires the desktop or mobile app": "මෙම නාමාවලිය වාදනය කිරීමට ඩෙස්ක්ටොප් හෝ ජංගම යෙදුම අවශ්‍යයි",
@@ -2314,8 +3358,14 @@
   "{{minutes}}m": "{{minutes}}මි",
   "{{seconds}}s": "{{seconds}}තත්",
   "Could not read the length of every track in this audiobook": "මෙම ශ්‍රව්‍ය පොතේ සෑම ඛණ්ඩයකම දිග කියවිය නොහැකි විය",
-  "Manage the streamed audiobook paired with this ebook.": "මෙම ඊ-පොත හා යුගල කළ ප්‍රවාහ ශ්‍රව්‍ය පොත කළමනාකරණය කරන්න.",
-  "Failed to upload the library index. Please sync again.": "පුස්තකාල දර්ශකය උඩුගත කිරීමට නොහැකි විය. කරුණාකර නැවත සමමුහුර්ත කරන්න.",
+  "Manage the streamed audiobook paired with this ebook": {
+    "": "මෙම ඊ-පොත හා යුගල කළ ප්‍රවාහ ශ්‍රව්‍ය පොත කළමනාකරණය කරන්න."
+  },
+  "Failed to upload the library index": {
+    " Please sync again": {
+      "": "පුස්තකාල දර්ශකය උඩුගත කිරීමට නොහැකි විය. කරුණාකර නැවත සමමුහුර්ත කරන්න."
+    }
+  },
   "Search results": "සෙවුම් ප්‍රතිඵල",
   "Filter group": "පෙරහන් කණ්ඩායම",
   "Match": "ගැළපීම",
@@ -2324,8 +3374,16 @@
   "Any condition (OR)": "ඕනෑම කොන්දේසියක් (OR)",
   "Filter help": "පෙරහන් උදව්",
   "Use Add condition to choose a field, a comparison, and a value": "ක්ෂේත්‍රයක්, සංසන්දනයක් සහ අගයක් තේරීමට කොන්දේසියක් එක් කරන්න භාවිත කරන්න",
-  "All conditions (AND) requires every condition to match. Any condition (OR) requires at least one match.": "සියලු කොන්දේසි (AND) සඳහා සෑම කොන්දේසියක්ම ගැළපිය යුතුය. ඕනෑම කොන්දේසියක් (OR) සඳහා අවම වශයෙන් එකක් ගැළපිය යුතුය.",
-  "Use Add filter group to nest conditions with their own AND or OR setting. For example, match unread books AND a group of two authors joined by OR.": "තමන්ගේම AND හෝ OR සැකසුමක් සහිතව කොන්දේසි කාවැද්දීමට පෙරහන් කණ්ඩායමක් එක් කරන්න භාවිත කරන්න. උදාහරණයක් ලෙස, නොකියවූ පොත් AND OR මගින් සම්බන්ධ කළ කතුවරුන් දෙදෙනෙකුගේ කණ්ඩායමක් ගළපන්න.",
+  "All conditions (AND) requires every condition to match": {
+    " Any condition (OR) requires at least one match": {
+      "": "සියලු කොන්දේසි (AND) සඳහා සෑම කොන්දේසියක්ම ගැළපිය යුතුය. ඕනෑම කොන්දේසියක් (OR) සඳහා අවම වශයෙන් එකක් ගැළපිය යුතුය."
+    }
+  },
+  "Use Add filter group to nest conditions with their own AND or OR setting": {
+    " For example, match unread books AND a group of two authors joined by OR": {
+      "": "තමන්ගේම AND හෝ OR සැකසුමක් සහිතව කොන්දේසි කාවැද්දීමට පෙරහන් කණ්ඩායමක් එක් කරන්න භාවිත කරන්න. උදාහරණයක් ලෙස, නොකියවූ පොත් AND OR මගින් සම්බන්ධ කළ කතුවරුන් දෙදෙනෙකුගේ කණ්ඩායමක් ගළපන්න."
+    }
+  },
   "Filter field": "පෙරහන් ක්ෂේත්‍රය",
   "Missing column: {{name}}": "තීරුව නැත: {{name}}",
   "Filter comparison": "පෙරහන් සංසන්දනය",
@@ -2351,18 +3409,40 @@
   "Bookshelf name": "පොත් රාක්කයේ නම",
   "Disabled": "අබල කර ඇත",
   "Rename bookshelf": "පොත් රාක්කය නැවත නම් කරන්න",
-  "Keep at least one bookshelf enabled.": "අවම වශයෙන් එක් පොත් රාක්කයක් සක්‍රීයව තබා ගන්න.",
-  "Failed to save bookshelves.": "පොත් රාක්ක සුරැකීමට අසමත් විය.",
+  "Keep at least one bookshelf enabled": {
+    "": "අවම වශයෙන් එක් පොත් රාක්කයක් සක්‍රීයව තබා ගන්න."
+  },
+  "Failed to save bookshelves": {
+    "": "පොත් රාක්ක සුරැකීමට අසමත් විය."
+  },
   "Bookshelves": "පොත් රාක්ක",
-  "Picked up {{name}}.": "{{name}} ඔසවා ගන්නා ලදී.",
-  "{{name}}: position {{position}}.": "{{name}}: ස්ථානය {{position}}.",
-  "Dropped {{name}}.": "{{name}} තබන ලදී.",
-  "Reordering cancelled.": "නැවත සකස් කිරීම අවලංගු කරන ලදී.",
-  "Drag to reorder, or use Alt + Left or Right arrow keys. Press F2 to rename.": "නැවත සකස් කිරීමට අදින්න, නැතහොත් Alt + වම් හෝ දකුණු ඊතල යතුරු භාවිත කරන්න. නැවත නම් කිරීමට F2 ඔබන්න.",
+  "Picked up {{name}}": {
+    "": "{{name}} ඔසවා ගන්නා ලදී."
+  },
+  "{{name}}: position {{position}}": {
+    "": "{{name}}: ස්ථානය {{position}}."
+  },
+  "Dropped {{name}}": {
+    "": "{{name}} තබන ලදී."
+  },
+  "Reordering cancelled": {
+    "": "නැවත සකස් කිරීම අවලංගු කරන ලදී."
+  },
+  "Drag to reorder, or use Alt + Left or Right arrow keys": {
+    " Press F2 to rename": {
+      "": "නැවත සකස් කිරීමට අදින්න, නැතහොත් Alt + වම් හෝ දකුණු ඊතල යතුරු භාවිත කරන්න. නැවත නම් කිරීමට F2 ඔබන්න."
+    }
+  },
   "Add bookshelf": "පොත් රාක්කයක් එක් කරන්න",
   "New bookshelf {{number}}": "නව පොත් රාක්කය {{number}}",
   "Bookshelf status": "පොත් රාක්කයේ තත්ත්වය",
-  "Saving...": "සුරකිමින්...",
+  "Saving": {
+    "": {
+      "": {
+        "": "සුරකිමින්..."
+      }
+    }
+  },
   "Bookshelf settings": "පොත් රාක්ක සැකසුම්",
   "Enabled": "සක්‍රීයයි",
   "Carousel layout": "කැරසල් පිරිසැලසුම",
@@ -2370,10 +3450,8 @@
   "Skeuomorphic covers": "සැබෑ පෙනුමැති ආවරණ",
   "Grouping": "සමූහනය",
   "Use global grouping": "ගෝලීය සමූහනය භාවිත කරන්න",
-  "Group by": "මගින් සමූහනය කරන්න",
   "Sorting": "සකස් කිරීම",
   "Use global sorting": "ගෝලීය සකස් කිරීම භාවිත කරන්න",
-  "Then by": "ඉන්පසු අනුව",
   "Secondary sort ascending": "ද්විතීයික සකස් කිරීම ආරෝහණව",
   "Exclusive": "සුවිශේෂී",
   "Matching books take priority over other exclusive shelves": "ගැළපෙන පොත් අනෙකුත් සුවිශේෂී රාක්කවලට වඩා ප්‍රමුඛත්වය ගනී",
@@ -2385,16 +3463,28 @@
   "{{displayed}} displayed · {{matching}} matching · {{excluded}} excluded": "{{displayed}} පෙන්වයි · {{matching}} ගැළපේ · {{excluded}} බැහැර කළ",
   "Reset bookshelf?": "පොත් රාක්කය නැවත සකසන්නද?",
   "Delete bookshelf?": "පොත් රාක්කය මකන්නද?",
-  "Restore the settings for “{{name}}”? Its name and position will stay the same. Your books will not change.": "“{{name}}” සඳහා සැකසුම් ප්‍රතිසාධනය කරන්නද? එහි නම සහ ස්ථානය එලෙසම පවතිනු ඇත. ඔබේ පොත් වෙනස් නොවේ.",
-  "Delete “{{name}}”? Your books will stay in the library.": "“{{name}}” මකන්නද? ඔබේ පොත් පුස්තකාලයේ පවතිනු ඇත.",
+  "Restore the settings for “{{name}}”? Its name and position will stay the same": {
+    " Your books will not change": {
+      "": "“{{name}}” සඳහා සැකසුම් ප්‍රතිසාධනය කරන්නද? එහි නම සහ ස්ථානය එලෙසම පවතිනු ඇත. ඔබේ පොත් වෙනස් නොවේ."
+    }
+  },
+  "Delete “{{name}}”? Your books will stay in the library": {
+    "": "“{{name}}” මකන්නද? ඔබේ පොත් පුස්තකාලයේ පවතිනු ඇත."
+  },
   "Manage Bookshelves": "පොත් රාක්ක කළමනාකරණය කරන්න",
   "Audiobooks": "ශ්‍රව්‍ය පොත්",
   "Podcasts": "පොඩ්කාස්ට්",
   "Finished books": "කියවා අවසන් පොත්",
   "Publication date": "ප්‍රකාශන දිනය",
-  "Complete every filter condition.": "සෑම පෙරහන් කොන්දේසියක්ම සම්පූර්ණ කරන්න.",
-  "Enter a bookshelf name.": "පොත් රාක්කයේ නමක් ඇතුල් කරන්න.",
-  "Exclusive shelves need a complete filter and cannot include other exclusive shelves.": "සුවිශේෂී රාක්කවලට සම්පූර්ණ පෙරහනක් අවශ්‍ය වන අතර අනෙකුත් සුවිශේෂී රාක්ක ඇතුළත් කළ නොහැක.",
+  "Complete every filter condition": {
+    "": "සෑම පෙරහන් කොන්දේසියක්ම සම්පූර්ණ කරන්න."
+  },
+  "Enter a bookshelf name": {
+    "": "පොත් රාක්කයේ නමක් ඇතුල් කරන්න."
+  },
+  "Exclusive shelves need a complete filter and cannot include other exclusive shelves": {
+    "": "සුවිශේෂී රාක්කවලට සම්පූර්ණ පෙරහනක් අවශ්‍ය වන අතර අනෙකුත් සුවිශේෂී රාක්ක ඇතුළත් කළ නොහැක."
+  },
   "Editor": "සංස්කාරක",
   "Series index": "කතා මාලා සූචිය",
   "Books in series": "කතා මාලාවේ පොත්",
@@ -2422,11 +3512,17 @@
   "Within the last": "පසුගිය කාලය තුළ",
   "Is set": "සකසා ඇත",
   "Is not set": "සකසා නැත",
-  "Duplicate bookshelf.": "අනුපිටපත් පොත් රාක්කය.",
-  "Built-in bookshelves cannot be deleted.": "ගොඩනැගූ පොත් රාක්ක මැකිය නොහැක.",
+  "Duplicate bookshelf": {
+    "": "අනුපිටපත් පොත් රාක්කය."
+  },
+  "Built-in bookshelves cannot be deleted": {
+    "": "ගොඩනැගූ පොත් රාක්ක මැකිය නොහැක."
+  },
   "{{name}} · Drag to reorder": "{{name}} · නැවත සකස් කිරීමට අදින්න",
   "{{name}} (disabled) · Drag to reorder": "{{name}} (අබල කර ඇත) · නැවත සකස් කිරීමට අදින්න",
-  "This bookshelf has too many or too long filter conditions.": "මෙම පොත් රාක්කයට ඉතා වැඩි හෝ ඉතා දිගු පෙරහන් කොන්දේසි ඇත.",
+  "This bookshelf has too many or too long filter conditions": {
+    "": "මෙම පොත් රාක්කයට ඉතා වැඩි හෝ ඉතා දිගු පෙරහන් කොන්දේසි ඇත."
+  },
   "Previous page": "පෙර පිටුව",
   "Next page": "ඊළඟ පිටුව",
   "Tag Books": "පොත් ටැග් කරන්න",
@@ -2434,7 +3530,11 @@
   "Create New Tag": "නව ටැගයක් සාදන්න",
   "Tag name": "ටැගයේ නම",
   "No tags yet": "තවම ටැග් නැත",
-  "Failed to save note. Please try again.": "සටහන සුරැකීමට නොහැකි විය. නැවත උත්සාහ කරන්න.",
+  "Failed to save note": {
+    " Please try again": {
+      "": "සටහන සුරැකීමට නොහැකි විය. නැවත උත්සාහ කරන්න."
+    }
+  },
   "Dialogue Highlighting": "දෙබස් ඉස්මතු කිරීම",
   "Background": "පසුබිම",
   "Follows the theme color": "තේමා වර්ණය අනුගමනය කරයි",
@@ -2477,29 +3577,61 @@
   "Every 10 pages": "සෑම පිටු 10 කම",
   "Every 15 pages": "සෑම පිටු 15 කම",
   "Every 20 pages": "සෑම පිටු 20 කම",
-  "Pagebound link removed. The next sync will match the book again.": "Pagebound සම්බන්ධය ඉවත් කරන ලදී. ඊළඟ සමමුහුර්තකරණයේදී පොත නැවත ගැළපේ.",
+  "Pagebound link removed": {
+    " The next sync will match the book again": {
+      "": "Pagebound සම්බන්ධය ඉවත් කරන ලදී. ඊළඟ සමමුහුර්තකරණයේදී පොත නැවත ගැළපේ."
+    }
+  },
   "Link Pagebound Book": "Pagebound පොත සම්බන්ධ කරන්න",
-  "Pick the Pagebound book that matches “{{book}}”. Reading progress will sync to it.": "“{{book}}” ට ගැළපෙන Pagebound පොත තෝරන්න. කියවීමේ ප්‍රගතිය එයට සමමුහුර්ත වේ.",
+  "Pick the Pagebound book that matches “{{book}}”": {
+    " Reading progress will sync to it": {
+      "": "“{{book}}” ට ගැළපෙන Pagebound පොත තෝරන්න. කියවීමේ ප්‍රගතිය එයට සමමුහුර්ත වේ."
+    }
+  },
   "Search Pagebound": "Pagebound හි සොයන්න",
   "Pagebound Sync": "Pagebound සමමුහුර්තකරණය",
   "Reading progress synced to Pagebound": "කියවීමේ ප්‍රගතිය Pagebound වෙත සමමුහුර්ත විය",
   "Pagebound progress sync failed: {{error}}": "Pagebound ප්‍රගති සමමුහුර්තකරණය අසාර්ථකයි: {{error}}",
   "Unable to sign in to Pagebound: {{error}}": "Pagebound වෙත පුරනය විය නොහැක: {{error}}",
   "Disconnected from Pagebound": "Pagebound වෙතින් විසන්ධි විය",
-  "Connected to Pagebound. Last synced {{time}}.": "Pagebound වෙත සම්බන්ධිතයි. අවසන් සමමුහුර්ත කිරීම {{time}}.",
-  "Sign in with your Pagebound email and password to sync reading progress.": "කියවීමේ ප්‍රගතිය සමමුහුර්ත කිරීමට ඔබගේ Pagebound ඊමේල් සහ මුරපදය සමඟ පුරනය වන්න.",
-  "If you use Apple or Google sign-in, set a password in Pagebound first.": "ඔබ Apple හෝ Google සමඟ පුරනය වන්නේ නම්, පළමුව Pagebound හි මුරපදයක් සකසන්න.",
+  "Connected to Pagebound": {
+    " Last synced {{time}}": {
+      "": "Pagebound වෙත සම්බන්ධිතයි. අවසන් සමමුහුර්ත කිරීම {{time}}."
+    }
+  },
+  "Sign in with your Pagebound email and password to sync reading progress": {
+    "": "කියවීමේ ප්‍රගතිය සමමුහුර්ත කිරීමට ඔබගේ Pagebound ඊමේල් සහ මුරපදය සමඟ පුරනය වන්න."
+  },
+  "If you use Apple or Google sign-in, set a password in Pagebound first": {
+    "": "ඔබ Apple හෝ Google සමඟ පුරනය වන්නේ නම්, පළමුව Pagebound හි මුරපදයක් සකසන්න."
+  },
   "Pagebound": "Pagebound",
-  "Book not found in BookOrbit. Link it under Unmatched KOReader Books in BookOrbit to sync it.": "BookOrbit හි පොත හමු නොවීය. සමමුහුර්ත කිරීමට BookOrbit හි \"Unmatched KOReader Books\" යටතේ එය සම්බන්ධ කරන්න.",
+  "Book not found in BookOrbit": {
+    " Link it under Unmatched KOReader Books in BookOrbit to sync it": {
+      "": "BookOrbit හි පොත හමු නොවීය. සමමුහුර්ත කිරීමට BookOrbit හි \"Unmatched KOReader Books\" යටතේ එය සම්බන්ධ කරන්න."
+    }
+  },
   "Download status": "බාගැනීමේ තත්ත්වය",
   "Local only": "දේශීය පමණි",
   "Cloud only": "වලාකුළේ පමණි",
-  "The reader gets your Readest library, reading statistics and reading progress. Only enter a code shown on your own reader.": "කියවනයට ඔබගේ Readest පුස්තකාලය, කියවීමේ සංඛ්‍යාලේඛන සහ කියවීමේ ප්‍රගතිය ලැබේ. ඔබගේම කියවනයේ පෙන්වන කේතයක් පමණක් ඇතුළත් කරන්න.",
+  "The reader gets your Readest library, reading statistics and reading progress": {
+    " Only enter a code shown on your own reader": {
+      "": "කියවනයට ඔබගේ Readest පුස්තකාලය, කියවීමේ සංඛ්‍යාලේඛන සහ කියවීමේ ප්‍රගතිය ලැබේ. ඔබගේම කියවනයේ පෙන්වන කේතයක් පමණක් ඇතුළත් කරන්න."
+    }
+  },
   "Sign in to continue": "ඉදිරියට යාමට පුරනය වන්න",
-  "Your reader is linked. It finishes signing in on its own.": "ඔබගේ කියවනය සම්බන්ධ කර ඇත. එය පුරනය වීම ස්වයංක්‍රීයව සම්පූර්ණ කරයි.",
+  "Your reader is linked": {
+    " It finishes signing in on its own": {
+      "": "ඔබගේ කියවනය සම්බන්ධ කර ඇත. එය පුරනය වීම ස්වයංක්‍රීයව සම්පූර්ණ කරයි."
+    }
+  },
   "Code": "කේතය",
   "Linking to {{account}}": "{{account}} වෙත සම්බන්ධ කරමින්",
-  "Could not link the reader. Check the code, or sign in again on the reader.": "කියවනය සම්බන්ධ කළ නොහැකි විය. කේතය පරීක්ෂා කරන්න, නැතහොත් කියවනයේ නැවත පුරනය වන්න.",
+  "Could not link the reader": {
+    " Check the code, or sign in again on the reader": {
+      "": "කියවනය සම්බන්ධ කළ නොහැකි විය. කේතය පරීක්ෂා කරන්න, නැතහොත් කියවනයේ නැවත පුරනය වන්න."
+    }
+  },
   "Link Reader": "කියවනය සම්බන්ධ කරන්න",
   "Failed to copy the image": "රූපය පිටපත් කිරීමට අසමත් විය",
   "Copy Image": "රූපය පිටපත් කරන්න",
@@ -2507,7 +3639,11 @@
   "Custom translation providers, prompts, and (encrypted) API keys": "අභිරුචි පරිවර්තන සපයන්නන්, ප්‍රොම්ප්ට් සහ (සංකේතනය කළ) API යතුරු",
   "Custom Translators": "අභිරුචි පරිවර්තකයන්",
   "Add Translator": "පරිවර්තකයක් එකතු කරන්න",
-  "Use your own API key with an OpenAI-compatible service or DeepL. Requests go directly from this device to the service.": "OpenAI-ගැළපෙන සේවාවක් හෝ DeepL සමඟ ඔබේම API යතුර භාවිත කරන්න. ඉල්ලීම් මෙම උපාංගයෙන් කෙළින්ම සේවාවට යවයි.",
+  "Use your own API key with an OpenAI-compatible service or DeepL": {
+    " Requests go directly from this device to the service": {
+      "": "OpenAI-ගැළපෙන සේවාවක් හෝ DeepL සමඟ ඔබේම API යතුර භාවිත කරන්න. ඉල්ලීම් මෙම උපාංගයෙන් කෙළින්ම සේවාවට යවයි."
+    }
+  },
   "Type": "වර්ගය",
   "Optional for local servers": "දේශීය සේවාදායකයන් සඳහා විකල්පයි",
   "Fetch Models": "මාදිලි ලබාගන්න",
@@ -2516,14 +3652,22 @@
   "Test": "පරීක්ෂා කරන්න",
   "Delete Translator": "පරිවර්තකය මකන්න",
   "Add Prompt": "ප්‍රොම්ප්ට් එකතු කරන්න",
-  "Instructions sent to AI translators with every request. Choose a prompt per book under Translation.": "සෑම ඉල්ලීමක් සමඟම AI පරිවර්තකයන් වෙත යවන උපදෙස්. පරිවර්තනය යටතේ පොතකට එක් ප්‍රොම්ප්ට් එකක් තෝරන්න.",
+  "Instructions sent to AI translators with every request": {
+    " Choose a prompt per book under Translation": {
+      "": "සෑම ඉල්ලීමක් සමඟම AI පරිවර්තකයන් වෙත යවන උපදෙස්. පරිවර්තනය යටතේ පොතකට එක් ප්‍රොම්ප්ට් එකක් තෝරන්න."
+    }
+  },
   "Literary": "සාහිත්‍යමය",
   "Prompt": "ප්‍රොම්ප්ට්",
   "Placeholders: {{placeholders}}": "ස්ථාන දරන්නන්: {{placeholders}}",
-  "Output formatting rules are added automatically.": "ප්‍රතිදාන හැඩතල ගැන්වීමේ රීති ස්වයංක්‍රීයව එකතු වේ.",
+  "Output formatting rules are added automatically": {
+    "": "ප්‍රතිදාන හැඩතල ගැන්වීමේ රීති ස්වයංක්‍රීයව එකතු වේ."
+  },
   "Duplicate": "අනුපිටපත් කරන්න",
   "Reset to Default": "පෙරනිමියට යළි සකසන්න",
-  "Add translation services with your own API key, and prompts that tell AI translators how to translate.": "ඔබේම API යතුරක් සහිත පරිවර්තන සේවා සහ AI පරිවර්තකයන්ට පරිවර්තනය කළ යුතු ආකාරය පවසන ප්‍රොම්ප්ට් එකතු කරන්න.",
+  "Add translation services with your own API key, and prompts that tell AI translators how to translate": {
+    "": "ඔබේම API යතුරක් සහිත පරිවර්තන සේවා සහ AI පරිවර්තකයන්ට පරිවර්තනය කළ යුතු ආකාරය පවසන ප්‍රොම්ප්ට් එකතු කරන්න."
+  },
   "Prompts": "ප්‍රොම්ප්ට්",
   "Check the API key for {{name}}": "{{name}} සඳහා API යතුර පරීක්ෂා කරන්න",
   "Translation Prompt": "පරිවර්තන ප්‍රොම්ප්ට්",
@@ -2534,14 +3678,24 @@
   "Bold Italic": "තද ඇල",
   "Font Style": "අකුරු විලාසය",
   "Failed to share the image": "රූපය බෙදා ගැනීමට අසමත් විය",
-  "Hardcover access was denied.": "Hardcover වෙත ප්‍රවේශය ප්‍රතික්ෂේප කරන ලදී.",
-  "The code expired. Please try again.": "කේතය කල් ඉකුත් විය. කරුණාකර නැවත උත්සාහ කරන්න.",
+  "Hardcover access was denied": {
+    "": "Hardcover වෙත ප්‍රවේශය ප්‍රතික්ෂේප කරන ලදී."
+  },
+  "The code expired": {
+    " Please try again": {
+      "": "කේතය කල් ඉකුත් විය. කරුණාකර නැවත උත්සාහ කරන්න."
+    }
+  },
   "Scan this QR code": "මෙම QR කේතය ස්කෑන් කරන්න",
   "— or —": "— හෝ —",
   "Visit {{url}} and enter": "<1>{{url}}</1><2> වෙත ගොස් කේතය ඇතුළත් කරන්න</2>",
   "Context Dictionary": "සන්දර්භ ශබ්දකෝෂය",
-  "Add an OpenAI-compatible translator in Custom Translators to use it.": "මෙය භාවිත කිරීමට අභිරුචි පරිවර්තකයන් තුළ OpenAI-අනුකූල පරිවර්තකයක් එක් කරන්න.",
-  "Explains the selected text as it is used in the passage, in your translation target language.": "තෝරාගත් පාඨය ඡේදයේ භාවිත වී ඇති ආකාරයට, ඔබගේ පරිවර්තන ඉලක්ක භාෂාවෙන් පැහැදිලි කරයි.",
+  "Add an OpenAI-compatible translator in Custom Translators to use it": {
+    "": "මෙය භාවිත කිරීමට අභිරුචි පරිවර්තකයන් තුළ OpenAI-අනුකූල පරිවර්තකයක් එක් කරන්න."
+  },
+  "Explains the selected text as it is used in the passage, in your translation target language": {
+    "": "තෝරාගත් පාඨය ඡේදයේ භාවිත වී ඇති ආකාරයට, ඔබගේ පරිවර්තන ඉලක්ක භාෂාවෙන් පැහැදිලි කරයි."
+  },
   "AI Translator": "AI පරිවර්තකය",
   "Examples": "උදාහරණ",
   "Synonyms": "සමානාර්ථ පද",
@@ -2556,7 +3710,9 @@
   "Paper": "කඩදාසි",
   "Night": "රාත්‍රී",
   "Reader Theme": "කියවීමේ තේමාව",
-  "The quote was shortened to fit the card.": "කාඩ්පතට ගැළපෙන සේ උපුටා දැක්වීම කෙටි කරන ලදී.",
+  "The quote was shortened to fit the card": {
+    "": "කාඩ්පතට ගැළපෙන සේ උපුටා දැක්වීම කෙටි කරන ලදී."
+  },
   "Classic": "සම්භාව්‍ය",
   "Centered": "මැදට",
   "Serif": "සෙරිෆ්",
@@ -2566,7 +3722,11 @@
   "QR Code": "QR කේතය",
   "Links to this passage in Readest": "Readest හි මෙම කොටසට සබැඳිය",
   "via {{app}}": "{{app}} හරහා",
-  "Daily TTS limit reached. Upgrade your plan or try again tomorrow.": "දෛනික TTS සීමාවට ළඟා විය. ඔබේ සැලැස්ම උසස් කරන්න හෝ හෙට නැවත උත්සාහ කරන්න.",
+  "Daily TTS limit reached": {
+    " Upgrade your plan or try again tomorrow": {
+      "": "දෛනික TTS සීමාවට ළඟා විය. ඔබේ සැලැස්ම උසස් කරන්න හෝ හෙට නැවත උත්සාහ කරන්න."
+    }
+  },
   "Pro": "Pro",
   "Plus": "Plus",
   "TTS not available for this page": "මෙම පිටුව සඳහා TTS ලබා ගත නොහැක",
@@ -2580,15 +3740,25 @@
   "Drawing": "ඇඳීම",
   "TTS Services": "TTS සේවා",
   "Custom text-to-speech services and (encrypted) API keys": "අභිරුචි පෙළ-කථන සේවා සහ (සංකේතනය කළ) API යතුරු",
-  "Hello! This is how this voice sounds.": "ආයුබෝවන්! මෙම හඬ ඇසෙන්නේ මෙලෙසයි.",
+  "Hello! This is how this voice sounds": {
+    "": "ආයුබෝවන්! මෙම හඬ ඇසෙන්නේ මෙලෙසයි."
+  },
   "Custom TTS Services": "අභිරුචි TTS සේවා",
   "Add TTS Service": "TTS සේවාවක් එක් කරන්න",
-  "Use your own API key with an OpenAI-compatible speech service. Requests go directly from this device to the service.": "OpenAI-අනුකූල කථන සේවාවක් සමඟ ඔබේම API යතුර භාවිත කරන්න. ඉල්ලීම් මෙම උපාංගයෙන් සෘජුවම සේවාවට යයි.",
+  "Use your own API key with an OpenAI-compatible speech service": {
+    " Requests go directly from this device to the service": {
+      "": "OpenAI-අනුකූල කථන සේවාවක් සමඟ ඔබේම API යතුර භාවිත කරන්න. ඉල්ලීම් මෙම උපාංගයෙන් සෘජුවම සේවාවට යයි."
+    }
+  },
   "Voices": "හඬ",
   "Instructions": "උපදෙස්",
   "Optional, for models that accept a speaking style": "විකල්ප, කථන විලාසයක් පිළිගන්නා ආකෘති සඳහා",
   "Delete TTS Service": "TTS සේවාව මකන්න",
-  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server. Its voices appear in the voice list for every book.": "OpenAI හෝ ස්වයං-සත්කාරක Kokoro සේවාදායකයක් වැනි ඔබේම OpenAI-අනුකූල කථන සේවාවෙන් හඬ නගා කියවන්න. එහි හඬ සෑම පොතකම හඬ ලැයිස්තුවේ දිස් වේ.",
+  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server": {
+    " Its voices appear in the voice list for every book": {
+      "": "OpenAI හෝ ස්වයං-සත්කාරක Kokoro සේවාදායකයක් වැනි ඔබේම OpenAI-අනුකූල කථන සේවාවෙන් හඬ නගා කියවන්න. එහි හඬ සෑම පොතකම හඬ ලැයිස්තුවේ දිස් වේ."
+    }
+  },
   "Use your own OpenAI-compatible speech service": "ඔබේම OpenAI-අනුකූල කථන සේවාව භාවිත කරන්න",
   "{{count}} voices available_one": "හඬ {{count}}ක් ලබා ගත හැක",
   "{{count}} voices available_other": "හඬ {{count}}ක් ලබා ගත හැක",
@@ -2596,10 +3766,22 @@
   "Expressive": "ප්‍රකාශනශීලී",
   "Show Page Thumbnails": "පිටු සිඟිති රූ පෙන්වන්න",
   "Allow Self-Signed Certificate": "ස්වයං-අත්සන් කළ සහතිකයට ඉඩ දෙන්න",
-  "Skips certificate checks for this server. Turn it off if the server has a valid certificate": "මෙම සේවාදායකය සඳහා සහතික පරීක්ෂාව මඟ හරියි. සේවාදායකයට වලංගු සහතිකයක් තිබේ නම් එය අක්‍රිය කරන්න",
-  "Some changes didn't sync because this device's clock is off. Set the date and time automatically, then try again.": "මෙම උපාංගයේ ඔරලෝසුව නිවැරදි නොවන නිසා සමහර වෙනස්කම් සමමුහුර්ත නොවීය. දිනය සහ වේලාව ස්වයංක්‍රීයව සකසා නැවත උත්සාහ කරන්න.",
-  "Creating package for {{count}} book(s)..._one": "පොත් {{count}} ක් සඳහා පැකේජය සාදමින්...",
-  "Creating package for {{count}} book(s)..._other": "පොත් {{count}} ක් සඳහා පැකේජය සාදමින්...",
+  "Skips certificate checks for this server": {
+    " Turn it off if the server has a valid certificate": "මෙම සේවාදායකය සඳහා සහතික පරීක්ෂාව මඟ හරියි. සේවාදායකයට වලංගු සහතිකයක් තිබේ නම් එය අක්‍රිය කරන්න"
+  },
+  "Some changes didn't sync because this device's clock is off": {
+    " Set the date and time automatically, then try again": {
+      "": "මෙම උපාංගයේ ඔරලෝසුව නිවැරදි නොවන නිසා සමහර වෙනස්කම් සමමුහුර්ත නොවීය. දිනය සහ වේලාව ස්වයංක්‍රීයව සකසා නැවත උත්සාහ කරන්න."
+    }
+  },
+  "Creating package for {{count}} book(s)": {
+    "": {
+      "": {
+        "_one": "පොත් {{count}} ක් සඳහා පැකේජය සාදමින්...",
+        "_other": "පොත් {{count}} ක් සඳහා පැකේජය සාදමින්..."
+      }
+    }
+  },
   "No local files available to pack": "ඇසුරුම් කිරීමට දේශීය ගොනු නොමැත",
   "{{count}} book(s) omitted (file not available locally)_one": "පොත් {{count}} ක් මඟ හරින ලදී (ගොනුව දේශීයව නොමැත)",
   "{{count}} book(s) omitted (file not available locally)_other": "පොත් {{count}} ක් මඟ හරින ලදී (ගොනුව දේශීයව නොමැත)",
@@ -2629,9 +3811,15 @@
   "Daily average {{time}}": "දෛනික සාමාන්‍යය {{time}}",
   "Failed to load reading statistics": "කියවීමේ සංඛ්‍යාලේඛන පූරණය කළ නොහැකි විය",
   "From Pasted Text": "ඇලවූ පෙළෙන්",
-  "Could not read the clipboard. Paste into the text box instead.": "ක්ලිප්බෝඩය කියවිය නොහැකි විය. ඒ වෙනුවට පෙළ කොටුවට අලවන්න.",
+  "Could not read the clipboard": {
+    " Paste into the text box instead": {
+      "": "ක්ලිප්බෝඩය කියවිය නොහැකි විය. ඒ වෙනුවට පෙළ කොටුවට අලවන්න."
+    }
+  },
   "Pasted Text": "ඇලවූ පෙළ",
-  "Failed to import book.": "පොත ආයාත කිරීම අසාර්ථක විය.",
+  "Failed to import book": {
+    "": "පොත ආයාත කිරීම අසාර්ථක විය."
+  },
   "Import Pasted Text": "ඇලවූ පෙළ ආයාත කරන්න",
   "Paste an article or notes to read or listen to them like a book": "ලිපියක් හෝ සටහන් අලවා පොතක් මෙන් කියවන්න හෝ අසන්න",
   "Text": "පෙළ",
@@ -2671,7 +3859,9 @@
   "Learning": "ඉගෙනගනිමින්",
   "Mastered": "ප්‍රගුණ කළා",
   "Looked-up words, their sentences, and Learning / Mastered marks": "සෙවූ වචන, ඒවායේ වාක්‍ය සහ ඉගෙනගනිමින් / ප්‍රගුණ කළා සලකුණු",
-  "Keeps each looked-up word with its sentence for review and export.": "සෙවූ සෑම වචනයක්ම එහි වාක්‍යය සමඟ පුනරීක්ෂණයට සහ නිර්යාතයට සුරකියි.",
+  "Keeps each looked-up word with its sentence for review and export": {
+    "": "සෙවූ සෑම වචනයක්ම එහි වාක්‍යය සමඟ පුනරීක්ෂණයට සහ නිර්යාතයට සුරකියි."
+  },
   "Save Looked-up Words": "සෙවූ වචන සුරකින්න",
   "Hint": "ඉඟිය",
   "Short hint shown above the word": "වචනයට ඉහළින් පෙන්වන කෙටි ඉඟිය",
@@ -2685,8 +3875,12 @@
   "No sentences saved": "වාක්‍ය සුරැකී නැත",
   "Open in book": "පොතේ විවෘත කරන්න",
   "Looked Up": "සෙවූ",
-  "Failed to export vocabulary.": "වචන මාලාව නිර්යාත කළ නොහැකි විය.",
-  "Words you look up while reading appear here.": "කියවන අතරතුර ඔබ සොයන වචන මෙහි දිස් වේ.",
+  "Failed to export vocabulary": {
+    "": "වචන මාලාව නිර්යාත කළ නොහැකි විය."
+  },
+  "Words you look up while reading appear here": {
+    "": "කියවන අතරතුර ඔබ සොයන වචන මෙහි දිස් වේ."
+  },
   "Search words": "වචන සොයන්න",
   "Export CSV": "CSV නිර්යාත කරන්න",
   "Export to Anki": "Anki වෙත නිර්යාත කරන්න",
@@ -2711,50 +3905,106 @@
   "Preview voices and choose the one each language is read with": "හඬවලට සවන් දී එක් එක් භාෂාව කියවන හඬ තෝරන්න",
   "Preview voices with the page you are reading and choose one for this language": "ඔබ කියවන පිටුවෙන් හඬවලට සවන් දී මෙම භාෂාව සඳහා එකක් තෝරන්න",
   "Stop Preview": "පෙරදසුන නවත්වන්න",
-  "Voices are busy right now. Try again in a moment": "හඬ දැන් කාර්යබහුලයි. මොහොතකින් නැවත උත්සාහ කරන්න",
-  "You have used today's voice previews. Try again tomorrow": "ඔබ අද දින හඬ පෙරදසුන් භාවිත කර අවසන්. හෙට නැවත උත්සාහ කරන්න",
+  "Voices are busy right now": {
+    " Try again in a moment": "හඬ දැන් කාර්යබහුලයි. මොහොතකින් නැවත උත්සාහ කරන්න"
+  },
+  "You have used today's voice previews": {
+    " Try again tomorrow": "ඔබ අද දින හඬ පෙරදසුන් භාවිත කර අවසන්. හෙට නැවත උත්සාහ කරන්න"
+  },
   "Voice Library": "හඬ පුස්තකාලය",
-  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud._one": "පොත් {{count}} ක බාගත කළ ගොනුව ඉවත් කර එය Cloud එකේ තබා ගන්න.",
-  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud._other": "පොත් {{count}} ක බාගත කළ ගොනු ඉවත් කර ඒවා Cloud එකේ තබා ගන්න.",
+  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud": {
+    "_one": "පොත් {{count}} ක බාගත කළ ගොනුව ඉවත් කර එය Cloud එකේ තබා ගන්න.",
+    "_other": "පොත් {{count}} ක බාගත කළ ගොනු ඉවත් කර ඒවා Cloud එකේ තබා ගන්න."
+  },
   "Import from Anki": "Anki වෙතින් ආයාත කරන්න",
   "Deck": "ඩෙක්",
-  "New words come in as Learning. Words Anki counts as mature come in as Mastered.": "නව වචන “ඉගෙනගනිමින්” ලෙස එක් වේ. Anki පරිණත ලෙස සලකන වචන “ප්‍රගුණ කළා” ලෙස එක් වේ.",
-  "Allow Readest to access AnkiDroid in system settings.": "පද්ධති සැකසුම් තුළ Readest හට AnkiDroid වෙත ප්‍රවේශයට ඉඩ දෙන්න.",
-  "Open AnkiDroid once, then try again.": "AnkiDroid එක් වරක් විවෘත කර නැවත උත්සාහ කරන්න.",
-  "Could not reach AnkiDroid.": "AnkiDroid වෙත සම්බන්ධ විය නොහැකි විය.",
+  "New words come in as Learning": {
+    " Words Anki counts as mature come in as Mastered": {
+      "": "නව වචන “ඉගෙනගනිමින්” ලෙස එක් වේ. Anki පරිණත ලෙස සලකන වචන “ප්‍රගුණ කළා” ලෙස එක් වේ."
+    }
+  },
+  "Allow Readest to access AnkiDroid in system settings": {
+    "": "පද්ධති සැකසුම් තුළ Readest හට AnkiDroid වෙත ප්‍රවේශයට ඉඩ දෙන්න."
+  },
+  "Open AnkiDroid once, then try again": {
+    "": "AnkiDroid එක් වරක් විවෘත කර නැවත උත්සාහ කරන්න."
+  },
+  "Could not reach AnkiDroid": {
+    "": "AnkiDroid වෙත සම්බන්ධ විය නොහැකි විය."
+  },
   "Added {{count}} words to Anki_one": "වචන {{count}}ක් Anki වෙත එක් කළා",
   "Added {{count}} words to Anki_other": "වචන {{count}}ක් Anki වෙත එක් කළා",
-  "No decks in AnkiDroid.": "AnkiDroid තුළ ඩෙක් නැත.",
+  "No decks in AnkiDroid": {
+    "": "AnkiDroid තුළ ඩෙක් නැත."
+  },
   "{{count}} skipped_one": "{{count}}ක් මඟ හැරියා",
   "{{count}} skipped_other": "{{count}}ක් මඟ හැරියා",
-  "Update AnkiDroid to bring back mastered words.": "ප්‍රගුණ කළ වචන නැවත ගෙන ඒමට AnkiDroid යාවත්කාලීන කරන්න.",
+  "Update AnkiDroid to bring back mastered words": {
+    "": "ප්‍රගුණ කළ වචන නැවත ගෙන ඒමට AnkiDroid යාවත්කාලීන කරන්න."
+  },
   "Imported {{count}} new words_one": "නව වචන {{count}}ක් ආයාත කළා",
   "Imported {{count}} new words_other": "නව වචන {{count}}ක් ආයාත කළා",
   "{{count}} now Mastered_one": "{{count}}ක් දැන් “ප්‍රගුණ කළා”",
   "{{count}} now Mastered_other": "{{count}}ක් දැන් “ප්‍රගුණ කළා”",
   "Sync with Anki": "Anki සමඟ සමමුහුර්ත කරන්න",
-  "Import Anki Deck...": "Anki ඩෙක් ආයාත කරන්න...",
+  "Import Anki Deck": {
+    "": {
+      "": {
+        "": "Anki ඩෙක් ආයාත කරන්න..."
+      }
+    }
+  },
   "In sync with Anki": "Anki සමඟ සමමුහුර්තයි",
   "Grimmory": "Grimmory",
   "Grimmory Sync": "Grimmory සමමුහුර්තය",
-  "Connect to your Grimmory server.": "ඔබගේ Grimmory සේවාදායකයට සම්බන්ධ වන්න.",
-  "Sign in with your Grimmory account.": "ඔබගේ Grimmory ගිණුමෙන් පුරනය වන්න.",
-  "Books are matched by file: a book syncs when the same file is in your Grimmory library.": "පොත් ගොනුව අනුව ගළපනු ලැබේ: එම ගොනුවම ඔබගේ Grimmory පුස්තකාලයේ ඇති විට පොත සමමුහුර්ත වේ.",
-  "Book not found in Grimmory. Add the same file to Grimmory to sync it.": "පොත Grimmory හි හමු නොවීය. සමමුහුර්ත කිරීමට එම ගොනුවම Grimmory වෙත එක් කරන්න.",
-  "Not a Grimmory server. Check the Server URL.": "මෙය Grimmory සේවාදායකයක් නොවේ. සේවාදායක URL පරීක්ෂා කරන්න.",
-  "Invalid credentials.": "අවලංගු අක්තපත්‍ර.",
-  "Connection error.": "සම්බන්ධතා දෝෂය.",
+  "Connect to your Grimmory server": {
+    "": "ඔබගේ Grimmory සේවාදායකයට සම්බන්ධ වන්න."
+  },
+  "Sign in with your Grimmory account": {
+    "": "ඔබගේ Grimmory ගිණුමෙන් පුරනය වන්න."
+  },
+  "Books are matched by file: a book syncs when the same file is in your Grimmory library": {
+    "": "පොත් ගොනුව අනුව ගළපනු ලැබේ: එම ගොනුවම ඔබගේ Grimmory පුස්තකාලයේ ඇති විට පොත සමමුහුර්ත වේ."
+  },
+  "Book not found in Grimmory": {
+    " Add the same file to Grimmory to sync it": {
+      "": "පොත Grimmory හි හමු නොවීය. සමමුහුර්ත කිරීමට එම ගොනුවම Grimmory වෙත එක් කරන්න."
+    }
+  },
+  "Not a Grimmory server": {
+    " Check the Server URL": {
+      "": "මෙය Grimmory සේවාදායකයක් නොවේ. සේවාදායක URL පරීක්ෂා කරන්න."
+    }
+  },
+  "Invalid credentials": {
+    "": "අවලංගු අක්තපත්‍ර."
+  },
+  "Connection error": {
+    "": "සම්බන්ධතා දෝෂය."
+  },
   "Obsidian Sync": "Obsidian සමමුහුර්තය",
   "Notes synced to Obsidian": "සටහන් Obsidian වෙත සමමුහුර්ත කළා",
   "Obsidian sync failed": "Obsidian සමමුහුර්තය අසාර්ථකයි",
   "Type {{word}} to confirm": "තහවුරු කිරීමට {{word}} ටයිප් කරන්න",
-  "This account has a paid plan or purchases.": "මෙම ගිණුමට ගෙවන සැලසුමක් හෝ මිලදී ගැනීම් ඇත.",
+  "This account has a paid plan or purchases": {
+    "": "මෙම ගිණුමට ගෙවන සැලසුමක් හෝ මිලදී ගැනීම් ඇත."
+  },
   "Search Book Covers": "පොත් ආවරණ සොයන්න",
   "Enter a name and an http(s) URL template containing %WORD%": "නමක් සහ %WORD% අඩංගු http(s) URL අච්චුවක් ඇතුළත් කරන්න",
   "Failed to save search engines": "සෙවුම් යන්ත්‍ර සුරැකීමට අසමත් විය",
-  "Could not load the cover image. Try another image or download it and use Replace.": "ආවරණ රූපය පූරණය කළ නොහැකි විය. වෙනත් රූපයක් උත්සාහ කරන්න, නැතහොත් එය බාගෙන \"ආදේශ කරන්න\" භාවිතා කරන්න.",
-  "Browse for an image, choose the cover, then confirm it in the cover panel.": "රූපයක් සොයා බලා, ආවරණය තෝරා, පසුව ආවරණ පැනලයේ එය තහවුරු කරන්න.",
-  "Search opens in a new tab. Download a cover image, then use Replace to choose the file.": "සෙවීම නව ටැබයක විවෘත වේ. ආවරණ රූපයක් බාගෙන, පසුව ගොනුව තේරීමට \"ආදේශ කරන්න\" භාවිතා කරන්න.",
+  "Could not load the cover image": {
+    " Try another image or download it and use Replace": {
+      "": "ආවරණ රූපය පූරණය කළ නොහැකි විය. වෙනත් රූපයක් උත්සාහ කරන්න, නැතහොත් එය බාගෙන \"ආදේශ කරන්න\" භාවිතා කරන්න."
+    }
+  },
+  "Browse for an image, choose the cover, then confirm it in the cover panel": {
+    "": "රූපයක් සොයා බලා, ආවරණය තෝරා, පසුව ආවරණ පැනලයේ එය තහවුරු කරන්න."
+  },
+  "Search opens in a new tab": {
+    " Download a cover image, then use Replace to choose the file": {
+      "": "සෙවීම නව ටැබයක විවෘත වේ. ආවරණ රූපයක් බාගෙන, පසුව ගොනුව තේරීමට \"ආදේශ කරන්න\" භාවිතා කරන්න."
+    }
+  },
   "Use this image as the book cover?": "මෙම රූපය පොතේ ආවරණය ලෙස භාවිතා කරන්නද?",
   "Use this cover": "මෙම ආවරණය භාවිතා කරන්න",
   "Add Search Engine": "සෙවුම් යන්ත්‍රයක් එකතු කරන්න",
@@ -2766,38 +4016,70 @@
   "Could not update File Explorer thumbnails": "File Explorer සිඟිති රූ යාවත්කාලීන කළ නොහැකි විය",
   "Custom Instructions": "අභිරුචි උපදෙස්",
   "Dictionary Instructions": "ශබ්දකෝෂ උපදෙස්",
-  "Explain the selected text in {{targetLang}}. Focus on historical context and word origins. Skip examples and synonyms.": "තෝරාගත් පාඨය {{targetLang}} භාෂාවෙන් පැහැදිලි කරන්න. ඓතිහාසික සන්දර්භය සහ වචනවල මූලාරම්භය කෙරෙහි අවධානය යොමු කරන්න. උදාහරණ සහ සමානාර්ථ පද මඟ හරින්න.",
-  "The selected text, surrounding passage, book title, and author are included automatically. Leave blank to use the default prompt.": "තෝරාගත් පාඨය, අවට ඡේදය, පොතේ මාතෘකාව සහ කතුවරයා ස්වයංක්‍රීයව ඇතුළත් වේ. පෙරනිමි ප්‍රොම්ප්ට් එක භාවිතා කිරීමට හිස්ව තබන්න.",
+  "Explain the selected text in {{targetLang}}": {
+    " Focus on historical context and word origins": {
+      " Skip examples and synonyms": {
+        "": "තෝරාගත් පාඨය {{targetLang}} භාෂාවෙන් පැහැදිලි කරන්න. ඓතිහාසික සන්දර්භය සහ වචනවල මූලාරම්භය කෙරෙහි අවධානය යොමු කරන්න. උදාහරණ සහ සමානාර්ථ පද මඟ හරින්න."
+      }
+    }
+  },
+  "The selected text, surrounding passage, book title, and author are included automatically": {
+    " Leave blank to use the default prompt": {
+      "": "තෝරාගත් පාඨය, අවට ඡේදය, පොතේ මාතෘකාව සහ කතුවරයා ස්වයංක්‍රීයව ඇතුළත් වේ. පෙරනිමි ප්‍රොම්ප්ට් එක භාවිතා කිරීමට හිස්ව තබන්න."
+    }
+  },
   "Variables:": "විචල්‍ය:",
   "Maximum Output Tokens": "උපරිම ප්‍රතිදාන ටෝකන",
   "Provider Default": "සපයන්නාගේ පෙරනිමිය",
-  "File Name uses the original filename, including its extension.": "\"ගොනුවේ නම\" මුල් ගොනු නාමය, එහි දිගුව ද ඇතුළුව, භාවිතා කරයි.",
+  "File Name uses the original filename, including its extension": {
+    "": "\"ගොනුවේ නම\" මුල් ගොනු නාමය, එහි දිගුව ද ඇතුළුව, භාවිතා කරයි."
+  },
   "Obsidian": "Obsidian",
-  "Keep a note for each book in your Obsidian vault with its highlights.": "ඔබගේ Obsidian සුරක්ෂිතාගාරයේ එක් එක් පොතට එහි උද්දීපන සමඟ සටහනක් තබා ගන්න.",
+  "Keep a note for each book in your Obsidian vault with its highlights": {
+    "": "ඔබගේ Obsidian සුරක්ෂිතාගාරයේ එක් එක් පොතට එහි උද්දීපන සමඟ සටහනක් තබා ගන්න."
+  },
   "Vault Folder": "සුරක්ෂිතාගාර ෆෝල්ඩරය",
   "Not set": "සකසා නැත",
   "Choose Folder": "ෆෝල්ඩරය තෝරන්න",
   "Sync Highlights": "උද්දීපන සමමුහුර්ත කරන්න",
-  "Choose a folder inside your vault, such as Readest.": "ඔබගේ සුරක්ෂිතාගාරය තුළ ෆෝල්ඩරයක් තෝරන්න, උදා. Readest.",
-  "A book is synced when you open it and whenever its notes change.": "පොතක් විවෘත කරන විට සහ එහි සටහන් වෙනස් වන සෑම විටම සමමුහුර්ත වේ.",
-  "Text you write in a book note is kept. A highlight you edit or delete there is left as you made it.": "පොත් සටහනක ඔබ ලියන පෙළ රැඳේ. එහි ඔබ සංස්කරණය කළ හෝ මැකූ උද්දීපනයක් ඔබ තැබූ ලෙසම පවතී.",
+  "Choose a folder inside your vault, such as Readest": {
+    "": "ඔබගේ සුරක්ෂිතාගාරය තුළ ෆෝල්ඩරයක් තෝරන්න, උදා. Readest."
+  },
+  "A book is synced when you open it and whenever its notes change": {
+    "": "පොතක් විවෘත කරන විට සහ එහි සටහන් වෙනස් වන සෑම විටම සමමුහුර්ත වේ."
+  },
+  "Text you write in a book note is kept": {
+    " A highlight you edit or delete there is left as you made it": {
+      "": "පොත් සටහනක ඔබ ලියන පෙළ රැඳේ. එහි ඔබ සංස්කරණය කළ හෝ මැකූ උද්දීපනයක් ඔබ තැබූ ලෙසම පවතී."
+    }
+  },
   "Ruler Style": "රූලේ විලාසය",
   "Band": "පටිය",
   "Line": "රේඛාව",
   "Line Thickness": "රේඛාවේ ඝනකම",
   "Transparent Image Background": "විනිවිද පෙනෙන රූප පසුබිම",
   "Choose cover": "ආවරණය තෝරන්න",
-  "Choose an image on this page.": "මෙම පිටුවේ රූපයක් තෝරන්න.",
-  "Open the full-size image preview, then choose the cover again.": "පූර්ණ ප්‍රමාණයේ රූප පෙර දසුන විවෘත කර, පසුව නැවත ආවරණය තෝරන්න.",
+  "Choose an image on this page": {
+    "": "මෙම පිටුවේ රූපයක් තෝරන්න."
+  },
+  "Open the full-size image preview, then choose the cover again": {
+    "": "පූර්ණ ප්‍රමාණයේ රූප පෙර දසුන විවෘත කර, පසුව නැවත ආවරණය තෝරන්න."
+  },
   "Book cover": "පොතේ ආවරණය",
-  "Browse for a cover, then choose it here.": "ආවරණයක් සොයා බලා, පසුව එය මෙහි තෝරන්න.",
+  "Browse for a cover, then choose it here": {
+    "": "ආවරණයක් සොයා බලා, පසුව එය මෙහි තෝරන්න."
+  },
   "Cover selected": "ආවරණය තෝරා ගන්නා ලදී",
   "Choose another": "වෙනත් එකක් තෝරන්න",
   "Clear Deleted Books": "මකන ලද පොත් ඉවත් කරන්න",
   "Also removes the covers, progress, and notes they left behind": "ඉතිරි වූ කවර, ප්‍රගතිය සහ සටහන් ද ඉවත් කරයි",
   "Exit Parallel Sync": "සමාන්තර සමමුහුර්තයෙන් ඉවත් වන්න",
   "Enter Parallel Sync": "සමාන්තර සමමුහුර්තයට ඇතුළු වන්න",
-  "This will delete all cached files and the files left behind by deleted books. This cannot be undone.": "මෙය සියලු හැඹිලි ගොනු සහ මකන ලද පොත්වල ඉතිරි වූ ගොනු මකා දමයි. මෙය අහෝසි කළ නොහැක.",
+  "This will delete all cached files and the files left behind by deleted books": {
+    " This cannot be undone": {
+      "": "මෙය සියලු හැඹිලි ගොනු සහ මකන ලද පොත්වල ඉතිරි වූ ගොනු මකා දමයි. මෙය අහෝසි කළ නොහැක."
+    }
+  },
   "Working": "ක්‍රියා කරයි",
   "Needs attention": "අවධානය අවශ්‍යයි",
   "Not checked yet": "තවම පරීක්ෂා කර නැත",
@@ -2845,7 +4127,15 @@
   "Previous Week": "පෙර සතිය",
   "Next Week": "ඊළඟ සතිය",
   "API Key (optional)": "API යතුර (විකල්ප)",
-  "On BookOrbit 3.8.0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password. Choose Read and write so your listening position syncs.": "BookOrbit 3.8.0 හෝ ඊට පසු අනුවාදයේ, සැකසුම් > ගිණුම > API යතුරු යටතේ සාදන API යතුරක් ඔබගේ ගිණුමේ මුරපදය නොමැතිව ශ්‍රව්‍ය පොත් ප්‍රවාහ කරයි. ඔබගේ සවන්දීමේ ස්ථානය සමමුහුර්ත වීමට කියවීම සහ ලිවීම තෝරන්න.",
+  "On BookOrbit 3": {
+    "8": {
+      "0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password": {
+        " Choose Read and write so your listening position syncs": {
+          "": "BookOrbit 3.8.0 හෝ ඊට පසු අනුවාදයේ, සැකසුම් > ගිණුම > API යතුරු යටතේ සාදන API යතුරක් ඔබගේ ගිණුමේ මුරපදය නොමැතිව ශ්‍රව්‍ය පොත් ප්‍රවාහ කරයි. ඔබගේ සවන්දීමේ ස්ථානය සමමුහුර්ත වීමට කියවීම සහ ලිවීම තෝරන්න."
+        }
+      }
+    }
+  },
   "Could not sign in to BookOrbit for audiobooks": "ශ්‍රව්‍ය පොත් සඳහා BookOrbit වෙත පුරනය විය නොහැකි විය",
   "No reading statistics yet": "තවම කියවීමේ සංඛ්‍යාලේඛන නැත",
   "Delete Statistics": "සංඛ්‍යාලේඛන මකන්න",
@@ -2854,16 +4144,34 @@
   "Last Read": "අවසන් වරට කියවූයේ",
   "Failed to delete reading statistics": "කියවීමේ සංඛ්‍යාලේඛන මැකීමට නොහැකි විය",
   "Delete the reading statistics of “{{title}}”?": "“{{title}}” හි කියවීමේ සංඛ්‍යාලේඛන මකන්නද?",
-  "Its reading time is removed from all your devices. This can’t be undone.": "එහි කියවීමේ කාලය ඔබගේ සියලු උපාංගවලින් ඉවත් කෙරේ. මෙය අහෝසි කළ නොහැක.",
-  "Its reading time is removed from this device. This can’t be undone.": "එහි කියවීමේ කාලය මෙම උපාංගයෙන් ඉවත් කෙරේ. මෙය අහෝසි කළ නොහැක.",
+  "Its reading time is removed from all your devices": {
+    " This can’t be undone": {
+      "": "එහි කියවීමේ කාලය ඔබගේ සියලු උපාංගවලින් ඉවත් කෙරේ. මෙය අහෝසි කළ නොහැක."
+    }
+  },
+  "Its reading time is removed from this device": {
+    " This can’t be undone": {
+      "": "එහි කියවීමේ කාලය මෙම උපාංගයෙන් ඉවත් කෙරේ. මෙය අහෝසි කළ නොහැක."
+    }
+  },
   "Statistics by Book": "පොත අනුව සංඛ්‍යාලේඛන",
   "Each book’s reading time, most recently read first": "එක් එක් පොතේ කියවීමේ කාලය, මෑතකදී කියවූ ඒවා මුලින්",
   "Look up text in the context dictionary after selection": "තේරීමෙන් පසු සන්දර්භ ශබ්දකෝෂයේ පෙළ සෙවීම",
-  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it.": "සෑම සෙවීමකදීම විමසීමට ඉහළින් එය සක්‍රිය කරන්න, නැතහොත් තට්ටු කළ විට පමණක් විමසීමට තේරීම් මෙවලම් තීරුවට සන්දර්භ ශබ්දකෝෂ මෙවලම එක් කරන්න.",
+  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it": {
+    "": "සෑම සෙවීමකදීම විමසීමට ඉහළින් එය සක්‍රිය කරන්න, නැතහොත් තට්ටු කළ විට පමණක් විමසීමට තේරීම් මෙවලම් තීරුවට සන්දර්භ ශබ්දකෝෂ මෙවලම එක් කරන්න."
+  },
   "Failed to merge reading statistics": "කියවීමේ සංඛ්‍යාලේඛන ඒකාබද්ධ කළ නොහැකි විය",
   "Merge “{{source}}” into “{{target}}”?": "“{{source}}” “{{target}}” සමඟ ඒකාබද්ධ කරන්නද?",
-  "Its reading time moves to the other book on all your devices. This can’t be undone.": "එහි කියවීමේ කාලය ඔබගේ සියලු උපාංගවල අනෙක් පොතට ගෙන යනු ලැබේ. මෙය අහෝසි කළ නොහැක.",
-  "Its reading time moves to the other book on this device. This can’t be undone.": "එහි කියවීමේ කාලය මෙම උපාංගයේ අනෙක් පොතට ගෙන යනු ලැබේ. මෙය අහෝසි කළ නොහැක.",
+  "Its reading time moves to the other book on all your devices": {
+    " This can’t be undone": {
+      "": "එහි කියවීමේ කාලය ඔබගේ සියලු උපාංගවල අනෙක් පොතට ගෙන යනු ලැබේ. මෙය අහෝසි කළ නොහැක."
+    }
+  },
+  "Its reading time moves to the other book on this device": {
+    " This can’t be undone": {
+      "": "එහි කියවීමේ කාලය මෙම උපාංගයේ අනෙක් පොතට ගෙන යනු ලැබේ. මෙය අහෝසි කළ නොහැක."
+    }
+  },
   "Merge": "ඒකාබද්ධ කරන්න",
   "Merge “{{title}}” into:": "“{{title}}” ඒකාබද්ධ කළ යුත්තේ:",
   "Merge Statistics": "සංඛ්‍යාලේඛන ඒකාබද්ධ කරන්න",
@@ -2882,17 +4190,43 @@
   "Alphabetical A-Z": "අකාරාදී A-Z",
   "Alphabetical Z-A": "අකාරාදී Z-A",
   "All Languages": "සියලු භාෂා",
-  "Ask on conflict only applies to manual syncs started here.": "Ask on conflict only applies to manual syncs started here.",
+  "Pin to Notebook": "සටහන් පොතට අමුණන්න",
+  "Look up a word to see its definitions here": {
+    "": "මෙහි අර්ථ දැක්වීම් බැලීමට වචනයක් සොයන්න."
+  },
+  "Add Audio to Anki Cards": "Anki කාඩ්පත්වලට ශ්‍රව්‍ය එක් කරන්න",
+  "Each card can read its word aloud with your device's text-to-speech": {
+    " Readest adds new fields to its note type and fills them on the cards it already added": {
+      "": "සෑම කාඩ්පතකටම ඔබගේ උපාංගයේ පෙළ-කථන මගින් එහි වචනය හඬ නඟා කියවිය හැක. Readest එහි සටහන් වර්ගයට නව ක්ෂේත්‍ර එක් කර දැනටමත් එක් කළ කාඩ්පත්වල ඒවා පුරවයි."
+    }
+  },
+  "Sync AnkiDroid with AnkiWeb before you continue": {
+    " After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload": {
+      "": "ඉදිරියට යාමට පෙර AnkiDroid AnkiWeb සමඟ සමමුහුර්ත කරන්න. මෙම වෙනසෙන් පසු, AnkiDroid හි ඊළඟ සමමුහුර්තය සම්පූර්ණ එකතුව උඩුගත කිරීමට හෝ බාගැනීමට අසයි: Upload තෝරන්න."
+    }
+  },
+  "Add Audio": "ශ්‍රව්‍ය එක් කරන්න",
+  "Added audio to {{count}} cards_one": "කාඩ්පත් {{count}} කට ශ්‍රව්‍ය එක් කරන ලදී",
+  "Added audio to {{count}} cards_other": "කාඩ්පත් {{count}} කට ශ්‍රව්‍ය එක් කරන ලදී",
+  "Ask on conflict only applies to manual syncs started here": {
+    "": "Ask on conflict only applies to manual syncs started here."
+  },
   "Sync Fonts": "Sync Fonts",
   "Sync highlights, bookmarks, and annotations": "Sync highlights, bookmarks, and annotations",
-  "Reading progress or highlights differ. Which copy should win?": "Reading progress or highlights differ. Which copy should win?",
+  "Reading progress or highlights differ": {
+    " Which copy should win?": "Reading progress or highlights differ. Which copy should win?"
+  },
   "Sync Book Data": "Sync Book Data",
   "Sync reading status (to-read, reading, finished)": "Sync reading status (to-read, reading, finished)",
   "Nutstore": "Nutstore",
-  "Requires Readest Premium.": "Readest Premium අවශ්‍යයි.",
+  "Requires Readest Premium": {
+    "": "Readest Premium අවශ්‍යයි."
+  },
   "Sync Dictionaries": "Sync Dictionaries",
   "Active · Book file sync off": "Active · Book file sync off",
-  "Sync your library, reading progress, and highlights with Nutstore.": "Sync your library, reading progress, and highlights with Nutstore.",
+  "Sync your library, reading progress, and highlights with Nutstore": {
+    "": "Sync your library, reading progress, and highlights with Nutstore."
+  },
   "Sync reading progress across your devices": "Sync reading progress across your devices",
   "Sync with Nutstore": "Sync with Nutstore",
   "Apply to all conflicts in this run": "Apply to all conflicts in this run",
@@ -2901,8 +4235,16 @@
   "Sync App Settings": "Sync App Settings",
   "{{count}} note(s)": "{{count}} note(s)",
   "Sync automatically in the background": "Sync automatically in the background",
-  "Use an app password, not your Nutstore account password.": "Use an app password, not your Nutstore account password.",
-  "This server is also configured in WebDAV. Both providers would write to the same folder.": "This server is also configured in WebDAV. Both providers would write to the same folder.",
+  "Use an app password, not your Nutstore account password": {
+    "": "Use an app password, not your Nutstore account password."
+  },
+  "This server is also configured in WebDAV": {
+    " Both providers would write to the same folder": {
+      "": "This server is also configured in WebDAV. Both providers would write to the same folder."
+    }
+  },
   "Syncs book files to your other devices": "Syncs book files to your other devices",
-  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync.": "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync."
+  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync": {
+    "": "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync."
+  }
 }
