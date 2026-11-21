@@ -291,7 +291,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
         />
         <NavigationRow
           title={_('Manage Voice Engines')}
-          status={_('Import voice engine packages for this device only')}
+          status={_('Import voice engine packages (.rvoice)')}
           onClick={() => setShowVoicePlugins(true)}
           data-setting-id='settings.tts.voicePlugins'
         />

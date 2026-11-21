@@ -43,6 +43,7 @@ export interface FileSyncFormSettings {
   syncNotes?: boolean;
   syncBookStates?: boolean;
   syncBookData?: boolean;
+  syncVoices?: boolean;
   syncFonts?: boolean;
   syncTextures?: boolean;
   syncDictionaries?: boolean;
@@ -160,6 +161,7 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   const handleToggleSyncBookStates = () =>
     persist({ syncBookStates: !(stored.syncBookStates ?? true) });
   const handleToggleSyncBookData = () => persist({ syncBookData: !(stored.syncBookData ?? true) });
+  const handleToggleSyncVoices = () => persist({ syncVoices: !(stored.syncVoices ?? true) });
   const handleToggleSyncFonts = () => persist({ syncFonts: !(stored.syncFonts ?? true) });
   const handleToggleSyncTextures = () => persist({ syncTextures: !(stored.syncTextures ?? true) });
   const handleToggleSyncDictionaries = () =>
@@ -320,12 +322,20 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
               checked={stored.syncBookData ?? true}
               onChange={handleToggleSyncBookData}
             />
+            <SettingsSwitchRow
+              label={_('Sync Voice Engines')}
+              description={_('Imported voice engines, favorite and default voices')}
+              checked={stored.syncVoices ?? true}
+              onChange={handleToggleSyncVoices}
+            />
             {/*
               Imported assets + the preferences snapshot. Each kind has its own
               switch because the payloads differ wildly in size (a dictionary
               bundle is tens of MB, a texture a few hundred KB) — a metered
-              device may want fonts only. All four are layered on top of the
-              account-level categories in `/user → Manage Sync`; both must be on.
+              device may want fonts only. The asset kinds are layered on top of
+              the account-level categories in `/user → Manage Sync`; both must
+              be on. Voice engines are local-only and this is the one form that
+              exposes their switch, so their sync is wired to Nutstore alone.
             */}
             <SettingsSwitchRow
               label={_('Sync Fonts')}

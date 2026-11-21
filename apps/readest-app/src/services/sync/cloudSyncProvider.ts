@@ -78,12 +78,16 @@ export const hasAnyThirdPartyEnabled = (settings: SystemSettings | null | undefi
   getEnabledFileSyncBackends(settings).length > 0;
 
 /** The asset kinds a file backend can mirror; mirrors the syncCategories ids. */
-export type FileAssetKind = 'font' | 'texture' | 'dictionary';
+export type FileAssetKind = 'font' | 'texture' | 'dictionary' | 'voice';
 
-const ASSET_TOGGLE: Record<FileAssetKind, 'syncFonts' | 'syncTextures' | 'syncDictionaries'> = {
+const ASSET_TOGGLE: Record<
+  FileAssetKind,
+  'syncFonts' | 'syncTextures' | 'syncDictionaries' | 'syncVoices'
+> = {
   font: 'syncFonts',
   texture: 'syncTextures',
   dictionary: 'syncDictionaries',
+  voice: 'syncVoices',
 };
 
 /**

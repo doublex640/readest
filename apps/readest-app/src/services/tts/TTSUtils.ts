@@ -1,9 +1,15 @@
 import { MULTILINGUAL_LANG, TTSVoice } from './types';
+import {
+  FAVORITE_VOICES_KEY as FAVORITES_STORAGE_KEY,
+  PREFERRED_VOICES_KEY as PREFERENCES_STORAGE_KEY,
+  readFavoriteVoices,
+  stampVoiceKeys,
+} from './voiceSyncState';
 
 export class TTSUtils {
-  private static readonly LOCAL_STORAGE_KEY = 'ttsPreferredVoices';
+  private static readonly LOCAL_STORAGE_KEY = PREFERENCES_STORAGE_KEY;
   private static readonly PREFERRED_CLIENT_KEY = 'preferredClient';
-  private static readonly FAVORITE_VOICES_KEY = 'ttsFavoriteVoices';
+  private static readonly FAVORITE_VOICES_KEY = FAVORITES_STORAGE_KEY;
   // The engine the reader falls back to when the chosen one is gone (an
   // imported engine removed, a package that no longer loads).
   static readonly FALLBACK_ENGINE = 'edge-tts';
@@ -19,18 +25,23 @@ export class TTSUtils {
     if (!engine) return;
     const preferences = this.getPreferences();
     preferences[this.PREFERRED_CLIENT_KEY] = engine;
+    const changed = [this.PREFERRED_CLIENT_KEY];
     if (language) {
-      preferences[`${this.PREFERRED_CLIENT_KEY}-${this.normalizeLanguage(language)}`] = engine;
+      const key = `${this.PREFERRED_CLIENT_KEY}-${this.normalizeLanguage(language)}`;
+      preferences[key] = engine;
+      changed.push(key);
     }
     localStorage.setItem(this.LOCAL_STORAGE_KEY, JSON.stringify(preferences));
+    stampVoiceKeys('preference', changed);
   }
 
   static setPreferredVoice(engine: string, language: string, voiceId: string): void {
     if (!engine || !language || !voiceId) return;
     const preferences = this.getPreferences();
-    const lang = this.normalizeLanguage(language);
-    preferences[`${engine}-${lang}`] = voiceId;
+    const key = `${engine}-${this.normalizeLanguage(language)}`;
+    preferences[key] = voiceId;
     localStorage.setItem(this.LOCAL_STORAGE_KEY, JSON.stringify(preferences));
+    stampVoiceKeys('preference', [key]);
   }
 
   static getPreferredClient(language?: string): string | null {
@@ -62,6 +73,8 @@ export class TTSUtils {
     if (!engine) return;
     const preferences = this.getPreferences();
     let changed = false;
+    const removed: string[] = [];
+    const repointed: string[] = [];
     for (const key of Object.keys(preferences)) {
       const namesEngine =
         key === this.PREFERRED_CLIENT_KEY || key.startsWith(`${this.PREFERRED_CLIENT_KEY}-`)
@@ -71,13 +84,17 @@ export class TTSUtils {
       if (key.startsWith(`${engine}-`)) {
         // That engine's voice ids mean nothing to another engine.
         delete preferences[key];
+        removed.push(key);
       } else {
         preferences[key] = fallbackEngine;
+        repointed.push(key);
       }
       changed = true;
     }
     if (changed) {
       localStorage.setItem(this.LOCAL_STORAGE_KEY, JSON.stringify(preferences));
+      stampVoiceKeys('preference', removed, { deleted: true });
+      stampVoiceKeys('preference', repointed);
     }
   }
 
@@ -87,9 +104,12 @@ export class TTSUtils {
     if (!engine || !language || !voiceId) return;
     const preferences = this.getPreferences();
     const lang = this.normalizeLanguage(language);
-    preferences[`${this.PREFERRED_CLIENT_KEY}-${lang}`] = engine;
-    preferences[`${engine}-${lang}`] = voiceId;
+    const clientKey = `${this.PREFERRED_CLIENT_KEY}-${lang}`;
+    const voiceKey = `${engine}-${lang}`;
+    preferences[clientKey] = engine;
+    preferences[voiceKey] = voiceId;
     localStorage.setItem(this.LOCAL_STORAGE_KEY, JSON.stringify(preferences));
+    stampVoiceKeys('preference', [clientKey, voiceKey]);
   }
 
   // The voice a language is read with when one was chosen: the language's
@@ -110,18 +130,13 @@ export class TTSUtils {
   }
 
   static getFavoriteVoices(): string[] {
-    try {
-      const stored = JSON.parse(localStorage.getItem(this.FAVORITE_VOICES_KEY) ?? '[]');
-      return Array.isArray(stored) ? stored.filter((key) => typeof key === 'string') : [];
-    } catch {
-      return [];
-    }
+    return readFavoriteVoices();
   }
 
   // Returns whether the voice is a favorite afterwards.
   static toggleFavoriteVoice(engine: string, voiceId: string): boolean {
     const key = this.favoriteVoiceKey(engine, voiceId);
-    const favorites = this.getFavoriteVoices();
+    const favorites = readFavoriteVoices();
     const isFavorite = !favorites.includes(key);
     const next = isFavorite ? [...favorites, key] : favorites.filter((k) => k !== key);
     try {
@@ -130,6 +145,9 @@ export class TTSUtils {
       // Storage full or blocked: nothing changed.
       return !isFavorite;
     }
+    // A removal has to be able to beat the copy on another device, so it is
+    // stamped as a decision too (see voiceSyncState).
+    stampVoiceKeys('favorite', [key], { deleted: !isFavorite });
     return isFavorite;
   }
 

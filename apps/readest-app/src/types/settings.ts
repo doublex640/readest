@@ -299,6 +299,15 @@ export interface WebDAVSettings {
   syncTextures?: boolean;
   syncDictionaries?: boolean;
   /**
+   * Mirror the imported voice engines (`Data/TTSPlugins/*.rvoice`) plus the
+   * favorite and default voices through this backend. Default true.
+   *
+   * Local addition, offered on the Nutstore channel only: the switch lives in
+   * that form alone and the sync pass is hard-wired to `nutstore`, so a
+   * backend whose form has no switch can never receive the packages.
+   */
+  syncVoices?: boolean;
+  /**
    * Publish/apply the whitelisted preferences snapshot (`assets/settings.json`:
    * themes, highlight colours, custom CSS, dictionary prefs, integration URLs).
    * Default true. Credentials and the file-backend connection blocks never

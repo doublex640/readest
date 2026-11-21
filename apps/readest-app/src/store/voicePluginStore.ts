@@ -1,11 +1,16 @@
-// Imported voice engines, kept on this device only: the packages are the
-// user's own and the whole point is that they do not travel. Persistence is a
-// small localStorage record list; the packages themselves live in the data
-// directory (see voicePlugin/pluginFiles).
+// Imported voice engines: the records the picker lists. Persistence is a small
+// localStorage record list; the packages themselves live in the data directory
+// (see voicePlugin/pluginFiles).
 //
 // A record is the truth for the UI; the registry is the truth for the reader.
 // Every mutation here keeps the two in step, because a record without a
 // registered engine would list voices that cannot speak.
+//
+// Records are device-local, but not device-private: the user can mirror them —
+// together with the favorite and default voices — through the Nutstore channel
+// (`services/sync/file/voiceAssets`). Removals there rely on the tombstones
+// below, because a missing record cannot be told apart from one this device
+// never had.
 
 import { create } from 'zustand';
 import type { AppService } from '@/types/system';
@@ -21,6 +26,11 @@ import {
 import { VoicePluginError, type VoicePluginRecord } from '@/services/tts/voicePlugin/types';
 
 const STORAGE_KEY = 'readest-voice-plugins-v1';
+// Deleting an engine is a decision the user's other devices have to be able to
+// hear about (`services/sync/file/voiceAssets`). A record that is merely
+// absent cannot say "removed" — the other device still has it and would push it
+// straight back — so removals leave a timestamp here.
+const TOMBSTONE_KEY = 'readest-voice-plugin-tombstones-v1';
 
 const readRecords = (): VoicePluginRecord[] => {
   try {
@@ -39,6 +49,39 @@ const writeRecords = (records: VoicePluginRecord[]) => {
   } catch (error) {
     console.warn('Failed to persist voice plugins', error);
   }
+};
+
+/** `{ <engineId>: <removal timestamp> }`, oldest entries kept indefinitely. */
+export const readVoicePluginTombstones = (): Record<string, number> => {
+  try {
+    const raw = localStorage.getItem(TOMBSTONE_KEY);
+    if (!raw) return {};
+    const parsed = JSON.parse(raw) as Record<string, unknown>;
+    if (!parsed || typeof parsed !== 'object') return {};
+    const out: Record<string, number> = {};
+    for (const [id, value] of Object.entries(parsed)) {
+      if (typeof value === 'number' && Number.isFinite(value)) out[id] = value;
+    }
+    return out;
+  } catch {
+    return {};
+  }
+};
+
+export const writeVoicePluginTombstones = (tombstones: Record<string, number>): void => {
+  try {
+    localStorage.setItem(TOMBSTONE_KEY, JSON.stringify(tombstones));
+  } catch (error) {
+    console.warn('Failed to persist voice plugin tombstones', error);
+  }
+};
+
+/** A re-import is the newer decision: it un-tombstones the engine. */
+const clearVoicePluginTombstone = (id: string): void => {
+  const tombstones = readVoicePluginTombstones();
+  if (!(id in tombstones)) return;
+  delete tombstones[id];
+  writeVoicePluginTombstones(tombstones);
 };
 
 const pluginEnv = (appService: AppService | null) => ({
@@ -153,6 +196,7 @@ export const useVoicePluginStore = create<VoicePluginState>((set, get) => ({
     }
 
     const plugins = [...get().plugins.filter((entry) => entry.id !== record.id), record];
+    clearVoicePluginTombstone(record.id);
     writeRecords(plugins);
     set({ plugins });
     return record;
@@ -170,6 +214,9 @@ export const useVoicePluginStore = create<VoicePluginState>((set, get) => ({
         console.warn('Failed to clear cached audio for', id, error);
       });
     }
+    const tombstones = readVoicePluginTombstones();
+    tombstones[id] = Date.now();
+    writeVoicePluginTombstones(tombstones);
     const plugins = get().plugins.filter((entry) => entry.id !== id);
     writeRecords(plugins);
     set({ plugins });

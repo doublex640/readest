@@ -1,6 +1,8 @@
 /**
  * User-asset sync for file backends (custom fonts, background textures,
- * dictionary bundles).
+ * dictionary bundles). Voice engines travel through the same subtree but in
+ * their own module (`voiceAssets.ts`), because they are keyed by a mutable
+ * manifest id rather than a hash of their bytes.
  *
  * The Readest Cloud channel syncs each of these as a replica row plus a
  * manifest-committed binary upload. A WebDAV-style backend has no rows and no
@@ -40,6 +42,7 @@ import { useCustomFontStore, findFontByContentId } from '@/store/customFontStore
 import { useCustomTextureStore } from '@/store/customTextureStore';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import { uniqueId } from '@/utils/misc';
+import { syncVoiceAssets } from './voiceAssets';
 import type { FileSyncProvider } from './provider';
 import {
   ancestorsOf,
@@ -502,5 +505,30 @@ export const syncFileAssets = async (
   await run(fontKind);
   await run(textureKind);
   await run(dictionaryKind);
+
+  // Voice engines and voice choices ride the same pass but keep their own
+  // module: their identity is a manifest id that can be *replaced* in place,
+  // which the content-addressed kinds above cannot express. Nutstore only —
+  // it is the one form that exposes the switch, so no other backend may be
+  // handed executable plugin packages it has no way to turn off.
+  if (
+    options.backend === 'nutstore' &&
+    isFileAssetSyncEnabled(useSettingsStore.getState().settings, 'nutstore', 'voice')
+  ) {
+    try {
+      const voice = await syncVoiceAssets(provider, {
+        appService: options.appService,
+        strategy: options.strategy,
+        backend: options.backend,
+      });
+      total.uploaded += voice.uploaded;
+      total.downloaded += voice.downloaded;
+      total.deleted += voice.deleted;
+    } catch (err) {
+      // Like every other kind: one failure must not fail the whole pass.
+      console.warn('file sync: voice assets failed', err);
+    }
+  }
+
   return total;
 };
