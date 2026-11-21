@@ -224,6 +224,7 @@ describe('TTSPlayerSheet', () => {
   afterEach(() => {
     cleanup();
     vi.clearAllMocks();
+    localStorage.removeItem('ttsFavoriteVoices');
   });
 
   test('opened while the clients initialize, it loads the voices once they are ready', async () => {
@@ -719,7 +720,38 @@ describe('TTSPlayerSheet', () => {
     expect(screen.queryByText('Guy')).toBeNull();
   });
 
-  test('the voice picker reopens on the engine of the voice in use, not the one last browsed', async () => {
+  test('with one engine picked, its starred voices are listed under Favorites first', async () => {
+    TTSUtils.toggleFavoriteVoice('edge-tts', 'guy');
+    const twoEngines = [
+      ...voiceGroups,
+      {
+        id: 'xunfei',
+        name: 'Xunfei Speech',
+        engine: 'xunfei-tts',
+        voices: [{ id: 'aseng', name: 'Aseng', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    render(
+      <TTSPlayerSheet {...makeProps({ onGetVoices: vi.fn().mockResolvedValue(twoEngines) })} />,
+    );
+    fireEvent.click(screen.getByLabelText('Voice'));
+    // LOCAL CUSTOMIZATION: the picker reopens on the engine of the voice in
+    // use (Edge TTS), not on every engine, so the first list shown is that
+    // engine's.
+    await waitFor(() => screen.getAllByText('Guy'));
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+
+    expect(screen.getByText('Favorites')).toBeTruthy();
+    expect(screen.getAllByText('Guy')).toHaveLength(2);
+
+    fireEvent.change(engineSelect!, { target: { value: 'xunfei-tts/xunfei' } });
+    expect(screen.getByText('Aseng')).toBeTruthy();
+    expect(screen.queryByText('Favorites')).toBeNull();
+  });
+
+  test('the voice view opens on every engine, like the voice library', async () => {
     const twoEngines = [
       ...voiceGroups,
       {

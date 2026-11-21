@@ -1,4 +1,4 @@
-import React, { createContext, useContext, useLayoutEffect, useRef } from 'react';
+import React, { createContext, useContext, useEffect, useLayoutEffect, useRef } from 'react';
 
 /**
  * A settings sub-page's way back, as a stack.
@@ -42,78 +42,77 @@ export const stepBackSettingsSubPage = (): boolean => {
 };
 
 /**
- * The panel's scroll surface, handed over by the dialog once OverlayScrollbars
- * has built it, plus where the page on show was left.
- *
- * A sub-page renders inside the same scroller as the panel it came from, so the
- * offset survives the swap — and that is the problem: Voice Library, opened
- * from a panel scrolled to the bottom, used to come up already scrolled past
- * its title, and coming back either stayed at the bottom or, when the sub-page
- * was short enough for the browser to clamp the offset, snapped to the top.
- * Neither is where the reader was.
- *
- * The offset has to be tracked while a page is on show, because by the time a
- * sub-page mounts the scroller has already been re-laid out for it: reading the
- * offset back then returns the clamped value, not the one that was left.
+ * Every Settings page renders inside the dialog's one scroll viewport, so the
+ * offset belongs to whichever page is on screen. A sub-page is usually shorter
+ * than the page it covers, and laying it out clamps that page's offset away.
+ * So each sub-page records the offset of the page it covers when it mounts
+ * (from the last scroll event, before the new layout clamps it), opens at the
+ * top, and going back restores the covered page's offset.
  */
-let scrollHost: HTMLElement | null = null;
-let shownTop = 0;
+let scroller: HTMLElement | null = null;
+let lastTop = 0;
+/** Pages under the one on screen, shallowest first. `page` is undefined for the panel. */
+let covered: { page?: string; top: number }[] = [];
+let currentPage: string | undefined;
+/** Sub-pages unmounted in this commit that no mount has answered yet. */
+let leaving = 0;
+let restoreFrame = 0;
+
+const resetScrollState = () => {
+  cancelAnimationFrame(restoreFrame);
+  scroller = null;
+  lastTop = 0;
+  covered = [];
+  currentPage = undefined;
+  leaving = 0;
+};
+
+const setTop = (top: number) => {
+  cancelAnimationFrame(restoreFrame);
+  if (!scroller) return;
+  scroller.scrollTop = top;
+  lastTop = scroller.scrollTop;
+};
+
+/** The page being returned to may still be loading: wait until it can take the offset. */
+const restoreTop = (top: number, deadline = performance.now() + 1000) => {
+  // A newer restore replaces one still waiting, never the other way round.
+  cancelAnimationFrame(restoreFrame);
+  const el = scroller;
+  if (!el) return;
+  if (el.scrollHeight - el.clientHeight < top && performance.now() < deadline) {
+    restoreFrame = requestAnimationFrame(() => restoreTop(top, deadline));
+    return;
+  }
+  setTop(top);
+};
+
+/** Back to a page that stayed mounted (or to the panel): no sub-page mounted in its place. */
+const settleLeaving = () => {
+  if (!leaving) return;
+  const [page] = covered.splice(Math.max(0, covered.length - leaving));
+  leaving = 0;
+  if (!page) return;
+  currentPage = page.page;
+  restoreTop(page.top);
+};
 
 /**
- * Starts tracking `scroller` — the dialog's OverlayScrollbars viewport — and
- * returns the teardown. Called by the dialog while it is open.
+ * Follows the Settings viewport for the panel on screen. The returned cleanup
+ * drops every recorded offset, so switching tabs or closing never carries a
+ * sub-page's way back into the next panel.
  */
-export const trackSettingsScroll = (scroller: HTMLElement): (() => void) => {
-  scrollHost = scroller;
-  shownTop = scroller.scrollTop;
-  const remember = () => {
-    shownTop = scroller.scrollTop;
+export const trackSettingsScroll = (el: HTMLElement) => {
+  scroller = el;
+  lastTop = el.scrollTop;
+  const onScroll = () => {
+    lastTop = el.scrollTop;
   };
-  scroller.addEventListener('scroll', remember, { passive: true });
+  el.addEventListener('scroll', onScroll, { passive: true });
   return () => {
-    scroller.removeEventListener('scroll', remember);
-    if (scrollHost === scroller) scrollHost = null;
+    el.removeEventListener('scroll', onScroll);
+    resetScrollState();
   };
-};
-
-const scrollTo = (top: number) => {
-  if (!scrollHost) return;
-  scrollHost.scrollTop = top;
-  shownTop = top;
-};
-
-/**
- * Where the page beneath is going back to, applied once the swap has landed.
- *
- * The closing page's cleanup runs while its own content is still the one laid
- * out — and React may not have committed the page underneath yet — so writing
- * the offset there clamps it to the old page's range: a long page's offset
- * collapses to the short one it left. Wait until the surface can take it, one
- * frame at a time. A level mounting in the same commit (a page replaced by its
- * detail, say) takes the surface over and drops the restore.
- */
-let pendingRestore: number | null = null;
-
-const restoreAfterSwap = (top: number) => {
-  pendingRestore = top;
-  let frames = 0;
-  const apply = () => {
-    // A page mounting in the same commit took the surface over.
-    if (pendingRestore === null) return;
-    const host = scrollHost;
-    if (!host) return;
-    const room = host.scrollHeight - host.clientHeight;
-    if (top > room + 1 && frames++ < 10) {
-      // Still the closing page's content, or the one underneath has not been
-      // laid out at its full height yet; writing the offset now would clamp it
-      // away. Try again next frame.
-      requestAnimationFrame(apply);
-      return;
-    }
-    pendingRestore = null;
-    scrollTo(top);
-  };
-  apply();
 };
 
 /**
@@ -121,30 +120,49 @@ const restoreAfterSwap = (top: number) => {
  * The handler is read through a ref so an inline arrow does not re-register on
  * every render (which would also reshuffle the stack).
  *
- * Registering is also what keeps each page's place: a sub-page opens at its own
- * top, and leaving it puts the page underneath back at the offset it was
- * entered from.
+ * `page` names the sub-page, so a list that swapped itself for an editor gets
+ * its own offset back when the editor swaps back to it.
  */
-export const useSettingsSubPageBack = (onBack: () => void) => {
+export const useSettingsSubPageBack = (onBack: () => void, page?: string) => {
   const inSettings = useContext(InSettingsScope);
   const onBackRef = useRef(onBack);
   onBackRef.current = onBack;
-  // Kept across the simulated remount StrictMode does, so the offset this page
-  // was entered from is not overwritten with the top by the second mount.
-  const enteredFromRef = useRef<number | null>(null);
+  const pageRef = useRef(page);
 
-  useLayoutEffect(() => {
+  useEffect(() => {
     if (!inSettings) return;
     const handler = () => onBackRef.current();
-    enteredFromRef.current ??= shownTop;
-    const enteredFrom = enteredFromRef.current;
     backStack.push(handler);
-    pendingRestore = null;
-    scrollTo(0);
     return () => {
       const index = backStack.lastIndexOf(handler);
       if (index >= 0) backStack.splice(index, 1);
-      restoreAfterSwap(enteredFrom);
+    };
+  }, [inSettings]);
+
+  useLayoutEffect(() => {
+    if (!inSettings) return;
+    const page = pageRef.current;
+    const index = page === undefined ? -1 : covered.findIndex((p) => p.page === page);
+    if (leaving && page === currentPage) {
+      // The same page again: StrictMode's second mount.
+      leaving--;
+    } else if (index >= 0) {
+      // Swapped back to a page a deeper one had replaced.
+      const { top } = covered[index]!;
+      covered.length = index;
+      leaving = 0;
+      restoreTop(top);
+    } else {
+      if (leaving) leaving--;
+      covered.push({ page: currentPage, top: lastTop });
+      setTop(0);
+    }
+    currentPage = page;
+    return () => {
+      // A sub-page mounting in this same commit answers this; otherwise the
+      // page underneath is back on screen once the commit is done.
+      leaving++;
+      queueMicrotask(settleLeaving);
     };
   }, [inSettings]);
 };

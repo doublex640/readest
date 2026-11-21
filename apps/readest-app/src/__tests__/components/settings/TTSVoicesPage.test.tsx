@@ -219,23 +219,18 @@ describe('TTSVoicesPage', () => {
     expect(screen.getByText('Heart')).toBeTruthy();
   });
 
-  it("leads each engine with its own favorites, then that engine's voices", async () => {
+  it('with one engine picked, its starred voices are listed under Favorites first', async () => {
     TTSUtils.toggleFavoriteVoice('edge-tts', 'en-GB-RyanNeural');
-    TTSUtils.toggleFavoriteVoice('readest-tts', 'kokoro:af_heart');
     renderPage();
-    await screen.findAllByText('Heart');
+    await screen.findByText('Heart');
 
     pickEngine('Edge TTS');
-
-    const titles = screen
-      .getAllByRole('heading')
-      .map((heading) => heading.textContent)
-      .filter(Boolean);
+    const titles = screen.queryAllByRole('heading').map((heading) => heading.textContent);
     expect(titles).toEqual(['Favorites', 'Edge TTS']);
-    // The Favorites section holds only the shown engine's voice, and the voice
-    // still stays in the engine's own list below it.
     expect(screen.getAllByText('Ryan')).toHaveLength(2);
-    expect(screen.queryByText('Heart')).toBeNull();
+
+    pickEngine('Readest Voice');
+    expect(screen.queryByText('Favorites')).toBeNull();
   });
 
   it('offers each custom service on its own, by its name', async () => {

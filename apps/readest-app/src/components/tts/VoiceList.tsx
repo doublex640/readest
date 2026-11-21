@@ -50,10 +50,6 @@ interface VoiceListProps {
   // Only the voices whose name or language contains it, in any case; the
   // gender tab narrows them further.
   query?: string;
-  // Whether the favorited ones are repeated in a Favorites list above the
-  // engines. Both hosts (the reader's sheet and Settings) show it, one engine
-  // picked or not; the prop stays so a host can hide it.
-  showFavorites: boolean;
   // Per-voice style settings (style + strength): voices that support them get
   // a "..." button expanding two selects below the row. Expansion is
   // independent per voice: nothing but its own button collapses it, so
@@ -82,7 +78,6 @@ const VoiceList: React.FC<VoiceListProps> = ({
   onUpgrade,
   preview,
   query = '',
-  showFavorites,
   styleSettings,
 }) => {
   const _ = useTranslation();
@@ -133,13 +128,13 @@ const VoiceList: React.FC<VoiceListProps> = ({
   const shown = groups
     .map((group) => ({ group, voices: group.voices.filter(matches) }))
     .filter(({ voices }) => voices.length > 0);
-  const favoriteRows = showFavorites
-    ? shown.flatMap(({ group, voices }) =>
-        voices
-          .filter((voice) => listed.includes(favoriteKeyOf(group, voice)))
-          .map((voice) => ({ group, voice })),
-      )
-    : [];
+  // With one engine picked, the groups are that engine's alone, and so are
+  // its favorites.
+  const favoriteRows = shown.flatMap(({ group, voices }) =>
+    voices
+      .filter((voice) => listed.includes(favoriteKeyOf(group, voice)))
+      .map((voice) => ({ group, voice })),
+  );
   const narration = shown.filter(({ voices }) => voices.some(isNarration));
   const engines = shown.filter(({ voices }) => !voices.some(isNarration));
 

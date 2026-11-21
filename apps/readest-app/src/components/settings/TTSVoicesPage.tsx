@@ -220,10 +220,6 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
             key={activeSection}
             groups={shownGroups}
             query={query}
-            // Favorites lead every view, one engine's or all of them: with one
-            // engine picked the list below is that engine alone, so its
-            // Favorites section holds just that engine's voices.
-            showFavorites
             selected={defaultVoice}
             onSelect={handleSelect}
             onUpgrade={handleUpgrade}
