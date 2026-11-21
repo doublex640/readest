@@ -3,13 +3,7 @@
   "Mark as On hold": "标记为搁置",
   "(detected)": "(检测到)",
   "About Readest": "关于 Readest",
-  "Add your notes here": {
-    "": {
-      "": {
-        "": "在这里添加您的笔记..."
-      }
-    }
-  },
+  "Add your notes here...": "在这里添加您的笔记...",
   "Animation": "动画",
   "Annotate": "笔记",
   "Apply": "应用",
@@ -50,7 +44,7 @@
   "Import Books": "导入书籍",
   "Layout": "布局",
   "Light Mode": "浅色主题",
-  "Loading": "正在加载",
+  "Loading...": "加载中...",
   "Logged in": "已登录",
   "Logged in as {{userDisplayName}}": "{{userDisplayName}} 已登录",
   "Match Case": "匹配大小写",
@@ -80,14 +74,9 @@
   "Save": "保存",
   "Scrolled Mode": "滚动模式",
   "Hide Scrollbar": "隐藏滚动条",
-  "Search": {
-    "": {
-      "": {
-        "": "搜索..."
-      }
-    }
-  },
-  "Search Books": "搜索图书",
+  "Search": "搜索",
+  "Search Books...": "搜索书籍...",
+  "Search...": "搜索...",
   "Select Book": "选择书籍",
   "Select Books": "选择书籍",
   "Sepia": "旧韵",
@@ -116,14 +105,7 @@
   "Override Book Font": "覆盖书籍字体",
   "Apply to All Books": "应用于所有书籍",
   "Apply to This Book": "应用于此书籍",
-  "Unable to fetch the translation": {
-    " Try again later": {
-      "": "无法获取翻译，请稍后重试。"
-    },
-    " Please log in first and try again": {
-      "": "无法获取翻译。请登录后重试。"
-    }
-  },
+  "Unable to fetch the translation. Try again later.": "无法获取翻译，请稍后重试。",
   "Check Update": "检查更新",
   "Already the latest version": "已经是最新版本",
   "Book Details": "书籍详情",
@@ -160,55 +142,25 @@
   "Your email address": "您的电子邮件地址",
   "Your password": "您的密码",
   "Sign in": "登录",
-  "Signing in": {
-    "": {
-      "": {
-        "": "正在登录..."
-      }
-    }
-  },
+  "Signing in...": "正在登录...",
   "Sign in with {{provider}}": "使用 {{provider}} 登录",
   "Already have an account? Sign in": "已经有账号？登录",
   "Create a Password": "创建密码",
   "Sign up": "注册",
-  "Signing up": {
-    "": {
-      "": {
-        "": "正在注册..."
-      }
-    }
-  },
+  "Signing up...": "正在注册...",
   "Don't have an account? Sign up": "没有账号？注册",
   "Check your email for the confirmation link": "检查您的电子邮件以获取确认链接",
-  "Signing in ": {
-    "": {
-      "": {
-        "": "正在登录..."
-      }
-    }
-  },
+  "Signing in ...": "正在登录...",
   "Send a magic link email": "发送魔法链接邮件",
   "Check your email for the magic link": "检查您的电子邮件以获取魔法链接",
   "Send reset password instructions": "发送重置密码说明",
-  "Sending reset instructions ": {
-    "": {
-      "": {
-        "": "正在发送重置密码说明..."
-      }
-    }
-  },
+  "Sending reset instructions ...": "正在发送重置密码说明...",
   "Forgot your password?": "忘记密码？",
   "Check your email for the password reset link": "检查您的电子邮件以获取密码重置链接",
   "New Password": "新密码",
   "Your new password": "您的新密码",
   "Update password": "更新密码",
-  "Updating password ": {
-    "": {
-      "": {
-        "": "正在更新密码..."
-      }
-    }
-  },
+  "Updating password ...": "正在更新密码...",
   "Your password has been updated": "您的密码已更新",
   "Phone number": "电话号码",
   "Your phone number": "您的电话号码",
@@ -216,42 +168,19 @@
   "Your OTP token": "您的 OTP 令牌",
   "Verify token": "验证令牌",
   "Account": "账户",
-  "Failed to delete user": {
-    " Please try again later": {
-      "": "删除用户失败。请稍后重试。"
-    }
-  },
+  "Failed to delete user. Please try again later.": "删除用户失败。请稍后重试。",
   "Community Support": "社区支持",
   "Priority Support": "优先支持",
-  "Loading profile": {
-    "": {
-      "": {
-        "": "加载个人资料中..."
-      }
-    }
-  },
+  "Loading profile...": "加载个人资料中...",
   "Delete Account": "删除账户",
   "Delete Your Account?": "删除您的账户？",
-  "This action cannot be undone": {
-    " All your data in the cloud will be permanently deleted": {
-      "": "此操作无法撤销。您在云端的所有数据将被永久删除。"
-    },
-    " Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations": {
-      " Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage": {
-        " Other signed-in devices keep their own copies": {
-          "": "此操作无法撤销。所有图书将连同阅读进度、书签和批注一起从本设备和您的 Readest 云端书库中删除。就地导入的图书会保留其原始文件，已上传到云存储的图书会一直保留，直到您在「管理存储」中将其移除。其他已登录设备仍保留各自的副本。"
-        }
-      }
-    }
-  },
+  "This action cannot be undone. All your data in the cloud will be permanently deleted.": "此操作无法撤销。您在云端的所有数据将被永久删除。",
   "Delete Permanently": "永久删除",
   "RTL Direction": "从右向左",
   "Maximum Column Height": "最大列高",
   "Maximum Column Width": "最大列宽",
   "Fullscreen": "全屏显示",
-  "No supported files found": {
-    " Supported formats: {{formats}}": "未找到支持的文件。支持的格式：{{formats}}"
-  },
+  "No supported files found. Supported formats: {{formats}}": "未找到支持的文件。支持的格式：{{formats}}",
   "Drop to Import Books": "拖放导入书籍",
   "Custom": "自定义",
   "Custom Theme": "自定义主题",
@@ -283,6 +212,7 @@
   "No chapters detected": "未检测到章节",
   "Failed to parse the EPUB file": "无法解析 EPUB 文件",
   "This book format is not supported": "不支持此书籍格式",
+  "Unable to fetch the translation. Please log in first and try again.": "无法获取翻译。请登录后重试。",
   "Group": "分组",
   "Always on Top": "窗口置顶",
   "No Timeout": "关闭定时",
@@ -294,9 +224,7 @@
   "Clear Search": "清除搜索",
   "Header & Footer": "页眉页脚",
   "A new version of Readest is available!": "有新版本的 Readest 可更新！",
-  "Readest {{newVersion}} is available (installed version {{currentVersion}})": {
-    "": "Readest {{newVersion}} 可更新（已安装版本 {{currentVersion}}）。"
-  },
+  "Readest {{newVersion}} is available (installed version {{currentVersion}}).": "Readest {{newVersion}} 可更新（已安装版本 {{currentVersion}}）。",
   "Download and install now?": "立即下载并安装？",
   "Downloading {{downloaded}} of {{contentLength}}": "正在下载 {{downloaded}} / {{contentLength}}",
   "Download finished": "下载完成",
@@ -309,7 +237,7 @@
   "Format": "格式",
   "Ascending": "升序",
   "Descending": "降序",
-  "Sort by": "排序方式",
+  "Sort by...": "排序方式...",
   "Added": "添加日期",
   "GuanKiapTsingKhai-T": "原俠正楷-T",
   "Description": "简介",
@@ -322,13 +250,7 @@
   "Portrait": "竖屏",
   "Landscape": "横屏",
   "Open Last Book on Start": "启动时打开上次阅读的书籍",
-  "Checking for updates": {
-    "": {
-      "": {
-        "": "检查更新中..."
-      }
-    }
-  },
+  "Checking for updates...": "检查更新中...",
   "Error checking for updates": "检查更新时出错",
   "Details": "详情",
   "File Size": "文件大小",
@@ -341,12 +263,8 @@
   "Are you sure to delete the selected book?": "您确定要删除选中的书籍吗？",
   "Deselect": "取消选择",
   "Select All": "全选",
-  "No translation available": {
-    "": "暂无可用的翻译"
-  },
-  "Translated by {{provider}}": {
-    "": "由 {{provider}} 提供翻译"
-  },
+  "No translation available.": "暂无可用的翻译",
+  "Translated by {{provider}}.": "由 {{provider}} 提供翻译",
   "DeepL": "DeepL",
   "Google Translate": "Google Translate",
   "Azure Translator": "Azure Translator",
@@ -364,31 +282,17 @@
   "System Language": "系统语言",
   "Security": "安全",
   "Allow JavaScript": "允许 JavaScript",
-  "Enable only if you trust the file": {
-    "": "建议仅在您信任该文件时启用"
-  },
+  "Enable only if you trust the file.": "建议仅在您信任该文件时启用",
   "Sort TOC by Page": "按页码排序目录",
-  "Search in {{count}} Book(s)": {
-    "": {
-      "": {
-        "_other": "在 {{count}} 本书籍中搜索..."
-      }
-    }
-  },
+  "Search in {{count}} Book(s)..._other": "在 {{count}} 本书籍中搜索...",
   "Sign in to Sync": "登录后同步",
   "Never synced": "从未同步",
   "Override Book Color": "覆盖书籍颜色",
   "Login Required": "需登录",
   "Quota Exceeded": "额度不足",
-  "{{percentage}}% of Daily Translation Characters Used": {
-    "": "已使用 {{percentage}}% 的每日翻译字符数"
-  },
+  "{{percentage}}% of Daily Translation Characters Used.": "已使用 {{percentage}}% 的每日翻译字符数",
   "Translation Characters": "翻译字数",
-  "Something went wrong": {
-    " Don't worry, our team has been notified and we're working on a fix": {
-      "": "出了点问题。请不要担心，我们的团队已经收到通知并正在修复中。"
-    }
-  },
+  "Something went wrong. Don't worry, our team has been notified and we're working on a fix.": "出了点问题。请不要担心，我们的团队已经收到通知并正在修复中。",
   "Error Details:": "错误详情：",
   "Try Again": "重试",
   "Need help?": "需要帮助吗？",
@@ -402,21 +306,9 @@
   "Left Margin (px)": "左边距",
   "Always Show Status Bar": "始终显示状态栏",
   "Custom Content CSS": "自定义内容 CSS",
-  "Enter CSS for book content styling": {
-    "": {
-      "": {
-        "": "输入书籍内容样式的CSS…"
-      }
-    }
-  },
+  "Enter CSS for book content styling...": "输入书籍内容样式的CSS…",
   "Custom Reader UI CSS": "自定义界面 CSS",
-  "Enter CSS for reader interface styling": {
-    "": {
-      "": {
-        "": "输入阅读器界面样式的CSS…"
-      }
-    }
-  },
+  "Enter CSS for reader interface styling...": "输入阅读器界面样式的CSS…",
   "Crop": "裁剪",
   "Fit": "适应",
   "Reset {{settings}}": "重置{{settings}}",
@@ -430,40 +322,20 @@
   "Upgrade to {{plan}}": "升级到 {{plan}}",
   "Current Plan": "当前套餐",
   "What's Included": "包含内容",
-  "Processing your payment": {
-    "": {
-      "": {
-        "": "正在处理付款..."
-      }
-    }
-  },
-  "Please wait while we confirm your subscription": {
-    "": "请稍候，我们正在确认您的订阅。"
-  },
+  "Processing your payment...": "正在处理付款...",
+  "Please wait while we confirm your subscription.": "请稍候，我们正在确认您的订阅。",
   "Payment Processing": "付款处理中",
-  "Your payment is being processed": {
-    " This usually takes a few moments": {
-      "": "您的付款正在处理中，通常需要几秒钟。"
-    }
-  },
+  "Your payment is being processed. This usually takes a few moments.": "您的付款正在处理中，通常需要几秒钟。",
   "Payment Failed": "付款失败",
-  "We couldn't process your subscription": {
-    " Please try again or contact support if the issue persists": {
-      "": "我们无法处理您的订阅。请重试，或如问题持续请联系支持。"
-    }
-  },
+  "We couldn't process your subscription. Please try again or contact support if the issue persists.": "我们无法处理您的订阅。请重试，或如问题持续请联系支持。",
   "Back to Profile": "返回个人资料",
   "Subscription Successful!": "订阅成功！",
-  "Thank you for your subscription! Your payment has been processed successfully": {
-    "": "感谢您的订阅！您的付款已成功处理。"
-  },
+  "Thank you for your subscription! Your payment has been processed successfully.": "感谢您的订阅！您的付款已成功处理。",
   "Email:": "邮箱：",
   "Plan:": "套餐：",
   "Amount:": "金额：",
   "Go to Library": "前往书库",
-  "Need help? Contact our support team at support@readest": {
-    "com": "需要帮助？请联系支持团队：support@readest.com"
-  },
+  "Need help? Contact our support team at support@readest.com": "需要帮助？请联系支持团队：support@readest.com",
   "Free Plan": "免费套餐",
   "month": "月",
   "AI Translations (per day)": "AI 翻译（每日）",
@@ -472,70 +344,36 @@
   "Pro Plan": "Pro 套餐",
   "More AI Translations": "更多 AI 翻译",
   "Complete Your Subscription": "完成您的订阅",
-  "{{percentage}}% of Cloud Sync Space Used": {
-    "": "已使用 {{percentage}}% 的云同步空间。"
-  },
+  "{{percentage}}% of Cloud Sync Space Used.": "已使用 {{percentage}}% 的云同步空间。",
   "Cloud Sync Storage": "云同步空间",
   "Disable": "禁用",
   "Enable": "启用",
   "Upgrade to Readest Premium": "升级到 Readest Premium",
   "Show Source Text": "显示原文",
   "Cross-Platform Sync": "跨平台同步",
-  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again": {
-    "": "在所有设备间无缝同步您的书库、进度、标注和笔记——再也不会丢失阅读位置。"
-  },
+  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again.": "在所有设备间无缝同步您的书库、进度、标注和笔记——再也不会丢失阅读位置。",
   "Customizable Reading": "个性化阅读",
-  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience": {
-    "": "通过可调节的字体、布局、主题和高级显示设置个性化每个细节，获得完美阅读体验。"
-  },
+  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience.": "通过可调节的字体、布局、主题和高级显示设置个性化每个细节，获得完美阅读体验。",
   "AI Read Aloud": "AI 朗读",
-  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life": {
-    "": "享受解放双手的阅读体验，使用自然流畅的 AI 语音让书籍栩栩如生。"
-  },
+  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life.": "享受解放双手的阅读体验，使用自然流畅的 AI 语音让书籍栩栩如生。",
   "AI Translations": "AI 翻译",
-  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language": {
-    "": "借助 Google、Azure 或 DeepL 的强大功能即时翻译任何语言的内容。"
-  },
-  "Connect with fellow readers and get help fast in our friendly community channels": {
-    "": "与其他读者交流，在我们友好的社区频道中快速获得帮助。"
-  },
+  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language.": "借助 Google、Azure 或 DeepL 的强大功能即时翻译任何语言的内容。",
+  "Connect with fellow readers and get help fast in our friendly community channels.": "与其他读者交流，在我们友好的社区频道中快速获得帮助。",
   "Unlimited AI Read Aloud Hours": "无限 AI 朗读时长",
-  "Listen without limits—convert as much text as you like into immersive audio": {
-    "": "将任意数量的文本转换为沉浸式音频。"
-  },
-  "Unlock enhanced translation capabilities with more daily usage and advanced options": {
-    "": "增强翻译功能、更多翻译用量和高级选项。"
-  },
+  "Listen without limits—convert as much text as you like into immersive audio.": "将任意数量的文本转换为沉浸式音频。",
+  "Unlock enhanced translation capabilities with more daily usage and advanced options.": "增强翻译功能、更多翻译用量和高级选项。",
   "DeepL Pro Access": "DeepL Pro 访问权限",
-  "Enjoy faster responses and dedicated assistance whenever you need help": {
-    "": "享受更快响应和专属帮助，随时获得支持。"
-  },
-  "Daily translation quota reached": {
-    " Upgrade your plan to continue using AI translations": {
-      "": "已达每日翻译配额。升级套餐以继续使用 AI 翻译。"
-    }
-  },
+  "Enjoy faster responses and dedicated assistance whenever you need help.": "享受更快响应和专属帮助，随时获得支持。",
+  "Daily translation quota reached. Upgrade your plan to continue using AI translations.": "已达每日翻译配额。升级套餐以继续使用 AI 翻译。",
   "Includes All Plus Plan Benefits": "包含所有 Plus 套餐功能",
   "Early Feature Access": "抢先体验新功能",
-  "Be the first to explore new features, updates, and innovations before anyone else": {
-    "": "抢先体验最新功能、更新与创新成果。"
-  },
+  "Be the first to explore new features, updates, and innovations before anyone else.": "抢先体验最新功能、更新与创新成果。",
   "Advanced AI Tools": "高级 AI 工具",
-  "Harness powerful AI tools for smarter reading, translation, and content discovery": {
-    "": "利用强大的 AI 工具实现智能阅读、翻译和内容发现。"
-  },
-  "Translate up to 100,000 characters daily with the most accurate translation engine available": {
-    "": "使用最精准的翻译引擎每天可翻译10万字。"
-  },
-  "Translate up to 500,000 characters daily with the most accurate translation engine available": {
-    "": "使用最精准的翻译引擎每天可翻译50万字。"
-  },
-  "Securely store and access your entire reading collection with up to 5 GB of cloud storage": {
-    "": "使用多达 5GB 的安全云存储保存和访问您的整个阅读收藏。"
-  },
-  "Securely store and access your entire reading collection with up to 20 GB of cloud storage": {
-    "": "使用多达 20GB 的安全云存储保存和访问您的整个阅读收藏。"
-  },
+  "Harness powerful AI tools for smarter reading, translation, and content discovery.": "利用强大的 AI 工具实现智能阅读、翻译和内容发现。",
+  "Translate up to 100,000 characters daily with the most accurate translation engine available.": "使用最精准的翻译引擎每天可翻译10万字。",
+  "Translate up to 500,000 characters daily with the most accurate translation engine available.": "使用最精准的翻译引擎每天可翻译50万字。",
+  "Securely store and access your entire reading collection with up to 5 GB of cloud storage.": "使用多达 5GB 的安全云存储保存和访问您的整个阅读收藏。",
+  "Securely store and access your entire reading collection with up to 20 GB of cloud storage.": "使用多达 20GB 的安全云存储保存和访问您的整个阅读收藏。",
   "Deleted cloud backup of the book: {{title}}": "已删除书籍云备份：{{title}}",
   "Are you sure to delete the cloud backup of the selected book?": "您确定要删除所选书籍的云备份吗？",
   "What's New in Readest": "Readest 更新功能",
@@ -575,18 +413,10 @@
   "Yandex Translate": "Yandex 翻译",
   "YYYY or YYYY-MM-DD": "YYYY 或 YYYY-MM-DD",
   "Restore Purchase": "恢复购买",
-  "No purchases found to restore": {
-    "": "未找到可恢复的购买。"
-  },
-  "Failed to restore purchases": {
-    "": "恢复购买失败。"
-  },
-  "Failed to manage subscription": {
-    "": "管理订阅失败。"
-  },
-  "Failed to load subscription plans": {
-    "": "加载订阅计划失败。"
-  },
+  "No purchases found to restore.": "未找到可恢复的购买。",
+  "Failed to restore purchases.": "恢复购买失败。",
+  "Failed to manage subscription.": "管理订阅失败。",
+  "Failed to load subscription plans.": "加载订阅计划失败。",
   "year": "年",
   "Failed to create checkout session": "创建结账会话失败",
   "Storage": "云同步空间",
@@ -614,9 +444,7 @@
   "Checksum Method": "校验和方法",
   "File Name": "文件名",
   "Device Name": "设备名称",
-  "Connect to your KOReader Sync server": {
-    "": "连接到您的 KOReader 同步服务器。"
-  },
+  "Connect to your KOReader Sync server.": "连接到您的 KOReader 同步服务器。",
   "Server URL": "服务器 URL",
   "Username": "用户名",
   "Your Username": "您的用户名",
@@ -644,15 +472,7 @@
   "Select Video": "选择视频",
   "Select Audio": "选择音频",
   "Select Fonts": "选择字体",
-  "Supported font formats: ": {
-    "ttf, ": {
-      "otf, ": {
-        "woff, ": {
-          "woff2": "支持的字体格式：.ttf, .otf, .woff, .woff2"
-        }
-      }
-    }
-  },
+  "Supported font formats: .ttf, .otf, .woff, .woff2": "支持的字体格式：.ttf, .otf, .woff, .woff2",
   "Push Progress": "推送阅读进度",
   "Pull Progress": "拉取阅读进度",
   "Previous Paragraph": "上一段",
@@ -714,45 +534,23 @@
   "Fit Page": "适应页面",
   "Fit Width": "适应宽度",
   "Failed to select directory": "选择目录失败",
-  "The new data directory must be different from the current one": {
-    "": "新的数据目录必须与当前目录不同。"
-  },
+  "The new data directory must be different from the current one.": "新的数据目录必须与当前目录不同。",
   "Migration failed: {{error}}": "迁移失败: {{error}}",
   "Change Data Location": "更改数据位置",
   "Current Data Location": "当前数据位置",
   "Total size: {{size}}": "总大小: {{size}}",
-  "Calculating file info": {
-    "": {
-      "": {
-        "": "正在计算文件信息..."
-      }
-    }
-  },
+  "Calculating file info...": "正在计算文件信息...",
   "New Data Location": "新数据位置",
   "Choose Different Folder": "选择不同的文件夹",
   "Choose New Folder": "选择新文件夹",
-  "Migrating data": {
-    "": {
-      "": {
-        "": "正在迁移数据..."
-      }
-    }
-  },
+  "Migrating data...": "正在迁移数据...",
   "Copying: {{file}}": "正在复制: {{file}}",
   "{{current}} of {{total}} files": "{{current}} / {{total}} 个文件",
   "Migration completed successfully!": "迁移成功完成!",
-  "Your data has been moved to the new location": {
-    " Please restart the application to complete the process": {
-      "": "您的数据已移动到新位置。请重新启动应用程序以完成此过程。"
-    }
-  },
+  "Your data has been moved to the new location. Please restart the application to complete the process.": "您的数据已移动到新位置。请重新启动应用程序以完成此过程。",
   "Migration failed": "迁移失败",
   "Important Notice": "重要通知",
-  "This will move all your app data to the new location": {
-    " Make sure the destination has enough free space": {
-      "": "这将把您所有的应用数据移动到新位置。请确保目标位置有足够的可用空间。"
-    }
-  },
+  "This will move all your app data to the new location. Make sure the destination has enough free space.": "这将把您所有的应用数据移动到新位置。请确保目标位置有足够的可用空间。",
   "Restart App": "重启应用",
   "Start Migration": "开始迁移",
   "Advanced Settings": "高级设置",
@@ -789,26 +587,14 @@
   "Full Customization": "完全自定义",
   "Lifetime Plan": "终身套餐",
   "One-Time Payment": "一次性付款",
-  "Make a single payment to enjoy lifetime access to specific features on all devices": {
-    " Purchase specific features or services only when you need them": {
-      "": "进行一次性付款以享受在所有设备上对特定功能的终身访问。仅在需要时购买特定功能或服务。"
-    }
-  },
+  "Make a single payment to enjoy lifetime access to specific features on all devices. Purchase specific features or services only when you need them.": "进行一次性付款以享受在所有设备上对特定功能的终身访问。仅在需要时购买特定功能或服务。",
   "Expand Cloud Sync Storage": "扩展云同步存储",
-  "Expand your cloud storage forever with a one-time purchase": {
-    " Each additional purchase adds more space": {
-      "": "通过一次性购买，永久扩展您的云存储。每次额外购买都会增加更多空间。"
-    }
-  },
+  "Expand your cloud storage forever with a one-time purchase. Each additional purchase adds more space.": "通过一次性购买，永久扩展您的云存储。每次额外购买都会增加更多空间。",
   "Unlock All Customization Options": "解锁所有自定义选项",
-  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services": {
-    "": "解锁其他主题、字体、布局选项以及朗读、翻译、云存储服务。"
-  },
+  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services.": "解锁其他主题、字体、布局选项以及朗读、翻译、云存储服务。",
   "Purchase Successful!": "购买成功！",
   "lifetime": "永久",
-  "Thank you for your purchase! Your payment has been processed successfully": {
-    "": "感谢您的购买！您的付款已成功处理。"
-  },
+  "Thank you for your purchase! Your payment has been processed successfully.": "感谢您的购买！您的付款已成功处理。",
   "Order ID:": "订单号：",
   "TTS Highlighting": "TTS 高亮",
   "Style": "样式",
@@ -822,19 +608,11 @@
   "Auto-save last book cover": "自动保存最后一本书的封面",
   "Back": "返回",
   "Back / Close": "返回 / 关闭",
-  "Confirmation email sent! Please check your old and new email addresses to confirm the change": {
-    "": "确认邮件已发送！请检查您的旧邮箱和新邮箱以确认更改。"
-  },
+  "Confirmation email sent! Please check your old and new email addresses to confirm the change.": "确认邮件已发送！请检查您的旧邮箱和新邮箱以确认更改。",
   "Failed to update email": "更新邮箱失败",
   "New Email": "新邮箱",
   "Your new email": "您的新邮箱",
-  "Updating email ": {
-    "": {
-      "": {
-        "": "正在更新邮箱 ..."
-      }
-    }
-  },
+  "Updating email ...": "正在更新邮箱 ...",
   "Update email": "更新邮箱",
   "Current email": "当前邮箱",
   "Update Email": "更新邮箱",
@@ -842,9 +620,7 @@
   "Unable to open book": "无法打开书籍",
   "Punctuation": "标点符号",
   "Replace Quotation Marks": "替换引号",
-  "Enabled only in vertical layout": {
-    "": "仅在竖排布局中启用"
-  },
+  "Enabled only in vertical layout.": "仅在竖排布局中启用",
   "No Conversion": "不转换",
   "Simplified to Traditional": "简体 → 繁体",
   "Traditional to Simplified": "繁体 → 简体",
@@ -862,17 +638,9 @@
   "Clear Custom Fonts": "清除自定义字体",
   "Columns": "列数",
   "OPDS Catalogs": "OPDS 目录",
-  "Adding LAN addresses is not supported in the web app version": {
-    "": "Web 版不支持添加局域网地址。"
-  },
-  "Invalid OPDS catalog": {
-    " Please check the URL": {
-      "": "无效的 OPDS 目录。请检查 URL。"
-    }
-  },
-  "Browse and download books from online catalogs": {
-    "": "浏览并下载在线目录中的图书。"
-  },
+  "Adding LAN addresses is not supported in the web app version.": "Web 版不支持添加局域网地址。",
+  "Invalid OPDS catalog. Please check the URL.": "无效的 OPDS 目录。请检查 URL。",
+  "Browse and download books from online catalogs": "浏览并下载在线目录中的书籍",
   "My Catalogs": "我的目录",
   "Add Catalog": "添加目录",
   "No catalogs yet": "尚无目录",
@@ -889,13 +657,7 @@
   "Password (optional)": "密码（可选）",
   "Description (optional)": "描述（可选）",
   "A brief description of this catalog": "该目录的简要描述",
-  "Validating": {
-    "": {
-      "": {
-        "": "验证中..."
-      }
-    }
-  },
+  "Validating...": "验证中...",
   "View All": "查看全部",
   "Forward": "前进",
   "Home": "首页",
@@ -919,13 +681,7 @@
   "An error occurred": "发生错误",
   "Online Library": "在线书库",
   "URL must start with http:// or https://": "URL 必须以 http:// 或 https:// 开头",
-  "Title, Author, Tag, etc": {
-    "": {
-      "": {
-        "": "标题，作者，标签等..."
-      }
-    }
-  },
+  "Title, Author, Tag, etc...": "标题，作者，标签等...",
   "Query": "查询",
   "Subject": "主题",
   "Enter {{terms}}": "输入 {{terms}}",
@@ -942,13 +698,7 @@
   "Quota": "配额",
   "Used": "已使用",
   "Files": "文件",
-  "Search files": {
-    "": {
-      "": {
-        "": "搜索文件..."
-      }
-    }
-  },
+  "Search files...": "搜索文件...",
   "Newest First": "最新优先",
   "Oldest First": "最旧优先",
   "Largest First": "最大优先",
@@ -969,30 +719,16 @@
   "Successfully imported {{count}} book(s)_other": "成功导入 {{count}} 本书",
   "Count": "数量",
   "Start Page": "起始页",
-  "Search in OPDS Catalog": {
-    "": {
-      "": {
-        "": "在 OPDS 目录中搜索..."
-      }
-    }
-  },
+  "Search in OPDS Catalog...": "在 OPDS 目录中搜索...",
   "Please log in to use advanced TTS features": "请登录以使用高级 TTS 功能",
-  "Word limit of 30 words exceeded": {
-    "": "已超过 30 个词的限制。"
-  },
+  "Word limit of 30 words exceeded.": "已超过 30 个词的限制。",
   "Proofread": "文字校对",
   "Current selection": "当前选中内容",
   "All occurrences in this book": "本书中的所有出现位置",
   "All occurrences in your library": "整个书库中的所有出现位置",
   "Selected text:": "选中文本：",
   "Replace with:": "替换为：",
-  "Enter text": {
-    "": {
-      "": {
-        "": "请输入文本…"
-      }
-    }
-  },
+  "Enter text...": "请输入文本…",
   "Case sensitive:": "区分大小写：",
   "Scope:": "作用范围：",
   "Selection": "选中内容",
@@ -1019,13 +755,7 @@
   "Proofread text after selection": "文字校对选中文本",
   "{{activeCount}} active, {{pendingCount}} pending": "{{activeCount}} 进行中，{{pendingCount}} 等待中",
   "{{failedCount}} failed": "{{failedCount}} 失败",
-  "Waiting": {
-    "": {
-      "": {
-        "": "等待中..."
-      }
-    }
-  },
+  "Waiting...": "等待中...",
   "Failed": "失败",
   "Completed": "已完成",
   "Cancelled": "已取消",
@@ -1058,12 +788,8 @@
   "Clear search history": "清除搜索历史",
   "Use 24 Hour Clock": "使用 24 小时制",
   "Exported successfully": "导出成功",
-  "Book exported successfully": {
-    "": "书籍导出成功。"
-  },
-  "Failed to export the book": {
-    "": "书籍导出失败。"
-  },
+  "Book exported successfully.": "书籍导出成功。",
+  "Failed to export the book.": "书籍导出失败。",
   "Export Book": "导出书籍",
   "Whole word:": "全词匹配:",
   "Only for TTS:": "仅用于TTS：",
@@ -1126,20 +852,8 @@
   "Index This Book": "索引这本书",
   "Enable AI search and chat for this book": "为这本书启用 AI 搜索和聊天",
   "Start Indexing": "开始索引",
-  "Indexing book": {
-    "": {
-      "": {
-        "": "正在索引书籍..."
-      }
-    }
-  },
-  "Preparing": {
-    "": {
-      "": {
-        "": "准备中..."
-      }
-    }
-  },
+  "Indexing book...": "正在索引书籍...",
+  "Preparing...": "准备中...",
   "Delete this conversation?": "删除此对话？",
   "No conversations yet": "暂无对话",
   "Start a new chat to ask questions about this book": "开始新对话来询问关于这本书的问题",
@@ -1149,9 +863,7 @@
   "Please enter a model ID": "请输入模型 ID",
   "Model not available or invalid": "模型不可用或无效",
   "Failed to validate model": "模型验证失败",
-  "Couldn't connect to Ollama": {
-    " Is it running?": "无法连接到 Ollama。它是否正在运行？"
-  },
+  "Couldn't connect to Ollama. Is it running?": "无法连接到 Ollama。它是否正在运行？",
   "Invalid API key or connection failed": "API 密钥无效或连接失败",
   "Connection failed": "连接失败",
   "AI Assistant": "AI 助手",
@@ -1164,21 +876,11 @@
   "AI Model": "AI 模型",
   "No models detected": "未检测到模型",
   "AI Gateway Configuration": "AI 网关配置",
-  "Choose from a selection of high-quality, economical AI models": {
-    " You can also bring your own model by selecting \"Custom Model\" below": {
-      "": "从一系列高质量、经济实惠的 AI 模型中选择。您也可以通过下方的\"自定义模型\"使用自己的模型。"
-    }
-  },
+  "Choose from a selection of high-quality, economical AI models. You can also bring your own model by selecting \"Custom Model\" below.": "从一系列高质量、经济实惠的 AI 模型中选择。您也可以通过下方的\"自定义模型\"使用自己的模型。",
   "API Key": "API 密钥",
   "Get Key": "获取密钥",
   "Model": "模型",
-  "Custom Model": {
-    "": {
-      "": {
-        "": "自定义模型..."
-      }
-    }
-  },
+  "Custom Model...": "自定义模型...",
   "Custom Model ID": "自定义模型 ID",
   "Validate": "验证",
   "Model available": "模型可用",
@@ -1192,13 +894,7 @@
   "Lines to Highlight": "突出显示行数",
   "Ruler Color": "尺子颜色",
   "Command Palette": "命令面板",
-  "Search settings and actions": {
-    "": {
-      "": {
-        "": "搜索设置和操作..."
-      }
-    }
-  },
+  "Search settings and actions...": "搜索设置和操作...",
   "No results found for": "未找到结果：",
   "Type to search settings and actions": "输入以搜索设置和操作",
   "Recent": "最近",
@@ -1220,6 +916,7 @@
   "Unread": "未读",
   "Clear Status": "清除状态",
   "Status": "状态",
+  "Loading": "正在加载",
   "Exit Paragraph Mode": "退出段落模式",
   "Paragraph Mode": "段落模式",
   "Embedding Model": "嵌入模型",
@@ -1257,7 +954,7 @@
   "Scroll right": "向右滚动",
   "Library Sync Progress": "库同步进度",
   "Back to library": "返回书库",
-  "Group by": "分组方式",
+  "Group by...": "分组方式...",
   "Show Page Navigation Buttons": "显示翻页按钮",
   "Page {{number}}": "第 {{number}} 页",
   "highlight": "高亮",
@@ -1283,19 +980,13 @@
   "Zoomed": "已缩放",
   "Zoom level": "缩放级别",
   "Table viewer": "表格查看器",
-  "Unable to connect to Readwise": {
-    " Please check your network connection": {
-      "": "无法连接到 Readwise。请检查您的网络连接。"
-    }
-  },
+  "Unable to connect to Readwise. Please check your network connection.": "无法连接到 Readwise。请检查您的网络连接。",
   "Invalid Readwise access token": "无效的 Readwise 访问令牌",
   "Disconnected from Readwise": "已断开与 Readwise 的连接",
   "Never": "从不",
   "Sync Enabled": "同步已启用",
   "Disconnect": "断开连接",
-  "Connect your Readwise account to sync highlights": {
-    "": "连接您的 Readwise 账户以同步高亮内容。"
-  },
+  "Connect your Readwise account to sync highlights.": "连接您的 Readwise 账户以同步高亮内容。",
   "Get your access token at": "获取您的访问令牌：",
   "Access Token": "访问令牌",
   "Paste your Readwise access token": "粘贴您的 Readwise 访问令牌",
@@ -1304,31 +995,16 @@
   "Highlights synced to Readwise": "高亮内容已同步到 Readwise",
   "Readwise sync failed: no internet connection": "Readwise 同步失败：无网络连接",
   "Readwise sync failed: {{error}}": "Readwise 同步失败：{{error}}",
-  "Connected to Notion": {
-    " Last synced {{time}}": {
-      "": "已连接到 Notion。上次同步 {{time}}。"
-    }
-  },
-  "Unable to connect to Notion": {
-    " Please check your network connection": {
-      "": "无法连接到 Notion。请检查您的网络连接。"
-    }
-  },
+  "Connected to Notion": "已连接到 Notion",
+  "Unable to connect to Notion. Please check your network connection.": "无法连接到 Notion。请检查您的网络连接。",
   "Invalid Notion access token": "无效的 Notion 访问令牌",
   "Disconnected from Notion": "已断开与 Notion 的连接",
-  "Connect a Notion database to sync highlights and notes": {
-    "": "连接一个 Notion 数据库以同步高亮和笔记。"
-  },
+  "Connected to Notion. Last synced {{time}}.": "已连接到 Notion。上次同步 {{time}}。",
+  "Connect a Notion database to sync highlights and notes.": "连接一个 Notion 数据库以同步高亮和笔记。",
   "Create an integration and share a database with it at": "创建一个集成并将数据库共享给它：",
   "Notion": "Notion",
   "Include Chapter Heading": "包含章节标题",
-  "Paste your Notion integration token (secret_": {
-    "": {
-      "": {
-        ")": "粘贴您的 Notion 集成令牌（secret_...）"
-      }
-    }
-  },
+  "Paste your Notion integration token (secret_...)": "粘贴您的 Notion 集成令牌（secret_...）",
   "Database ID": "数据库 ID",
   "Paste the Notion database ID to sync into": "粘贴要同步到的 Notion 数据库 ID",
   "Notes synced to Notion": "笔记已同步到 Notion",
@@ -1338,13 +1014,7 @@
   "Page:": "页码:",
   "Page: {{number}}": "页码: {{number}}",
   "Annotation page number": "批注页码",
-  "Translating": {
-    "": {
-      "": {
-        "": "翻译中..."
-      }
-    }
-  },
+  "Translating...": "翻译中...",
   "Skip to last reading position": "跳转到上次阅读位置",
   "Show context": "显示上下文",
   "Hide context": "隐藏上下文",
@@ -1371,34 +1041,14 @@
   "Backup & Restore": "备份与恢复",
   "Backup Library": "备份书库",
   "Restore Library": "恢复书库",
-  "Creating backup": {
-    "": {
-      "": {
-        "": "正在创建备份..."
-      }
-    }
-  },
-  "Restoring library": {
-    "": {
-      "": {
-        "": "正在恢复书库..."
-      }
-    }
-  },
+  "Creating backup...": "正在创建备份...",
+  "Restoring library...": "正在恢复书库...",
   "{{current}} of {{total}} items": "{{current}} / {{total}} 项",
   "Backup completed successfully!": "备份成功！",
   "Restore completed successfully!": "恢复成功！",
-  "{{added}} books added, {{updated}} books updated": {
-    "": "新增 {{added}} 本书，更新 {{updated}} 本书。"
-  },
+  "{{added}} books added, {{updated}} books updated.": "新增 {{added}} 本书，更新 {{updated}} 本书。",
   "Operation failed": "操作失败",
-  "Loading library": {
-    "": {
-      "": {
-        "": "正在加载书库..."
-      }
-    }
-  },
+  "Loading library...": "正在加载书库...",
   "{{count}} books refreshed_other": "已刷新 {{count}} 本书",
   "Failed to refresh metadata": "刷新元数据失败",
   "Refresh Metadata": "刷新元数据",
@@ -1454,38 +1104,18 @@
   "Select reading speed": "选择朗读速度",
   "Drag to seek": "拖动以定位",
   "Punctuation Delay": "标点符号停顿",
-  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing": {
-    "": "继续前请确认此 OPDS 连接将通过网页应用中的 Readest 服务器进行代理。"
-  },
+  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing.": "继续前请确认此 OPDS 连接将通过网页应用中的 Readest 服务器进行代理。",
   "Custom Headers (optional)": "自定义标头（可选）",
-  "Add one header per line using \"Header-Name: value\"": {
-    "": "每行添加一个标头，格式为 \"Header-Name: value\"。"
-  },
-  "I understand this OPDS connection will be proxied through Readest servers on the web app": {
-    " If I do not trust Readest with these credentials or headers, I should use the native app instead": {
-      "": "我了解此 OPDS 连接将通过网页应用中的 Readest 服务器进行代理。如果我不信任 Readest 处理这些凭据或标头，我应该使用原生应用。"
-    }
-  },
-  "Unable to connect to Hardcover": {
-    " Please check your network connection": {
-      "": "无法连接到 Hardcover。请检查您的网络连接。"
-    }
-  },
+  "Add one header per line using \"Header-Name: value\".": "每行添加一个标头，格式为 \"Header-Name: value\"。",
+  "I understand this OPDS connection will be proxied through Readest servers on the web app. If I do not trust Readest with these credentials or headers, I should use the native app instead.": "我了解此 OPDS 连接将通过网页应用中的 Readest 服务器进行代理。如果我不信任 Readest 处理这些凭据或标头，我应该使用原生应用。",
+  "Unable to connect to Hardcover. Please check your network connection.": "无法连接到 Hardcover。请检查您的网络连接。",
   "Disconnected from Hardcover": "已断开与 Hardcover 的连接",
-  "Connect your Hardcover account to sync reading progress and notes": {
-    "": "连接您的 Hardcover 账户以同步阅读进度和笔记。"
-  },
+  "Connect your Hardcover account to sync reading progress and notes.": "连接您的 Hardcover 账户以同步阅读进度和笔记。",
   "Hardcover Sync": "Hardcover 同步",
   "Push Notes": "推送笔记",
-  "No annotations or excerpts to sync for this book": {
-    "": "此书没有可同步的注释或摘录。"
-  },
-  "Configure Hardcover in Settings first": {
-    "": "请先在设置中配置 Hardcover。"
-  },
-  "No new Hardcover note changes to sync": {
-    "": "没有新的 Hardcover 笔记更改需要同步。"
-  },
+  "No annotations or excerpts to sync for this book.": "此书没有可同步的注释或摘录。",
+  "Configure Hardcover in Settings first.": "请先在设置中配置 Hardcover。",
+  "No new Hardcover note changes to sync.": "没有新的 Hardcover 笔记更改需要同步。",
   "Hardcover synced: {{inserted}} new, {{updated}} updated, {{skipped}} unchanged": "Hardcover 已同步：{{inserted}} 个新增、{{updated}} 个更新、{{skipped}} 个未变",
   "Hardcover notes sync failed: {{error}}": "Hardcover 笔记同步失败：{{error}}",
   "Reading progress synced to Hardcover": "阅读进度已同步到 Hardcover",
@@ -1499,11 +1129,7 @@
   "Edit OPDS Catalog": "编辑 OPDS 目录",
   "Save Changes": "保存更改",
   "Use Book Layout": "使用书籍排版",
-  "End of this section": {
-    " Continue to the next": {
-      "": "本节结束。继续到下一节。"
-    }
-  },
+  "End of this section. Continue to the next.": "本节结束。继续到下一节。",
   "Auto-download": "自动下载",
   "Auto-download new items": "自动下载新内容",
   "Automatically download new publications when the app syncs": "应用同步时自动下载新出版物",
@@ -1522,20 +1148,12 @@
   "Read (Stream)": "阅读（流式）",
   "Failed to start stream": "启动流式传输失败",
   "No dictionaries enabled": "未启用任何词典",
-  "Enable a dictionary in Settings → Language → Dictionaries": {
-    "": "在 设置 → 语言 → 词典 中启用词典。"
-  },
+  "Enable a dictionary in Settings → Language → Dictionaries.": "在 设置 → 语言 → 词典 中启用词典。",
   "Wiktionary": "维基词典",
   "Drag to reorder": "拖动以重新排序",
   "Built-in": "内置",
-  "Bundle is missing on this device": {
-    " Re-import to use it": {
-      "": "此设备上缺少词典文件。请重新导入以使用。"
-    }
-  },
-  "This dictionary format is not supported": {
-    "": "不支持此词典格式。"
-  },
+  "Bundle is missing on this device. Re-import to use it.": "此设备上缺少词典文件。请重新导入以使用。",
+  "This dictionary format is not supported.": "不支持此词典格式。",
   "MDict": "MDict",
   "StarDict": "StarDict",
   "Imported {{count}} dictionary_other": "已导入 {{count}} 个词典",
@@ -1545,51 +1163,21 @@
   "Delete Dictionary": "删除词典",
   "Importing…": "正在导入…",
   "Import Dictionary": "导入词典",
-  "No dictionaries available": {
-    "": "没有可用的词典。"
-  },
-  "StarDict bundles need ": {
-    "ifo, ": {
-      "idx, and ": {
-        "dict": {
-          "dz files (": {
-            "syn optional)": {
-              "": "StarDict 词典包需要 .ifo、.idx 和 .dict.dz 文件(.syn 可选)。"
-            }
-          }
-        }
-      }
-    }
-  },
-  "Select all the bundle files together when importing": {
-    "": "导入时请同时选择词典包内的所有文件。"
-  },
+  "No dictionaries available.": "没有可用的词典。",
+  "StarDict bundles need .ifo, .idx, and .dict.dz files (.syn optional).": "StarDict 词典包需要 .ifo、.idx 和 .dict.dz 文件(.syn 可选)。",
+  "Select all the bundle files together when importing.": "导入时请同时选择词典包内的所有文件。",
   "Manage Dictionaries": "管理词典",
   "Select Dictionary Files": "选择词典文件",
   "Read on Wikipedia →": "在维基百科上阅读 →",
   "This link can't be opened": "无法打开此链接",
-  "The annotation link is missing required information": {
-    " The original link may have been truncated": {
-      "": "批注链接缺少必要信息，原链接可能被截断了。"
-    }
-  },
+  "The annotation link is missing required information. The original link may have been truncated.": "批注链接缺少必要信息，原链接可能被截断了。",
   "Go to Readest": "前往 Readest",
-  "Open-source ebook reader for everyone, on every device": {
-    "": "面向所有人、适配所有设备的开源电子书阅读器。"
-  },
+  "Open-source ebook reader for everyone, on every device.": "面向所有人、适配所有设备的开源电子书阅读器。",
   "Open in Readest": "在 Readest 中打开",
   "If Readest didn't open automatically, choose an option below:": "如果 Readest 未自动打开，请从下方选择：",
-  "Continue reading where you left off": {
-    "": "从上次中断的地方继续阅读。"
-  },
+  "Continue reading where you left off.": "从上次中断的地方继续阅读。",
   "Readest logo": "Readest 标志",
-  "Opening Readest": {
-    "": {
-      "": {
-        "": "正在打开 Readest…"
-      }
-    }
-  },
+  "Opening Readest...": "正在打开 Readest…",
   "Open in Readest app": "在 Readest 应用中打开",
   "Continue in browser": "在浏览器中继续",
   "Don't have Readest?": "还没有 Readest？",
@@ -1615,9 +1203,7 @@
   "Missing share token": "缺少分享令牌",
   "Could not add to your library": "无法添加到你的书库",
   "This share link is no longer available": "此分享链接已不可用",
-  "The original link may have expired or been revoked": {
-    "": "原始链接可能已过期或被撤销。"
-  },
+  "The original link may have expired or been revoked.": "原始链接可能已过期或被撤销。",
   "Get Readest": "获取 Readest",
   "Loading shared book…": "正在加载共享书籍…",
   "Adding…": "正在添加…",
@@ -1627,9 +1213,7 @@
   "Expired": "已过期",
   "Shared books": "已分享的书籍",
   "You haven't shared any books yet": "你还没有分享过任何书籍",
-  "Open a book and tap Share to send it to a friend": {
-    "": "打开一本书,点按\"分享\"发送给朋友。"
-  },
+  "Open a book and tap Share to send it to a friend.": "打开一本书,点按\"分享\"发送给朋友。",
   "{{count}} active_other": "{{count}} 个活动中",
   "{{count}} downloads_other": "{{count}} 次下载",
   "starts at saved page": "从保存的页面开始",
@@ -1637,19 +1221,11 @@
   "Loading…": "加载中…",
   "Load more": "加载更多",
   "Could not load shared book": "无法加载共享书籍",
-  "The share link is missing required information": {
-    "": "分享链接缺少必要信息。"
-  },
-  "Please check your connection and try again": {
-    "": "请检查你的网络连接后重试。"
-  },
+  "The share link is missing required information.": "分享链接缺少必要信息。",
+  "Please check your connection and try again.": "请检查你的网络连接后重试。",
   "Sign in to import shared books": "登录以导入共享书籍",
   "Already in your library": "已在你的书库中",
-  "Added to your library": {
-    " It will sync to your other devices": {
-      "": "已添加到您的书库。将同步到您的其他设备。"
-    }
-  },
+  "Added to your library": "已加入你的书库",
   "Could not import shared book": "无法导入共享书籍",
   "Manage Shared Links": "管理分享链接",
   "Expires in": "有效期",
@@ -1667,62 +1243,28 @@
   "Last Synced": "上一次同步",
   "DICT": "DICT",
   "Slob": "Slob",
-  "DICT bundles need a ": {
-    "index file and a ": {
-      "dict": {
-        "dz file": {
-          "": "DICT 词典包需要一个 .index 文件和一个 .dict.dz 文件。"
-        }
-      }
-    }
-  },
-  "Slob bundles need a ": {
-    "slob file": {
-      "": "Slob 词典包需要一个 .slob 文件。"
-    }
-  },
-  "URL template must start with http(s):// and contain %WORD%": {
-    "": "URL 模板必须以 http(s):// 开头并包含 %WORD%。"
-  },
+  "DICT bundles need a .index file and a .dict.dz file.": "DICT 词典包需要一个 .index 文件和一个 .dict.dz 文件。",
+  "Slob bundles need a .slob file.": "Slob 词典包需要一个 .slob 文件。",
+  "URL template must start with http(s):// and contain %WORD%.": "URL 模板必须以 http(s):// 开头并包含 %WORD%。",
   "Web": "网络",
   "Add Web Search": "添加网络搜索",
   "Edit Web Search": "编辑网络搜索",
-  "e": {
-    "g": {
-      " Google": "例如 Google"
-    }
-  },
+  "e.g. Google": "例如 Google",
   "URL Template": "URL 模板",
-  "Use %WORD% where the looked-up word should appear": {
-    "": "在查询词应出现的位置使用 %WORD%。"
-  },
+  "Use %WORD% where the looked-up word should appear.": "在查询词应出现的位置使用 %WORD%。",
   "Open the search result in your browser:": "在浏览器中打开搜索结果：",
   "Open in {{name}}": "在 {{name}} 中打开",
   "Book Fingerprint": "书籍指纹",
   "Search the web": "网络搜索",
   "App deeplink (readest://)": "应用深度链接 (readest://)",
   "Universal web link (https://)": "通用网页链接 (https://)",
-  "Name cannot be empty": {
-    "": "名称不能为空。"
-  },
+  "Name cannot be empty.": "名称不能为空。",
   "Replaced {{count}} existing dictionary_other": "已替换 {{count}} 个现有词典",
   "Cancel Edit": "取消编辑",
   "Edit Dictionary": "编辑词典",
-  "MDict bundles use ": {
-    "mdx files; companion ": {
-      "mdd and ": {
-        "css files are optional": {
-          "": "MDict 包使用 .mdx 文件;附带的 .mdd 和 .css 文件可选。"
-        }
-      }
-    }
-  },
+  "MDict bundles use .mdx files; companion .mdd and .css files are optional.": "MDict 包使用 .mdx 文件;附带的 .mdd 和 .css 文件可选。",
   "Dictionary name": "词典名称",
-  "This audio can't play here — the dictionary uses an outdated format": {
-    " Try one with Opus, MP3, or WAV audio": {
-      "": "此处无法播放该音频 — 此词典使用过时格式。请尝试使用 Opus、MP3 或 WAV 音频的词典。"
-    }
-  },
+  "This audio can't play here — the dictionary uses an outdated format. Try one with Opus, MP3, or WAV audio.": "此处无法播放该音频 — 此词典使用过时格式。请尝试使用 Opus、MP3 或 WAV 音频的词典。",
   "File uploaded: {{title}}": "文件已上传：{{title}}",
   "File downloaded: {{title}}": "文件已下载：{{title}}",
   "Deleted cloud copy of the file: {{title}}": "已删除文件云副本：{{title}}",
@@ -1735,59 +1277,29 @@
   "Change PIN…": "更改 PIN 码…",
   "Disable PIN…": "停用 PIN 码…",
   "Sync passphrase ready": "同步密语已就绪",
-  "This permanently deletes the encrypted credentials we sync (e": {
-    "g": {
-      ", OPDS catalog passwords) on every device": {
-        " Local copies are preserved": {
-          " You will need to re-enter the sync passphrase or set a new one": {
-            " Continue?": "这将在每台设备上永久删除我们同步的加密凭据（例如 OPDS 目录密码）。本地副本会保留。您需要重新输入同步密语或设置新的密语。是否继续？"
-          }
-        }
-      }
-    }
-  },
+  "This permanently deletes the encrypted credentials we sync (e.g., OPDS catalog passwords) on every device. Local copies are preserved. You will need to re-enter the sync passphrase or set a new one. Continue?": "这将在每台设备上永久删除我们同步的加密凭据（例如 OPDS 目录密码）。本地副本会保留。您需要重新输入同步密语或设置新的密语。是否继续？",
   "Sync passphrase": "同步密语",
   "Set passphrase": "设置密语",
   "Forgot passphrase": "忘记密语",
   "Incorrect PIN": "PIN 码错误",
   "App locked": "应用已锁定",
   "Enter your PIN": "请输入 PIN 码",
-  "Readest is locked": {
-    " Enter your 4-digit PIN to continue": {
-      "": "Readest 已锁定。请输入 4 位 PIN 码以继续。"
-    }
-  },
+  "Readest is locked. Enter your 4-digit PIN to continue.": "Readest 已锁定。请输入 4 位 PIN 码以继续。",
   "PIN code": "PIN 码",
-  "Forgetting your PIN locks you out of this device": {
-    " You'll need to clear the app's data to reset it": {
-      "": "忘记 PIN 码将使您无法在此设备上使用 Readest。您需要清除应用数据才能重置。"
-    }
-  },
+  "Forgetting your PIN locks you out of this device. You'll need to clear the app's data to reset it.": "忘记 PIN 码将使您无法在此设备上使用 Readest。您需要清除应用数据才能重置。",
   "Passphrase must be at least 8 characters": "密语至少需要 8 个字符",
   "Passphrases do not match": "两次输入的密语不一致",
   "Set sync passphrase": "设置同步密语",
   "Enter sync passphrase": "输入同步密语",
-  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync": {
-    " We never see this passphrase": {
-      " Pick something memorable — there is no recovery without it": {
-        "": "同步密语会在您的敏感字段（例如 OPDS 目录凭据）同步之前对其加密。我们从不查看此密语。请选择易记的内容 — 一旦遗失将无法恢复。"
-      }
-    }
-  },
-  "Enter the sync passphrase you set on another device to decrypt your synced credentials": {
-    "": "请输入您在其他设备上设置的同步密语，以解密已同步的凭据。"
-  },
+  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync. We never see this passphrase. Pick something memorable — there is no recovery without it.": "同步密语会在您的敏感字段（例如 OPDS 目录凭据）同步之前对其加密。我们从不查看此密语。请选择易记的内容 — 一旦遗失将无法恢复。",
+  "Enter the sync passphrase you set on another device to decrypt your synced credentials.": "请输入您在其他设备上设置的同步密语，以解密已同步的凭据。",
   "Confirm passphrase": "确认密语",
   "Unlock": "解锁",
   "Set PIN": "设置 PIN 码",
   "Change PIN": "更改 PIN 码",
   "Disable PIN": "停用 PIN 码",
-  "Enter your current PIN, then choose a new 4-digit PIN": {
-    "": "请输入当前 PIN 码，然后选择新的 4 位 PIN 码。"
-  },
-  "Enter your current PIN to disable the app lock": {
-    "": "请输入当前 PIN 码以停用应用锁。"
-  },
+  "Enter your current PIN, then choose a new 4-digit PIN.": "请输入当前 PIN 码，然后选择新的 4 位 PIN 码。",
+  "Enter your current PIN to disable the app lock.": "请输入当前 PIN 码以停用应用锁。",
   "PIN must be {{length}} digits": "PIN 码必须为 {{length}} 位",
   "PINs do not match": "PIN 码不匹配",
   "Current PIN": "当前 PIN 码",
@@ -1803,46 +1315,20 @@
   "Custom background textures": "自定义背景纹理",
   "OPDS catalogs": "OPDS 目录",
   "Saved catalog URLs and (encrypted) credentials": "已保存的目录链接和（加密的）凭据",
-  "Sync passphrase data on the server was reset": {
-    " Re-encrypting your credentials under the new passphrase…": "服务器上的同步密码数据已被重置。正在使用新密码重新加密你的凭据……"
-  },
+  "Sync passphrase data on the server was reset. Re-encrypting your credentials under the new passphrase…": "服务器上的同步密码数据已被重置。正在使用新密码重新加密你的凭据……",
   "Failed to decrypt synced credentials": "无法解密已同步的凭据",
   "Imported dictionary bundles and settings": "导入的词典包和设置",
-  "Choose what syncs across your devices": {
-    " Disabling a category stops this device from sending or receiving rows of that kind": {
-      " Anything already on the server is left alone, re-enabling resumes from where you stopped": {
-        "": "选择哪些内容在你的设备间同步。停用某个类别后，此设备将停止发送和接收该类的记录。服务器上已有的内容不受影响，重新启用后会从你停下的位置继续同步。"
-      }
-    }
-  },
+  "Choose what syncs across your devices. Disabling a category stops this device from sending or receiving rows of that kind. Anything already on the server is left alone, re-enabling resumes from where you stopped.": "选择哪些内容在你的设备间同步。停用某个类别后，此设备将停止发送和接收该类的记录。服务器上已有的内容不受影响，重新启用后会从你停下的位置继续同步。",
   "Data Sync": "数据同步",
   "Manage Fonts": "管理字体",
   "App settings": "应用设置",
   "Theme, highlight colours, and integrations (KOSync, Readwise, Hardcover)": "主题、高亮颜色以及第三方集成（KOSync、Readwise、Hardcover）",
   "Required while Dictionaries sync is enabled": "启用词典同步时必需",
-  "Pick a 4-digit PIN": {
-    " You will need to enter it every time you open Readest": {
-      " There is no way to recover a forgotten PIN": {
-        " Clearing the app data is the only way to reset it": {
-          "": "请设置一个 4 位数字 PIN 码。每次打开 Readest 时都需要输入。忘记的 PIN 码无法找回，清除应用数据是重置它的唯一方法。"
-        }
-      }
-    }
-  },
+  "Pick a 4-digit PIN. You will need to enter it every time you open Readest. There is no way to recover a forgotten PIN. Clearing the app data is the only way to reset it.": "请设置一个 4 位数字 PIN 码。每次打开 Readest 时都需要输入。忘记的 PIN 码无法找回，清除应用数据是重置它的唯一方法。",
   "Credentials": "凭据",
-  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV": {
-    " When disabled, credentials remain on this device only and are never uploaded": {
-      "": "OPDS、KOReader、Hardcover、Readwise 和 WebDAV 的令牌、用户名和密码。关闭时，凭据仅保留在此设备上，永远不会上传。"
-    }
-  },
-  "Sensitive synced fields are encrypted before upload": {
-    " Set a passphrase now or later when encryption is needed": {
-      "": "敏感的同步字段在上传前会被加密。立即设置密码短语，或稍后在需要加密时再设置。"
-    }
-  },
-  "Reading progress on this device differs from \"{{deviceName}}\"": {
-    "": "此设备上的阅读进度与“{{deviceName}}”不同。"
-  },
+  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV. When disabled, credentials remain on this device only and are never uploaded.": "OPDS、KOReader、Hardcover、Readwise 和 WebDAV 的令牌、用户名和密码。关闭时，凭据仅保留在此设备上，永远不会上传。",
+  "Sensitive synced fields are encrypted before upload. Set a passphrase now or later when encryption is needed.": "敏感的同步字段在上传前会被加密。立即设置密码短语，或稍后在需要加密时再设置。",
+  "Reading progress on this device differs from \"{{deviceName}}\".": "此设备上的阅读进度与“{{deviceName}}”不同。",
   "This device": "此设备",
   "Red": "红色",
   "Yellow": "黄色",
@@ -1853,38 +1339,25 @@
   "Add custom color": "添加自定义颜色",
   "Add label": "添加标签",
   "Choose color": "选择颜色",
-  "Connected to Hardcover": {
-    " Last synced {{time}}": {
-      "": "已连接到 Hardcover。上次同步 {{time}}。"
-    }
-  },
+  "Connected to Hardcover. Last synced {{time}}.": "已连接到 Hardcover。上次同步 {{time}}。",
   "Integrations": "集成",
   "Hardcover": "Hardcover",
-  "Connected to Readwise": {
-    " Last synced {{time}}": {
-      "": "已连接到 Readwise。上次同步 {{time}}。"
-    }
-  },
+  "Connected to Readwise. Last synced {{time}}.": "已连接到 Readwise。上次同步 {{time}}。",
   "Readwise": "Readwise",
+  "Browse and download books from online catalogs.": "浏览并下载在线目录中的图书。",
   "Connected as {{user}}": "已以 {{user}} 身份连接",
   "Not connected": "未连接",
   "{{count}} catalog_other": "{{count}} 个目录",
   "No catalogs": "无目录",
-  "Connect Readest to external services for sync, highlights, and catalogs": {
-    "": "将 Readest 连接到外部服务以进行同步、高亮和获取目录。"
-  },
+  "Connect Readest to external services for sync, highlights, and catalogs.": "将 Readest 连接到外部服务以进行同步、高亮和获取目录。",
   "Reading Sync": "阅读同步",
   "Content Sources": "内容来源",
   "Scroll tabs": "滚动选项卡",
   "Catalog actions": "目录操作",
   "File Content": "文件内容",
   "Start your library": "开启你的书库",
-  "Pick a book from your device to add it to your library": {
-    "": "从设备中挑一本书加入书库吧。"
-  },
-  "Drop a book anywhere on this window, or pick one from your computer": {
-    "": "把书拖到窗口任意位置，或从电脑中挑选一本。"
-  },
+  "Pick a book from your device to add it to your library.": "从设备中挑一本书加入书库吧。",
+  "Drop a book anywhere on this window, or pick one from your computer.": "把书拖到窗口任意位置，或从电脑中挑选一本。",
   "Sign in to sync your library": "登录以同步书库",
   "Clear": "清除",
   "Listening…": "监听中…",
@@ -1905,69 +1378,33 @@
   "Page Down": "向下翻页",
   "Space": "空格键",
   "Enter": "回车键",
-  "Press a button on your remote controller or keyboard after tapping \"Set key\"": {
-    "": "点击「设置按键」后，按下遥控器或键盘上的按钮。"
-  },
+  "Press a button on your remote controller or keyboard after tapping \"Set key\".": "点击「设置按键」后，按下遥控器或键盘上的按钮。",
   "Use Volume Keys": "使用音量键",
   "Custom Page Turner": "自定义翻页器",
-  "Cleared {{count}} highlights and notes": {
-    "_other": "已清除 {{count}} 个高亮和笔记。"
-  },
+  "Cleared {{count}} highlights and notes._other": "已清除 {{count}} 个高亮和笔记。",
   "Clear Annotations": "清除笔记",
   "Are you sure to clear all {{count}} highlights and notes?_other": "确定要清除全部 {{count}} 个高亮和笔记吗？",
   "Discord": "Discord",
-  "Leave blank to use the official Readwise API": {
-    " Set a custom URL only to target a self-hosted, Readwise-compatible service": {
-      "": "留空以使用官方 Readwise API。仅在需要连接自托管的 Readwise 兼容服务时才设置自定义 URL。"
-    }
-  },
+  "Leave blank to use the official Readwise API. Set a custom URL only to target a self-hosted, Readwise-compatible service.": "留空以使用官方 Readwise API。仅在需要连接自托管的 Readwise 兼容服务时才设置自定义 URL。",
   "Custom URL": "自定义 URL",
-  "Book is not ready yet, please try again": {
-    "": "书籍尚未就绪，请重试。"
-  },
+  "Book is not ready yet, please try again.": "书籍尚未就绪，请重试。",
   "Select Moon+ Reader Export File": "选择 Moon+ Reader 导出文件",
-  "Failed to read the selected file": {
-    "": "无法读取所选文件。"
-  },
-  "No annotations found in the file": {
-    "": "文件中未找到注释。"
-  },
-  "Failed to import annotations": {
-    "": "导入注释失败。"
-  },
-  "No annotations could be located in this book": {
-    "": "无法在本书中定位任何注释。"
-  },
+  "Failed to read the selected file.": "无法读取所选文件。",
+  "No annotations found in the file.": "文件中未找到注释。",
+  "Failed to import annotations.": "导入注释失败。",
+  "No annotations could be located in this book.": "无法在本书中定位任何注释。",
   "Imported {{count}} annotations_other": "已导入 {{count}} 条注释",
   "No new annotations to import": "没有可导入的新注释",
   "Character Mode": "单字模式",
   "Highlight Word": "高亮整词",
-  "Create a backup of your library and settings or restore from a previous backup": {
-    " Restoring will merge with your current library": {
-      "": "创建您的书库和设置的备份，或从之前的备份中恢复。恢复将与您当前的书库合并。"
-    }
-  },
-  "Include account credentials (sync tokens, passwords)": {
-    " The backup file is not encrypted": {
-      "": "包含账户凭据（同步令牌、密码）。备份文件未加密。"
-    }
-  },
-  "Your library and settings have been saved to the selected location": {
-    "": "您的书库和设置已保存到所选位置。"
-  },
-  "Settings have been restored": {
-    "": "设置已恢复。"
-  },
+  "Create a backup of your library and settings or restore from a previous backup. Restoring will merge with your current library.": "创建您的书库和设置的备份，或从之前的备份中恢复。恢复将与您当前的书库合并。",
+  "Include account credentials (sync tokens, passwords). The backup file is not encrypted.": "包含账户凭据（同步令牌、密码）。备份文件未加密。",
+  "Your library and settings have been saved to the selected location.": "您的书库和设置已保存到所选位置。",
+  "Settings have been restored.": "设置已恢复。",
   "Could not fetch this page": "无法获取此页面",
   "Send to Readest": "发送到 Readest",
-  "Sign in to send books and articles to your library": {
-    "": "登录后即可将图书和文章发送到您的库。"
-  },
-  "Drop a book or document, or paste an article link": {
-    " It syncs to all your devices": {
-      "": "拖入一本书或文档，或粘贴文章链接。它将同步到您的所有设备。"
-    }
-  },
+  "Sign in to send books and articles to your library.": "登录后即可将图书和文章发送到您的库。",
+  "Drop a book or document, or paste an article link. It syncs to all your devices.": "拖入一本书或文档，或粘贴文章链接。它将同步到您的所有设备。",
   "Drop a book or document, or tap to choose": "拖入一本书或文档，或点按选择",
   "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML": "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML",
   "Paste an article URL": "粘贴文章网址",
@@ -1982,45 +1419,27 @@
   "Could not add sender": "无法添加发件人",
   "Could not approve sender": "无法批准发件人",
   "Could not remove sender": "无法移除发件人",
-  "Email books and articles straight into your library": {
-    "": "通过电子邮件将图书和文章直接发送到您的库。"
-  },
+  "Email books and articles straight into your library.": "通过电子邮件将图书和文章直接发送到您的库。",
   "Your inbound address": "您的接收地址",
   "Change address name": "更改地址名称",
   "Copy address": "复制地址",
   "Customize your address name": "自定义您的地址名称",
   "your-name": "your-name",
   "Approved senders": "已批准的发件人",
-  "No approved senders yet": {
-    " Add an email to let it send to your library": {
-      "": "尚无已批准的发件人。添加一个电子邮件地址，让它能够发送到您的库。"
-    }
-  },
+  "No approved senders yet. Add an email to let it send to your library.": "尚无已批准的发件人。添加一个电子邮件地址，让它能够发送到您的库。",
   "Pending approval": "等待批准",
   "Approve": "批准",
   "Add a sender": "添加发件人",
-  "name@example": {
-    "com": "name@example.com"
-  },
+  "name@example.com": "name@example.com",
   "Recent activity": "最近活动",
-  "Nothing sent yet": {
-    " Email a book to your address above": {
-      "": "尚未发送任何内容。请将图书通过电子邮件发送到上面的地址。"
-    }
-  },
+  "Nothing sent yet. Email a book to your address above.": "尚未发送任何内容。请将图书通过电子邮件发送到上面的地址。",
   "Process incoming items on this device": "在此设备上处理接收的项目",
   "Email books to your library": "通过电子邮件将图书发送到您的书库",
-  "Email a book or document to this address from an approved sender below": {
-    "": "从下方已批准的发件人，将图书或文档通过电子邮件发送到此地址。"
-  },
-  "Download and import books emailed to your address": {
-    "": "下载并导入通过电子邮件发送到您地址的图书。"
-  },
+  "Email a book or document to this address from an approved sender below.": "从下方已批准的发件人，将图书或文档通过电子邮件发送到此地址。",
+  "Download and import books emailed to your address.": "下载并导入通过电子邮件发送到您地址的图书。",
   "System Dictionary": "系统词典",
   "System": "系统",
-  "System dictionary integration is coming soon on this platform": {
-    "": "即将在此平台支持系统词典集成。"
-  },
+  "System dictionary integration is coming soon on this platform.": "即将在此平台支持系统词典集成。",
   "Waiting to be processed": "等待处理",
   "Processing…": "处理中…",
   "Folder": "文件夹",
@@ -2031,17 +1450,11 @@
   "KB": "KB",
   "Folder Structure": "文件夹结构",
   "Create groups from subfolders": "从子文件夹创建分组",
-  "Each first-level subfolder becomes a library group": {
-    "": "每个一级子文件夹将成为一个书库分组。"
-  },
+  "Each first-level subfolder becomes a library group.": "每个一级子文件夹将成为一个书库分组。",
   "Import all into library": "全部导入到书库",
-  "Recursively add every matching file directly to the library": {
-    "": "递归地将所有匹配的文件直接添加到书库。"
-  },
+  "Recursively add every matching file directly to the library.": "递归地将所有匹配的文件直接添加到书库。",
   "OK": "确定",
-  "No matching books found in the selected folder": {
-    "": "在所选文件夹中未找到匹配的书籍。"
-  },
+  "No matching books found in the selected folder.": "在所选文件夹中未找到匹配的书籍。",
   "Send a web article": "发送网页文章",
   "Enter a URL starting with http:// or https://": "请输入以 http:// 或 https:// 开头的网址",
   "Import": "导入",
@@ -2052,21 +1465,11 @@
   "Saved to Readest": "已保存到 Readest",
   "Apply to every occurrence in the book": "应用到本书中所有匹配位置",
   "Saving article from share…": "正在保存分享的文章…",
-  "Saved “{{title}}” to your library": {
-    "": "已将\"{{title}}\"保存到你的书库。"
-  },
-  "WebDAV authentication failed": {
-    " Reconnect in Settings": {
-      "": "WebDAV 认证失败。请在设置中重新连接。"
-    }
-  },
+  "Saved “{{title}}” to your library.": "已将\"{{title}}\"保存到你的书库。",
+  "WebDAV authentication failed. Reconnect in Settings.": "WebDAV 认证失败。请在设置中重新连接。",
   "Downloading": "正在下载",
   "Uploading": "正在上传",
-  "Sync finished with {{failed}} failure(s)": {
-    " {{ok}} ok": {
-      "": "同步完成，{{failed}} 项失败，{{ok}} 项成功。"
-    }
-  },
+  "Sync finished with {{failed}} failure(s). {{ok}} ok.": "同步完成，{{failed}} 项失败，{{ok}} 项成功。",
   "WebDAV": "WebDAV",
   "Upload Book Files": "上传书籍文件",
   "Sync now": "立即同步",
@@ -2075,19 +1478,11 @@
   "Root Directory": "根目录",
   "Syncing…": "正在同步…",
   "Cleanup": "清理",
-  "Sync failed": {
-    "": "同步失败。"
-  },
-  "Deleted {{n}} book(s) from server": {
-    "": "已从服务器删除 {{n}} 本书。"
-  },
+  "Sync failed": "同步失败",
+  "Deleted {{n}} book(s) from server.": "已从服务器删除 {{n}} 本书。",
   "Failed to load directory": "加载目录失败",
-  "File download is only supported on the desktop and mobile apps": {
-    "": "文件下载仅在桌面端和移动端应用中支持。"
-  },
-  "Downloaded \"{{title}}\" to your library": {
-    "": "已将\"{{title}}\"下载到您的书库。"
-  },
+  "File download is only supported on the desktop and mobile apps.": "文件下载仅在桌面端和移动端应用中支持。",
+  "Downloaded \"{{title}}\" to your library.": "已将\"{{title}}\"下载到您的书库。",
   "Failed to download \"{{name}}\": {{error}}": "下载\"{{name}}\"失败：{{error}}",
   "Up": "上一级",
   "Cleanup · {{count}} book(s)_other": "清理 · {{count}} 本书",
@@ -2104,149 +1499,67 @@
   "Select all": "全选",
   "{{n}} selected": "已选择 {{n}}",
   "Delete from server": "从服务器删除",
-  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\")": {
-    "": "已从服务器删除 {{total}} 本中的 {{ok}} 本；{{n}} 本失败（首本：\"{{first}}\"）。"
-  },
-  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\")": {
-    "": "无法从服务器删除任何 {{n}} 本书（首本：\"{{first}}\"）。"
-  },
+  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\").": "已从服务器删除 {{total}} 本中的 {{ok}} 本；{{n}} 本失败（首本：\"{{first}}\"）。",
+  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\").": "无法从服务器删除任何 {{n}} 本书（首本：\"{{first}}\"）。",
   "Syncing {{n}} / {{total}}": "正在同步 {{n}} / {{total}}",
-  "Install the Readest browser extension to send the article you are reading to your library": {
-    " It clips the page from your browser so paywalled and login-only sites still work": {
-      "": "安装 Readest 浏览器扩展，将正在阅读的文章发送到您的书库。扩展从浏览器抓取页面，因此付费墙和需要登录的网站也可用。"
-    }
-  },
-  "Sync passphrase forgotten": {
-    " All encrypted fields cleared": {
-      "": "已忘记同步密码短语。所有加密字段已清空。"
-    }
-  },
-  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected": {
-    " The deletion cannot be undone": {
-      " The bytes on the server will be permanently gone": {
-        "": "从 WebDAV 服务器删除 {{n}} 本书？\n\n这只会移除远程文件；您的本地书库不受影响。删除无法撤销。服务器上的数据将永久消失。"
-      }
-    }
-  },
+  "Install the Readest browser extension to send the article you are reading to your library. It clips the page from your browser so paywalled and login-only sites still work.": "安装 Readest 浏览器扩展，将正在阅读的文章发送到您的书库。扩展从浏览器抓取页面，因此付费墙和需要登录的网站也可用。",
+  "Added to your library. It will sync to your other devices.": "已添加到您的书库。将同步到您的其他设备。",
+  "Sync passphrase forgotten. All encrypted fields cleared.": "已忘记同步密码短语。所有加密字段已清空。",
+  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected. The deletion cannot be undone. The bytes on the server will be permanently gone.": "从 WebDAV 服务器删除 {{n}} 本书？\n\n这只会移除远程文件；您的本地书库不受影响。删除无法撤销。服务器上的数据将永久消失。",
   "{{action}} {{n}} / {{total}}": "{{action}} {{n}} / {{total}}",
   "Email books straight to your library": "通过电子邮件直接将书籍发送到您的书库",
-  "Forward attachments and articles to your private Readest address": {
-    " Available on the Plus, Pro, and Lifetime plans": {
-      "": "将附件和文章转发到您的专属 Readest 地址。Plus、Pro 和 Lifetime 套餐可用。"
-    }
-  },
+  "Forward attachments and articles to your private Readest address. Available on the Plus, Pro, and Lifetime plans.": "将附件和文章转发到您的专属 Readest 地址。Plus、Pro 和 Lifetime 套餐可用。",
   "View plans": "查看套餐",
-  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension": {
-    "": "您仍可通过应用内的\"发送\"按钮、移动端的分享菜单或浏览器扩展免费剪藏文章。"
-  },
-  "": {
-    "": {
-      "": {
-        "": "…"
-      }
-    }
-  },
+  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension.": "您仍可通过应用内的\"发送\"按钮、移动端的分享菜单或浏览器扩展免费剪藏文章。",
+  "...": "…",
   "Server URL is required": "需要服务器 URL",
-  "Authentication failed": {
-    " Reconnect in Settings": {
-      "": "认证失败。请在设置中重新连接。"
-    }
-  },
+  "Authentication failed": "认证失败",
   "Root directory not found": "未找到根目录",
   "Unexpected server response (status {{status}})": "意外的服务器响应（状态 {{status}}）",
   "Network error": "网络错误",
   "Remote resource not found": "未找到远程资源",
   "Sync failed (status {{status}})": "同步失败（状态 {{status}}）",
-  "Book file no longer exists": {
-    " Confirm deletion to remove it from the library": {
-      "": "图书文件已不存在。确认删除以将其从书库中移除。"
-    }
-  },
+  "Sync failed.": "同步失败。",
+  "Book file no longer exists. Confirm deletion to remove it from the library.": "图书文件已不存在。确认删除以将其从书库中移除。",
   "Read books in place": "原位读取图书",
-  "iOS doesn't allow importing the \"On My iPhone\" root": {
-    " Open it and pick a specific subfolder (e": {
-      "g": {
-        " Readest, Downloads), then try again": {
-          "": "iOS 不允许导入“我的 iPhone”根目录。请打开它并选择具体的子文件夹(如 Readest、Downloads),然后重试。"
-        }
-      }
-    }
-  },
-  "Couldn't read this folder": {
-    " Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again": {
-      "": "无法读取此文件夹。部分 iOS 位置(如“我的 iPhone”根目录或 iCloud Drive 顶层)无法扫描 — 请选择具体的子文件夹后重试。"
-    },
-    " Please pick the folder again, or choose a different location": {
-      "": "无法读取此文件夹。请重新选择该文件夹,或选择其他位置。"
-    }
-  },
+  "iOS doesn't allow importing the \"On My iPhone\" root. Open it and pick a specific subfolder (e.g. Readest, Downloads), then try again.": "iOS 不允许导入“我的 iPhone”根目录。请打开它并选择具体的子文件夹(如 Readest、Downloads),然后重试。",
+  "Couldn't read this folder. Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again.": "无法读取此文件夹。部分 iOS 位置(如“我的 iPhone”根目录或 iCloud Drive 顶层)无法扫描 — 请选择具体的子文件夹后重试。",
+  "Couldn't read this folder. Please pick the folder again, or choose a different location.": "无法读取此文件夹。请重新选择该文件夹,或选择其他位置。",
   "Download Again": "重新下载",
   "Failed to fetch models": "获取模型失败",
   "OpenAI Compatible": "OpenAI 兼容",
   "OpenAI Compatible Configuration": "OpenAI 兼容配置",
-  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint": {
-    " Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services": {
-      " The model list is fetched live from the endpoint you configure": {
-        "": "为 OpenAI 或任何 OpenAI 兼容的接口使用你自己的 API 密钥。也适用于 Together / Groq / vLLM / OpenRouter 等 OpenAI 兼容服务。模型列表会从你配置的接口实时获取。"
-      }
-    }
-  },
+  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint. Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services. The model list is fetched live from the endpoint you configure.": "为 OpenAI 或任何 OpenAI 兼容的接口使用你自己的 API 密钥。也适用于 Together / Groq / vLLM / OpenRouter 等 OpenAI 兼容服务。模型列表会从你配置的接口实时获取。",
   "Base URL": "基础 URL",
   "LLM Model": "LLM 模型",
-  "Enter an API key, then refresh to load available models": {
-    "": "输入 API 密钥,然后刷新以加载可用模型。"
-  },
+  "Enter an API key, then refresh to load available models.": "输入 API 密钥,然后刷新以加载可用模型。",
   "None (disable RAG)": "无(禁用 RAG)",
-  "Optional": {
-    " Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable": {
-      "": "可选。如果你的接口不支持嵌入向量,请留空 — 聊天仍可使用,但 RAG 功能不可用。"
-    }
-  },
+  "Optional. Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable.": "可选。如果你的接口不支持嵌入向量,请留空 — 聊天仍可使用,但 RAG 功能不可用。",
   "Reedy Retrieval (Beta)": "Reedy 检索(测试版)",
-  "Uses Turso vector search + CFI-anchored citations": {
-    " The model decides when to look up passages instead of getting them stuffed into the system prompt": {
-      "": "使用 Turso 向量搜索 + CFI 锚定引用。模型自己决定何时查找段落,而不是将其塞入系统提示中。"
-    }
-  },
-  "Reedy is desktop-only in this beta": {
-    " Use the Readest desktop app to try it": {
-      "": "此测试版中 Reedy 仅支持桌面端。请使用 Readest 桌面应用尝试。"
-    }
-  },
+  "Uses Turso vector search + CFI-anchored citations. The model decides when to look up passages instead of getting them stuffed into the system prompt.": "使用 Turso 向量搜索 + CFI 锚定引用。模型自己决定何时查找段落,而不是将其塞入系统提示中。",
+  "Reedy is desktop-only in this beta. Use the Readest desktop app to try it.": "此测试版中 Reedy 仅支持桌面端。请使用 Readest 桌面应用尝试。",
   "Use Reedy retrieval": "使用 Reedy 检索",
   "Use agent runtime (experimental)": "使用代理运行时(实验性)",
   "Send Reedy feedback": "发送 Reedy 反馈",
   "OpenRouter API Key": "OpenRouter API 密钥",
   "OpenRouter Base URL": "OpenRouter 基础 URL",
   "OpenRouter Model": "OpenRouter 模型",
-  "Disable System Dictionary first to change this": {
-    "": "请先禁用系统词典再修改此项。"
-  },
+  "Disable System Dictionary first to change this.": "请先禁用系统词典再修改此项。",
   "App service is not available": "应用服务不可用",
   "Unsupported dictionary: {{reason}}": "不支持的词典：{{reason}}",
   "{{count}} dictionary is unsupported and disabled_other": "{{count}} 个词典不受支持，已停用",
   "No new dictionaries were imported": "未导入任何新词典",
-  "Read books from their original folders instead of copying them into the library": {
-    " Saves disk space; cloud auto-upload still works if enabled": {
-      "": "直接从图书的原始文件夹读取,无需复制到书库。可节省磁盘空间;若启用了自动上传,云端同步仍正常工作。"
-    }
-  },
+  "Read books from their original folders instead of copying them into the library. Saves disk space; cloud auto-upload still works if enabled.": "直接从图书的原始文件夹读取,无需复制到书库。可节省磁盘空间;若启用了自动上传,云端同步仍正常工作。",
   "Swipe to Paginate": "滑动翻页",
-  "Share anonymous usage data so we can understand how Readest is used and make it better": {
-    "": "分享匿名使用数据，帮助我们了解 Readest 的使用情况并加以改进。"
-  },
+  "Share anonymous usage data so we can understand how Readest is used and make it better.": "分享匿名使用数据，帮助我们了解 Readest 的使用情况并加以改进。",
   "Anonymous, aggregated feature usage": "匿名、聚合的功能使用数据",
   "No personal information": "不包含个人信息",
   "No book content or reading data": "不包含书籍内容或阅读数据",
   "Share anonymous data": "分享匿名数据",
   "Not now": "暂不",
-  "You can change this anytime in Settings": {
-    "": "您可以随时在“设置”中更改此选项。"
-  },
-  "Then by": "次要排序",
-  "Some files could not be added to your library": {
-    "": "部分文件无法添加到您的书库。"
-  },
+  "You can change this anytime in Settings.": "您可以随时在“设置”中更改此选项。",
+  "Then by...": "其次按...",
+  "Some files could not be added to your library.": "部分文件无法添加到您的书库。",
   "Failed to import {{count}} books_other": "导入 {{count}} 本书籍失败",
   "Add to My Catalogs": "添加到我的目录",
   "Filters": "筛选",
@@ -2254,13 +1567,7 @@
   "New Catalog": "新建目录",
   "Catalog already in My Catalogs": "该目录已在我的目录中",
   "Catalog added successfully": "目录添加成功",
-  "Importing annotations": {
-    "": {
-      "": {
-        "": "正在导入标注..."
-      }
-    }
-  },
+  "Importing annotations...": "正在导入标注...",
   "Annotation Link": "标注链接",
   "App Link": "应用链接",
   "Web Link": "网页链接",
@@ -2268,45 +1575,21 @@
   "Import Annotations": "导入标注",
   "Import From": "导入来源",
   "Moon+ Reader": "Moon+ Reader",
-  "Moon+ Reader export file (": {
-    "mrexpt)": "Moon+ Reader 导出文件 (.mrexpt)"
-  },
-  "Importing": "正在导入",
+  "Moon+ Reader export file (.mrexpt)": "Moon+ Reader 导出文件 (.mrexpt)",
+  "Importing...": "正在导入...",
   "Swipe for Brightness": "滑动调节亮度",
   "Slide along the left edge": "沿左侧边缘滑动",
   "Failed to read cache": "读取缓存失败",
   "Failed to clear cache": "清除缓存失败",
-  "Calculating cache size": {
-    "": {
-      "": {
-        "": "正在计算缓存大小…"
-      }
-    }
-  },
+  "Calculating cache size...": "正在计算缓存大小…",
   "Cache cleared": "缓存已清除",
   "{{count}} files_other": "{{count}} 个文件",
   "Manage Cache": "管理缓存",
   "Deleting: {{file}}": "正在删除：{{file}}",
-  "Clearing cache": {
-    "": {
-      "": {
-        "": "正在清除缓存…"
-      }
-    }
-  },
-  "This will delete all cached files": {
-    " This cannot be undone": {
-      "": "这将删除所有缓存文件，此操作无法撤销。"
-    }
-  },
+  "Clearing cache...": "正在清除缓存…",
+  "This will delete all cached files. This cannot be undone.": "这将删除所有缓存文件，此操作无法撤销。",
   "Confirm Clear": "确认清除",
-  "Clearing": {
-    "": {
-      "": {
-        "": "正在清除…"
-      }
-    }
-  },
+  "Clearing...": "正在清除…",
   "Clear Cache": "清除缓存",
   "No Annotations": "暂无注释",
   "No Bookmarks": "暂无书签",
@@ -2320,9 +1603,7 @@
   "Previous word": "上一个词",
   "Previous word (,)": "上一个词 (,)",
   "Next word": "下一个词",
-  "Next word (": {
-    ")": "下一个词 (.)"
-  },
+  "Next word (.)": "下一个词 (.)",
   "Start Delay": "开始延迟",
   "Off": "关闭",
   "Look up": "查询",
@@ -2332,16 +1613,10 @@
   "Share": "分享",
   "Share text after selection": "选择后分享文本",
   "Customize Toolbar": "自定义工具栏",
-  "Drag tools between the rows to show or hide them and reorder the toolbar": {
-    " You can also tap a tool to move it": {
-      "": "在两行之间拖动工具即可显示或隐藏它们并重新排列工具栏。你也可以点按某个工具来移动它。"
-    }
-  },
+  "Drag tools between the rows to show or hide them and reorder the toolbar. You can also tap a tool to move it.": "在两行之间拖动工具即可显示或隐藏它们并重新排列工具栏。你也可以点按某个工具来移动它。",
   "In toolbar": "工具栏中",
   "Available": "可用",
-  "All tools are in the toolbar": {
-    "": "所有工具都在工具栏中。"
-  },
+  "All tools are in the toolbar.": "所有工具都在工具栏中。",
   "Add all": "全部添加",
   "Clear all": "全部清除",
   "No tools, drag one here": "没有工具，拖一个到这里",
@@ -2355,22 +1630,13 @@
   " · estimated": " · 估算",
   "Downloading Word Lens data…": "正在下载单词透镜数据…",
   "Word Lens": "单词透镜",
-  "Show a short native-language hint above difficult words": {
-    "": "在生词上方显示简短的母语提示。",
-    " Words above your level get a hint": {
-      "": "在生词上方显示一条母语简短提示。高于你水平的单词会显示提示。"
-    }
-  },
+  "Show a short native-language hint above difficult words.": "在生词上方显示简短的母语提示。",
   "Word Lens data downloaded": "单词透镜数据已下载",
   "Failed to download Word Lens data": "下载单词透镜数据失败",
   "Word Lens data removed": "单词透镜数据已删除",
   "Data pack": "数据包",
-  "Open a book to manage its data pack": {
-    "": "打开一本书以管理其数据包。"
-  },
-  "No data available for this language pair yet": {
-    "": "暂无适用于此语言对的数据。"
-  },
+  "Open a book to manage its data pack.": "打开一本书以管理其数据包。",
+  "No data available for this language pair yet.": "暂无适用于此语言对的数据。",
   "Enable Word Lens": "启用单词透镜",
   "Vocabulary level": "词汇水平",
   "Data": "数据",
@@ -2383,9 +1649,7 @@
   "Content is neither valid XML nor JSON": "内容既不是有效的 XML 也不是 JSON",
   "Clear Pending": "清除等待中",
   "Reading statistics": "阅读统计",
-  "Reading time and pages read, synced across your devices and KOReader": {
-    "": "阅读时间和已读页数，在您的设备和 KOReader 之间同步。"
-  },
+  "Reading time and pages read, synced across your devices and KOReader.": "阅读时间和已读页数，在您的设备和 KOReader 之间同步。",
   "Auto Sync": "自动同步",
   "Purged book data: {{title}}": "已清除书籍数据：{{title}}",
   "Failed to purge book data: {{title}}": "清除书籍数据失败：{{title}}",
@@ -2399,6 +1663,7 @@
   "Face ID": "Face ID",
   "Touch ID": "Touch ID",
   "biometrics": "生物识别",
+  "Show a short native-language hint above difficult words. Words above your level get a hint.": "在生词上方显示一条母语简短提示。高于你水平的单词会显示提示。",
   "Level": "级别",
   "CEFR level": "CEFR 级别",
   "Webtoon Mode": "条漫模式",
@@ -2407,26 +1672,19 @@
   "Share Image": "分享图片",
   "Save Image": "保存图片",
   "Image saved to gallery": "图片已保存到相册",
-  "Please select a whole word or uncheck the \"Whole word\" option": {
-    "": "请选择完整的单词，或取消勾选\"全词匹配\"选项。"
-  },
+  "Please select a whole word or uncheck the \"Whole word\" option.": "请选择完整的单词，或取消勾选\"全词匹配\"选项。",
   "Regex:": "正则:",
   "Invalid regular expression": "正则表达式无效",
   "Find pattern cannot be empty": "查找内容不能为空",
   "Add Rule": "添加规则",
-  "Find": "查找",
-  "Replace with": "替换为",
+  "Find...": "查找…",
+  "Replace with...": "替换为…",
   "Purge & Delete": "清除并删除",
   "Purge all reading data": "清除所有阅读数据",
-  "This permanently erases reading progress, notes, and bookmarks": {
-    " This cannot be undone": {
-      "": "这将永久清除阅读进度、笔记和书签，且无法撤销。"
-    }
-  },
-  "Also erase reading progress, notes, and bookmarks": {
-    "": "同时清除阅读进度、笔记和书签。"
-  },
+  "This permanently erases reading progress, notes, and bookmarks. This cannot be undone.": "这将永久清除阅读进度、笔记和书签，且无法撤销。",
+  "Also erase reading progress, notes, and bookmarks.": "同时清除阅读进度、笔记和书签。",
   "Filter": "筛选",
+  "Sort by": "排序方式",
   "Date modified": "修改日期",
   "Date created": "创建日期",
   "Sort ascending": "升序排列",
@@ -2443,9 +1701,7 @@
   "Disable rule": "禁用规则",
   "Progress Read": "阅读进度",
   "Auto-import new books from this folder": "自动导入此文件夹中的新书",
-  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground": {
-    "": "当此文件夹中添加了新书时，下次打开 Readest 或返回前台时将自动导入。"
-  },
+  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground.": "当此文件夹中添加了新书时，下次打开 Readest 或返回前台时将自动导入。",
   "Reading aloud": "正在朗读",
   "Open Book": "打开书籍",
   "Stop reading aloud": "停止朗读",
@@ -2472,27 +1728,18 @@
   "Page Curl": "仿真",
   "Animation Style": "动画样式",
   "Appearance": "外观",
-  "Sets the text size of dictionary results, independent of the reading view": {
-    "": "设置词典结果的文字大小，与阅读界面相互独立。"
-  },
+  "Sets the text size of dictionary results, independent of the reading view.": "设置词典结果的文字大小，与阅读界面相互独立。",
+  "Authentication failed. Reconnect in Settings.": "认证失败。请在设置中重新连接。",
   "Full Sync": "完全同步",
   "Waiting for sign-in…": "等待登录…",
   "Reconnect": "重新连接",
   "Reconnect required": "需要重新连接",
   "Use Google Drive": "使用 Google Drive",
-  "Sign-in opens in your browser": {
-    "": "登录将在浏览器中打开。"
-  },
-  "Readest only accesses the files it creates in your Drive": {
-    "": "Readest 只会访问它在您的 Drive 中创建的文件。"
-  },
-  "Sync your library, reading progress, and highlights with a WebDAV server": {
-    "": "将您的书库、阅读进度和高亮与 WebDAV 服务器同步。"
-  },
+  "Sign-in opens in your browser.": "登录将在浏览器中打开。",
+  "Readest only accesses the files it creates in your Drive.": "Readest 只会访问它在您的 Drive 中创建的文件。",
+  "Sync your library, reading progress, and highlights with a WebDAV server.": "将您的书库、阅读进度和高亮与 WebDAV 服务器同步。",
   "Google Drive": "Google Drive",
-  "Sync your library, reading progress, and highlights with your Google Drive": {
-    "": "将您的书库、阅读进度和高亮与您的 Google Drive 同步。"
-  },
+  "Sync your library, reading progress, and highlights with your Google Drive.": "将您的书库、阅读进度和高亮与您的 Google Drive 同步。",
   "Configured": "已配置",
   "Cloud Sync": "云同步",
   "Extra Large": "特大",
@@ -2509,13 +1756,9 @@
   "Not signed in": "未登录",
   "Paused — plan required": "已暂停 — 需要订阅方案",
   "Active · Book file uploads off": "已启用 · 书籍文件上传已关闭",
-  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in": {
-    "": "登录期间，应用设置、阅读统计和词典仍会通过您的 Readest 账户同步。"
-  },
+  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.": "登录期间，应用设置、阅读统计和词典仍会通过您的 Readest 账户同步。",
   "Readest Cloud": "Readest 云端",
-  "Sync your library, reading progress, and highlights with Readest Cloud": {
-    "": "将您的书库、阅读进度和高亮与 Readest 云端同步。"
-  },
+  "Sync your library, reading progress, and highlights with Readest Cloud.": "将您的书库、阅读进度和高亮与 Readest 云端同步。",
   "Account and Storage": "账户与存储",
   "Manage your plan and stored files": "管理您的订阅方案和已存储的文件",
   "{{count}} uploads failed: insufficient storage quota_other": "{{count}} 个上传失败：云存储空间不足",
@@ -2534,15 +1777,9 @@
   "Secret Access Key": "秘密访问密钥",
   "Your Secret Access Key": "您的秘密访问密钥",
   "S3-Compatible Storage": "S3 兼容存储",
-  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO": {
-    "": "通过 Cloudflare R2、AWS S3 或 MinIO 等 S3 兼容存储桶同步您的书库、阅读进度和标注。"
-  },
-  "In the browser, the bucket must allow this site's origin in its CORS policy": {
-    "": "在浏览器中使用时，存储桶的 CORS 策略必须允许本站点的来源。"
-  },
-  "Make sure the bucket exists and the credentials have read/write access before connecting": {
-    "": "连接前请确保存储桶已存在，且凭证具有读写权限。"
-  },
+  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO.": "通过 Cloudflare R2、AWS S3 或 MinIO 等 S3 兼容存储桶同步您的书库、阅读进度和标注。",
+  "In the browser, the bucket must allow this site's origin in its CORS policy.": "在浏览器中使用时，存储桶的 CORS 策略必须允许本站点的来源。",
+  "Make sure the bucket exists and the credentials have read/write access before connecting.": "连接前请确保存储桶已存在，且凭证具有读写权限。",
   "Premium": "高级版",
   "S3 Storage": "S3 存储",
   "Speed": "语速",
@@ -2560,88 +1797,46 @@
   "Feed added successfully": "订阅源添加成功",
   "Could not add this feed": "无法添加此订阅源",
   "Add Feed": "添加订阅源",
-  "Paste an RSS, Atom, or JSON Feed URL to subscribe": {
-    "": "粘贴 RSS、Atom 或 JSON Feed 链接以订阅。"
-  },
+  "Paste an RSS, Atom, or JSON Feed URL to subscribe.": "粘贴 RSS、Atom 或 JSON Feed 链接以订阅。",
   "Opening article…": "正在打开文章…",
   "Feeds": "订阅源",
   "Back to feed list": "返回订阅源列表",
-  "No articles in this feed": {
-    "": "此订阅源暂无文章。"
-  },
-  "No feeds yet": {
-    "": "还没有订阅源。"
-  },
+  "No articles in this feed.": "此订阅源暂无文章。",
+  "No feeds yet.": "还没有订阅源。",
   "Add feed": "添加订阅源",
-  "Subscribe to a feed to see articles here": {
-    "": "订阅一个订阅源后，文章会显示在这里。"
-  },
+  "Subscribe to a feed to see articles here.": "订阅一个订阅源后，文章会显示在这里。",
   "Refresh feed": "刷新订阅源",
   "Remove feed": "移除订阅源",
   "From Feed URL": "从订阅源链接",
   "Subscribed to \"{{title}}\"": "已订阅“{{title}}”",
-  "This article has no full content; open it in a browser": {
-    "": "这篇文章没有完整内容，请在浏览器中打开。"
-  },
+  "This article has no full content; open it in a browser.": "这篇文章没有完整内容，请在浏览器中打开。",
   "Import produced no book": "导入未生成书籍",
-  "You are already subscribed to this feed": {
-    "": "您已订阅此订阅源。"
-  },
+  "You are already subscribed to this feed.": "您已订阅此订阅源。",
   "OneDrive": "OneDrive",
   "Use OneDrive": "使用 OneDrive",
-  "Sync your library, reading progress, and highlights with your Microsoft OneDrive": {
-    "": "将您的书库、阅读进度和高亮与您的 Microsoft OneDrive 同步。"
-  },
-  "Readest only accesses the files it creates in your OneDrive": {
-    "": "Readest 只会访问它在您的 OneDrive 中创建的文件。"
-  },
+  "Sync your library, reading progress, and highlights with your Microsoft OneDrive.": "将您的书库、阅读进度和高亮与您的 Microsoft OneDrive 同步。",
+  "Readest only accesses the files it creates in your OneDrive.": "Readest 只会访问它在您的 OneDrive 中创建的文件。",
   "{{minutes}}m left": "{{minutes}}分钟",
   "{{hours}}h left": "{{hours}}小时",
   "Time Remaining": "剩余时间",
   "Theme": "主题",
   "Only while reading": "仅在阅读时",
-  "Unlocked on this device": {
-    " Your synced credentials are being decrypted": {
-      "": "已在此设备解锁。正在解密您已同步的凭据。"
-    }
-  },
-  "Set on this account": {
-    " Enter it on this device to decrypt your synced credentials": {
-      "": "已在此账户设置。在此设备输入密语即可解密已同步的凭据。"
-    }
-  },
+  "Unlocked on this device. Your synced credentials are being decrypted.": "已在此设备解锁。正在解密您已同步的凭据。",
+  "Set on this account. Enter it on this device to decrypt your synced credentials.": "已在此账户设置。在此设备输入密语即可解密已同步的凭据。",
   "Re-enter passphrase": "重新输入密语",
   "Enter passphrase": "输入密语",
-  "Incorrect passphrase": {
-    " Please try again": {
-      "": "密语不正确，请重试。"
-    }
-  },
-  "Wrong sync passphrase": {
-    " Re-enter it in Settings to unlock your credentials": {
-      "": "同步密语错误。请在“设置”中重新输入以解锁您的凭据。"
-    }
-  },
+  "Incorrect passphrase. Please try again.": "密语不正确，请重试。",
+  "Wrong sync passphrase. Re-enter it in Settings to unlock your credentials.": "同步密语错误。请在“设置”中重新输入以解锁您的凭据。",
   "Turn on a provider in Cloud Sync settings to upload this book": "在「云同步」设置中启用一个提供方以上传此书",
-  "Connected as {{account}}": {
-    " Turn {{provider}} on to start syncing": {
-      "": "已以 {{account}} 身份连接。开启 {{provider}} 以开始同步。"
-    }
-  },
-  "{{provider}} keeps a full copy of your books, progress, and annotations": {
-    "": "{{provider}} 会保留您的书籍、阅读进度和标注的完整副本。"
-  },
+  "Connected as {{account}}. Turn {{provider}} on to start syncing.": "已以 {{account}} 身份连接。开启 {{provider}} 以开始同步。",
+  "{{provider}} keeps a full copy of your books, progress, and annotations.": "{{provider}} 会保留您的书籍、阅读进度和标注的完整副本。",
   "Cloud sync providers": "云同步提供方",
   "Sync with Readest Cloud": "与 Readest Cloud 同步",
   "Sync with Google Drive": "与 Google Drive 同步",
   "Sync with WebDAV": "与 WebDAV 同步",
   "Sync with S3": "与 S3 同步",
   "Sync with OneDrive": "与 OneDrive 同步",
-  "Library sync is off": {
-    " Your books, progress, and annotations stay on this device": {
-      "": "书库同步已关闭。您的书籍、阅读进度和标注将保留在此设备上。"
-    }
-  },
+  "Library sync is off. Your books, progress, and annotations stay on this device.": "书库同步已关闭。您的书籍、阅读进度和标注将保留在此设备上。",
   "Library sync via {{count}} providers_other": "通过 {{count}} 个服务同步书库",
   "Stop downloading": "停止下载",
   "Resume download": "继续下载",
@@ -2666,58 +1861,35 @@
   "TTS Player Style": "TTS 播放器样式",
   "Show translation": "显示译文",
   "Show original": "显示原文",
-  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts": {
-    "": "整个世界是一座舞台，所有的男男女女不过是演员；他们各有登场和退场，一个人一生中要扮演许多角色。"
-  },
+  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts.": "整个世界是一座舞台，所有的男男女女不过是演员；他们各有登场和退场，一个人一生中要扮演许多角色。",
   "— William Shakespeare, As You Like It": "— 威廉·莎士比亚，《皆大欢喜》",
   "Failed to download and install update": "下载并安装更新失败",
   "Additional Margin (%)": "额外边距",
   "End of Chapter": "本章结束",
   "Sign in to capture?": "登录后再抓取？",
-  "This page on {{host}} looks like a login or verification screen": {
-    " Open it to sign in, then capture the article manually": {
-      "": "{{host}} 上的这个页面看起来是登录或验证页面。请打开页面登录，然后手动抓取文章。"
-    }
-  },
+  "This page on {{host}} looks like a login or verification screen. Open it to sign in, then capture the article manually.": "{{host}} 上的这个页面看起来是登录或验证页面。请打开页面登录，然后手动抓取文章。",
   "Open Page": "打开页面",
   "Sign in if needed, then capture": "如有需要请先登录，再抓取",
   "Capture": "抓取",
   "From Web Novel": "从网络小说",
-  "No chapters could be downloaded": {
-    "": "未能下载任何章节。"
-  },
-  "{{count}} chapters could not be downloaded": {
-    "_other": "{{count}} 个章节下载失败。"
-  },
+  "No chapters could be downloaded.": "未能下载任何章节。",
+  "{{count}} chapters could not be downloaded._other": "{{count}} 个章节下载失败。",
   "Imported “{{title}}”": "已导入《{{title}}》",
   "Import Web Novel": "导入网络小说",
   "Fetch Chapters": "获取章节",
   "{{count}} chapters_other": "{{count}} 章",
   "Downloading chapters…": "正在下载章节…",
-  "This chapter could not be downloaded": {
-    "": "本章下载失败。"
-  },
+  "This chapter could not be downloaded.": "本章下载失败。",
   "Auto-hide Cursor": "自动隐藏光标",
   "After a moment of inactivity": "静止片刻后隐藏",
   "Ambient Mode": "环境光主题",
   "Search in book contents": "搜索图书内容",
   "Full Text Search": "全文搜索",
-  "Search contents in {{count}} Book(s)": {
-    "": {
-      "": {
-        "_other": "搜索 {{count}} 本书的内容..."
-      }
-    }
-  },
+  "Search Books": "搜索图书",
+  "Search contents in {{count}} Book(s)..._other": "搜索 {{count}} 本书的内容...",
   "Fuzzy": "模糊",
   "Searching {{title}}": "正在搜索 {{title}}",
-  "Searching": {
-    "": {
-      "": {
-        "": "正在搜索..."
-      }
-    }
-  },
+  "Searching...": "正在搜索...",
   "{{count}}+ results_other": "{{count}}+ 条结果",
   "Search stopped": "搜索已停止",
   "{{title}}, {{count}} results_other": "{{title}}，{{count}} 条结果",
@@ -2727,66 +1899,34 @@
   "Search query is too long": "搜索词过长",
   "Favorites, To Read": "我的最爱、待读",
   "Babylon": "Babylon",
-  "Babylon dictionaries are single ": {
-    "bgl files": {
-      "": "Babylon 词典是单个 .bgl 文件。"
-    }
-  },
+  "Babylon dictionaries are single .bgl files.": "Babylon 词典是单个 .bgl 文件。",
   "Cover Image": "封面图片",
   "Public cover image URL (empty if unavailable)": "公开封面图片 URL（不可用时为空）",
   "Include Book Cover": "包含书籍封面",
   "Watched Folders": "监视的文件夹",
-  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books": {
-    " Each folder keeps the structure it was imported with": {
-      "": "Readest 在打开或返回前台时会重新扫描这些文件夹并导入新书。每个文件夹保持导入时选择的结构。"
-    }
-  },
-  "No folders are watched": {
-    "": "没有监视的文件夹。"
-  },
+  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books. Each folder keeps the structure it was imported with.": "Readest 在打开或返回前台时会重新扫描这些文件夹并导入新书。每个文件夹保持导入时选择的结构。",
+  "No folders are watched.": "没有监视的文件夹。",
   "Flat": "平铺",
   "Stop watching": "停止监视",
   "Select Readest Annotations File": "选择 Readest 标注文件",
-  "This is not a Readest annotations file": {
-    "": "这不是 Readest 标注文件。"
-  },
+  "This is not a Readest annotations file.": "这不是 Readest 标注文件。",
   "{{count}} relocated_other": "{{count}} 条已重新定位",
   "{{count}} not found in this book_other": "{{count}} 条在本书中未找到",
-  "Failed to export annotations": {
-    "": "导出标注失败。"
-  },
+  "Failed to export annotations.": "导出标注失败。",
   "Markdown": "Markdown",
   "Plain Text": "纯文本",
   "JSON (Readest)": "JSON (Readest)",
-  "A machine-readable file that Readest can import back into any book": {
-    "": "一种机器可读的文件，Readest 可以将其重新导入任意书籍。"
-  },
-  "Import highlights and notes exported from Readest or another reading app": {
-    "": "导入从 Readest 或其他阅读应用导出的高亮和笔记。"
-  },
+  "A machine-readable file that Readest can import back into any book.": "一种机器可读的文件，Readest 可以将其重新导入任意书籍。",
+  "Import highlights and notes exported from Readest or another reading app.": "导入从 Readest 或其他阅读应用导出的高亮和笔记。",
   "Readest": "Readest",
-  "Readest annotations file (": {
-    "json)": "Readest 标注文件 (.json)"
-  },
+  "Readest annotations file (.json)": "Readest 标注文件 (.json)",
   "Downloading {{count}} book(s)_other": "正在下载 {{count}} 本书籍",
   "Failed to download {{count}} book(s)_other": "{{count}} 本书籍下载失败",
-  "Search annotations": {
-    "": {
-      "": {
-        "": "搜索笔记..."
-      }
-    }
-  },
+  "Search annotations...": "搜索笔记...",
   "Add Note": "添加笔记",
   "No Matching Annotations": "没有匹配的注释",
   "Reader": "阅读界面",
-  "Search excerpts": {
-    "": {
-      "": {
-        "": "搜索摘录..."
-      }
-    }
-  },
+  "Search excerpts...": "搜索摘录...",
   "Copy Link": "复制链接",
   "Copy link to text after selection": "复制选中文本的链接",
   "Remaining Time": "剩余时间",
@@ -2795,89 +1935,56 @@
   "Current Time": "当前时间",
   "Battery Status": "电量",
   "Battery Percentage": "电量百分比",
-  "The system file picker is not available in Gaming Mode": {
-    " Please switch to Desktop Mode to select files": {
-      "": "游戏模式下无法使用系统文件选择器。请切换到桌面模式以选择文件。"
-    }
-  },
+  "The system file picker is not available in Gaming Mode. Please switch to Desktop Mode to select files.": "游戏模式下无法使用系统文件选择器。请切换到桌面模式以选择文件。",
   "Book narration": "书籍朗读",
   "Narration": "有声朗读",
   "Includes narration": "含有声朗读",
   "Back to Read Aloud": "回到朗读位置",
   "Vertical Scrolling": "垂直滚动",
   "Horizontal Scrolling": "水平滚动",
-  "Connect to your BookOrbit server": {
-    "": "连接到你的 BookOrbit 服务器。"
-  },
+  "Connect to your BookOrbit server.": "连接到你的 BookOrbit 服务器。",
   "BookOrbit": "BookOrbit",
   "Sync Reading Progress": "同步阅读进度",
   "Sync Highlights and Bookmarks": "同步高亮与书签",
   "Sync Reading Statistics": "同步阅读统计",
   "Sync Reading Status": "同步阅读状态",
-  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address": {
-    "": "在 BookOrbit 的“设置 > 集成 > KOReader”中创建 KOReader 凭据，然后连同服务器地址一起填写在这里。"
-  },
+  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address.": "在 BookOrbit 的“设置 > 集成 > KOReader”中创建 KOReader 凭据，然后连同服务器地址一起填写在这里。",
   "Release to remove bookmark": "松手移除书签",
   "Pull down to remove bookmark": "下拉移除书签",
   "Release to add bookmark": "松手添加书签",
   "Pull down to add bookmark": "下拉添加书签",
   "Sign in to Readest": "登录 Readest",
-  "Sync your library, reading progress, and highlights across your devices": {
-    "": "将您的书库、阅读进度和高亮在您的所有设备间同步。"
-  },
+  "Sync your library, reading progress, and highlights across your devices.": "将您的书库、阅读进度和高亮在您的所有设备间同步。",
   "or continue with email": "或使用邮箱继续",
-  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\"": {
-    "": "点击「设置按键」后，按下遥控器或键盘上的按钮，或使用 Apple Pencil 手势。"
-  },
+  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\".": "点击「设置按键」后，按下遥控器或键盘上的按钮，或使用 Apple Pencil 手势。",
   "Pencil Double Tap": "Apple Pencil 轻点两下",
   "Pencil Squeeze": "Apple Pencil 轻捏",
   "Pages": "页数",
   "Go to Page": "跳转到页码",
   "Turn Off": "关闭",
-  "iCloud is not available on this device": {
-    "": "此设备上无法使用 iCloud。"
-  },
-  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on": {
-    "": "请在系统设置中登录 iCloud，并确保已开启 iCloud 云盘。"
-  },
+  "iCloud is not available on this device.": "此设备上无法使用 iCloud。",
+  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on.": "请在系统设置中登录 iCloud，并确保已开启 iCloud 云盘。",
   "Use iCloud": "使用 iCloud",
-  "Your library is stored in your iCloud Drive and counts against its storage": {
-    "": "您的书库存储在您的 iCloud 云盘中，并占用其存储空间。"
-  },
+  "Your library is stored in your iCloud Drive and counts against its storage.": "您的书库存储在您的 iCloud 云盘中，并占用其存储空间。",
   "iCloud": "iCloud",
-  "Sync your library, reading progress, and highlights with your iCloud Drive": {
-    "": "将您的书库、阅读进度和高亮与您的 iCloud 云盘同步。"
-  },
+  "Sync your library, reading progress, and highlights with your iCloud Drive.": "将您的书库、阅读进度和高亮与您的 iCloud 云盘同步。",
   "Sync with iCloud": "与 iCloud 同步",
   "Delete All Books?": "删除所有图书？",
+  "This action cannot be undone. Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations. Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage. Other signed-in devices keep their own copies.": "此操作无法撤销。所有图书将连同阅读进度、书签和批注一起从本设备和您的 Readest 云端书库中删除。就地导入的图书会保留其原始文件，已上传到云存储的图书会一直保留，直到您在「管理存储」中将其移除。其他已登录设备仍保留各自的副本。",
   "Danger Zone": "危险区域",
   "Delete All Books": "删除所有图书",
-  "All books deleted": {
-    "": "已删除所有图书。"
-  },
-  "Failed to delete books": {
-    " Please try again later": {
-      "": "删除图书失败。请稍后重试。"
-    }
-  },
+  "All books deleted.": "已删除所有图书。",
+  "Failed to delete books. Please try again later.": "删除图书失败。请稍后重试。",
   "Download {{format}}": "下载 {{format}}",
   "More formats": "更多格式",
   "Send to Nearby Device": "发送到附近设备",
   "Nearby": "附近设备",
   "{{matched}} of {{total}}": "{{matched}} / {{total}}",
-  "Purchases restored successfully": {
-    "": "购买已成功恢复。"
-  },
+  "Purchases restored successfully.": "购买已成功恢复。",
   "Refresh devices": "刷新设备",
-  "Enable Nearby BookDrop in Settings to send books": {
-    "": "请在设置中启用 Nearby BookDrop 以发送图书。"
-  },
+  "Enable Nearby BookDrop in Settings to send books.": "请在设置中启用 Nearby BookDrop 以发送图书。",
   "Sending to {{alias}}": "正在发送到 {{alias}}",
-  "No devices found": {
-    " Make sure Nearby BookDrop or LocalSend is open on the other device": {
-      "": "未找到设备。请确保对方设备上已打开 Nearby BookDrop 或 LocalSend。"
-    }
-  },
+  "No devices found. Make sure Nearby BookDrop or LocalSend is open on the other device.": "未找到设备。请确保对方设备上已打开 Nearby BookDrop 或 LocalSend。",
   "{{count}} book(s) skipped (not on this device)_other": "已跳过 {{count}} 本书（不在本设备上）",
   "Failed to import {{filename}}": "导入 {{filename}} 失败",
   "Transfer from {{alias}} cancelled": "来自 {{alias}} 的传输已取消",
@@ -2893,59 +2000,33 @@
   "and {{count}} more_other": "及另外 {{count}} 个",
   "{{count}} unsupported file(s) will be skipped_other": "将跳过 {{count}} 个不支持的文件",
   "Nearby BookDrop": "Nearby BookDrop",
-  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network": {
-    "": "通过局域网把图书投送到附近的 Readest 设备和 LocalSend 应用。"
-  },
+  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network.": "通过局域网把图书投送到附近的 Readest 设备和 LocalSend 应用。",
   "Enable Nearby BookDrop": "启用 Nearby BookDrop",
   "Receive books while Readest is open": "Readest 打开时可接收图书",
   "Visible as": "显示名称",
   "Port {{port}}": "端口 {{port}}",
-  "Incoming books are added to your library after you accept each transfer request": {
-    "": "接收的图书会在您接受每次传输请求后加入书库。"
-  },
-  "Only book files are accepted; other file types are declined automatically": {
-    "": "仅接受图书文件，其他类型的文件将被自动拒绝。"
-  },
-  "Device discovery via multicast is unavailable; devices may need a manual refresh": {
-    "": "无法通过组播发现设备，可能需要手动刷新。"
-  },
+  "Incoming books are added to your library after you accept each transfer request.": "接收的图书会在您接受每次传输请求后加入书库。",
+  "Only book files are accepted; other file types are declined automatically.": "仅接受图书文件，其他类型的文件将被自动拒绝。",
+  "Device discovery via multicast is unavailable; devices may need a manual refresh.": "无法通过组播发现设备，可能需要手动刷新。",
   "On": "已开启",
-  "Not available for this book": {
-    "": "此书不支持此功能。"
-  },
+  "Not available for this book.": "此书不支持此功能。",
   "Start of Book": "书籍开头",
   "End of Book": "书籍结尾",
-  "This folder is an external library": {
-    " Uncheck to stop reading its books in place; future imports will copy books into the library": {
-      "": "此文件夹是外部书库。取消勾选后将不再就地读取其中的书籍；之后的导入会把书籍复制到书库中。"
-    }
-  },
+  "This folder is an external library. Uncheck to stop reading its books in place; future imports will copy books into the library.": "此文件夹是外部书库。取消勾选后将不再就地读取其中的书籍；之后的导入会把书籍复制到书库中。",
   "More Settings": "更多设置",
   "Right-to-Left Pages": "从右到左翻页",
   "Send Document Metadata": "发送文档元数据",
   "Hide covers": "隐藏封面",
   "Auto-download from “{{name}}”?": "从“{{name}}”自动下载？",
   "Stop auto-downloading from “{{name}}”?": "停止从“{{name}}”自动下载？",
-  "Readest will automatically download every new publication from this catalog when the app syncs": {
-    " This may download a large number of books": {
-      "": "应用同步时，Readest 将自动下载此目录中的每一本新出版物。这可能会下载大量图书。"
-    }
-  },
-  "New publications from this catalog will no longer be downloaded automatically": {
-    "": "此目录中的新出版物将不再自动下载。"
-  },
+  "Readest will automatically download every new publication from this catalog when the app syncs. This may download a large number of books.": "应用同步时，Readest 将自动下载此目录中的每一本新出版物。这可能会下载大量图书。",
+  "New publications from this catalog will no longer be downloaded automatically.": "此目录中的新出版物将不再自动下载。",
   "{{count}} episodes_other": "{{count}} 集",
   "Downloading {{title}}": "正在下载 {{title}}",
   "Audiobook": "有声书",
   "Audiobooks open in the player": "有声书将在播放器中打开",
-  "Cannot open the library folder \"{{path}}\"": {
-    " Reconnect it, or choose another folder in Settings": {
-      "": "无法打开书库文件夹“{{path}}”。请重新连接，或在设置中选择其他文件夹。"
-    }
-  },
-  "Failed to load your library": {
-    "": "加载你的书库失败。"
-  },
+  "Cannot open the library folder \"{{path}}\". Reconnect it, or choose another folder in Settings.": "无法打开书库文件夹“{{path}}”。请重新连接，或在设置中选择其他文件夹。",
+  "Failed to load your library.": "加载你的书库失败。",
   "No episodes found": "未找到单集",
   "Played": "已播放",
   "Chapters": "章节",
@@ -2960,75 +2041,39 @@
   "Preview {{chapter}}": "预览 {{chapter}}",
   "No matching audio chapters": "没有匹配的音频章节",
   "Book configuration is unavailable": "书籍配置不可用",
-  "This book has no table of contents to map to audio chapters": {
-    "": "此书没有可映射到音频章节的目录。"
-  },
+  "This book has no table of contents to map to audio chapters.": "此书没有可映射到音频章节的目录。",
   "Reading audio metadata {{current}} of {{total}}": "正在读取音频元数据 {{current}} / {{total}}",
-  "No playable audio chapters were found": {
-    "": "未找到可播放的音频章节。"
-  },
-  "Failed to read audiobook files": {
-    "": "读取有声书文件失败。"
-  },
-  "Failed to preview the audiobook": {
-    "": "预览有声书失败。"
-  },
+  "No playable audio chapters were found.": "未找到可播放的音频章节。",
+  "Failed to read audiobook files.": "读取有声书文件失败。",
+  "Failed to preview the audiobook.": "预览有声书失败。",
   "Saving audiobook": "正在保存有声书",
-  "Select audiobook files before saving": {
-    "": "请先选择有声书文件，然后再保存。"
-  },
-  "Audiobook paired successfully": {
-    "": "有声书配对成功。"
-  },
-  "Failed to save the audiobook": {
-    "": "保存有声书失败。"
-  },
+  "Select audiobook files before saving.": "请先选择有声书文件，然后再保存。",
+  "Audiobook paired successfully.": "有声书配对成功。",
+  "Failed to save the audiobook.": "保存有声书失败。",
   "Removing audiobook": "正在移除有声书",
-  "Audiobook removed from this device": {
-    "": "已从此设备移除有声书。"
-  },
-  "Failed to remove the audiobook": {
-    "": "移除有声书失败。"
-  },
+  "Audiobook removed from this device.": "已从此设备移除有声书。",
+  "Failed to remove the audiobook.": "移除有声书失败。",
   "Paired Audiobook": "已配对的有声书",
-  "Manage the local recording paired with this ebook": {
-    "": "管理与此电子书配对的本地录音。"
-  },
+  "Manage the local recording paired with this ebook.": "管理与此电子书配对的本地录音。",
   "{{files}} files · {{chapters}} audio chapters · {{duration}}": "{{files}} 个文件 · {{chapters}} 个音频章节 · {{duration}}",
   "Remove audiobook files from this device?": "要从此设备移除有声书文件吗？",
-  "The ebook, notes, and reading progress will be kept": {
-    "": "电子书、笔记和阅读进度将会保留。"
-  },
+  "The ebook, notes, and reading progress will be kept.": "电子书、笔记和阅读进度将会保留。",
   "Replace Audio": "替换音频",
   "Edit Mapping": "编辑映射",
   "Pair Audiobook": "配对有声书",
-  "Pair a local recording with “{{book}}”": {
-    " Select one M4B file or a set of MP3 or M4A tracks in playback order": {
-      "": "为“{{book}}”配对本地录音。请选择一个 M4B 文件，或按播放顺序选择一组 MP3 或 M4A 音轨。"
-    }
-  },
+  "Pair a local recording with “{{book}}”. Select one M4B file or a set of MP3 or M4A tracks in playback order.": "为“{{book}}”配对本地录音。请选择一个 M4B 文件，或按播放顺序选择一组 MP3 或 M4A 音轨。",
   "this ebook": "此电子书",
   "Select Audio Files": "选择音频文件",
   "Align One Chapter": "对齐单个章节",
-  "Choose one known match": {
-    " Readest will map the remaining chapters sequentially from it": {
-      "": "选择一个已知的匹配项，Readest 会从它开始按顺序映射其余章节。"
-    }
-  },
+  "Choose one known match. Readest will map the remaining chapters sequentially from it.": "选择一个已知的匹配项，Readest 会从它开始按顺序映射其余章节。",
   "Ebook chapter": "电子书章节",
   "Audio chapter or track": "音频章节或音轨",
   "Stop audio preview": "停止音频预览",
   "Preview selected audio chapter": "预览所选音频章节",
-  "{{ebook}} ebook chapters and {{audio}} audio chapters were found": {
-    " Unmatched items will stay unpaired": {
-      "": "找到 {{ebook}} 个电子书章节和 {{audio}} 个音频章节。未匹配的项目将保持未配对状态。"
-    }
-  },
+  "{{ebook}} ebook chapters and {{audio}} audio chapters were found. Unmatched items will stay unpaired.": "找到 {{ebook}} 个电子书章节和 {{audio}} 个音频章节。未匹配的项目将保持未配对状态。",
   "Review Mapping": "核对映射",
   "Review Chapter Mapping": "核对章节映射",
-  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio": {
-    "": "调整任意一行，复用某个音频章节，或让某个电子书章节保持无音频。"
-  },
+  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio.": "调整任意一行，复用某个音频章节，或让某个电子书章节保持无音频。",
   "{{mapped}} mapped · {{unmapped}} ebook chapters without audio · {{unused}} unused audio chapters": "已映射 {{mapped}} 个 · {{unmapped}} 个电子书章节无音频 · {{unused}} 个未使用的音频章节",
   "Audio for {{chapter}}": "{{chapter}} 的音频",
   "Manage Audiobook": "管理有声书",
@@ -3044,28 +2089,18 @@
   "Yomitan": "Yomitan",
   "Indexing…": "正在建立索引…",
   "Server URL must start with http:// or https://": "服务器网址必须以 http:// 或 https:// 开头",
-  "Failed to connect to the Audiobookshelf server": {
-    " Check the URL and credentials": {
-      "": "连接 Audiobookshelf 服务器失败，请检查网址和凭据。"
-    }
-  },
+  "Failed to connect to the Audiobookshelf server. Check the URL and credentials.": "连接 Audiobookshelf 服务器失败，请检查网址和凭据。",
   "Audiobookshelf": "Audiobookshelf",
-  "Sync audiobooks from your Audiobookshelf server into your library": {
-    "": "将有声书从你的 Audiobookshelf 服务器同步到你的书库。"
-  },
+  "Sync audiobooks from your Audiobookshelf server into your library.": "将有声书从你的 Audiobookshelf 服务器同步到你的书库。",
   "Servers": "服务器",
   "Connected to {{version}}": "已连接到 {{version}}",
   "Add Another Server": "添加其他服务器",
   "Add Server": "添加服务器",
-  "Failed to load libraries from the server": {
-    "": "从服务器加载书库失败。"
-  },
+  "Failed to load libraries from the server.": "从服务器加载书库失败。",
   "All Servers": "所有服务器",
   "Last synced {{time}}": "上次同步于 {{time}}",
   "Libraries to Sync": "要同步的书库",
-  "No book libraries found on this server": {
-    "": "此服务器上未找到图书书库。"
-  },
+  "No book libraries found on this server.": "此服务器上未找到图书书库。",
   "Sync Now": "立即同步",
   "Remove Server": "移除服务器",
   "{{count}} server_other": "{{count}} 台服务器",
@@ -3077,34 +2112,18 @@
   "Words per minute": "每分钟字数",
   "View Book Cover": "查看书籍封面",
   "Includes {{count}} orphaned book file(s) not in your library_other": "包含 {{count}} 个不在书库中的孤立书籍文件",
-  "This will delete all cached files and orphaned book files not in your library": {
-    " This cannot be undone": {
-      "": "这将删除所有缓存文件以及不在书库中的孤立书籍文件，此操作无法撤销。"
-    }
-  },
+  "This will delete all cached files and orphaned book files not in your library. This cannot be undone.": "这将删除所有缓存文件以及不在书库中的孤立书籍文件，此操作无法撤销。",
   "Link Book": "关联图书",
   "Link Hardcover Book": "关联 Hardcover 图书",
-  "Pick the Hardcover book that matches “{{book}}”": {
-    " Reading progress and notes will sync to it": {
-      "": "选择与《{{book}}》对应的 Hardcover 图书，阅读进度和笔记将同步到该图书。"
-    }
-  },
+  "Pick the Hardcover book that matches “{{book}}”. Reading progress and notes will sync to it.": "选择与《{{book}}》对应的 Hardcover 图书，阅读进度和笔记将同步到该图书。",
   "Currently linked": "当前已关联",
   "Unlink": "取消关联",
   "Search Hardcover": "搜索 Hardcover",
-  "No matching books found": {
-    " Try a different title or author": {
-      "": "未找到匹配的图书，请尝试其他书名或作者。"
-    }
-  },
+  "No matching books found. Try a different title or author.": "未找到匹配的图书，请尝试其他书名或作者。",
   "On your shelf": "已在书架",
   "Linked": "已关联",
   "Linked to “{{title}}”": "已关联到《{{title}}》",
-  "Hardcover link removed": {
-    " The next sync will match the book again": {
-      "": "已取消 Hardcover 关联，下次同步时将重新匹配图书。"
-    }
-  },
+  "Hardcover link removed. The next sync will match the book again.": "已取消 Hardcover 关联，下次同步时将重新匹配图书。",
   "{{pages}} pages": "{{pages}} 页",
   "{{readers}} readers": "{{readers}} 位读者",
   "From Web Browser": "从网页浏览器",
@@ -3117,37 +2136,28 @@
   "Open in Browser": "在浏览器中打开",
   "Sign out of this site": "退出此网站",
   "Not secure": "不安全",
+  "Importing": "正在导入",
   "Added to library": "已加入书库",
   "Not a supported book format": "不支持的图书格式",
   "Shortcuts": "快捷键",
   "Customize keyboard and mouse controls": "自定义键盘和鼠标操作",
-  "Choose the keyboard keys or mouse buttons that control Readest": {
-    "": "选择用于控制 Readest 的键盘按键或鼠标按钮。"
-  },
+  "Choose the keyboard keys or mouse buttons that control Readest.": "选择用于控制 Readest 的键盘按键或鼠标按钮。",
   "Reset all": "全部重置",
   "Replace shortcut?": "替换快捷键？",
-  "The shortcut {{shortcut}} is already assigned to {{actions}}": {
-    "": "快捷键 {{shortcut}} 已分配给 {{actions}}。"
-  },
+  "The shortcut {{shortcut}} is already assigned to {{actions}}.": "快捷键 {{shortcut}} 已分配给 {{actions}}。",
   "Toggle Table of Contents": "切换目录",
   "{{title}} Chapter {{chapter}}": "{{title}} 第 {{chapter}} 章",
   "{{title}} Chapters {{first}} - {{last}}": "{{title}} 第 {{first}} - {{last}} 章",
   "{{title}} ({{count}} chapters)_other": "{{title}}（{{count}} 章）",
   "Loading audiobook chapters": "正在加载有声书章节",
-  "Failed to load the audiobook": {
-    "": "无法加载有声书。"
-  },
-  "Audiobook unpaired": {
-    "": "已取消有声书配对。"
-  },
+  "Failed to load the audiobook.": "无法加载有声书。",
+  "Audiobook unpaired.": "已取消有声书配对。",
   "{{chapters}} audio chapters · {{duration}} · Streamed from {{server}}": "{{chapters}} 个音频章节 · {{duration}} · 来自 {{server}} 的流式播放",
   "Unpair this audiobook?": "要取消此有声书的配对吗？",
   "Choose from Audiobookshelf": "从 Audiobookshelf 选择",
   "Streamed from your server, nothing to download": "从你的服务器流式播放，无需下载",
   "Choose Audiobook": "选择有声书",
-  "Pick the Audiobookshelf audiobook to pair with “{{book}}”": {
-    "": "选择要与“{{book}}”配对的 Audiobookshelf 有声书。"
-  },
+  "Pick the Audiobookshelf audiobook to pair with “{{book}}”.": "选择要与“{{book}}”配对的 Audiobookshelf 有声书。",
   "Search audiobooks": "搜索有声书",
   "No matching audiobooks": "没有匹配的有声书",
   "Last Synced — {{provider}}": "上一次同步：{{provider}}",
@@ -3158,29 +2168,15 @@
   "Couldn't save": "无法保存",
   "Waiting for a valid book position": "正在等待有效的阅读位置",
   "Saved": "已保存",
-  "Unsaved Notebook changes conflict with the latest saved version": {
-    "": "未保存的笔记本更改与最新保存的版本存在冲突。"
-  },
+  "Unsaved Notebook changes conflict with the latest saved version.": "未保存的笔记本更改与最新保存的版本存在冲突。",
   "Use latest saved": "使用最新保存的版本",
   "Recover draft": "恢复草稿",
   "Start writing about this book…": "写点关于这本书的内容…",
   "All notes": "全部笔记",
-  "Notebook is too large to save": {
-    " Copy or remove some text to continue": {
-      "": "笔记本内容过大，无法保存。请复制或删除部分文字后继续。"
-    }
-  },
-  "Notebook recovery is unavailable": {
-    " Keep this book open until it saves": {
-      "": "笔记本恢复功能不可用。请保持本书处于打开状态，直到保存完成。"
-    }
-  },
+  "Notebook is too large to save. Copy or remove some text to continue.": "笔记本内容过大，无法保存。请复制或删除部分文字后继续。",
+  "Notebook recovery is unavailable. Keep this book open until it saves.": "笔记本恢复功能不可用。请保持本书处于打开状态，直到保存完成。",
   "Notebook could not be saved": "笔记本保存失败",
-  "Readest could not save this Notebook or create a local recovery copy": {
-    " Keep the book open, retry, copy the draft, or discard it before continuing": {
-      "": "Readest 无法保存此笔记本，也无法创建本地恢复副本。请先保持本书打开并重试、复制草稿或放弃草稿，然后再继续。"
-    }
-  },
+  "Readest could not save this Notebook or create a local recovery copy. Keep the book open, retry, copy the draft, or discard it before continuing.": "Readest 无法保存此笔记本，也无法创建本地恢复副本。请先保持本书打开并重试、复制草稿或放弃草稿，然后再继续。",
   "Keep open": "保持打开",
   "Copy draft": "复制草稿",
   "Discard & Continue": "放弃并继续",
@@ -3189,14 +2185,8 @@
   "{{count}} Annotations_other": "{{count}} 条注释",
   "Reading": "在读",
   "Invalid Notion database ID or URL": "无效的 Notion 数据库 ID 或 URL",
-  "This Notion database has multiple data sources": {
-    " Paste a data source ID instead": {
-      "": "此 Notion 数据库包含多个数据源。请改为粘贴数据源 ID。"
-    }
-  },
-  "The Notion database is unavailable or has not been shared with this integration": {
-    "": "Notion 数据库不可用，或尚未共享给此集成。"
-  },
+  "This Notion database has multiple data sources. Paste a data source ID instead.": "此 Notion 数据库包含多个数据源。请改为粘贴数据源 ID。",
+  "The Notion database is unavailable or has not been shared with this integration.": "Notion 数据库不可用，或尚未共享给此集成。",
   "Billing interval": "结算周期",
   "Yearly": "按年",
   "Monthly": "按月",
@@ -3209,37 +2199,21 @@
   "Paired Devices": "已配对设备",
   "Paired {{date}}": "配对于 {{date}}",
   "Unpair": "取消配对",
-  "Books from paired devices are accepted automatically, without asking": {
-    "": "来自已配对设备的书籍将自动接收，无需确认。"
-  },
+  "Books from paired devices are accepted automatically, without asking.": "来自已配对设备的书籍将自动接收，无需确认。",
   "As {{alias}}": "以 {{alias}} 的身份",
-  "Keep this screen on so nearby devices can find you": {
-    "": "保持此屏幕点亮，附近设备才能找到你。"
-  },
-  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible": {
-    "": "设备屏幕关闭后会从列表中消失；保持屏幕点亮以持续可见。"
-  },
+  "Keep this screen on so nearby devices can find you.": "保持此屏幕点亮，附近设备才能找到你。",
+  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible.": "设备屏幕关闭后会从列表中消失；保持屏幕点亮以持续可见。",
   "{{name}}'s Readest": "{{name}} 的 Readest",
   "Gamepad Support": "手柄支持",
   "Navigate with a connected controller": "使用已连接的手柄进行导航",
   "Lock Horizontal Panning": "锁定水平平移",
   "Select ReadEra Backup File": "选择 ReadEra 备份文件",
-  "This is not a ReadEra backup file": {
-    "": "这不是 ReadEra 备份文件。"
-  },
-  "This book was not found in the ReadEra backup": {
-    "": "未在 ReadEra 备份中找到本书。"
-  },
+  "This is not a ReadEra backup file.": "这不是 ReadEra 备份文件。",
+  "This book was not found in the ReadEra backup.": "未在 ReadEra 备份中找到本书。",
   "ReadEra": "ReadEra",
-  "ReadEra backup file (": {
-    "bak)": "ReadEra 备份文件 (.bak)"
-  },
+  "ReadEra backup file (.bak)": "ReadEra 备份文件 (.bak)",
   "BookOrbit Sync": "BookOrbit 同步",
-  "Store your library, reading progress, and highlights in your Readest account": {
-    " You can change this any time in Settings": {
-      "": "将您的书库、阅读进度和高亮存储在您的 Readest 账户中。您可以随时在设置中更改。"
-    }
-  },
+  "Store your library, reading progress, and highlights in your Readest account. You can change this any time in Settings.": "将您的书库、阅读进度和高亮存储在您的 Readest 账户中。您可以随时在设置中更改。",
   "{{alias}} wants to send you {{count}} book(s)_other": "{{alias}} 想要向您发送 {{count}} 本书",
   "Speech": "语音",
   "Skip Parenthetical Readings": "跳过括号内的读音",
@@ -3247,40 +2221,24 @@
   "Case sensitive": "区分大小写",
   "Only for TTS": "仅用于TTS",
   "(removes the text)": "（删除该文本）",
-  "Replace text automatically as you read or listen, in this book or your library": {
-    "": "在阅读或朗读时自动替换文本，可仅用于本书或整个书库。"
-  },
+  "Replace text automatically as you read or listen, in this book or your library.": "在阅读或朗读时自动替换文本，可仅用于本书或整个书库。",
+  "Find": "查找",
+  "Replace with": "替换为",
   "Scope": "作用范围",
   "Changes the spoken text only": "仅更改朗读的文本",
-  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings": {
-    "": "在网页版使用 Readest？请在 Audiobookshelf 服务器设置中将 {{origin}} 添加到允许的 CORS 来源。"
-  },
+  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings.": "在网页版使用 Readest？请在 Audiobookshelf 服务器设置中将 {{origin}} 添加到允许的 CORS 来源。",
   "View the Audiobookshelf CORS setup guide": "查看 Audiobookshelf CORS 设置指南",
   "Selected text": "选中文本",
   "Use Chapter List": "使用章节列表",
-  "Paste the link to a web novel’s chapter list": {
-    " For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List": {
-      "": "将链接粘贴到网络小说的章节列表。对于仅限会员的网站，请使用浏览器登录，打开章节列表，然后选择 使用章节列表。"
-    }
-  },
+  "Paste the link to a web novel’s chapter list. For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List.": "将链接粘贴到网络小说的章节列表。对于仅限会员的网站，请使用浏览器登录，打开章节列表，然后选择 使用章节列表。",
   "Sign in with Browser": "使用浏览器登录",
   "Preparing your book…": "正在准备你的书……",
-  "Keep Readest open until the import is complete": {
-    "": "保持 Readest 打开，直到导入完成。"
-  },
-  "Open a website, sign in if needed, then choose Clip Page to save it to your library": {
-    " Books you download are also imported": {
-      "": "打开网站，根据需要登录，然后选择 剪藏页面 将其保存到您的库中。您下载的书籍也会导入。"
-    }
-  },
+  "Keep Readest open until the import is complete.": "保持 Readest 打开，直到导入完成。",
+  "Open a website, sign in if needed, then choose Clip Page to save it to your library. Books you download are also imported.": "打开网站，根据需要登录，然后选择 剪藏页面 将其保存到您的库中。您下载的书籍也会导入。",
   "Web URL": "网址",
   "Loading chapter…": "正在加载章节…",
   "Clip Page": "剪藏页面",
-  "This selection spans formatting or paragraph boundaries": {
-    " Select a smaller piece of text, or choose another replacement scope": {
-      "": "所选内容跨越了格式或段落边界。请选择更短的文本，或改用其他替换作用范围。"
-    }
-  },
+  "This selection spans formatting or paragraph boundaries. Select a smaller piece of text, or choose another replacement scope.": "所选内容跨越了格式或段落边界。请选择更短的文本，或改用其他替换作用范围。",
   "Open External Link": "打开外部链接",
   "Available Offline": "可离线使用",
   "Download for Offline": "下载以供离线使用",
@@ -3289,9 +2247,7 @@
   "Play a sound when a transfer finishes": "在传输完成时播放提示音",
   "Pull-Down to Bookmark": "下拉添加书签",
   "Pronunciation": "发音",
-  "Plays the recording a dictionary bundles with the entry, when it has one": {
-    "": "播放词典随词条附带的发音录音（如果有）。"
-  },
+  "Plays the recording a dictionary bundles with the entry, when it has one.": "播放词典随词条附带的发音录音（如果有）。",
   "Auto-play Pronunciation": "自动播放发音",
   "Failed to start playback": "启动播放失败",
   "Playing this catalog requires the desktop or mobile app": "播放此目录需要使用桌面或移动应用",
@@ -3299,14 +2255,8 @@
   "{{minutes}}m": "{{minutes}} 分钟",
   "{{seconds}}s": "{{seconds}} 秒",
   "Could not read the length of every track in this audiobook": "无法读取这本有声书中每个音轨的时长",
-  "Manage the streamed audiobook paired with this ebook": {
-    "": "管理与此电子书配对的流式有声书。"
-  },
-  "Failed to upload the library index": {
-    " Please sync again": {
-      "": "书库索引上传失败。请重新同步。"
-    }
-  },
+  "Manage the streamed audiobook paired with this ebook.": "管理与此电子书配对的流式有声书。",
+  "Failed to upload the library index. Please sync again.": "书库索引上传失败。请重新同步。",
   "Search results": "搜索结果",
   "Filter group": "筛选组",
   "Match": "匹配",
@@ -3315,16 +2265,8 @@
   "Any condition (OR)": "满足任一条件（OR）",
   "Filter help": "筛选帮助",
   "Use Add condition to choose a field, a comparison, and a value": "使用“添加条件”选择字段、比较方式和值",
-  "All conditions (AND) requires every condition to match": {
-    " Any condition (OR) requires at least one match": {
-      "": "满足全部条件（AND）要求每个条件都匹配。满足任一条件（OR）只需至少一个条件匹配。"
-    }
-  },
-  "Use Add filter group to nest conditions with their own AND or OR setting": {
-    " For example, match unread books AND a group of two authors joined by OR": {
-      "": "使用“添加筛选组”嵌套条件，每组可单独设置 AND 或 OR。例如：匹配未读书籍 AND 一个由 OR 连接两位作者的组。"
-    }
-  },
+  "All conditions (AND) requires every condition to match. Any condition (OR) requires at least one match.": "满足全部条件（AND）要求每个条件都匹配。满足任一条件（OR）只需至少一个条件匹配。",
+  "Use Add filter group to nest conditions with their own AND or OR setting. For example, match unread books AND a group of two authors joined by OR.": "使用“添加筛选组”嵌套条件，每组可单独设置 AND 或 OR。例如：匹配未读书籍 AND 一个由 OR 连接两位作者的组。",
   "Filter field": "筛选字段",
   "Missing column: {{name}}": "缺失列：{{name}}",
   "Filter comparison": "筛选比较方式",
@@ -3350,40 +2292,18 @@
   "Bookshelf name": "书架名称",
   "Disabled": "已停用",
   "Rename bookshelf": "重命名书架",
-  "Keep at least one bookshelf enabled": {
-    "": "请至少保留一个启用的书架。"
-  },
-  "Failed to save bookshelves": {
-    "": "保存书架失败。"
-  },
+  "Keep at least one bookshelf enabled.": "请至少保留一个启用的书架。",
+  "Failed to save bookshelves.": "保存书架失败。",
   "Bookshelves": "书架",
-  "Picked up {{name}}": {
-    "": "已拿起“{{name}}”。"
-  },
-  "{{name}}: position {{position}}": {
-    "": "“{{name}}”：位置 {{position}}。"
-  },
-  "Dropped {{name}}": {
-    "": "已放下“{{name}}”。"
-  },
-  "Reordering cancelled": {
-    "": "已取消重新排序。"
-  },
-  "Drag to reorder, or use Alt + Left or Right arrow keys": {
-    " Press F2 to rename": {
-      "": "拖动以重新排序，或使用 Alt + 左/右方向键。按 F2 重命名。"
-    }
-  },
+  "Picked up {{name}}.": "已拿起“{{name}}”。",
+  "{{name}}: position {{position}}.": "“{{name}}”：位置 {{position}}。",
+  "Dropped {{name}}.": "已放下“{{name}}”。",
+  "Reordering cancelled.": "已取消重新排序。",
+  "Drag to reorder, or use Alt + Left or Right arrow keys. Press F2 to rename.": "拖动以重新排序，或使用 Alt + 左/右方向键。按 F2 重命名。",
   "Add bookshelf": "添加书架",
   "New bookshelf {{number}}": "新书架 {{number}}",
   "Bookshelf status": "书架状态",
-  "Saving": {
-    "": {
-      "": {
-        "": "正在保存..."
-      }
-    }
-  },
+  "Saving...": "正在保存...",
   "Bookshelf settings": "书架设置",
   "Enabled": "启用",
   "Carousel layout": "轮播布局",
@@ -3391,8 +2311,10 @@
   "Skeuomorphic covers": "拟物封面",
   "Grouping": "分组",
   "Use global grouping": "使用全局分组",
+  "Group by": "分组方式",
   "Sorting": "排序",
   "Use global sorting": "使用全局排序",
+  "Then by": "次要排序",
   "Secondary sort ascending": "次要排序升序",
   "Exclusive": "独占",
   "Matching books take priority over other exclusive shelves": "匹配的书籍优先于其他独占书架",
@@ -3404,28 +2326,16 @@
   "{{displayed}} displayed · {{matching}} matching · {{excluded}} excluded": "显示 {{displayed}} 本 · 匹配 {{matching}} 本 · 排除 {{excluded}} 本",
   "Reset bookshelf?": "重置书架？",
   "Delete bookshelf?": "删除书架？",
-  "Restore the settings for “{{name}}”? Its name and position will stay the same": {
-    " Your books will not change": {
-      "": "恢复“{{name}}”的设置？其名称和位置保持不变，您的书籍不会受影响。"
-    }
-  },
-  "Delete “{{name}}”? Your books will stay in the library": {
-    "": "删除“{{name}}”？您的书籍仍会保留在书库中。"
-  },
+  "Restore the settings for “{{name}}”? Its name and position will stay the same. Your books will not change.": "恢复“{{name}}”的设置？其名称和位置保持不变，您的书籍不会受影响。",
+  "Delete “{{name}}”? Your books will stay in the library.": "删除“{{name}}”？您的书籍仍会保留在书库中。",
   "Manage Bookshelves": "管理书架",
   "Audiobooks": "有声书",
   "Podcasts": "播客",
   "Finished books": "已读书籍",
   "Publication date": "出版日期",
-  "Complete every filter condition": {
-    "": "请完善所有筛选条件。"
-  },
-  "Enter a bookshelf name": {
-    "": "请输入书架名称。"
-  },
-  "Exclusive shelves need a complete filter and cannot include other exclusive shelves": {
-    "": "独占书架需要完整的筛选条件，且不能包含其他独占书架。"
-  },
+  "Complete every filter condition.": "请完善所有筛选条件。",
+  "Enter a bookshelf name.": "请输入书架名称。",
+  "Exclusive shelves need a complete filter and cannot include other exclusive shelves.": "独占书架需要完整的筛选条件，且不能包含其他独占书架。",
   "Editor": "编者",
   "Series index": "系列编号",
   "Books in series": "系列中的书籍",
@@ -3453,17 +2363,11 @@
   "Within the last": "在最近",
   "Is set": "已设置",
   "Is not set": "未设置",
-  "Duplicate bookshelf": {
-    "": "书架重复。"
-  },
-  "Built-in bookshelves cannot be deleted": {
-    "": "内置书架无法删除。"
-  },
+  "Duplicate bookshelf.": "书架重复。",
+  "Built-in bookshelves cannot be deleted.": "内置书架无法删除。",
   "{{name}} · Drag to reorder": "{{name}} · 拖动以重新排序",
   "{{name}} (disabled) · Drag to reorder": "{{name}} (已停用) · 拖动以重新排序",
-  "This bookshelf has too many or too long filter conditions": {
-    "": "此书架的筛选条件过多或过长。"
-  },
+  "This bookshelf has too many or too long filter conditions.": "此书架的筛选条件过多或过长。",
   "Previous page": "上一页",
   "Next page": "下一页",
   "Tag Books": "为书籍添加标签",
@@ -3471,11 +2375,7 @@
   "Create New Tag": "创建新标签",
   "Tag name": "标签名称",
   "No tags yet": "暂无标签",
-  "Failed to save note": {
-    " Please try again": {
-      "": "笔记保存失败，请重试。"
-    }
-  },
+  "Failed to save note. Please try again.": "笔记保存失败，请重试。",
   "Dialogue Highlighting": "对话高亮",
   "Background": "背景",
   "Follows the theme color": "跟随主题颜色",
@@ -3514,61 +2414,29 @@
   "Every 10 pages": "每 10 页",
   "Every 15 pages": "每 15 页",
   "Every 20 pages": "每 20 页",
-  "Pagebound link removed": {
-    " The next sync will match the book again": {
-      "": "已取消 Pagebound 关联，下次同步时将重新匹配图书。"
-    }
-  },
+  "Pagebound link removed. The next sync will match the book again.": "已取消 Pagebound 关联，下次同步时将重新匹配图书。",
   "Link Pagebound Book": "关联 Pagebound 图书",
-  "Pick the Pagebound book that matches “{{book}}”": {
-    " Reading progress will sync to it": {
-      "": "选择与《{{book}}》对应的 Pagebound 图书，阅读进度将同步到该图书。"
-    }
-  },
+  "Pick the Pagebound book that matches “{{book}}”. Reading progress will sync to it.": "选择与《{{book}}》对应的 Pagebound 图书，阅读进度将同步到该图书。",
   "Search Pagebound": "搜索 Pagebound",
   "Pagebound Sync": "Pagebound 同步",
   "Reading progress synced to Pagebound": "阅读进度已同步到 Pagebound",
   "Pagebound progress sync failed: {{error}}": "Pagebound 进度同步失败：{{error}}",
   "Unable to sign in to Pagebound: {{error}}": "无法登录 Pagebound：{{error}}",
   "Disconnected from Pagebound": "已断开与 Pagebound 的连接",
-  "Connected to Pagebound": {
-    " Last synced {{time}}": {
-      "": "已连接到 Pagebound。上次同步 {{time}}。"
-    }
-  },
-  "Sign in with your Pagebound email and password to sync reading progress": {
-    "": "使用 Pagebound 邮箱和密码登录以同步阅读进度。"
-  },
-  "If you use Apple or Google sign-in, set a password in Pagebound first": {
-    "": "如果您使用 Apple 或 Google 登录，请先在 Pagebound 中设置密码。"
-  },
+  "Connected to Pagebound. Last synced {{time}}.": "已连接到 Pagebound。上次同步 {{time}}。",
+  "Sign in with your Pagebound email and password to sync reading progress.": "使用 Pagebound 邮箱和密码登录以同步阅读进度。",
+  "If you use Apple or Google sign-in, set a password in Pagebound first.": "如果您使用 Apple 或 Google 登录，请先在 Pagebound 中设置密码。",
   "Pagebound": "Pagebound",
-  "Book not found in BookOrbit": {
-    " Link it under Unmatched KOReader Books in BookOrbit to sync it": {
-      "": "在 BookOrbit 中找不到这本书。请在 BookOrbit 的“Unmatched KOReader Books”中关联此书以进行同步。"
-    }
-  },
+  "Book not found in BookOrbit. Link it under Unmatched KOReader Books in BookOrbit to sync it.": "在 BookOrbit 中找不到这本书。请在 BookOrbit 的“Unmatched KOReader Books”中关联此书以进行同步。",
   "Download status": "下载状态",
   "Local only": "仅本地",
   "Cloud only": "仅云端",
-  "The reader gets your Readest library, reading statistics and reading progress": {
-    " Only enter a code shown on your own reader": {
-      "": "阅读器将获得您的 Readest 书库、阅读统计和阅读进度。请只输入您自己的阅读器上显示的代码。"
-    }
-  },
+  "The reader gets your Readest library, reading statistics and reading progress. Only enter a code shown on your own reader.": "阅读器将获得您的 Readest 书库、阅读统计和阅读进度。请只输入您自己的阅读器上显示的代码。",
   "Sign in to continue": "登录以继续",
-  "Your reader is linked": {
-    " It finishes signing in on its own": {
-      "": "阅读器已关联，它会自行完成登录。"
-    }
-  },
+  "Your reader is linked. It finishes signing in on its own.": "阅读器已关联，它会自行完成登录。",
   "Code": "代码",
   "Linking to {{account}}": "关联到 {{account}}",
-  "Could not link the reader": {
-    " Check the code, or sign in again on the reader": {
-      "": "无法关联阅读器。请检查代码，或在阅读器上重新登录。"
-    }
-  },
+  "Could not link the reader. Check the code, or sign in again on the reader.": "无法关联阅读器。请检查代码，或在阅读器上重新登录。",
   "Link Reader": "关联阅读器",
   "Failed to copy the image": "图片复制失败",
   "Copy Image": "复制图片",
@@ -3576,11 +2444,7 @@
   "Custom translation providers, prompts, and (encrypted) API keys": "自定义翻译服务商、提示词和（加密的）API 密钥",
   "Custom Translators": "自定义翻译器",
   "Add Translator": "添加翻译器",
-  "Use your own API key with an OpenAI-compatible service or DeepL": {
-    " Requests go directly from this device to the service": {
-      "": "您可以在兼容 OpenAI 的服务或 DeepL 中使用自己的 API 密钥。请求将直接从此设备发送到该服务。"
-    }
-  },
+  "Use your own API key with an OpenAI-compatible service or DeepL. Requests go directly from this device to the service.": "您可以在兼容 OpenAI 的服务或 DeepL 中使用自己的 API 密钥。请求将直接从此设备发送到该服务。",
   "Type": "类型",
   "Optional for local servers": "本地服务器可选",
   "Fetch Models": "获取模型",
@@ -3589,22 +2453,14 @@
   "Test": "测试",
   "Delete Translator": "删除翻译器",
   "Add Prompt": "添加提示词",
-  "Instructions sent to AI translators with every request": {
-    " Choose a prompt per book under Translation": {
-      "": "每次请求都会发送给 AI 翻译器的指令。可在“翻译”中为每本书选择提示词。"
-    }
-  },
+  "Instructions sent to AI translators with every request. Choose a prompt per book under Translation.": "每次请求都会发送给 AI 翻译器的指令。可在“翻译”中为每本书选择提示词。",
   "Literary": "文学",
   "Prompt": "提示词",
   "Placeholders: {{placeholders}}": "占位符：{{placeholders}}",
-  "Output formatting rules are added automatically": {
-    "": "输出格式规则会自动添加。"
-  },
+  "Output formatting rules are added automatically.": "输出格式规则会自动添加。",
   "Duplicate": "复制",
   "Reset to Default": "恢复默认",
-  "Add translation services with your own API key, and prompts that tell AI translators how to translate": {
-    "": "使用自己的 API 密钥添加翻译服务，以及指导 AI 翻译器如何翻译的提示词。"
-  },
+  "Add translation services with your own API key, and prompts that tell AI translators how to translate.": "使用自己的 API 密钥添加翻译服务，以及指导 AI 翻译器如何翻译的提示词。",
   "Prompts": "提示词",
   "Check the API key for {{name}}": "请检查 {{name}} 的 API 密钥",
   "Translation Prompt": "翻译提示词",
@@ -3615,24 +2471,14 @@
   "Bold Italic": "粗斜体",
   "Font Style": "字体样式",
   "Failed to share the image": "分享图片失败",
-  "Hardcover access was denied": {
-    "": "Hardcover 访问被拒绝。"
-  },
-  "The code expired": {
-    " Please try again": {
-      "": "验证码已过期，请重试。"
-    }
-  },
+  "Hardcover access was denied.": "Hardcover 访问被拒绝。",
+  "The code expired. Please try again.": "验证码已过期，请重试。",
   "Scan this QR code": "扫描此二维码",
   "— or —": "— 或 —",
   "Visit {{url}} and enter": "<0>访问 </0><1>{{url}}</1><2> 并输入代码</2>",
   "Context Dictionary": "语境词典",
-  "Add an OpenAI-compatible translator in Custom Translators to use it": {
-    "": "在“自定义翻译器”中添加一个兼容 OpenAI 的翻译器即可使用。"
-  },
-  "Explains the selected text as it is used in the passage, in your translation target language": {
-    "": "按选中文本在段落中的用法进行解释，使用你的翻译目标语言。"
-  },
+  "Add an OpenAI-compatible translator in Custom Translators to use it.": "在“自定义翻译器”中添加一个兼容 OpenAI 的翻译器即可使用。",
+  "Explains the selected text as it is used in the passage, in your translation target language.": "按选中文本在段落中的用法进行解释，使用你的翻译目标语言。",
   "AI Translator": "AI 翻译器",
   "Examples": "例句",
   "Synonyms": "近义词",
@@ -3647,9 +2493,7 @@
   "Paper": "纸张",
   "Night": "夜间",
   "Reader Theme": "阅读主题",
-  "The quote was shortened to fit the card": {
-    "": "引文已缩短以适应卡片。"
-  },
+  "The quote was shortened to fit the card.": "引文已缩短以适应卡片。",
   "Classic": "经典",
   "Centered": "居中",
   "Serif": "衬线",
@@ -3659,11 +2503,7 @@
   "QR Code": "二维码",
   "Links to this passage in Readest": "链接到 Readest 中的这段文字",
   "via {{app}}": "来自 {{app}}",
-  "Daily TTS limit reached": {
-    " Upgrade your plan or try again tomorrow": {
-      "": "已达到每日 TTS 限额。请升级您的计划或明天再试。"
-    }
-  },
+  "Daily TTS limit reached. Upgrade your plan or try again tomorrow.": "已达到每日 TTS 限额。请升级您的计划或明天再试。",
   "Pro": "Pro",
   "Plus": "Plus",
   "TTS not available for this page": "此页面无法使用 TTS",
@@ -3677,46 +2517,24 @@
   "Drawing": "绘图",
   "TTS Services": "语音朗读服务",
   "Custom text-to-speech services and (encrypted) API keys": "自定义语音朗读服务及（加密的）API 密钥",
-  "Hello! This is how this voice sounds": {
-    "": "你好！这个声音听起来是这样的。"
-  },
+  "Hello! This is how this voice sounds.": "你好！这个声音听起来是这样的。",
   "Custom TTS Services": "自定义语音朗读服务",
   "Add TTS Service": "添加语音朗读服务",
-  "Use your own API key with an OpenAI-compatible speech service": {
-    " Requests go directly from this device to the service": {
-      "": "使用你自己的 API 密钥连接兼容 OpenAI 的语音服务。请求直接从本设备发送到该服务。"
-    }
-  },
+  "Use your own API key with an OpenAI-compatible speech service. Requests go directly from this device to the service.": "使用你自己的 API 密钥连接兼容 OpenAI 的语音服务。请求直接从本设备发送到该服务。",
   "Voices": "声音",
   "Instructions": "指令",
   "Optional, for models that accept a speaking style": "可选，用于支持朗读风格的模型",
   "Delete TTS Service": "删除语音朗读服务",
-  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server": {
-    " Its voices appear in the voice list for every book": {
-      "": "使用你自己的兼容 OpenAI 的语音服务朗读，例如 OpenAI 或自托管的 Kokoro 服务器。其声音会出现在每本书的声音列表中。"
-    }
-  },
+  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server. Its voices appear in the voice list for every book.": "使用你自己的兼容 OpenAI 的语音服务朗读，例如 OpenAI 或自托管的 Kokoro 服务器。其声音会出现在每本书的声音列表中。",
   "Use your own OpenAI-compatible speech service": "使用你自己的兼容 OpenAI 的语音服务",
   "{{count}} voices available_other": "可用语音 {{count}} 个",
   "Multilingual": "多语言",
   "Expressive": "富有表现力",
   "Show Page Thumbnails": "显示页面缩略图",
   "Allow Self-Signed Certificate": "允许自签名证书",
-  "Skips certificate checks for this server": {
-    " Turn it off if the server has a valid certificate": "将跳过此服务器的证书校验。如果服务器有有效证书，请关闭此选项"
-  },
-  "Some changes didn't sync because this device's clock is off": {
-    " Set the date and time automatically, then try again": {
-      "": "此设备的时钟不准确，部分更改未能同步。请将日期和时间设为自动设置，然后重试。"
-    }
-  },
-  "Creating package for {{count}} book(s)": {
-    "": {
-      "": {
-        "_other": "正在为 {{count}} 本书创建包..."
-      }
-    }
-  },
+  "Skips certificate checks for this server. Turn it off if the server has a valid certificate": "将跳过此服务器的证书校验。如果服务器有有效证书，请关闭此选项",
+  "Some changes didn't sync because this device's clock is off. Set the date and time automatically, then try again.": "此设备的时钟不准确，部分更改未能同步。请将日期和时间设为自动设置，然后重试。",
+  "Creating package for {{count}} book(s)..._other": "正在为 {{count}} 本书创建包...",
   "No local files available to pack": "没有可打包的本地文件",
   "{{count}} book(s) omitted (file not available locally)_other": "已跳过 {{count}} 本书（本地没有文件）",
   "Exported {{filename}}": "已导出 {{filename}}",
@@ -3744,15 +2562,9 @@
   "Daily average {{time}}": "日均 {{time}}",
   "Failed to load reading statistics": "无法加载阅读统计",
   "From Pasted Text": "从粘贴的文本",
-  "Could not read the clipboard": {
-    " Paste into the text box instead": {
-      "": "无法读取剪贴板，请直接粘贴到文本框中。"
-    }
-  },
+  "Could not read the clipboard. Paste into the text box instead.": "无法读取剪贴板，请直接粘贴到文本框中。",
   "Pasted Text": "粘贴的文本",
-  "Failed to import book": {
-    "": "导入书籍失败。"
-  },
+  "Failed to import book.": "导入书籍失败。",
   "Import Pasted Text": "导入粘贴的文本",
   "Paste an article or notes to read or listen to them like a book": "粘贴文章或笔记，像书一样阅读或收听",
   "Text": "文本",
@@ -3791,9 +2603,7 @@
   "Learning": "学习中",
   "Mastered": "已掌握",
   "Looked-up words, their sentences, and Learning / Mastered marks": "查过的词、所在句子以及学习中 / 已掌握标记",
-  "Keeps each looked-up word with its sentence for review and export": {
-    "": "保存每个查过的词及其所在句子，便于复习和导出。"
-  },
+  "Keeps each looked-up word with its sentence for review and export.": "保存每个查过的词及其所在句子，便于复习和导出。",
   "Save Looked-up Words": "保存查过的词",
   "Hint": "提示",
   "Short hint shown above the word": "显示在单词上方的简短提示",
@@ -3807,12 +2617,8 @@
   "No sentences saved": "未保存例句",
   "Open in book": "在书中打开",
   "Looked Up": "查过",
-  "Failed to export vocabulary": {
-    "": "无法导出生词本。"
-  },
-  "Words you look up while reading appear here": {
-    "": "阅读时查过的词会显示在这里。"
-  },
+  "Failed to export vocabulary.": "无法导出生词本。",
+  "Words you look up while reading appear here.": "阅读时查过的词会显示在这里。",
   "Search words": "搜索单词",
   "Export CSV": "导出 CSV",
   "Export to Anki": "导出到 Anki",
@@ -3837,101 +2643,45 @@
   "Preview voices and choose the one each language is read with": "试听语音，并为每种语言选择朗读语音",
   "Preview voices with the page you are reading and choose one for this language": "用正在阅读的页面试听语音，并为此语言选择一个",
   "Stop Preview": "停止试听",
-  "Voices are busy right now": {
-    " Try again in a moment": "语音服务繁忙，请稍后再试"
-  },
-  "You have used today's voice previews": {
-    " Try again tomorrow": "今日的语音试听次数已用完，请明天再试"
-  },
+  "Voices are busy right now. Try again in a moment": "语音服务繁忙，请稍后再试",
+  "You have used today's voice previews. Try again tomorrow": "今日的语音试听次数已用完，请明天再试",
   "Voice Library": "语音库",
-  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud": {
-    "_other": "移除 {{count}} 本书已下载的文件，并保留在云端。"
-  },
+  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud._other": "移除 {{count}} 本书已下载的文件，并保留在云端。",
   "Import from Anki": "从 Anki 导入",
   "Deck": "牌组",
-  "New words come in as Learning": {
-    " Words Anki counts as mature come in as Mastered": {
-      "": "新词以“学习中”导入。Anki 中已成熟的卡片对应的词以“已掌握”导入。"
-    }
-  },
-  "Allow Readest to access AnkiDroid in system settings": {
-    "": "请在系统设置中允许 Readest 访问 AnkiDroid。"
-  },
-  "Open AnkiDroid once, then try again": {
-    "": "请先打开一次 AnkiDroid，然后重试。"
-  },
-  "Could not reach AnkiDroid": {
-    "": "无法连接 AnkiDroid。"
-  },
+  "New words come in as Learning. Words Anki counts as mature come in as Mastered.": "新词以“学习中”导入。Anki 中已成熟的卡片对应的词以“已掌握”导入。",
+  "Allow Readest to access AnkiDroid in system settings.": "请在系统设置中允许 Readest 访问 AnkiDroid。",
+  "Open AnkiDroid once, then try again.": "请先打开一次 AnkiDroid，然后重试。",
+  "Could not reach AnkiDroid.": "无法连接 AnkiDroid。",
   "Added {{count}} words to Anki_other": "已向 Anki 添加 {{count}} 个词",
-  "No decks in AnkiDroid": {
-    "": "AnkiDroid 中没有牌组。"
-  },
+  "No decks in AnkiDroid.": "AnkiDroid 中没有牌组。",
   "{{count}} skipped_other": "已跳过 {{count}} 个",
-  "Update AnkiDroid to bring back mastered words": {
-    "": "请更新 AnkiDroid 以导回已掌握的词。"
-  },
+  "Update AnkiDroid to bring back mastered words.": "请更新 AnkiDroid 以导回已掌握的词。",
   "Imported {{count}} new words_other": "已导入 {{count}} 个新词",
   "{{count}} now Mastered_other": "{{count}} 个变为“已掌握”",
   "Sync with Anki": "与 Anki 同步",
-  "Import Anki Deck": {
-    "": {
-      "": {
-        "": "导入 Anki 牌组..."
-      }
-    }
-  },
+  "Import Anki Deck...": "导入 Anki 牌组...",
   "In sync with Anki": "已与 Anki 同步",
   "Grimmory": "Grimmory",
   "Grimmory Sync": "Grimmory 同步",
-  "Connect to your Grimmory server": {
-    "": "连接到你的 Grimmory 服务器。"
-  },
-  "Sign in with your Grimmory account": {
-    "": "使用你的 Grimmory 账户登录。"
-  },
-  "Books are matched by file: a book syncs when the same file is in your Grimmory library": {
-    "": "书籍按文件匹配：当你的 Grimmory 书库中有相同文件时，该书即可同步。"
-  },
-  "Book not found in Grimmory": {
-    " Add the same file to Grimmory to sync it": {
-      "": "在 Grimmory 中未找到此书。将相同文件添加到 Grimmory 即可同步。"
-    }
-  },
-  "Not a Grimmory server": {
-    " Check the Server URL": {
-      "": "不是 Grimmory 服务器。请检查服务器地址。"
-    }
-  },
-  "Invalid credentials": {
-    "": "凭据无效。"
-  },
-  "Connection error": {
-    "": "连接错误。"
-  },
+  "Connect to your Grimmory server.": "连接到你的 Grimmory 服务器。",
+  "Sign in with your Grimmory account.": "使用你的 Grimmory 账户登录。",
+  "Books are matched by file: a book syncs when the same file is in your Grimmory library.": "书籍按文件匹配：当你的 Grimmory 书库中有相同文件时，该书即可同步。",
+  "Book not found in Grimmory. Add the same file to Grimmory to sync it.": "在 Grimmory 中未找到此书。将相同文件添加到 Grimmory 即可同步。",
+  "Not a Grimmory server. Check the Server URL.": "不是 Grimmory 服务器。请检查服务器地址。",
+  "Invalid credentials.": "凭据无效。",
+  "Connection error.": "连接错误。",
   "Obsidian Sync": "Obsidian 同步",
   "Notes synced to Obsidian": "笔记已同步到 Obsidian",
   "Obsidian sync failed": "Obsidian 同步失败",
   "Type {{word}} to confirm": "输入 {{word}} 以确认",
-  "This account has a paid plan or purchases": {
-    "": "此账户有付费套餐或购买记录。"
-  },
+  "This account has a paid plan or purchases.": "此账户有付费套餐或购买记录。",
   "Search Book Covers": "搜索书籍封面",
   "Enter a name and an http(s) URL template containing %WORD%": "请输入名称和包含 %WORD% 的 http(s) URL 模板",
   "Failed to save search engines": "保存搜索引擎失败",
-  "Could not load the cover image": {
-    " Try another image or download it and use Replace": {
-      "": "无法加载封面图片。请尝试其他图片，或下载图片后使用“替换”。"
-    }
-  },
-  "Browse for an image, choose the cover, then confirm it in the cover panel": {
-    "": "浏览图片并选择封面，然后在封面面板中确认。"
-  },
-  "Search opens in a new tab": {
-    " Download a cover image, then use Replace to choose the file": {
-      "": "搜索将在新标签页中打开。下载封面图片后，使用“替换”选择该文件。"
-    }
-  },
+  "Could not load the cover image. Try another image or download it and use Replace.": "无法加载封面图片。请尝试其他图片，或下载图片后使用“替换”。",
+  "Browse for an image, choose the cover, then confirm it in the cover panel.": "浏览图片并选择封面，然后在封面面板中确认。",
+  "Search opens in a new tab. Download a cover image, then use Replace to choose the file.": "搜索将在新标签页中打开。下载封面图片后，使用“替换”选择该文件。",
   "Use this image as the book cover?": "将此图片用作书籍封面？",
   "Use this cover": "使用此封面",
   "Add Search Engine": "添加搜索引擎",
@@ -3943,70 +2693,38 @@
   "Could not update File Explorer thumbnails": "无法更新文件资源管理器缩略图",
   "Custom Instructions": "自定义指令",
   "Dictionary Instructions": "词典指令",
-  "Explain the selected text in {{targetLang}}": {
-    " Focus on historical context and word origins": {
-      " Skip examples and synonyms": {
-        "": "用{{targetLang}}解释所选文本。重点介绍历史背景和词源，省略例句和同义词。"
-      }
-    }
-  },
-  "The selected text, surrounding passage, book title, and author are included automatically": {
-    " Leave blank to use the default prompt": {
-      "": "所选文本、上下文段落、书名和作者会自动包含在内。留空则使用默认提示词。"
-    }
-  },
+  "Explain the selected text in {{targetLang}}. Focus on historical context and word origins. Skip examples and synonyms.": "用{{targetLang}}解释所选文本。重点介绍历史背景和词源，省略例句和同义词。",
+  "The selected text, surrounding passage, book title, and author are included automatically. Leave blank to use the default prompt.": "所选文本、上下文段落、书名和作者会自动包含在内。留空则使用默认提示词。",
   "Variables:": "变量：",
   "Maximum Output Tokens": "最大输出 Token 数",
   "Provider Default": "提供商默认值",
-  "File Name uses the original filename, including its extension": {
-    "": "“文件名”使用原始文件名，包括扩展名。"
-  },
+  "File Name uses the original filename, including its extension.": "“文件名”使用原始文件名，包括扩展名。",
   "Obsidian": "Obsidian",
-  "Keep a note for each book in your Obsidian vault with its highlights": {
-    "": "在 Obsidian 仓库中为每本书保留一篇包含其高亮的笔记。"
-  },
+  "Keep a note for each book in your Obsidian vault with its highlights.": "在 Obsidian 仓库中为每本书保留一篇包含其高亮的笔记。",
   "Vault Folder": "仓库文件夹",
   "Not set": "未设置",
   "Choose Folder": "选择文件夹",
   "Sync Highlights": "同步高亮",
-  "Choose a folder inside your vault, such as Readest": {
-    "": "选择仓库中的一个文件夹，例如 Readest。"
-  },
-  "A book is synced when you open it and whenever its notes change": {
-    "": "打开书籍时以及每次笔记变化时都会同步。"
-  },
-  "Text you write in a book note is kept": {
-    " A highlight you edit or delete there is left as you made it": {
-      "": "你在书籍笔记中写的文字会被保留。你在那里编辑或删除的高亮会保持你修改后的样子。"
-    }
-  },
+  "Choose a folder inside your vault, such as Readest.": "选择仓库中的一个文件夹，例如 Readest。",
+  "A book is synced when you open it and whenever its notes change.": "打开书籍时以及每次笔记变化时都会同步。",
+  "Text you write in a book note is kept. A highlight you edit or delete there is left as you made it.": "你在书籍笔记中写的文字会被保留。你在那里编辑或删除的高亮会保持你修改后的样子。",
   "Ruler Style": "尺子样式",
   "Band": "条带",
   "Line": "线条",
   "Line Thickness": "线条粗细",
   "Transparent Image Background": "透明图片背景",
   "Choose cover": "选择封面",
-  "Choose an image on this page": {
-    "": "请选择此页面上的图片。"
-  },
-  "Open the full-size image preview, then choose the cover again": {
-    "": "请打开原尺寸图片预览，然后重新选择封面。"
-  },
+  "Choose an image on this page.": "请选择此页面上的图片。",
+  "Open the full-size image preview, then choose the cover again.": "请打开原尺寸图片预览，然后重新选择封面。",
   "Book cover": "书籍封面",
-  "Browse for a cover, then choose it here": {
-    "": "浏览找到封面后，在此处选择。"
-  },
+  "Browse for a cover, then choose it here.": "浏览找到封面后，在此处选择。",
   "Cover selected": "已选择封面",
   "Choose another": "重新选择",
   "Clear Deleted Books": "清理已删除书籍",
   "Also removes the covers, progress, and notes they left behind": "同时移除它们遗留的封面、进度和笔记",
   "Exit Parallel Sync": "退出并排同步",
   "Enter Parallel Sync": "进入并排同步",
-  "This will delete all cached files and the files left behind by deleted books": {
-    " This cannot be undone": {
-      "": "这将删除所有缓存文件以及已删除书籍遗留的文件。此操作无法撤销。"
-    }
-  },
+  "This will delete all cached files and the files left behind by deleted books. This cannot be undone.": "这将删除所有缓存文件以及已删除书籍遗留的文件。此操作无法撤销。",
   "Working": "正常",
   "Needs attention": "需要关注",
   "Not checked yet": "尚未检查",
@@ -4054,15 +2772,7 @@
   "Previous Week": "上一周",
   "Next Week": "下一周",
   "API Key (optional)": "API 密钥（可选）",
-  "On BookOrbit 3": {
-    "8": {
-      "0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password": {
-        " Choose Read and write so your listening position syncs": {
-          "": "在 BookOrbit 3.8.0 或更高版本中，用“设置 > 账户 > API 密钥”中创建的 API 密钥即可串流有声书，无需账户密码。请选择“读写”权限，以便同步收听进度。"
-        }
-      }
-    }
-  },
+  "On BookOrbit 3.8.0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password. Choose Read and write so your listening position syncs.": "在 BookOrbit 3.8.0 或更高版本中，用“设置 > 账户 > API 密钥”中创建的 API 密钥即可串流有声书，无需账户密码。请选择“读写”权限，以便同步收听进度。",
   "Could not sign in to BookOrbit for audiobooks": "无法登录 BookOrbit 以播放有声书",
   "No reading statistics yet": "暂无阅读统计",
   "Delete Statistics": "删除统计",
@@ -4071,34 +2781,16 @@
   "Last Read": "最近阅读",
   "Failed to delete reading statistics": "无法删除阅读统计",
   "Delete the reading statistics of “{{title}}”?": "要删除《{{title}}》的阅读统计吗？",
-  "Its reading time is removed from all your devices": {
-    " This can’t be undone": {
-      "": "这本书的阅读时长将从你的所有设备中移除。此操作无法撤销。"
-    }
-  },
-  "Its reading time is removed from this device": {
-    " This can’t be undone": {
-      "": "这本书的阅读时长将从此设备中移除。此操作无法撤销。"
-    }
-  },
+  "Its reading time is removed from all your devices. This can’t be undone.": "这本书的阅读时长将从你的所有设备中移除。此操作无法撤销。",
+  "Its reading time is removed from this device. This can’t be undone.": "这本书的阅读时长将从此设备中移除。此操作无法撤销。",
   "Statistics by Book": "按书籍统计",
   "Each book’s reading time, most recently read first": "每本书的阅读时长，最近阅读的在前",
   "Look up text in the context dictionary after selection": "在语境词典中查找选中文本",
-  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it": {
-    "": "在上方开启后，每次查词都会询问；或将“语境词典”工具添加到选择工具栏，仅在点按时询问。"
-  },
+  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it.": "在上方开启后，每次查词都会询问；或将“语境词典”工具添加到选择工具栏，仅在点按时询问。",
   "Failed to merge reading statistics": "无法合并阅读统计",
   "Merge “{{source}}” into “{{target}}”?": "要将《{{source}}》合并到《{{target}}》吗？",
-  "Its reading time moves to the other book on all your devices": {
-    " This can’t be undone": {
-      "": "它的阅读时长将在你的所有设备上转到另一本书。此操作无法撤销。"
-    }
-  },
-  "Its reading time moves to the other book on this device": {
-    " This can’t be undone": {
-      "": "它的阅读时长将在此设备上转到另一本书。此操作无法撤销。"
-    }
-  },
+  "Its reading time moves to the other book on all your devices. This can’t be undone.": "它的阅读时长将在你的所有设备上转到另一本书。此操作无法撤销。",
+  "Its reading time moves to the other book on this device. This can’t be undone.": "它的阅读时长将在此设备上转到另一本书。此操作无法撤销。",
   "Merge": "合并",
   "Merge “{{title}}” into:": "将《{{title}}》合并到：",
   "Merge Statistics": "合并统计",
@@ -4118,34 +2810,18 @@
   "Alphabetical Z-A": "字母顺序 Z-A",
   "All Languages": "所有语言",
   "Pin to Notebook": "固定到笔记本",
-  "Look up a word to see its definitions here": {
-    "": "查询单词后，释义会显示在这里。"
-  },
+  "Look up a word to see its definitions here.": "查询单词后，释义会显示在这里。",
   "Add Audio to Anki Cards": "为 Anki 卡片添加音频",
-  "Each card can read its word aloud with your device's text-to-speech": {
-    " Readest adds new fields to its note type and fills them on the cards it already added": {
-      "": "每张卡片都可以用设备的文字转语音朗读其单词。Readest 会在其笔记类型中添加新字段，并为已添加的卡片填好。"
-    }
-  },
-  "Sync AnkiDroid with AnkiWeb before you continue": {
-    " After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload": {
-      "": "继续之前，请先将 AnkiDroid 与 AnkiWeb 同步。此更改后，AnkiDroid 下次同步时会询问上传还是下载整个牌组集合：请选择“上传”。"
-    }
-  },
+  "Each card can read its word aloud with your device's text-to-speech. Readest adds new fields to its note type and fills them on the cards it already added.": "每张卡片都可以用设备的文字转语音朗读其单词。Readest 会在其笔记类型中添加新字段，并为已添加的卡片填好。",
+  "Sync AnkiDroid with AnkiWeb before you continue. After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload.": "继续之前，请先将 AnkiDroid 与 AnkiWeb 同步。此更改后，AnkiDroid 下次同步时会询问上传还是下载整个牌组集合：请选择“上传”。",
   "Add Audio": "添加音频",
   "Added audio to {{count}} cards_other": "已为 {{count}} 张卡片添加音频",
-  "Ask on conflict only applies to manual syncs started here": {
-    "": "「冲突时询问」仅在点击“立即同步”时生效。"
-  },
+  "Ask on conflict only applies to manual syncs started here.": "「冲突时询问」仅在点击“立即同步”时生效。",
   "Sync Fonts": "同步字体",
   "Select Voice Plugins": "选择语音引擎包",
   "Sync highlights, bookmarks, and annotations": "同步高亮、书签与批注",
-  "Supported package format: ": {
-    "rvoice": "支持的包格式：.rvoice"
-  },
-  "Reading progress or highlights differ": {
-    " Which copy should win?": "阅读进度或高亮存在差异，采用哪一份？"
-  },
+  "Supported package format: .rvoice": "支持的包格式：.rvoice",
+  "Reading progress or highlights differ. Which copy should win?": "阅读进度或高亮存在差异，采用哪一份？",
   "Style Strength": "风格强度",
   "Manage Voice Engines": "管理语音库",
   "Sync Book Data": "同步书籍数据",
@@ -4153,16 +2829,12 @@
   "Sync reading status (to-read, reading, finished)": "同步阅读状态（想读、在读、读完）",
   "Nutstore": "坚果云",
   "Always Show Navigation Bar": "始终显示系统导航栏",
-  "Requires Readest Premium": {
-    "": "需要 Readest Premium。"
-  },
+  "Requires Readest Premium.": "需要 Readest Premium。",
   "Sync Dictionaries": "同步词典包",
   "Expand": "展开",
   "Imported \"{{name}}\"": "已导入「{{name}}」",
   "Active · Book file sync off": "已启用 · 书籍文件同步已关闭",
-  "Sync your library, reading progress, and highlights with Nutstore": {
-    "": "将书库、阅读进度与高亮同步到坚果云。"
-  },
+  "Sync your library, reading progress, and highlights with Nutstore.": "将书库、阅读进度与高亮同步到坚果云。",
   "Failed to load": "加载失败",
   "Sync reading progress across your devices": "在各设备间同步阅读进度",
   "Sync with Nutstore": "与坚果云同步",
@@ -4171,21 +2843,11 @@
   "Deleted \"{{name}}\"": "已删除「{{name}}」",
   "Sync Book Files": "同步书籍文件",
   "Sync Backgrounds": "同步背景",
-  "Delete the \"{{name}}\" voice engine?\n\nIts cached audio will be removed as well": {
-    " This cannot be undone": {
-      "": "删除「{{name}}」语音引擎？\n\n该引擎的音频缓存也会一并清除，且无法恢复。"
-    }
-  },
+  "Delete the \"{{name}}\" voice engine?\n\nIts cached audio will be removed as well. This cannot be undone.": "删除「{{name}}」语音引擎？\n\n该引擎的音频缓存也会一并清除，且无法恢复。",
   "Voice Style Settings": "风格设置",
   "Delete Engine": "删除引擎",
   "Sync App Settings": "同步应用设置",
-  "Import a voice engine package (": {
-    "rvoice)": {
-      " Its voices then appear in the voice library, and only this device can use them": {
-        "": "导入语音引擎包（.rvoice）。导入后其发音人会出现在语音库中，且仅本机可用。"
-      }
-    }
-  },
+  "Import a voice engine package (.rvoice). Its voices then appear in the voice library, and only this device can use them.": "导入语音引擎包（.rvoice）。导入后其发音人会出现在语音库中，且仅本机可用。",
   "Delete Voice Engine": "删除语音引擎",
   "Import Voice Engine": "导入语音库",
   "Keep the system navigation bar visible while reading": "阅读时保持系统导航栏常驻，并避开底部功能栏",
@@ -4193,17 +2855,9 @@
   "Packages stay on this device; they are never uploaded or synced": "引擎包只保存在本机，不会上传或同步",
   "Imported engines show up under the engine picker in the voice library": "导入后的引擎会出现在语音库的发音引擎列表中",
   "Sync automatically in the background": "在后台自动同步",
-  "Use an app password, not your Nutstore account password": {
-    "": "请使用坚果云「应用密码」，而非账户登录密码。"
-  },
-  "This server is also configured in WebDAV": {
-    " Both providers would write to the same folder": {
-      "": "该服务器也已在 WebDAV 中配置，两个服务会写入同一个目录。"
-    }
-  },
+  "Use an app password, not your Nutstore account password.": "请使用坚果云「应用密码」，而非账户登录密码。",
+  "This server is also configured in WebDAV. Both providers would write to the same folder.": "该服务器也已在 WebDAV 中配置，两个服务会写入同一个目录。",
   "Syncs book files to your other devices": "将书籍文件同步到您的其他设备",
   "Collapse": "收起",
-  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync": {
-    "": "自定义字体、背景纹理、词典包与应用设置也会走这条通道——各自受「管理同步」中的开关控制。"
-  }
+  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync.": "自定义字体、背景纹理、词典包与应用设置也会走这条通道——各自受「管理同步」中的开关控制。"
 }

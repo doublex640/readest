@@ -3,13 +3,7 @@
   "Mark as On hold": "Tandai sebagai Ditunda",
   "(detected)": "(terdeteksi)",
   "About Readest": "Tentang Readest",
-  "Add your notes here": {
-    "": {
-      "": {
-        "": "Tambahkan catatan Anda di sini..."
-      }
-    }
-  },
+  "Add your notes here...": "Tambahkan catatan Anda di sini...",
   "Animation": "Animasi",
   "Annotate": "Anotasi",
   "Apply": "Terapkan",
@@ -50,7 +44,7 @@
   "Import Books": "Impor Buku",
   "Layout": "Tata Letak",
   "Light Mode": "Mode Terang",
-  "Loading": "Memuat...",
+  "Loading...": "Memuat...",
   "Logged in": "Sudah Masuk",
   "Logged in as {{userDisplayName}}": "Masuk sebagai {{userDisplayName}}",
   "Match Case": "Cocokkan Huruf Besar/Kecil",
@@ -79,14 +73,9 @@
   "Sans-Serif Font": "Font Sans-Serif",
   "Save": "Simpan",
   "Scrolled Mode": "Mode Gulir",
-  "Search": {
-    "": {
-      "": {
-        "": "Cari..."
-      }
-    }
-  },
-  "Search Books": "Cari buku",
+  "Search": "Cari",
+  "Search Books...": "Cari buku...",
+  "Search...": "Cari...",
   "Select Book": "Pilih Buku",
   "Select Books": "Pilih buku",
   "Sepia": "Sepia",
@@ -115,14 +104,7 @@
   "Override Book Font": "Ganti Font Buku",
   "Apply to All Books": "Terapkan ke semua buku",
   "Apply to This Book": "Terapkan ke buku ini",
-  "Unable to fetch the translation": {
-    " Try again later": {
-      "": "Tidak dapat mengambil terjemahan. Coba lagi nanti."
-    },
-    " Please log in first and try again": {
-      "": "Tidak dapat mengambil terjemahan. Silakan masuk terlebih dahulu dan coba lagi."
-    }
-  },
+  "Unable to fetch the translation. Try again later.": "Tidak dapat mengambil terjemahan. Coba lagi nanti.",
   "Check Update": "Periksa pembaruan",
   "Already the latest version": "Sudah versi terbaru",
   "Book Details": "Detail Buku",
@@ -159,55 +141,25 @@
   "Your email address": "Alamat email Anda",
   "Your password": "Kata sandi Anda",
   "Sign in": "Masuk",
-  "Signing in": {
-    "": {
-      "": {
-        "": "Sedang masuk..."
-      }
-    }
-  },
+  "Signing in...": "Sedang masuk...",
   "Sign in with {{provider}}": "Masuk dengan {{provider}}",
   "Already have an account? Sign in": "Sudah punya akun? Masuk",
   "Create a Password": "Buat kata sandi",
   "Sign up": "Daftar",
-  "Signing up": {
-    "": {
-      "": {
-        "": "Sedang mendaftar..."
-      }
-    }
-  },
+  "Signing up...": "Sedang mendaftar...",
   "Don't have an account? Sign up": "Belum punya akun? Daftar",
   "Check your email for the confirmation link": "Periksa email Anda untuk tautan konfirmasi",
-  "Signing in ": {
-    "": {
-      "": {
-        "": "Sedang masuk ..."
-      }
-    }
-  },
+  "Signing in ...": "Sedang masuk ...",
   "Send a magic link email": "Kirim email tautan ajaib",
   "Check your email for the magic link": "Periksa email Anda untuk tautan ajaib",
   "Send reset password instructions": "Kirim instruksi reset kata sandi",
-  "Sending reset instructions ": {
-    "": {
-      "": {
-        "": "Mengirim instruksi reset ..."
-      }
-    }
-  },
+  "Sending reset instructions ...": "Mengirim instruksi reset ...",
   "Forgot your password?": "Lupa kata sandi Anda?",
   "Check your email for the password reset link": "Periksa email Anda untuk tautan reset kata sandi",
   "New Password": "Kata sandi baru",
   "Your new password": "Kata sandi baru Anda",
   "Update password": "Perbarui kata sandi",
-  "Updating password ": {
-    "": {
-      "": {
-        "": "Memperbarui kata sandi ..."
-      }
-    }
-  },
+  "Updating password ...": "Memperbarui kata sandi ...",
   "Your password has been updated": "Kata sandi Anda telah diperbarui",
   "Phone number": "Nomor telepon",
   "Your phone number": "Nomor telepon Anda",
@@ -215,42 +167,19 @@
   "Your OTP token": "Token OTP Anda",
   "Verify token": "Verifikasi token",
   "Account": "Akun",
-  "Failed to delete user": {
-    " Please try again later": {
-      "": "Gagal menghapus pengguna. Silakan coba lagi nanti."
-    }
-  },
+  "Failed to delete user. Please try again later.": "Gagal menghapus pengguna. Silakan coba lagi nanti.",
   "Community Support": "Dukungan Komunitas",
   "Priority Support": "Dukungan Prioritas",
-  "Loading profile": {
-    "": {
-      "": {
-        "": "Memuat profil..."
-      }
-    }
-  },
+  "Loading profile...": "Memuat profil...",
   "Delete Account": "Hapus Akun",
   "Delete Your Account?": "Hapus Akun Anda?",
-  "This action cannot be undone": {
-    " All your data in the cloud will be permanently deleted": {
-      "": "Tindakan ini tidak dapat dibatalkan. Semua data Anda di cloud akan dihapus secara permanen."
-    },
-    " Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations": {
-      " Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage": {
-        " Other signed-in devices keep their own copies": {
-          "": "Tindakan ini tidak dapat dibatalkan. Setiap buku akan dihapus dari perangkat ini dan dari pustaka cloud Readest Anda, beserta kemajuan baca, markah, dan anotasi. Buku yang Anda impor di tempat tetap menyimpan berkas aslinya, dan buku yang diunggah ke penyimpanan cloud tetap ada di sana sampai Anda menghapusnya di «Kelola Penyimpanan». Perangkat lain yang masuk tetap menyimpan salinannya sendiri."
-        }
-      }
-    }
-  },
+  "This action cannot be undone. All your data in the cloud will be permanently deleted.": "Tindakan ini tidak dapat dibatalkan. Semua data Anda di cloud akan dihapus secara permanen.",
   "Delete Permanently": "Hapus Secara Permanen",
   "RTL Direction": "Arah RTL",
   "Maximum Column Height": "Tinggi Kolom Maksimum",
   "Maximum Column Width": "Lebar Kolom Maksimum",
   "Fullscreen": "Layar Penuh",
-  "No supported files found": {
-    " Supported formats: {{formats}}": "Tidak ada file yang didukung ditemukan. Format yang didukung: {{formats}}"
-  },
+  "No supported files found. Supported formats: {{formats}}": "Tidak ada file yang didukung ditemukan. Format yang didukung: {{formats}}",
   "Drop to Import Books": "Jatuhkan untuk Mengimpor Buku",
   "Custom": "Kustom",
   "Custom Theme": "Tema Kustom",
@@ -282,6 +211,7 @@
   "No chapters detected": "Tidak ada bab yang terdeteksi",
   "Failed to parse the EPUB file": "Gagal mengurai file EPUB",
   "This book format is not supported": "Format buku ini tidak didukung",
+  "Unable to fetch the translation. Please log in first and try again.": "Tidak dapat mengambil terjemahan. Silakan masuk terlebih dahulu dan coba lagi.",
   "Group": "Grup",
   "Always on Top": "Selalu di Atas",
   "No Timeout": "Tidak Ada Waktu Habis",
@@ -293,9 +223,7 @@
   "Clear Search": "Hapus Pencarian",
   "Header & Footer": "Header & Footer",
   "A new version of Readest is available!": "Versi baru Readest Tersedia!",
-  "Readest {{newVersion}} is available (installed version {{currentVersion}})": {
-    "": "Readest {{newVersion}} tersedia (versi terinstal {{currentVersion}})."
-  },
+  "Readest {{newVersion}} is available (installed version {{currentVersion}}).": "Readest {{newVersion}} tersedia (versi terinstal {{currentVersion}}).",
   "Download and install now?": "Unduh dan instal sekarang?",
   "Downloading {{downloaded}} of {{contentLength}}": "Mengunduh {{downloaded}} dari {{contentLength}}",
   "Download finished": "Unduhan selesai",
@@ -308,7 +236,7 @@
   "Format": "Format",
   "Ascending": "Naik",
   "Descending": "Turun",
-  "Sort by": "Urutkan menurut",
+  "Sort by...": "Urutkan berdasarkan...",
   "Added": "Ditambahkan",
   "GuanKiapTsingKhai-T": "GuanKiapTsingKhai-T",
   "Description": "Deskripsi",
@@ -321,13 +249,7 @@
   "Portrait": "Potret",
   "Landscape": "Lanskap",
   "Open Last Book on Start": "Buka Buku Terakhir saat Memulai",
-  "Checking for updates": {
-    "": {
-      "": {
-        "": "Memeriksa pembaruan..."
-      }
-    }
-  },
+  "Checking for updates...": "Memeriksa pembaruan...",
   "Error checking for updates": "Kesalahan saat memeriksa pembaruan",
   "Details": "Detail",
   "File Size": "Ukuran File",
@@ -340,12 +262,8 @@
   "Are you sure to delete the selected book?": "Apakah Anda yakin ingin menghapus buku yang dipilih?",
   "Deselect": "Batal",
   "Select All": "Pilih Semua",
-  "No translation available": {
-    "": "Tidak ada terjemahan yang tersedia."
-  },
-  "Translated by {{provider}}": {
-    "": "Terjemahan oleh {{provider}}."
-  },
+  "No translation available.": "Tidak ada terjemahan yang tersedia.",
+  "Translated by {{provider}}.": "Terjemahan oleh {{provider}}.",
   "DeepL": "DeepL",
   "Google Translate": "Google Translate",
   "Azure Translator": "Azure Translator",
@@ -363,31 +281,17 @@
   "System Language": "Bahasa Sistem",
   "Security": "Keamanan",
   "Allow JavaScript": "Izinkan JavaScript",
-  "Enable only if you trust the file": {
-    "": "Aktifkan hanya jika Anda mempercayai file tersebut."
-  },
+  "Enable only if you trust the file.": "Aktifkan hanya jika Anda mempercayai file tersebut.",
   "Sort TOC by Page": "Urutkan TOC berdasarkan Halaman",
-  "Search in {{count}} Book(s)": {
-    "": {
-      "": {
-        "_other": "Cari di {{count}} Buku..."
-      }
-    }
-  },
+  "Search in {{count}} Book(s)..._other": "Cari di {{count}} Buku...",
   "Sign in to Sync": "Masuk untuk Sinkronisasi",
   "Never synced": "Belum pernah disinkronkan",
   "Override Book Color": "Ubah Warna Buku",
   "Login Required": "Perlu masuk",
   "Quota Exceeded": "Kuota terlampaui",
-  "{{percentage}}% of Daily Translation Characters Used": {
-    "": "{{percentage}}% dari Karakter Terjemahan Harian Digunakan."
-  },
+  "{{percentage}}% of Daily Translation Characters Used.": "{{percentage}}% dari Karakter Terjemahan Harian Digunakan.",
   "Translation Characters": "Karakter Terjemahan",
-  "Something went wrong": {
-    " Don't worry, our team has been notified and we're working on a fix": {
-      "": "Terjadi kesalahan. Jangan khawatir, tim kami telah diberitahu dan kami sedang bekerja untuk memperbaikinya."
-    }
-  },
+  "Something went wrong. Don't worry, our team has been notified and we're working on a fix.": "Terjadi kesalahan. Jangan khawatir, tim kami telah diberitahu dan kami sedang bekerja untuk memperbaikinya.",
   "Error Details:": "Rincian Kesalahan:",
   "Try Again": "Coba Lagi",
   "Need help?": "Butuh bantuan?",
@@ -401,21 +305,9 @@
   "Left Margin (px)": "Margin Kiri (px)",
   "Always Show Status Bar": "Selalu Tampilkan Bilah Status",
   "Custom Content CSS": "CSS konten",
-  "Enter CSS for book content styling": {
-    "": {
-      "": {
-        "": "Masukkan CSS untuk gaya konten buku..."
-      }
-    }
-  },
+  "Enter CSS for book content styling...": "Masukkan CSS untuk gaya konten buku...",
   "Custom Reader UI CSS": "CSS antarmuka",
-  "Enter CSS for reader interface styling": {
-    "": {
-      "": {
-        "": "Masukkan CSS untuk gaya antarmuka pembaca..."
-      }
-    }
-  },
+  "Enter CSS for reader interface styling...": "Masukkan CSS untuk gaya antarmuka pembaca...",
   "Crop": "Potong",
   "Fit": "Pas",
   "Reset {{settings}}": "Atur Ulang {{settings}}",
@@ -429,40 +321,20 @@
   "Upgrade to {{plan}}": "Tingkatkan ke {{plan}}",
   "Current Plan": "Paket Saat Ini",
   "What's Included": "Yang termasuk",
-  "Processing your payment": {
-    "": {
-      "": {
-        "": "Memproses pembayaran Anda..."
-      }
-    }
-  },
-  "Please wait while we confirm your subscription": {
-    "": "Mohon tunggu saat kami mengonfirmasi langganan Anda."
-  },
+  "Processing your payment...": "Memproses pembayaran Anda...",
+  "Please wait while we confirm your subscription.": "Mohon tunggu saat kami mengonfirmasi langganan Anda.",
   "Payment Processing": "Memproses Pembayaran",
-  "Your payment is being processed": {
-    " This usually takes a few moments": {
-      "": "Pembayaran Anda sedang diproses. Ini biasanya memerlukan beberapa saat."
-    }
-  },
+  "Your payment is being processed. This usually takes a few moments.": "Pembayaran Anda sedang diproses. Ini biasanya memerlukan beberapa saat.",
   "Payment Failed": "Pembayaran Gagal",
-  "We couldn't process your subscription": {
-    " Please try again or contact support if the issue persists": {
-      "": "Kami tidak dapat memproses langganan Anda. Silakan coba lagi atau hubungi dukungan jika masalah berlanjut."
-    }
-  },
+  "We couldn't process your subscription. Please try again or contact support if the issue persists.": "Kami tidak dapat memproses langganan Anda. Silakan coba lagi atau hubungi dukungan jika masalah berlanjut.",
   "Back to Profile": "Kembali ke Profil",
   "Subscription Successful!": "Langganan Berhasil!",
-  "Thank you for your subscription! Your payment has been processed successfully": {
-    "": "Terima kasih atas langganan Anda! Pembayaran Anda telah berhasil diproses."
-  },
+  "Thank you for your subscription! Your payment has been processed successfully.": "Terima kasih atas langganan Anda! Pembayaran Anda telah berhasil diproses.",
   "Email:": "Email:",
   "Plan:": "Paket:",
   "Amount:": "Jumlah:",
   "Go to Library": "Pergi ke Perpustakaan",
-  "Need help? Contact our support team at support@readest": {
-    "com": "Perlu bantuan? Hubungi tim dukungan kami di support@readest.com"
-  },
+  "Need help? Contact our support team at support@readest.com": "Perlu bantuan? Hubungi tim dukungan kami di support@readest.com",
   "Free Plan": "Paket Gratis",
   "month": "bulan",
   "AI Translations (per day)": "Terjemahan AI (per hari)",
@@ -471,70 +343,36 @@
   "Pro Plan": "Paket Pro",
   "More AI Translations": "Lebih Banyak Terjemahan AI",
   "Complete Your Subscription": "Selesaikan Langganan Anda",
-  "{{percentage}}% of Cloud Sync Space Used": {
-    "": "{{percentage}}% ruang sinkronisasi cloud terpakai"
-  },
+  "{{percentage}}% of Cloud Sync Space Used.": "{{percentage}}% ruang sinkronisasi cloud terpakai",
   "Cloud Sync Storage": "Penyimpanan Sinkronisasi Cloud",
   "Disable": "Nonaktifkan",
   "Enable": "Aktifkan",
   "Upgrade to Readest Premium": "Tingkatkan ke Readest Premium",
   "Show Source Text": "Perlihatkan Teks Sumber",
   "Cross-Platform Sync": "Sinkronisasi Lintas Platform",
-  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again": {
-    "": "Sinkronkan pustaka, kemajuan, dan catatan di semua perangkat Anda."
-  },
+  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again.": "Sinkronkan pustaka, kemajuan, dan catatan di semua perangkat Anda.",
   "Customizable Reading": "Membaca yang Dapat Disesuaikan",
-  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience": {
-    "": "Atur font, tata letak, dan tema sesuai keinginan."
-  },
+  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience.": "Atur font, tata letak, dan tema sesuai keinginan.",
   "AI Read Aloud": "Pembacaan AI",
-  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life": {
-    "": "Dengarkan buku dengan suara AI alami."
-  },
+  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life.": "Dengarkan buku dengan suara AI alami.",
   "AI Translations": "Terjemahan AI",
-  "Connect with fellow readers and get help fast in our friendly community channels": {
-    "": "Terhubung dengan komunitas dan dapatkan bantuan cepat."
-  },
+  "Connect with fellow readers and get help fast in our friendly community channels.": "Terhubung dengan komunitas dan dapatkan bantuan cepat.",
   "Unlimited AI Read Aloud Hours": "Waktu Baca AI Tanpa Batas",
-  "Listen without limits—convert as much text as you like into immersive audio": {
-    "": "Dengarkan sebanyak yang Anda mau tanpa batas."
-  },
-  "Unlock enhanced translation capabilities with more daily usage and advanced options": {
-    "": "Dapatkan lebih banyak kuota dan fitur terjemahan lanjutan."
-  },
+  "Listen without limits—convert as much text as you like into immersive audio.": "Dengarkan sebanyak yang Anda mau tanpa batas.",
+  "Unlock enhanced translation capabilities with more daily usage and advanced options.": "Dapatkan lebih banyak kuota dan fitur terjemahan lanjutan.",
   "DeepL Pro Access": "Akses DeepL Pro",
-  "Enjoy faster responses and dedicated assistance whenever you need help": {
-    "": "Nikmati dukungan prioritas kapan saja."
-  },
-  "Daily translation quota reached": {
-    " Upgrade your plan to continue using AI translations": {
-      "": "Kuota harian habis. Tingkatkan paket Anda untuk lanjut."
-    }
-  },
-  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language": {
-    "": "Terjemahkan teks apa pun secara instan dengan kekuatan Google, Azure, atau DeepL—pahami konten dalam bahasa apa pun."
-  },
+  "Enjoy faster responses and dedicated assistance whenever you need help.": "Nikmati dukungan prioritas kapan saja.",
+  "Daily translation quota reached. Upgrade your plan to continue using AI translations.": "Kuota harian habis. Tingkatkan paket Anda untuk lanjut.",
+  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language.": "Terjemahkan teks apa pun secara instan dengan kekuatan Google, Azure, atau DeepL—pahami konten dalam bahasa apa pun.",
   "Includes All Plus Plan Benefits": "Termasuk Semua Manfaat Paket Plus",
   "Early Feature Access": "Akses Fitur Lebih Awal",
-  "Be the first to explore new features, updates, and innovations before anyone else": {
-    "": "Jadi yang pertama menjelajahi fitur baru, pembaruan, dan inovasi."
-  },
+  "Be the first to explore new features, updates, and innovations before anyone else.": "Jadi yang pertama menjelajahi fitur baru, pembaruan, dan inovasi.",
   "Advanced AI Tools": "Alat AI Canggih",
-  "Harness powerful AI tools for smarter reading, translation, and content discovery": {
-    "": "Manfaatkan alat AI canggih untuk membaca cerdas, terjemahan, dan penemuan konten."
-  },
-  "Translate up to 100,000 characters daily with the most accurate translation engine available": {
-    "": "Terjemahkan hingga 100.000 karakter harian dengan mesin terjemahan paling akurat."
-  },
-  "Translate up to 500,000 characters daily with the most accurate translation engine available": {
-    "": "Terjemahkan hingga 500.000 karakter harian dengan mesin terjemahan paling akurat."
-  },
-  "Securely store and access your entire reading collection with up to 5 GB of cloud storage": {
-    "": "Simpan dan akses koleksi bacaan lengkap dengan aman menggunakan penyimpanan cloud 5 GB."
-  },
-  "Securely store and access your entire reading collection with up to 20 GB of cloud storage": {
-    "": "Simpan dan akses koleksi bacaan lengkap dengan aman menggunakan penyimpanan cloud 20 GB."
-  },
+  "Harness powerful AI tools for smarter reading, translation, and content discovery.": "Manfaatkan alat AI canggih untuk membaca cerdas, terjemahan, dan penemuan konten.",
+  "Translate up to 100,000 characters daily with the most accurate translation engine available.": "Terjemahkan hingga 100.000 karakter harian dengan mesin terjemahan paling akurat.",
+  "Translate up to 500,000 characters daily with the most accurate translation engine available.": "Terjemahkan hingga 500.000 karakter harian dengan mesin terjemahan paling akurat.",
+  "Securely store and access your entire reading collection with up to 5 GB of cloud storage.": "Simpan dan akses koleksi bacaan lengkap dengan aman menggunakan penyimpanan cloud 5 GB.",
+  "Securely store and access your entire reading collection with up to 20 GB of cloud storage.": "Simpan dan akses koleksi bacaan lengkap dengan aman menggunakan penyimpanan cloud 20 GB.",
   "Deleted cloud backup of the book: {{title}}": "Cadangan cloud buku dihapus: {{title}}",
   "Are you sure to delete the cloud backup of the selected book?": "Apakah Anda yakin ingin menghapus cadangan cloud dari buku yang dipilih?",
   "What's New in Readest": "Yang Baru di Readest",
@@ -574,18 +412,10 @@
   "Yandex Translate": "Yandex Translate",
   "YYYY or YYYY-MM-DD": "YYYY atau YYYY-MM-DD",
   "Restore Purchase": "Pulihkan Pembelian",
-  "No purchases found to restore": {
-    "": "Tidak ada pembelian yang ditemukan untuk dipulihkan."
-  },
-  "Failed to restore purchases": {
-    "": "Gagal memulihkan pembelian."
-  },
-  "Failed to manage subscription": {
-    "": "Gagal mengelola langganan."
-  },
-  "Failed to load subscription plans": {
-    "": "Gagal memuat rencana langganan."
-  },
+  "No purchases found to restore.": "Tidak ada pembelian yang ditemukan untuk dipulihkan.",
+  "Failed to restore purchases.": "Gagal memulihkan pembelian.",
+  "Failed to manage subscription.": "Gagal mengelola langganan.",
+  "Failed to load subscription plans.": "Gagal memuat rencana langganan.",
   "year": "tahun",
   "Failed to create checkout session": "Gagal membuat sesi checkout",
   "Storage": "Penyimpanan",
@@ -613,9 +443,7 @@
   "Checksum Method": "Metode Checksum",
   "File Name": "Nama File",
   "Device Name": "Nama Perangkat",
-  "Connect to your KOReader Sync server": {
-    "": "Hubungkan ke server Sinkronisasi KOReader Anda."
-  },
+  "Connect to your KOReader Sync server.": "Hubungkan ke server Sinkronisasi KOReader Anda.",
   "Server URL": "URL Server",
   "Username": "Nama Pengguna",
   "Your Username": "Nama Pengguna Anda",
@@ -643,15 +471,7 @@
   "Select Video": "Pilih Video",
   "Select Audio": "Pilih Audio",
   "Select Fonts": "Pilih Font",
-  "Supported font formats: ": {
-    "ttf, ": {
-      "otf, ": {
-        "woff, ": {
-          "woff2": "Format font yang didukung: .ttf, .otf, .woff, .woff2"
-        }
-      }
-    }
-  },
+  "Supported font formats: .ttf, .otf, .woff, .woff2": "Format font yang didukung: .ttf, .otf, .woff, .woff2",
   "Push Progress": "Dorong Progres",
   "Pull Progress": "Tarik Progres",
   "Previous Paragraph": "Paragraf Sebelumnya",
@@ -713,45 +533,23 @@
   "Fit Page": "Sesuaikan Halaman",
   "Fit Width": "Sesuaikan Lebar",
   "Failed to select directory": "Gagal memilih direktori",
-  "The new data directory must be different from the current one": {
-    "": "Direktori data baru harus berbeda dari yang saat ini."
-  },
+  "The new data directory must be different from the current one.": "Direktori data baru harus berbeda dari yang saat ini.",
   "Migration failed: {{error}}": "Migrasi gagal: {{error}}",
   "Change Data Location": "Ubah Lokasi Data",
   "Current Data Location": "Lokasi Data Saat Ini",
   "Total size: {{size}}": "Ukuran total: {{size}}",
-  "Calculating file info": {
-    "": {
-      "": {
-        "": "Menghitung informasi file..."
-      }
-    }
-  },
+  "Calculating file info...": "Menghitung informasi file...",
   "New Data Location": "Lokasi Data Baru",
   "Choose Different Folder": "Pilih Folder Berbeda",
   "Choose New Folder": "Pilih Folder Baru",
-  "Migrating data": {
-    "": {
-      "": {
-        "": "Migrasi data..."
-      }
-    }
-  },
+  "Migrating data...": "Migrasi data...",
   "Copying: {{file}}": "Menyalin: {{file}}",
   "{{current}} of {{total}} files": "{{current}} dari {{total}} file",
   "Migration completed successfully!": "Migrasi selesai dengan sukses!",
-  "Your data has been moved to the new location": {
-    " Please restart the application to complete the process": {
-      "": "Data Anda telah dipindahkan ke lokasi baru. Silakan restart aplikasi untuk menyelesaikan proses."
-    }
-  },
+  "Your data has been moved to the new location. Please restart the application to complete the process.": "Data Anda telah dipindahkan ke lokasi baru. Silakan restart aplikasi untuk menyelesaikan proses.",
   "Migration failed": "Migrasi gagal",
   "Important Notice": "Pemberitahuan Penting",
-  "This will move all your app data to the new location": {
-    " Make sure the destination has enough free space": {
-      "": "Ini akan memindahkan semua data aplikasi Anda ke lokasi baru. Pastikan tujuan memiliki cukup ruang kosong."
-    }
-  },
+  "This will move all your app data to the new location. Make sure the destination has enough free space.": "Ini akan memindahkan semua data aplikasi Anda ke lokasi baru. Pastikan tujuan memiliki cukup ruang kosong.",
   "Restart App": "Restart Aplikasi",
   "Start Migration": "Mulai Migrasi",
   "Advanced Settings": "Pengaturan Lanjutan",
@@ -788,26 +586,14 @@
   "Full Customization": "Kustomisasi Penuh",
   "Lifetime Plan": "Rencana Seumur Hidup",
   "One-Time Payment": "Pembayaran Sekali",
-  "Make a single payment to enjoy lifetime access to specific features on all devices": {
-    " Purchase specific features or services only when you need them": {
-      "": "Lakukan pembayaran sekali untuk menikmati akses seumur hidup ke fitur tertentu di semua perangkat. Beli fitur atau layanan tertentu hanya saat Anda membutuhkannya."
-    }
-  },
+  "Make a single payment to enjoy lifetime access to specific features on all devices. Purchase specific features or services only when you need them.": "Lakukan pembayaran sekali untuk menikmati akses seumur hidup ke fitur tertentu di semua perangkat. Beli fitur atau layanan tertentu hanya saat Anda membutuhkannya.",
   "Expand Cloud Sync Storage": "Perluas Penyimpanan Sinkronisasi Cloud",
-  "Expand your cloud storage forever with a one-time purchase": {
-    " Each additional purchase adds more space": {
-      "": "Perluas penyimpanan cloud Anda selamanya dengan pembelian sekali. Setiap pembelian tambahan menambah lebih banyak ruang."
-    }
-  },
+  "Expand your cloud storage forever with a one-time purchase. Each additional purchase adds more space.": "Perluas penyimpanan cloud Anda selamanya dengan pembelian sekali. Setiap pembelian tambahan menambah lebih banyak ruang.",
   "Unlock All Customization Options": "Buka Semua Opsi Kustomisasi",
-  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services": {
-    "": "Buka tema tambahan, font, opsi tata letak, dan baca nyaring, penerjemah, layanan penyimpanan cloud."
-  },
+  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services.": "Buka tema tambahan, font, opsi tata letak, dan baca nyaring, penerjemah, layanan penyimpanan cloud.",
   "Purchase Successful!": "Pembelian Berhasil!",
   "lifetime": "seumur hidup",
-  "Thank you for your purchase! Your payment has been processed successfully": {
-    "": "Terima kasih atas pembelian Anda! Pembayaran Anda telah berhasil diproses."
-  },
+  "Thank you for your purchase! Your payment has been processed successfully.": "Terima kasih atas pembelian Anda! Pembayaran Anda telah berhasil diproses.",
   "Order ID:": "ID Pesanan:",
   "TTS Highlighting": "TTS Menyorot",
   "Style": "Gaya",
@@ -821,19 +607,11 @@
   "Auto-save last book cover": "Simpan otomatis sampul buku terakhir",
   "Back": "Kembali",
   "Back / Close": "Kembali / Tutup",
-  "Confirmation email sent! Please check your old and new email addresses to confirm the change": {
-    "": "Email konfirmasi telah dikirim! Silakan periksa alamat email lama dan baru Anda untuk mengonfirmasi perubahan."
-  },
+  "Confirmation email sent! Please check your old and new email addresses to confirm the change.": "Email konfirmasi telah dikirim! Silakan periksa alamat email lama dan baru Anda untuk mengonfirmasi perubahan.",
   "Failed to update email": "Gagal memperbarui email",
   "New Email": "Email baru",
   "Your new email": "Email baru Anda",
-  "Updating email ": {
-    "": {
-      "": {
-        "": "Memperbarui email ..."
-      }
-    }
-  },
+  "Updating email ...": "Memperbarui email ...",
   "Update email": "Perbarui email",
   "Current email": "Email saat ini",
   "Update Email": "Perbarui email",
@@ -841,9 +619,7 @@
   "Unable to open book": "Tidak dapat membuka buku",
   "Punctuation": "Tanda Baca",
   "Replace Quotation Marks": "Ganti Tanda Kutip",
-  "Enabled only in vertical layout": {
-    "": "Hanya diaktifkan dalam tata letak vertikal."
-  },
+  "Enabled only in vertical layout.": "Hanya diaktifkan dalam tata letak vertikal.",
   "No Conversion": "Tanpa konversi",
   "Simplified to Traditional": "Sederhana → Tradisional",
   "Traditional to Simplified": "Tradisional → Sederhana",
@@ -861,17 +637,9 @@
   "Clear Custom Fonts": "Bersihkan Font Kustom",
   "Columns": "Kolom",
   "OPDS Catalogs": "Katalog OPDS",
-  "Adding LAN addresses is not supported in the web app version": {
-    "": "Menambahkan alamat LAN tidak didukung di versi web."
-  },
-  "Invalid OPDS catalog": {
-    " Please check the URL": {
-      "": "Katalog OPDS tidak valid. Silakan periksa URL-nya."
-    }
-  },
-  "Browse and download books from online catalogs": {
-    "": "Telusuri dan unduh buku dari katalog online."
-  },
+  "Adding LAN addresses is not supported in the web app version.": "Menambahkan alamat LAN tidak didukung di versi web.",
+  "Invalid OPDS catalog. Please check the URL.": "Katalog OPDS tidak valid. Silakan periksa URL-nya.",
+  "Browse and download books from online catalogs": "Jelajahi dan unduh buku dari katalog online",
   "My Catalogs": "Katalog Saya",
   "Add Catalog": "Tambah Katalog",
   "No catalogs yet": "Belum ada katalog",
@@ -888,13 +656,7 @@
   "Password (optional)": "Password (opsional)",
   "Description (optional)": "Deskripsi (opsional)",
   "A brief description of this catalog": "Deskripsi singkat untuk katalog ini",
-  "Validating": {
-    "": {
-      "": {
-        "": "Memvalidasi..."
-      }
-    }
-  },
+  "Validating...": "Memvalidasi...",
   "View All": "Lihat Semua",
   "Forward": "Maju",
   "Home": "Beranda",
@@ -918,13 +680,7 @@
   "An error occurred": "Terjadi kesalahan",
   "Online Library": "Perpustakaan Online",
   "URL must start with http:// or https://": "URL harus diawali dengan http:// atau https://",
-  "Title, Author, Tag, etc": {
-    "": {
-      "": {
-        "": "Judul, Penulis, Tag, dll..."
-      }
-    }
-  },
+  "Title, Author, Tag, etc...": "Judul, Penulis, Tag, dll...",
   "Query": "Kueri",
   "Subject": "Subjek",
   "Enter {{terms}}": "Masukkan {{terms}}",
@@ -941,13 +697,7 @@
   "Quota": "Kuota",
   "Used": "Digunakan",
   "Files": "File",
-  "Search files": {
-    "": {
-      "": {
-        "": "Cari file..."
-      }
-    }
-  },
+  "Search files...": "Cari file...",
   "Newest First": "Terbaru",
   "Oldest First": "Terlama",
   "Largest First": "Terbesar",
@@ -968,30 +718,16 @@
   "Successfully imported {{count}} book(s)_other": "Berhasil mengimpor {{count}} buku",
   "Count": "Jumlah",
   "Start Page": "Halaman Awal",
-  "Search in OPDS Catalog": {
-    "": {
-      "": {
-        "": "Cari di Katalog OPDS..."
-      }
-    }
-  },
+  "Search in OPDS Catalog...": "Cari di Katalog OPDS...",
   "Please log in to use advanced TTS features": "Silakan masuk untuk menggunakan fitur TTS lanjutan",
-  "Word limit of 30 words exceeded": {
-    "": "Batas 30 kata telah terlampaui."
-  },
+  "Word limit of 30 words exceeded.": "Batas 30 kata telah terlampaui.",
   "Proofread": "Koreksi",
   "Current selection": "Pilihan saat ini",
   "All occurrences in this book": "Semua kemunculan di buku ini",
   "All occurrences in your library": "Semua kemunculan di perpustakaan Anda",
   "Selected text:": "Teks terpilih:",
   "Replace with:": "Ganti dengan:",
-  "Enter text": {
-    "": {
-      "": {
-        "": "Masukkan teks…"
-      }
-    }
-  },
+  "Enter text...": "Masukkan teks…",
   "Case sensitive:": "Peka huruf besar dan kecil:",
   "Scope:": "Cakupan:",
   "Selection": "Pilihan",
@@ -1018,13 +754,7 @@
   "Proofread text after selection": "Periksa teks setelah pemilihan",
   "{{activeCount}} active, {{pendingCount}} pending": "{{activeCount}} aktif, {{pendingCount}} menunggu",
   "{{failedCount}} failed": "{{failedCount}} gagal",
-  "Waiting": {
-    "": {
-      "": {
-        "": "Menunggu..."
-      }
-    }
-  },
+  "Waiting...": "Menunggu...",
   "Failed": "Gagal",
   "Completed": "Selesai",
   "Cancelled": "Dibatalkan",
@@ -1057,12 +787,8 @@
   "Clear search history": "Hapus riwayat pencarian",
   "Use 24 Hour Clock": "Gunakan Format 24 Jam",
   "Exported successfully": "Berhasil diekspor",
-  "Book exported successfully": {
-    "": "Buku berhasil diekspor."
-  },
-  "Failed to export the book": {
-    "": "Gagal mengekspor buku."
-  },
+  "Book exported successfully.": "Buku berhasil diekspor.",
+  "Failed to export the book.": "Gagal mengekspor buku.",
   "Export Book": "Ekspor Buku",
   "Whole word:": "Kata utuh:",
   "Date Published": "Tanggal terbit",
@@ -1125,20 +851,8 @@
   "Index This Book": "Indeks Buku Ini",
   "Enable AI search and chat for this book": "Aktifkan pencarian AI dan obrolan untuk buku ini",
   "Start Indexing": "Mulai Mengindeks",
-  "Indexing book": {
-    "": {
-      "": {
-        "": "Mengindeks buku..."
-      }
-    }
-  },
-  "Preparing": {
-    "": {
-      "": {
-        "": "Mempersiapkan..."
-      }
-    }
-  },
+  "Indexing book...": "Mengindeks buku...",
+  "Preparing...": "Mempersiapkan...",
   "Delete this conversation?": "Hapus percakapan ini?",
   "No conversations yet": "Belum ada percakapan",
   "Start a new chat to ask questions about this book": "Mulai obrolan baru untuk mengajukan pertanyaan tentang buku ini",
@@ -1148,9 +862,7 @@
   "Please enter a model ID": "Silakan masukkan ID model",
   "Model not available or invalid": "Model tidak tersedia atau tidak valid",
   "Failed to validate model": "Gagal memvalidasi model",
-  "Couldn't connect to Ollama": {
-    " Is it running?": "Tidak dapat terhubung ke Ollama. Apakah sedang berjalan?"
-  },
+  "Couldn't connect to Ollama. Is it running?": "Tidak dapat terhubung ke Ollama. Apakah sedang berjalan?",
   "Invalid API key or connection failed": "Kunci API tidak valid atau koneksi gagal",
   "Connection failed": "Koneksi gagal",
   "AI Assistant": "Asisten AI",
@@ -1163,21 +875,11 @@
   "AI Model": "Model AI",
   "No models detected": "Tidak ada model terdeteksi",
   "AI Gateway Configuration": "Konfigurasi Gateway AI",
-  "Choose from a selection of high-quality, economical AI models": {
-    " You can also bring your own model by selecting \"Custom Model\" below": {
-      "": "Pilih dari pilihan model AI berkualitas tinggi dan ekonomis. Anda juga dapat menggunakan model Anda sendiri dengan memilih \"Model Kustom\" di bawah."
-    }
-  },
+  "Choose from a selection of high-quality, economical AI models. You can also bring your own model by selecting \"Custom Model\" below.": "Pilih dari pilihan model AI berkualitas tinggi dan ekonomis. Anda juga dapat menggunakan model Anda sendiri dengan memilih \"Model Kustom\" di bawah.",
   "API Key": "Kunci API",
   "Get Key": "Dapatkan Kunci",
   "Model": "Model",
-  "Custom Model": {
-    "": {
-      "": {
-        "": "Model Kustom..."
-      }
-    }
-  },
+  "Custom Model...": "Model Kustom...",
   "Custom Model ID": "ID Model Kustom",
   "Validate": "Validasi",
   "Model available": "Model tersedia",
@@ -1191,13 +893,7 @@
   "Lines to Highlight": "Baris untuk Disorot",
   "Ruler Color": "Warna Penggaris",
   "Command Palette": "Palet Perintah",
-  "Search settings and actions": {
-    "": {
-      "": {
-        "": "Cari pengaturan dan tindakan..."
-      }
-    }
-  },
+  "Search settings and actions...": "Cari pengaturan dan tindakan...",
   "No results found for": "Tidak ada hasil ditemukan untuk",
   "Type to search settings and actions": "Ketik untuk mencari pengaturan dan tindakan",
   "Recent": "Terbaru",
@@ -1219,6 +915,7 @@
   "Unread": "Belum Dibaca",
   "Clear Status": "Hapus Status",
   "Status": "Status",
+  "Loading": "Memuat...",
   "Exit Paragraph Mode": "Keluar dari Mode Paragraf",
   "Paragraph Mode": "Mode Paragraf",
   "Embedding Model": "Model Penyematan",
@@ -1256,7 +953,7 @@
   "Scroll right": "Gulir ke kanan",
   "Library Sync Progress": "Kemajuan Sinkronisasi Pustaka",
   "Back to library": "Kembali ke perpustakaan",
-  "Group by": "Kelompokkan menurut",
+  "Group by...": "Kelompokkan menurut...",
   "Show Page Navigation Buttons": "Tombol navigasi",
   "Page {{number}}": "Halaman {{number}}",
   "highlight": "sorotan",
@@ -1282,19 +979,13 @@
   "Zoomed": "Diperbesar",
   "Zoom level": "Tingkat zoom",
   "Table viewer": "Penampil tabel",
-  "Unable to connect to Readwise": {
-    " Please check your network connection": {
-      "": "Tidak dapat terhubung ke Readwise. Silakan periksa koneksi jaringan Anda."
-    }
-  },
+  "Unable to connect to Readwise. Please check your network connection.": "Tidak dapat terhubung ke Readwise. Silakan periksa koneksi jaringan Anda.",
   "Invalid Readwise access token": "Token akses Readwise tidak valid",
   "Disconnected from Readwise": "Terputus dari Readwise",
   "Never": "Tidak pernah",
   "Sync Enabled": "Sinkronisasi Diaktifkan",
   "Disconnect": "Putuskan sambungan",
-  "Connect your Readwise account to sync highlights": {
-    "": "Hubungkan akun Readwise Anda untuk menyinkronkan sorotan."
-  },
+  "Connect your Readwise account to sync highlights.": "Hubungkan akun Readwise Anda untuk menyinkronkan sorotan.",
   "Get your access token at": "Dapatkan token akses Anda di",
   "Access Token": "Token Akses",
   "Paste your Readwise access token": "Tempelkan token akses Readwise Anda",
@@ -1307,13 +998,7 @@
   "Page:": "Halaman:",
   "Page: {{number}}": "Halaman: {{number}}",
   "Annotation page number": "Nomor halaman anotasi",
-  "Translating": {
-    "": {
-      "": {
-        "": "Menerjemahkan..."
-      }
-    }
-  },
+  "Translating...": "Menerjemahkan...",
   "Hide Scrollbar": "Sembunyikan Bilah Gulir",
   "Skip to last reading position": "Lompat ke posisi baca terakhir",
   "Show context": "Tampilkan konteks",
@@ -1341,34 +1026,14 @@
   "Backup & Restore": "Cadangkan & Pulihkan",
   "Backup Library": "Cadangkan Perpustakaan",
   "Restore Library": "Pulihkan Perpustakaan",
-  "Creating backup": {
-    "": {
-      "": {
-        "": "Membuat cadangan..."
-      }
-    }
-  },
-  "Restoring library": {
-    "": {
-      "": {
-        "": "Memulihkan perpustakaan..."
-      }
-    }
-  },
+  "Creating backup...": "Membuat cadangan...",
+  "Restoring library...": "Memulihkan perpustakaan...",
   "{{current}} of {{total}} items": "{{current}} dari {{total}} item",
   "Backup completed successfully!": "Pencadangan berhasil!",
   "Restore completed successfully!": "Pemulihan berhasil!",
-  "{{added}} books added, {{updated}} books updated": {
-    "": "{{added}} buku ditambahkan, {{updated}} buku diperbarui."
-  },
+  "{{added}} books added, {{updated}} books updated.": "{{added}} buku ditambahkan, {{updated}} buku diperbarui.",
   "Operation failed": "Operasi gagal",
-  "Loading library": {
-    "": {
-      "": {
-        "": "Memuat perpustakaan..."
-      }
-    }
-  },
+  "Loading library...": "Memuat perpustakaan...",
   "{{count}} books refreshed_other": "{{count}} buku diperbarui",
   "Failed to refresh metadata": "Gagal memperbarui metadata",
   "Refresh Metadata": "Perbarui Metadata",
@@ -1424,38 +1089,18 @@
   "Select reading speed": "Pilih kecepatan membaca",
   "Drag to seek": "Seret untuk mencari",
   "Punctuation Delay": "Jeda tanda baca",
-  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing": {
-    "": "Harap konfirmasi bahwa koneksi OPDS ini akan diteruskan melalui server Readest di aplikasi web sebelum melanjutkan."
-  },
+  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing.": "Harap konfirmasi bahwa koneksi OPDS ini akan diteruskan melalui server Readest di aplikasi web sebelum melanjutkan.",
   "Custom Headers (optional)": "Header Kustom (opsional)",
-  "Add one header per line using \"Header-Name: value\"": {
-    "": "Tambahkan satu header per baris menggunakan \"Header-Name: value\"."
-  },
-  "I understand this OPDS connection will be proxied through Readest servers on the web app": {
-    " If I do not trust Readest with these credentials or headers, I should use the native app instead": {
-      "": "Saya memahami bahwa koneksi OPDS ini akan diteruskan melalui server Readest di aplikasi web. Jika saya tidak mempercayai Readest dengan kredensial atau header ini, saya harus menggunakan aplikasi native."
-    }
-  },
-  "Unable to connect to Hardcover": {
-    " Please check your network connection": {
-      "": "Tidak dapat terhubung ke Hardcover. Periksa koneksi jaringan Anda."
-    }
-  },
+  "Add one header per line using \"Header-Name: value\".": "Tambahkan satu header per baris menggunakan \"Header-Name: value\".",
+  "I understand this OPDS connection will be proxied through Readest servers on the web app. If I do not trust Readest with these credentials or headers, I should use the native app instead.": "Saya memahami bahwa koneksi OPDS ini akan diteruskan melalui server Readest di aplikasi web. Jika saya tidak mempercayai Readest dengan kredensial atau header ini, saya harus menggunakan aplikasi native.",
+  "Unable to connect to Hardcover. Please check your network connection.": "Tidak dapat terhubung ke Hardcover. Periksa koneksi jaringan Anda.",
   "Disconnected from Hardcover": "Terputus dari Hardcover",
-  "Connect your Hardcover account to sync reading progress and notes": {
-    "": "Hubungkan akun Hardcover Anda untuk menyinkronkan progres membaca dan catatan."
-  },
+  "Connect your Hardcover account to sync reading progress and notes.": "Hubungkan akun Hardcover Anda untuk menyinkronkan progres membaca dan catatan.",
   "Hardcover Sync": "Sinkronisasi Hardcover",
   "Push Notes": "Kirim Catatan",
-  "No annotations or excerpts to sync for this book": {
-    "": "Tidak ada anotasi atau kutipan untuk disinkronkan pada buku ini."
-  },
-  "Configure Hardcover in Settings first": {
-    "": "Konfigurasikan Hardcover di Pengaturan terlebih dahulu."
-  },
-  "No new Hardcover note changes to sync": {
-    "": "Tidak ada perubahan catatan Hardcover baru untuk disinkronkan."
-  },
+  "No annotations or excerpts to sync for this book.": "Tidak ada anotasi atau kutipan untuk disinkronkan pada buku ini.",
+  "Configure Hardcover in Settings first.": "Konfigurasikan Hardcover di Pengaturan terlebih dahulu.",
+  "No new Hardcover note changes to sync.": "Tidak ada perubahan catatan Hardcover baru untuk disinkronkan.",
   "Hardcover synced: {{inserted}} new, {{updated}} updated, {{skipped}} unchanged": "Hardcover disinkronkan: {{inserted}} baru, {{updated}} diperbarui, {{skipped}} tidak berubah",
   "Hardcover notes sync failed: {{error}}": "Sinkronisasi catatan Hardcover gagal: {{error}}",
   "Reading progress synced to Hardcover": "Progres membaca disinkronkan ke Hardcover",
@@ -1469,11 +1114,7 @@
   "Edit OPDS Catalog": "Edit Katalog OPDS",
   "Save Changes": "Simpan Perubahan",
   "Use Book Layout": "Gunakan tata letak buku",
-  "End of this section": {
-    " Continue to the next": {
-      "": "Akhir bagian ini. Lanjutkan ke bagian berikutnya."
-    }
-  },
+  "End of this section. Continue to the next.": "Akhir bagian ini. Lanjutkan ke bagian berikutnya.",
   "Auto-download": "Unduh otomatis",
   "Auto-download new items": "Unduh item baru otomatis",
   "Automatically download new publications when the app syncs": "Otomatis unduh publikasi baru saat aplikasi disinkronkan",
@@ -1492,20 +1133,12 @@
   "Read (Stream)": "Baca (Stream)",
   "Failed to start stream": "Gagal memulai stream",
   "No dictionaries enabled": "Tidak ada kamus yang diaktifkan",
-  "Enable a dictionary in Settings → Language → Dictionaries": {
-    "": "Aktifkan kamus di Pengaturan → Bahasa → Kamus."
-  },
+  "Enable a dictionary in Settings → Language → Dictionaries.": "Aktifkan kamus di Pengaturan → Bahasa → Kamus.",
   "Wiktionary": "Wiktionary",
   "Drag to reorder": "Seret untuk mengurutkan ulang",
   "Built-in": "Bawaan",
-  "Bundle is missing on this device": {
-    " Re-import to use it": {
-      "": "Paket tidak ada di perangkat ini. Impor ulang untuk menggunakannya."
-    }
-  },
-  "This dictionary format is not supported": {
-    "": "Format kamus ini tidak didukung."
-  },
+  "Bundle is missing on this device. Re-import to use it.": "Paket tidak ada di perangkat ini. Impor ulang untuk menggunakannya.",
+  "This dictionary format is not supported.": "Format kamus ini tidak didukung.",
   "MDict": "MDict",
   "StarDict": "StarDict",
   "Imported {{count}} dictionary_other": "{{count}} kamus diimpor",
@@ -1515,51 +1148,21 @@
   "Delete Dictionary": "Hapus Kamus",
   "Importing…": "Mengimpor…",
   "Import Dictionary": "Impor Kamus",
-  "No dictionaries available": {
-    "": "Tidak ada kamus yang tersedia."
-  },
-  "StarDict bundles need ": {
-    "ifo, ": {
-      "idx, and ": {
-        "dict": {
-          "dz files (": {
-            "syn optional)": {
-              "": "Paket StarDict memerlukan file .ifo, .idx, dan .dict.dz (.syn opsional)."
-            }
-          }
-        }
-      }
-    }
-  },
-  "Select all the bundle files together when importing": {
-    "": "Pilih semua file paket sekaligus saat mengimpor."
-  },
+  "No dictionaries available.": "Tidak ada kamus yang tersedia.",
+  "StarDict bundles need .ifo, .idx, and .dict.dz files (.syn optional).": "Paket StarDict memerlukan file .ifo, .idx, dan .dict.dz (.syn opsional).",
+  "Select all the bundle files together when importing.": "Pilih semua file paket sekaligus saat mengimpor.",
   "Manage Dictionaries": "Kelola Kamus",
   "Select Dictionary Files": "Pilih File Kamus",
   "Read on Wikipedia →": "Baca di Wikipedia →",
   "This link can't be opened": "Tautan ini tidak dapat dibuka",
-  "The annotation link is missing required information": {
-    " The original link may have been truncated": {
-      "": "Tautan anotasi tidak memiliki informasi yang diperlukan. Tautan asli mungkin telah terpotong."
-    }
-  },
+  "The annotation link is missing required information. The original link may have been truncated.": "Tautan anotasi tidak memiliki informasi yang diperlukan. Tautan asli mungkin telah terpotong.",
   "Go to Readest": "Buka Readest",
-  "Open-source ebook reader for everyone, on every device": {
-    "": "Pembaca ebook sumber terbuka untuk semua orang, di setiap perangkat."
-  },
+  "Open-source ebook reader for everyone, on every device.": "Pembaca ebook sumber terbuka untuk semua orang, di setiap perangkat.",
   "Open in Readest": "Buka di Readest",
   "If Readest didn't open automatically, choose an option below:": "Jika Readest tidak terbuka otomatis, pilih salah satu opsi di bawah:",
-  "Continue reading where you left off": {
-    "": "Lanjutkan membaca dari tempat terakhir."
-  },
+  "Continue reading where you left off.": "Lanjutkan membaca dari tempat terakhir.",
   "Readest logo": "Logo Readest",
-  "Opening Readest": {
-    "": {
-      "": {
-        "": "Membuka Readest…"
-      }
-    }
-  },
+  "Opening Readest...": "Membuka Readest…",
   "Open in Readest app": "Buka di aplikasi Readest",
   "Continue in browser": "Lanjutkan di peramban",
   "Don't have Readest?": "Belum punya Readest?",
@@ -1585,9 +1188,7 @@
   "Missing share token": "Token berbagi hilang",
   "Could not add to your library": "Tidak dapat ditambahkan ke pustaka Anda",
   "This share link is no longer available": "Tautan berbagi ini tidak lagi tersedia",
-  "The original link may have expired or been revoked": {
-    "": "Tautan asli mungkin telah kedaluwarsa atau dibatalkan."
-  },
+  "The original link may have expired or been revoked.": "Tautan asli mungkin telah kedaluwarsa atau dibatalkan.",
   "Get Readest": "Dapatkan Readest",
   "Loading shared book…": "Memuat buku yang dibagikan…",
   "Adding…": "Menambahkan…",
@@ -1597,9 +1198,7 @@
   "Expired": "Kedaluwarsa",
   "Shared books": "Buku yang dibagikan",
   "You haven't shared any books yet": "Anda belum membagikan buku apa pun",
-  "Open a book and tap Share to send it to a friend": {
-    "": "Buka buku dan ketuk Bagikan untuk mengirimnya ke teman."
-  },
+  "Open a book and tap Share to send it to a friend.": "Buka buku dan ketuk Bagikan untuk mengirimnya ke teman.",
   "{{count}} active_other": "{{count}} aktif",
   "{{count}} downloads_other": "{{count}} unduhan",
   "starts at saved page": "mulai dari halaman tersimpan",
@@ -1607,19 +1206,11 @@
   "Loading…": "Memuat…",
   "Load more": "Muat lainnya",
   "Could not load shared book": "Tidak dapat memuat buku yang dibagikan",
-  "The share link is missing required information": {
-    "": "Tautan berbagi tidak memiliki informasi yang diperlukan."
-  },
-  "Please check your connection and try again": {
-    "": "Periksa koneksi Anda dan coba lagi."
-  },
+  "The share link is missing required information.": "Tautan berbagi tidak memiliki informasi yang diperlukan.",
+  "Please check your connection and try again.": "Periksa koneksi Anda dan coba lagi.",
   "Sign in to import shared books": "Masuk untuk mengimpor buku yang dibagikan",
   "Already in your library": "Sudah ada di pustaka Anda",
-  "Added to your library": {
-    " It will sync to your other devices": {
-      "": "Ditambahkan ke perpustakaan Anda. Akan disinkronkan ke perangkat Anda yang lain."
-    }
-  },
+  "Added to your library": "Ditambahkan ke pustaka Anda",
   "Could not import shared book": "Tidak dapat mengimpor buku yang dibagikan",
   "Manage Shared Links": "Kelola tautan berbagi",
   "Expires in": "Kedaluwarsa dalam",
@@ -1637,62 +1228,28 @@
   "Last Synced": "Sinkronisasi terakhir",
   "DICT": "DICT",
   "Slob": "Slob",
-  "DICT bundles need a ": {
-    "index file and a ": {
-      "dict": {
-        "dz file": {
-          "": "Bundel DICT memerlukan berkas .index dan berkas .dict.dz."
-        }
-      }
-    }
-  },
-  "Slob bundles need a ": {
-    "slob file": {
-      "": "Bundel Slob memerlukan berkas .slob."
-    }
-  },
-  "URL template must start with http(s):// and contain %WORD%": {
-    "": "Templat URL harus diawali http(s):// dan berisi %WORD%."
-  },
+  "DICT bundles need a .index file and a .dict.dz file.": "Bundel DICT memerlukan berkas .index dan berkas .dict.dz.",
+  "Slob bundles need a .slob file.": "Bundel Slob memerlukan berkas .slob.",
+  "URL template must start with http(s):// and contain %WORD%.": "Templat URL harus diawali http(s):// dan berisi %WORD%.",
   "Web": "Web",
   "Add Web Search": "Tambah Pencarian Web",
   "Edit Web Search": "Edit Pencarian Web",
-  "e": {
-    "g": {
-      " Google": "mis. Google"
-    }
-  },
+  "e.g. Google": "mis. Google",
   "URL Template": "Templat URL",
-  "Use %WORD% where the looked-up word should appear": {
-    "": "Gunakan %WORD% di tempat kata yang dicari harus muncul."
-  },
+  "Use %WORD% where the looked-up word should appear.": "Gunakan %WORD% di tempat kata yang dicari harus muncul.",
   "Open the search result in your browser:": "Buka hasil pencarian di peramban Anda:",
   "Open in {{name}}": "Buka di {{name}}",
   "Book Fingerprint": "Sidik jari buku",
   "Search the web": "Cari di web",
   "App deeplink (readest://)": "Tautan dalam aplikasi (readest://)",
   "Universal web link (https://)": "Tautan web universal (https://)",
-  "Name cannot be empty": {
-    "": "Nama tidak boleh kosong."
-  },
+  "Name cannot be empty.": "Nama tidak boleh kosong.",
   "Replaced {{count}} existing dictionary_other": "{{count}} kamus yang ada digantikan",
   "Cancel Edit": "Batalkan Edit",
   "Edit Dictionary": "Edit Kamus",
-  "MDict bundles use ": {
-    "mdx files; companion ": {
-      "mdd and ": {
-        "css files are optional": {
-          "": "Paket MDict menggunakan berkas .mdx; berkas .mdd dan .css pendamping bersifat opsional."
-        }
-      }
-    }
-  },
+  "MDict bundles use .mdx files; companion .mdd and .css files are optional.": "Paket MDict menggunakan berkas .mdx; berkas .mdd dan .css pendamping bersifat opsional.",
   "Dictionary name": "Nama kamus",
-  "This audio can't play here — the dictionary uses an outdated format": {
-    " Try one with Opus, MP3, or WAV audio": {
-      "": "Audio ini tidak dapat diputar di sini — kamus menggunakan format usang. Coba kamus dengan audio Opus, MP3, atau WAV."
-    }
-  },
+  "This audio can't play here — the dictionary uses an outdated format. Try one with Opus, MP3, or WAV audio.": "Audio ini tidak dapat diputar di sini — kamus menggunakan format usang. Coba kamus dengan audio Opus, MP3, atau WAV.",
   "File uploaded: {{title}}": "File diunggah: {{title}}",
   "File downloaded: {{title}}": "File diunduh: {{title}}",
   "Deleted cloud copy of the file: {{title}}": "Salinan cloud file dihapus: {{title}}",
@@ -1705,59 +1262,29 @@
   "Change PIN…": "Ubah PIN…",
   "Disable PIN…": "Nonaktifkan PIN…",
   "Sync passphrase ready": "Frasa sandi sinkronisasi siap",
-  "This permanently deletes the encrypted credentials we sync (e": {
-    "g": {
-      ", OPDS catalog passwords) on every device": {
-        " Local copies are preserved": {
-          " You will need to re-enter the sync passphrase or set a new one": {
-            " Continue?": "Ini secara permanen menghapus kredensial terenkripsi yang kami sinkronkan (mis., kata sandi katalog OPDS) di setiap perangkat. Salinan lokal disimpan. Anda perlu memasukkan kembali frasa sandi sinkronisasi atau menyetel yang baru. Lanjutkan?"
-          }
-        }
-      }
-    }
-  },
+  "This permanently deletes the encrypted credentials we sync (e.g., OPDS catalog passwords) on every device. Local copies are preserved. You will need to re-enter the sync passphrase or set a new one. Continue?": "Ini secara permanen menghapus kredensial terenkripsi yang kami sinkronkan (mis., kata sandi katalog OPDS) di setiap perangkat. Salinan lokal disimpan. Anda perlu memasukkan kembali frasa sandi sinkronisasi atau menyetel yang baru. Lanjutkan?",
   "Sync passphrase": "Frasa sandi sinkronisasi",
   "Set passphrase": "Setel frasa sandi",
   "Forgot passphrase": "Lupa frasa sandi",
   "Incorrect PIN": "PIN salah",
   "App locked": "Aplikasi terkunci",
   "Enter your PIN": "Masukkan PIN Anda",
-  "Readest is locked": {
-    " Enter your 4-digit PIN to continue": {
-      "": "Readest terkunci. Masukkan PIN 4 digit Anda untuk melanjutkan."
-    }
-  },
+  "Readest is locked. Enter your 4-digit PIN to continue.": "Readest terkunci. Masukkan PIN 4 digit Anda untuk melanjutkan.",
   "PIN code": "Kode PIN",
-  "Forgetting your PIN locks you out of this device": {
-    " You'll need to clear the app's data to reset it": {
-      "": "Lupa PIN akan mengunci Anda dari perangkat ini. Anda perlu menghapus data aplikasi untuk meresetnya."
-    }
-  },
+  "Forgetting your PIN locks you out of this device. You'll need to clear the app's data to reset it.": "Lupa PIN akan mengunci Anda dari perangkat ini. Anda perlu menghapus data aplikasi untuk meresetnya.",
   "Passphrase must be at least 8 characters": "Frasa sandi harus minimal 8 karakter",
   "Passphrases do not match": "Frasa sandi tidak cocok",
   "Set sync passphrase": "Setel frasa sandi sinkronisasi",
   "Enter sync passphrase": "Masukkan frasa sandi sinkronisasi",
-  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync": {
-    " We never see this passphrase": {
-      " Pick something memorable — there is no recovery without it": {
-        "": "Frasa sandi sinkronisasi mengenkripsi bidang sensitif Anda (seperti kredensial katalog OPDS) sebelum disinkronkan. Kami tidak pernah melihat frasa sandi ini. Pilih sesuatu yang mudah diingat — tidak ada pemulihan tanpanya."
-      }
-    }
-  },
-  "Enter the sync passphrase you set on another device to decrypt your synced credentials": {
-    "": "Masukkan frasa sandi sinkronisasi yang Anda setel di perangkat lain untuk mendekripsi kredensial yang tersinkron."
-  },
+  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync. We never see this passphrase. Pick something memorable — there is no recovery without it.": "Frasa sandi sinkronisasi mengenkripsi bidang sensitif Anda (seperti kredensial katalog OPDS) sebelum disinkronkan. Kami tidak pernah melihat frasa sandi ini. Pilih sesuatu yang mudah diingat — tidak ada pemulihan tanpanya.",
+  "Enter the sync passphrase you set on another device to decrypt your synced credentials.": "Masukkan frasa sandi sinkronisasi yang Anda setel di perangkat lain untuk mendekripsi kredensial yang tersinkron.",
   "Confirm passphrase": "Konfirmasi frasa sandi",
   "Unlock": "Buka kunci",
   "Set PIN": "Atur PIN",
   "Change PIN": "Ubah PIN",
   "Disable PIN": "Nonaktifkan PIN",
-  "Enter your current PIN, then choose a new 4-digit PIN": {
-    "": "Masukkan PIN Anda saat ini, lalu pilih PIN 4 digit baru."
-  },
-  "Enter your current PIN to disable the app lock": {
-    "": "Masukkan PIN Anda saat ini untuk menonaktifkan kunci aplikasi."
-  },
+  "Enter your current PIN, then choose a new 4-digit PIN.": "Masukkan PIN Anda saat ini, lalu pilih PIN 4 digit baru.",
+  "Enter your current PIN to disable the app lock.": "Masukkan PIN Anda saat ini untuk menonaktifkan kunci aplikasi.",
   "PIN must be {{length}} digits": "PIN harus terdiri dari {{length}} digit",
   "PINs do not match": "PIN tidak cocok",
   "Current PIN": "PIN saat ini",
@@ -1773,46 +1300,20 @@
   "Custom background textures": "Tekstur latar belakang kustom",
   "OPDS catalogs": "Katalog OPDS",
   "Saved catalog URLs and (encrypted) credentials": "URL katalog tersimpan dan kredensial (terenkripsi)",
-  "Sync passphrase data on the server was reset": {
-    " Re-encrypting your credentials under the new passphrase…": "Data frasa sandi sinkronisasi di server telah direset. Mengenkripsi ulang kredensial Anda dengan frasa sandi baru…"
-  },
+  "Sync passphrase data on the server was reset. Re-encrypting your credentials under the new passphrase…": "Data frasa sandi sinkronisasi di server telah direset. Mengenkripsi ulang kredensial Anda dengan frasa sandi baru…",
   "Failed to decrypt synced credentials": "Gagal mendekripsi kredensial yang disinkronkan",
   "Imported dictionary bundles and settings": "Bundel kamus yang diimpor dan pengaturan",
-  "Choose what syncs across your devices": {
-    " Disabling a category stops this device from sending or receiving rows of that kind": {
-      " Anything already on the server is left alone, re-enabling resumes from where you stopped": {
-        "": "Pilih apa saja yang disinkronkan antar perangkatmu. Menonaktifkan sebuah kategori menghentikan perangkat ini mengirim atau menerima entri jenis itu. Apa pun yang sudah ada di server tetap utuh, mengaktifkannya kembali akan melanjutkan dari tempat kamu berhenti."
-      }
-    }
-  },
+  "Choose what syncs across your devices. Disabling a category stops this device from sending or receiving rows of that kind. Anything already on the server is left alone, re-enabling resumes from where you stopped.": "Pilih apa saja yang disinkronkan antar perangkatmu. Menonaktifkan sebuah kategori menghentikan perangkat ini mengirim atau menerima entri jenis itu. Apa pun yang sudah ada di server tetap utuh, mengaktifkannya kembali akan melanjutkan dari tempat kamu berhenti.",
   "Data Sync": "Sinkronisasi Data",
   "Manage Fonts": "Kelola Fon",
   "App settings": "Pengaturan aplikasi",
   "Theme, highlight colours, and integrations (KOSync, Readwise, Hardcover)": "Tema, warna sorotan, dan integrasi (KOSync, Readwise, Hardcover)",
   "Required while Dictionaries sync is enabled": "Diperlukan saat sinkronisasi Kamus diaktifkan",
-  "Pick a 4-digit PIN": {
-    " You will need to enter it every time you open Readest": {
-      " There is no way to recover a forgotten PIN": {
-        " Clearing the app data is the only way to reset it": {
-          "": "Pilih PIN 4 digit. Anda harus memasukkannya setiap kali membuka Readest. Tidak ada cara untuk memulihkan PIN yang terlupa. Menghapus data aplikasi adalah satu-satunya cara untuk mengaturnya ulang."
-        }
-      }
-    }
-  },
+  "Pick a 4-digit PIN. You will need to enter it every time you open Readest. There is no way to recover a forgotten PIN. Clearing the app data is the only way to reset it.": "Pilih PIN 4 digit. Anda harus memasukkannya setiap kali membuka Readest. Tidak ada cara untuk memulihkan PIN yang terlupa. Menghapus data aplikasi adalah satu-satunya cara untuk mengaturnya ulang.",
   "Credentials": "Kredensial",
-  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV": {
-    " When disabled, credentials remain on this device only and are never uploaded": {
-      "": "Token, nama pengguna, dan kata sandi untuk OPDS, KOReader, Hardcover, Readwise, dan WebDAV. Saat dinonaktifkan, kredensial hanya tetap di perangkat ini dan tidak pernah diunggah."
-    }
-  },
-  "Sensitive synced fields are encrypted before upload": {
-    " Set a passphrase now or later when encryption is needed": {
-      "": "Bidang sinkron yang sensitif dienkripsi sebelum diunggah. Atur frasa sandi sekarang atau nanti saat enkripsi diperlukan."
-    }
-  },
-  "Reading progress on this device differs from \"{{deviceName}}\"": {
-    "": "Progres membaca di perangkat ini berbeda dari \"{{deviceName}}\"."
-  },
+  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV. When disabled, credentials remain on this device only and are never uploaded.": "Token, nama pengguna, dan kata sandi untuk OPDS, KOReader, Hardcover, Readwise, dan WebDAV. Saat dinonaktifkan, kredensial hanya tetap di perangkat ini dan tidak pernah diunggah.",
+  "Sensitive synced fields are encrypted before upload. Set a passphrase now or later when encryption is needed.": "Bidang sinkron yang sensitif dienkripsi sebelum diunggah. Atur frasa sandi sekarang atau nanti saat enkripsi diperlukan.",
+  "Reading progress on this device differs from \"{{deviceName}}\".": "Progres membaca di perangkat ini berbeda dari \"{{deviceName}}\".",
   "This device": "Perangkat ini",
   "Red": "Merah",
   "Yellow": "Kuning",
@@ -1823,38 +1324,25 @@
   "Add custom color": "Tambah warna kustom",
   "Add label": "Tambah label",
   "Choose color": "Pilih warna",
-  "Connected to Hardcover": {
-    " Last synced {{time}}": {
-      "": "Terhubung ke Hardcover. Sinkronisasi terakhir {{time}}."
-    }
-  },
+  "Connected to Hardcover. Last synced {{time}}.": "Terhubung ke Hardcover. Sinkronisasi terakhir {{time}}.",
   "Integrations": "Integrasi",
   "Hardcover": "Hardcover",
-  "Connected to Readwise": {
-    " Last synced {{time}}": {
-      "": "Terhubung ke Readwise. Sinkronisasi terakhir {{time}}."
-    }
-  },
+  "Connected to Readwise. Last synced {{time}}.": "Terhubung ke Readwise. Sinkronisasi terakhir {{time}}.",
   "Readwise": "Readwise",
+  "Browse and download books from online catalogs.": "Telusuri dan unduh buku dari katalog online.",
   "Connected as {{user}}": "Terhubung sebagai {{user}}",
   "Not connected": "Tidak terhubung",
   "{{count}} catalog_other": "{{count}} katalog",
   "No catalogs": "Tidak ada katalog",
-  "Connect Readest to external services for sync, highlights, and catalogs": {
-    "": "Hubungkan Readest ke layanan eksternal untuk sinkronisasi, sorotan, dan katalog."
-  },
+  "Connect Readest to external services for sync, highlights, and catalogs.": "Hubungkan Readest ke layanan eksternal untuk sinkronisasi, sorotan, dan katalog.",
   "Reading Sync": "Sinkronisasi Membaca",
   "Content Sources": "Sumber Konten",
   "Scroll tabs": "Gulir tab",
   "Catalog actions": "Tindakan katalog",
   "File Content": "Konten berkas",
   "Start your library": "Mulai perpustakaan Anda",
-  "Pick a book from your device to add it to your library": {
-    "": "Pilih buku dari perangkat Anda untuk ditambahkan ke perpustakaan Anda."
-  },
-  "Drop a book anywhere on this window, or pick one from your computer": {
-    "": "Jatuhkan buku di mana saja pada jendela ini, atau pilih satu dari komputer Anda."
-  },
+  "Pick a book from your device to add it to your library.": "Pilih buku dari perangkat Anda untuk ditambahkan ke perpustakaan Anda.",
+  "Drop a book anywhere on this window, or pick one from your computer.": "Jatuhkan buku di mana saja pada jendela ini, atau pilih satu dari komputer Anda.",
   "Sign in to sync your library": "Masuk untuk menyinkronkan perpustakaan Anda",
   "Clear": "Hapus",
   "Listening…": "Mendengarkan…",
@@ -1875,69 +1363,33 @@
   "Page Down": "Halaman Bawah",
   "Space": "Spasi",
   "Enter": "Enter",
-  "Press a button on your remote controller or keyboard after tapping \"Set key\"": {
-    "": "Tekan tombol pada remote controller atau keyboard Anda setelah mengetuk \"Atur tombol\"."
-  },
+  "Press a button on your remote controller or keyboard after tapping \"Set key\".": "Tekan tombol pada remote controller atau keyboard Anda setelah mengetuk \"Atur tombol\".",
   "Use Volume Keys": "Gunakan Tombol Volume",
   "Custom Page Turner": "Pembalik Halaman Kustom",
-  "Cleared {{count}} highlights and notes": {
-    "_other": "{{count}} sorotan dan catatan dihapus."
-  },
+  "Cleared {{count}} highlights and notes._other": "{{count}} sorotan dan catatan dihapus.",
   "Clear Annotations": "Hapus Anotasi",
   "Are you sure to clear all {{count}} highlights and notes?_other": "Yakin ingin menghapus semua {{count}} sorotan dan catatan?",
   "Discord": "Discord",
-  "Leave blank to use the official Readwise API": {
-    " Set a custom URL only to target a self-hosted, Readwise-compatible service": {
-      "": "Kosongkan untuk menggunakan API Readwise resmi. Setel URL khusus hanya untuk menargetkan layanan yang dihosting sendiri dan kompatibel dengan Readwise."
-    }
-  },
+  "Leave blank to use the official Readwise API. Set a custom URL only to target a self-hosted, Readwise-compatible service.": "Kosongkan untuk menggunakan API Readwise resmi. Setel URL khusus hanya untuk menargetkan layanan yang dihosting sendiri dan kompatibel dengan Readwise.",
   "Custom URL": "URL Khusus",
-  "Book is not ready yet, please try again": {
-    "": "Buku belum siap, silakan coba lagi."
-  },
+  "Book is not ready yet, please try again.": "Buku belum siap, silakan coba lagi.",
   "Select Moon+ Reader Export File": "Pilih file ekspor Moon+ Reader",
-  "Failed to read the selected file": {
-    "": "Gagal membaca file yang dipilih."
-  },
-  "No annotations found in the file": {
-    "": "Tidak ada anotasi ditemukan dalam file."
-  },
-  "Failed to import annotations": {
-    "": "Gagal mengimpor anotasi."
-  },
-  "No annotations could be located in this book": {
-    "": "Tidak ada anotasi yang dapat ditemukan di buku ini."
-  },
+  "Failed to read the selected file.": "Gagal membaca file yang dipilih.",
+  "No annotations found in the file.": "Tidak ada anotasi ditemukan dalam file.",
+  "Failed to import annotations.": "Gagal mengimpor anotasi.",
+  "No annotations could be located in this book.": "Tidak ada anotasi yang dapat ditemukan di buku ini.",
   "Imported {{count}} annotations_other": "{{count}} anotasi diimpor",
   "No new annotations to import": "Tidak ada anotasi baru untuk diimpor",
   "Character Mode": "Mode Karakter",
   "Highlight Word": "Sorot Kata",
-  "Create a backup of your library and settings or restore from a previous backup": {
-    " Restoring will merge with your current library": {
-      "": "Buat cadangan pustaka dan pengaturan Anda atau pulihkan dari cadangan sebelumnya. Pemulihan akan digabungkan dengan pustaka Anda saat ini."
-    }
-  },
-  "Include account credentials (sync tokens, passwords)": {
-    " The backup file is not encrypted": {
-      "": "Sertakan kredensial akun (token sinkronisasi, kata sandi). File cadangan tidak dienkripsi."
-    }
-  },
-  "Your library and settings have been saved to the selected location": {
-    "": "Pustaka dan pengaturan Anda telah disimpan ke lokasi yang dipilih."
-  },
-  "Settings have been restored": {
-    "": "Pengaturan telah dipulihkan."
-  },
+  "Create a backup of your library and settings or restore from a previous backup. Restoring will merge with your current library.": "Buat cadangan pustaka dan pengaturan Anda atau pulihkan dari cadangan sebelumnya. Pemulihan akan digabungkan dengan pustaka Anda saat ini.",
+  "Include account credentials (sync tokens, passwords). The backup file is not encrypted.": "Sertakan kredensial akun (token sinkronisasi, kata sandi). File cadangan tidak dienkripsi.",
+  "Your library and settings have been saved to the selected location.": "Pustaka dan pengaturan Anda telah disimpan ke lokasi yang dipilih.",
+  "Settings have been restored.": "Pengaturan telah dipulihkan.",
   "Could not fetch this page": "Tidak dapat mengambil halaman ini",
   "Send to Readest": "Kirim ke Readest",
-  "Sign in to send books and articles to your library": {
-    "": "Masuk untuk mengirim buku dan artikel ke perpustakaan Anda."
-  },
-  "Drop a book or document, or paste an article link": {
-    " It syncs to all your devices": {
-      "": "Jatuhkan buku atau dokumen, atau tempel tautan artikel. Ini akan disinkronkan ke semua perangkat Anda."
-    }
-  },
+  "Sign in to send books and articles to your library.": "Masuk untuk mengirim buku dan artikel ke perpustakaan Anda.",
+  "Drop a book or document, or paste an article link. It syncs to all your devices.": "Jatuhkan buku atau dokumen, atau tempel tautan artikel. Ini akan disinkronkan ke semua perangkat Anda.",
   "Drop a book or document, or tap to choose": "Jatuhkan buku atau dokumen, atau ketuk untuk memilih",
   "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML": "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML",
   "Paste an article URL": "Tempel URL artikel",
@@ -1952,45 +1404,27 @@
   "Could not add sender": "Tidak dapat menambahkan pengirim",
   "Could not approve sender": "Tidak dapat menyetujui pengirim",
   "Could not remove sender": "Tidak dapat menghapus pengirim",
-  "Email books and articles straight into your library": {
-    "": "Kirim buku dan artikel melalui email langsung ke perpustakaan Anda."
-  },
+  "Email books and articles straight into your library.": "Kirim buku dan artikel melalui email langsung ke perpustakaan Anda.",
   "Your inbound address": "Alamat masuk Anda",
   "Change address name": "Ubah nama alamat",
   "Copy address": "Salin alamat",
   "Customize your address name": "Sesuaikan nama alamat Anda",
   "your-name": "your-name",
   "Approved senders": "Pengirim yang disetujui",
-  "No approved senders yet": {
-    " Add an email to let it send to your library": {
-      "": "Belum ada pengirim yang disetujui. Tambahkan email agar dapat mengirim ke perpustakaan Anda."
-    }
-  },
+  "No approved senders yet. Add an email to let it send to your library.": "Belum ada pengirim yang disetujui. Tambahkan email agar dapat mengirim ke perpustakaan Anda.",
   "Pending approval": "Menunggu persetujuan",
   "Approve": "Setujui",
   "Add a sender": "Tambah pengirim",
-  "name@example": {
-    "com": "name@example.com"
-  },
+  "name@example.com": "name@example.com",
   "Recent activity": "Aktivitas terbaru",
-  "Nothing sent yet": {
-    " Email a book to your address above": {
-      "": "Belum ada yang dikirim. Kirim buku melalui email ke alamat Anda di atas."
-    }
-  },
+  "Nothing sent yet. Email a book to your address above.": "Belum ada yang dikirim. Kirim buku melalui email ke alamat Anda di atas.",
   "Process incoming items on this device": "Proses item masuk di perangkat ini",
   "Email books to your library": "Kirim buku ke perpustakaan Anda melalui email",
-  "Email a book or document to this address from an approved sender below": {
-    "": "Kirim buku atau dokumen melalui email ke alamat ini dari pengirim yang disetujui di bawah."
-  },
-  "Download and import books emailed to your address": {
-    "": "Unduh dan impor buku yang dikirim melalui email ke alamat Anda."
-  },
+  "Email a book or document to this address from an approved sender below.": "Kirim buku atau dokumen melalui email ke alamat ini dari pengirim yang disetujui di bawah.",
+  "Download and import books emailed to your address.": "Unduh dan impor buku yang dikirim melalui email ke alamat Anda.",
   "System Dictionary": "Kamus Sistem",
   "System": "Sistem",
-  "System dictionary integration is coming soon on this platform": {
-    "": "Integrasi kamus sistem akan segera hadir di platform ini."
-  },
+  "System dictionary integration is coming soon on this platform.": "Integrasi kamus sistem akan segera hadir di platform ini.",
   "Waiting to be processed": "Menunggu untuk diproses",
   "Processing…": "Memproses…",
   "Folder": "Folder",
@@ -2001,17 +1435,11 @@
   "KB": "KB",
   "Folder Structure": "Struktur Folder",
   "Create groups from subfolders": "Buat grup dari subfolder",
-  "Each first-level subfolder becomes a library group": {
-    "": "Setiap subfolder tingkat pertama menjadi grup pustaka."
-  },
+  "Each first-level subfolder becomes a library group.": "Setiap subfolder tingkat pertama menjadi grup pustaka.",
   "Import all into library": "Impor semua ke pustaka",
-  "Recursively add every matching file directly to the library": {
-    "": "Tambahkan secara rekursif setiap berkas yang cocok langsung ke pustaka."
-  },
+  "Recursively add every matching file directly to the library.": "Tambahkan secara rekursif setiap berkas yang cocok langsung ke pustaka.",
   "OK": "OK",
-  "No matching books found in the selected folder": {
-    "": "Tidak ada buku yang cocok ditemukan di folder yang dipilih."
-  },
+  "No matching books found in the selected folder.": "Tidak ada buku yang cocok ditemukan di folder yang dipilih.",
   "Send a web article": "Kirim artikel web",
   "Enter a URL starting with http:// or https://": "Masukkan URL yang diawali dengan http:// atau https://",
   "Import": "Impor",
@@ -2022,21 +1450,11 @@
   "Saved to Readest": "Tersimpan di Readest",
   "Apply to every occurrence in the book": "Terapkan ke setiap kemunculan di buku",
   "Saving article from share…": "Menyimpan artikel dari berbagi…",
-  "Saved “{{title}}” to your library": {
-    "": "\"{{title}}\" disimpan ke perpustakaan Anda."
-  },
-  "WebDAV authentication failed": {
-    " Reconnect in Settings": {
-      "": "Autentikasi WebDAV gagal. Hubungkan ulang di Pengaturan."
-    }
-  },
+  "Saved “{{title}}” to your library.": "\"{{title}}\" disimpan ke perpustakaan Anda.",
+  "WebDAV authentication failed. Reconnect in Settings.": "Autentikasi WebDAV gagal. Hubungkan ulang di Pengaturan.",
   "Downloading": "Mengunduh",
   "Uploading": "Mengunggah",
-  "Sync finished with {{failed}} failure(s)": {
-    " {{ok}} ok": {
-      "": "Sinkronisasi selesai dengan {{failed}} kegagalan. {{ok}} berhasil."
-    }
-  },
+  "Sync finished with {{failed}} failure(s). {{ok}} ok.": "Sinkronisasi selesai dengan {{failed}} kegagalan. {{ok}} berhasil.",
   "WebDAV": "WebDAV",
   "Upload Book Files": "Unggah file buku",
   "Sync now": "Sinkronkan sekarang",
@@ -2045,19 +1463,11 @@
   "Root Directory": "Direktori root",
   "Syncing…": "Menyinkronkan…",
   "Cleanup": "Bersihkan",
-  "Sync failed": {
-    "": "Sinkronisasi gagal."
-  },
-  "Deleted {{n}} book(s) from server": {
-    "": "Menghapus {{n}} buku dari server."
-  },
+  "Sync failed": "Sinkronisasi gagal",
+  "Deleted {{n}} book(s) from server.": "Menghapus {{n}} buku dari server.",
   "Failed to load directory": "Gagal memuat direktori",
-  "File download is only supported on the desktop and mobile apps": {
-    "": "Unduhan file hanya didukung di aplikasi desktop dan ponsel."
-  },
-  "Downloaded \"{{title}}\" to your library": {
-    "": "\"{{title}}\" diunduh ke perpustakaan Anda."
-  },
+  "File download is only supported on the desktop and mobile apps.": "Unduhan file hanya didukung di aplikasi desktop dan ponsel.",
+  "Downloaded \"{{title}}\" to your library.": "\"{{title}}\" diunduh ke perpustakaan Anda.",
   "Failed to download \"{{name}}\": {{error}}": "Gagal mengunduh \"{{name}}\": {{error}}",
   "Up": "Naik",
   "Cleanup · {{count}} book(s)_other": "Bersihkan · {{count}} buku",
@@ -2074,149 +1484,67 @@
   "Select all": "Pilih semua",
   "{{n}} selected": "{{n}} dipilih",
   "Delete from server": "Hapus dari server",
-  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\")": {
-    "": "Menghapus {{ok}} dari {{total}} buku dari server; {{n}} gagal (pertama: \"{{first}}\")."
-  },
-  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\")": {
-    "": "Tidak dapat menghapus satu pun dari {{n}} buku di server (pertama: \"{{first}}\")."
-  },
+  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\").": "Menghapus {{ok}} dari {{total}} buku dari server; {{n}} gagal (pertama: \"{{first}}\").",
+  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\").": "Tidak dapat menghapus satu pun dari {{n}} buku di server (pertama: \"{{first}}\").",
   "Syncing {{n}} / {{total}}": "Menyinkronkan {{n}} / {{total}}",
-  "Install the Readest browser extension to send the article you are reading to your library": {
-    " It clips the page from your browser so paywalled and login-only sites still work": {
-      "": "Pasang ekstensi browser Readest untuk mengirim artikel yang Anda baca ke perpustakaan. Ekstensi memotong halaman dari browser sehingga situs berbayar dan situs khusus login tetap dapat dibaca."
-    }
-  },
-  "Sync passphrase forgotten": {
-    " All encrypted fields cleared": {
-      "": "Frasa sandi sinkronisasi dilupakan. Semua bidang terenkripsi dihapus."
-    }
-  },
-  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected": {
-    " The deletion cannot be undone": {
-      " The bytes on the server will be permanently gone": {
-        "": "Hapus {{n}} buku dari server WebDAV?\n\nIni hanya menghapus file jarak jauh; perpustakaan lokal Anda tidak terpengaruh. Penghapusan tidak dapat dibatalkan. Data di server akan hilang permanen."
-      }
-    }
-  },
+  "Install the Readest browser extension to send the article you are reading to your library. It clips the page from your browser so paywalled and login-only sites still work.": "Pasang ekstensi browser Readest untuk mengirim artikel yang Anda baca ke perpustakaan. Ekstensi memotong halaman dari browser sehingga situs berbayar dan situs khusus login tetap dapat dibaca.",
+  "Added to your library. It will sync to your other devices.": "Ditambahkan ke perpustakaan Anda. Akan disinkronkan ke perangkat Anda yang lain.",
+  "Sync passphrase forgotten. All encrypted fields cleared.": "Frasa sandi sinkronisasi dilupakan. Semua bidang terenkripsi dihapus.",
+  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected. The deletion cannot be undone. The bytes on the server will be permanently gone.": "Hapus {{n}} buku dari server WebDAV?\n\nIni hanya menghapus file jarak jauh; perpustakaan lokal Anda tidak terpengaruh. Penghapusan tidak dapat dibatalkan. Data di server akan hilang permanen.",
   "{{action}} {{n}} / {{total}}": "{{action}} {{n}} / {{total}}",
   "Email books straight to your library": "Kirim buku langsung ke perpustakaan Anda melalui email",
-  "Forward attachments and articles to your private Readest address": {
-    " Available on the Plus, Pro, and Lifetime plans": {
-      "": "Teruskan lampiran dan artikel ke alamat Readest pribadi Anda. Tersedia di paket Plus, Pro, dan Lifetime."
-    }
-  },
+  "Forward attachments and articles to your private Readest address. Available on the Plus, Pro, and Lifetime plans.": "Teruskan lampiran dan artikel ke alamat Readest pribadi Anda. Tersedia di paket Plus, Pro, dan Lifetime.",
   "View plans": "Lihat paket",
-  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension": {
-    "": "Anda masih dapat mengklip artikel secara gratis melalui tombol Kirim di aplikasi, menu Bagikan ponsel, atau ekstensi browser."
-  },
-  "": {
-    "": {
-      "": {
-        "": "…"
-      }
-    }
-  },
+  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension.": "Anda masih dapat mengklip artikel secara gratis melalui tombol Kirim di aplikasi, menu Bagikan ponsel, atau ekstensi browser.",
+  "...": "…",
   "Server URL is required": "URL server diperlukan",
-  "Authentication failed": {
-    " Reconnect in Settings": {
-      "": "Autentikasi gagal. Hubungkan ulang di Pengaturan."
-    }
-  },
+  "Authentication failed": "Autentikasi gagal",
   "Root directory not found": "Direktori root tidak ditemukan",
   "Unexpected server response (status {{status}})": "Respons server tak terduga (status {{status}})",
   "Network error": "Galat jaringan",
   "Remote resource not found": "Sumber jarak jauh tidak ditemukan",
   "Sync failed (status {{status}})": "Sinkronisasi gagal (status {{status}})",
-  "Book file no longer exists": {
-    " Confirm deletion to remove it from the library": {
-      "": "Berkas buku sudah tidak ada. Konfirmasi penghapusan untuk menghapusnya dari pustaka."
-    }
-  },
+  "Sync failed.": "Sinkronisasi gagal.",
+  "Book file no longer exists. Confirm deletion to remove it from the library.": "Berkas buku sudah tidak ada. Konfirmasi penghapusan untuk menghapusnya dari pustaka.",
   "Read books in place": "Baca buku di tempat",
-  "iOS doesn't allow importing the \"On My iPhone\" root": {
-    " Open it and pick a specific subfolder (e": {
-      "g": {
-        " Readest, Downloads), then try again": {
-          "": "iOS tidak mengizinkan impor root \"Di iPhone Saya\". Buka, lalu pilih subfolder tertentu (mis. Readest, Downloads), dan coba lagi."
-        }
-      }
-    }
-  },
-  "Couldn't read this folder": {
-    " Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again": {
-      "": "Tidak dapat membaca folder ini. Beberapa lokasi iOS (seperti root \"Di iPhone Saya\" atau level teratas iCloud Drive) tidak dapat dipindai — silakan pilih subfolder tertentu lalu coba lagi."
-    },
-    " Please pick the folder again, or choose a different location": {
-      "": "Tidak dapat membaca folder ini. Silakan pilih folder lagi, atau pilih lokasi lain."
-    }
-  },
+  "iOS doesn't allow importing the \"On My iPhone\" root. Open it and pick a specific subfolder (e.g. Readest, Downloads), then try again.": "iOS tidak mengizinkan impor root \"Di iPhone Saya\". Buka, lalu pilih subfolder tertentu (mis. Readest, Downloads), dan coba lagi.",
+  "Couldn't read this folder. Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again.": "Tidak dapat membaca folder ini. Beberapa lokasi iOS (seperti root \"Di iPhone Saya\" atau level teratas iCloud Drive) tidak dapat dipindai — silakan pilih subfolder tertentu lalu coba lagi.",
+  "Couldn't read this folder. Please pick the folder again, or choose a different location.": "Tidak dapat membaca folder ini. Silakan pilih folder lagi, atau pilih lokasi lain.",
   "Download Again": "Unduh Lagi",
   "Failed to fetch models": "Gagal mengambil model",
   "OpenAI Compatible": "Kompatibel dengan OpenAI",
   "OpenAI Compatible Configuration": "Konfigurasi Kompatibel OpenAI",
-  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint": {
-    " Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services": {
-      " The model list is fetched live from the endpoint you configure": {
-        "": "Gunakan kunci API Anda sendiri untuk OpenAI atau endpoint apa pun yang kompatibel dengan OpenAI. Juga berfungsi dengan Together / Groq / vLLM / OpenRouter dan layanan kompatibel OpenAI lainnya. Daftar model diambil langsung dari endpoint yang Anda konfigurasikan."
-      }
-    }
-  },
+  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint. Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services. The model list is fetched live from the endpoint you configure.": "Gunakan kunci API Anda sendiri untuk OpenAI atau endpoint apa pun yang kompatibel dengan OpenAI. Juga berfungsi dengan Together / Groq / vLLM / OpenRouter dan layanan kompatibel OpenAI lainnya. Daftar model diambil langsung dari endpoint yang Anda konfigurasikan.",
   "Base URL": "URL Dasar",
   "LLM Model": "Model LLM",
-  "Enter an API key, then refresh to load available models": {
-    "": "Masukkan kunci API, lalu segarkan untuk memuat model yang tersedia."
-  },
+  "Enter an API key, then refresh to load available models.": "Masukkan kunci API, lalu segarkan untuk memuat model yang tersedia.",
   "None (disable RAG)": "Tidak ada (nonaktifkan RAG)",
-  "Optional": {
-    " Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable": {
-      "": "Opsional. Biarkan kosong jika endpoint Anda tidak mendukung embedding — obrolan tetap berfungsi tetapi fitur RAG tidak tersedia."
-    }
-  },
+  "Optional. Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable.": "Opsional. Biarkan kosong jika endpoint Anda tidak mendukung embedding — obrolan tetap berfungsi tetapi fitur RAG tidak tersedia.",
   "Reedy Retrieval (Beta)": "Pengambilan Reedy (Beta)",
-  "Uses Turso vector search + CFI-anchored citations": {
-    " The model decides when to look up passages instead of getting them stuffed into the system prompt": {
-      "": "Menggunakan pencarian vektor Turso + kutipan berjangkar CFI. Model memutuskan kapan harus mencari kutipan alih-alih menjejalkannya ke prompt sistem."
-    }
-  },
-  "Reedy is desktop-only in this beta": {
-    " Use the Readest desktop app to try it": {
-      "": "Reedy hanya tersedia untuk desktop di beta ini. Gunakan aplikasi desktop Readest untuk mencobanya."
-    }
-  },
+  "Uses Turso vector search + CFI-anchored citations. The model decides when to look up passages instead of getting them stuffed into the system prompt.": "Menggunakan pencarian vektor Turso + kutipan berjangkar CFI. Model memutuskan kapan harus mencari kutipan alih-alih menjejalkannya ke prompt sistem.",
+  "Reedy is desktop-only in this beta. Use the Readest desktop app to try it.": "Reedy hanya tersedia untuk desktop di beta ini. Gunakan aplikasi desktop Readest untuk mencobanya.",
   "Use Reedy retrieval": "Gunakan pengambilan Reedy",
   "Use agent runtime (experimental)": "Gunakan runtime agen (eksperimental)",
   "Send Reedy feedback": "Kirim umpan balik Reedy",
   "OpenRouter API Key": "Kunci API OpenRouter",
   "OpenRouter Base URL": "URL Dasar OpenRouter",
   "OpenRouter Model": "Model OpenRouter",
-  "Disable System Dictionary first to change this": {
-    "": "Nonaktifkan Kamus Sistem terlebih dahulu untuk mengubah ini."
-  },
+  "Disable System Dictionary first to change this.": "Nonaktifkan Kamus Sistem terlebih dahulu untuk mengubah ini.",
   "App service is not available": "Layanan aplikasi tidak tersedia",
   "Unsupported dictionary: {{reason}}": "Kamus tidak didukung: {{reason}}",
   "{{count}} dictionary is unsupported and disabled_other": "{{count}} kamus tidak didukung dan dinonaktifkan",
   "No new dictionaries were imported": "Tidak ada kamus baru yang diimpor",
-  "Read books from their original folders instead of copying them into the library": {
-    " Saves disk space; cloud auto-upload still works if enabled": {
-      "": "Baca buku dari folder aslinya alih-alih menyalinnya ke perpustakaan. Menghemat ruang disk; unggah otomatis ke awan tetap berfungsi jika diaktifkan."
-    }
-  },
+  "Read books from their original folders instead of copying them into the library. Saves disk space; cloud auto-upload still works if enabled.": "Baca buku dari folder aslinya alih-alih menyalinnya ke perpustakaan. Menghemat ruang disk; unggah otomatis ke awan tetap berfungsi jika diaktifkan.",
   "Swipe to Paginate": "Geser untuk Pindah Halaman",
-  "Share anonymous usage data so we can understand how Readest is used and make it better": {
-    "": "Bagikan data penggunaan anonim agar kami dapat memahami bagaimana Readest digunakan dan meningkatkannya."
-  },
+  "Share anonymous usage data so we can understand how Readest is used and make it better.": "Bagikan data penggunaan anonim agar kami dapat memahami bagaimana Readest digunakan dan meningkatkannya.",
   "Anonymous, aggregated feature usage": "Penggunaan fitur anonim dan agregat",
   "No personal information": "Tidak ada informasi pribadi",
   "No book content or reading data": "Tidak ada konten buku atau data baca",
   "Share anonymous data": "Bagikan data anonim",
   "Not now": "Nanti saja",
-  "You can change this anytime in Settings": {
-    "": "Anda dapat mengubahnya kapan saja di Pengaturan."
-  },
-  "Then by": "Lalu menurut",
-  "Some files could not be added to your library": {
-    "": "Beberapa file tidak dapat ditambahkan ke pustaka Anda."
-  },
+  "You can change this anytime in Settings.": "Anda dapat mengubahnya kapan saja di Pengaturan.",
+  "Then by...": "Lalu berdasarkan...",
+  "Some files could not be added to your library.": "Beberapa file tidak dapat ditambahkan ke pustaka Anda.",
   "Failed to import {{count}} books_other": "Gagal mengimpor {{count}} buku",
   "Add to My Catalogs": "Tambahkan ke Katalog Saya",
   "Filters": "Filter",
@@ -2224,13 +1552,7 @@
   "New Catalog": "Katalog Baru",
   "Catalog already in My Catalogs": "Katalog sudah ada di Katalog Saya",
   "Catalog added successfully": "Katalog berhasil ditambahkan",
-  "Importing annotations": {
-    "": {
-      "": {
-        "": "Mengimpor anotasi..."
-      }
-    }
-  },
+  "Importing annotations...": "Mengimpor anotasi...",
   "Annotation Link": "Tautan Anotasi",
   "App Link": "Tautan Aplikasi",
   "Web Link": "Tautan Web",
@@ -2238,45 +1560,21 @@
   "Import Annotations": "Impor Anotasi",
   "Import From": "Impor Dari",
   "Moon+ Reader": "Moon+ Reader",
-  "Moon+ Reader export file (": {
-    "mrexpt)": "File ekspor Moon+ Reader (.mrexpt)"
-  },
-  "Importing": "Mengimpor",
+  "Moon+ Reader export file (.mrexpt)": "File ekspor Moon+ Reader (.mrexpt)",
+  "Importing...": "Mengimpor...",
   "Swipe for Brightness": "Geser untuk kecerahan",
   "Slide along the left edge": "Geser di sepanjang tepi kiri",
   "Failed to read cache": "Gagal membaca cache",
   "Failed to clear cache": "Gagal membersihkan cache",
-  "Calculating cache size": {
-    "": {
-      "": {
-        "": "Menghitung ukuran cache…"
-      }
-    }
-  },
+  "Calculating cache size...": "Menghitung ukuran cache…",
   "Cache cleared": "Cache dibersihkan",
   "{{count}} files_other": "{{count}} file",
   "Manage Cache": "Kelola Cache",
   "Deleting: {{file}}": "Menghapus: {{file}}",
-  "Clearing cache": {
-    "": {
-      "": {
-        "": "Membersihkan cache…"
-      }
-    }
-  },
-  "This will delete all cached files": {
-    " This cannot be undone": {
-      "": "Tindakan ini akan menghapus semua file cache. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
+  "Clearing cache...": "Membersihkan cache…",
+  "This will delete all cached files. This cannot be undone.": "Tindakan ini akan menghapus semua file cache. Tindakan ini tidak dapat dibatalkan.",
   "Confirm Clear": "Konfirmasi Pembersihan",
-  "Clearing": {
-    "": {
-      "": {
-        "": "Membersihkan…"
-      }
-    }
-  },
+  "Clearing...": "Membersihkan…",
   "Clear Cache": "Bersihkan Cache",
   "No Annotations": "Tidak ada anotasi",
   "No Bookmarks": "Tidak ada penanda",
@@ -2290,9 +1588,7 @@
   "Previous word": "Kata sebelumnya",
   "Previous word (,)": "Kata sebelumnya (,)",
   "Next word": "Kata berikutnya",
-  "Next word (": {
-    ")": "Kata berikutnya (.)"
-  },
+  "Next word (.)": "Kata berikutnya (.)",
   "Start Delay": "Tunda mulai",
   "Off": "Mati",
   "Look up": "Cari",
@@ -2302,16 +1598,10 @@
   "Share": "Bagikan",
   "Share text after selection": "Bagikan teks setelah pemilihan",
   "Customize Toolbar": "Sesuaikan Bilah Alat",
-  "Drag tools between the rows to show or hide them and reorder the toolbar": {
-    " You can also tap a tool to move it": {
-      "": "Seret alat di antara baris untuk menampilkan atau menyembunyikannya dan mengatur ulang bilah alat. Anda juga dapat mengetuk alat untuk memindahkannya."
-    }
-  },
+  "Drag tools between the rows to show or hide them and reorder the toolbar. You can also tap a tool to move it.": "Seret alat di antara baris untuk menampilkan atau menyembunyikannya dan mengatur ulang bilah alat. Anda juga dapat mengetuk alat untuk memindahkannya.",
   "In toolbar": "Di bilah alat",
   "Available": "Tersedia",
-  "All tools are in the toolbar": {
-    "": "Semua alat ada di bilah alat."
-  },
+  "All tools are in the toolbar.": "Semua alat ada di bilah alat.",
   "Add all": "Tambah semua",
   "Clear all": "Hapus semua",
   "No tools, drag one here": "Tidak ada alat, seret satu ke sini",
@@ -2325,22 +1615,13 @@
   " · estimated": " · perkiraan",
   "Downloading Word Lens data…": "Mengunduh data Word Lens…",
   "Word Lens": "Word Lens",
-  "Show a short native-language hint above difficult words": {
-    "": "Tampilkan petunjuk singkat dalam bahasa ibu di atas kata-kata sulit.",
-    " Words above your level get a hint": {
-      "": "Menampilkan petunjuk singkat dalam bahasa ibu Anda di atas kata-kata sulit. Kata-kata di atas level Anda mendapat petunjuk."
-    }
-  },
+  "Show a short native-language hint above difficult words.": "Tampilkan petunjuk singkat dalam bahasa ibu di atas kata-kata sulit.",
   "Word Lens data downloaded": "Data Word Lens telah diunduh",
   "Failed to download Word Lens data": "Gagal mengunduh data Word Lens",
   "Word Lens data removed": "Data Word Lens dihapus",
   "Data pack": "Paket data",
-  "Open a book to manage its data pack": {
-    "": "Buka buku untuk mengelola paket datanya."
-  },
-  "No data available for this language pair yet": {
-    "": "Belum ada data tersedia untuk pasangan bahasa ini."
-  },
+  "Open a book to manage its data pack.": "Buka buku untuk mengelola paket datanya.",
+  "No data available for this language pair yet.": "Belum ada data tersedia untuk pasangan bahasa ini.",
   "Enable Word Lens": "Aktifkan Word Lens",
   "Vocabulary level": "Tingkat kosakata",
   "Data": "Data",
@@ -2353,9 +1634,7 @@
   "Content is neither valid XML nor JSON": "Konten bukan XML maupun JSON yang valid",
   "Clear Pending": "Hapus Menunggu",
   "Reading statistics": "Statistik Bacaan",
-  "Reading time and pages read, synced across your devices and KOReader": {
-    "": "Waktu membaca dan halaman yang dibaca, disinkronkan di seluruh perangkat Anda dan KOReader."
-  },
+  "Reading time and pages read, synced across your devices and KOReader.": "Waktu membaca dan halaman yang dibaca, disinkronkan di seluruh perangkat Anda dan KOReader.",
   "Auto Sync": "Sinkronisasi Otomatis",
   "Purged book data: {{title}}": "Data buku dihapus: {{title}}",
   "Failed to purge book data: {{title}}": "Gagal menghapus data buku: {{title}}",
@@ -2369,6 +1648,7 @@
   "Face ID": "Face ID",
   "Touch ID": "Touch ID",
   "biometrics": "biometrik",
+  "Show a short native-language hint above difficult words. Words above your level get a hint.": "Menampilkan petunjuk singkat dalam bahasa ibu Anda di atas kata-kata sulit. Kata-kata di atas level Anda mendapat petunjuk.",
   "Level": "Level",
   "CEFR level": "Level CEFR",
   "Webtoon Mode": "Mode webtoon",
@@ -2377,26 +1657,19 @@
   "Share Image": "Bagikan Gambar",
   "Save Image": "Simpan Gambar",
   "Image saved to gallery": "Gambar disimpan ke galeri",
-  "Please select a whole word or uncheck the \"Whole word\" option": {
-    "": "Pilih satu kata utuh atau hapus centang opsi \"Kata utuh\"."
-  },
+  "Please select a whole word or uncheck the \"Whole word\" option.": "Pilih satu kata utuh atau hapus centang opsi \"Kata utuh\".",
   "Regex:": "Regex:",
   "Invalid regular expression": "Ekspresi reguler tidak valid",
   "Find pattern cannot be empty": "Pola pencarian tidak boleh kosong",
   "Add Rule": "Tambah aturan",
-  "Find": "Cari",
-  "Replace with": "Ganti dengan",
+  "Find...": "Cari…",
+  "Replace with...": "Ganti dengan…",
   "Purge & Delete": "Bersihkan & Hapus",
   "Purge all reading data": "Bersihkan semua data baca",
-  "This permanently erases reading progress, notes, and bookmarks": {
-    " This cannot be undone": {
-      "": "Ini menghapus permanen progres membaca, catatan, dan penanda. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
-  "Also erase reading progress, notes, and bookmarks": {
-    "": "Juga menghapus progres membaca, catatan, dan penanda."
-  },
+  "This permanently erases reading progress, notes, and bookmarks. This cannot be undone.": "Ini menghapus permanen progres membaca, catatan, dan penanda. Tindakan ini tidak dapat dibatalkan.",
+  "Also erase reading progress, notes, and bookmarks.": "Juga menghapus progres membaca, catatan, dan penanda.",
   "Filter": "Filter",
+  "Sort by": "Urutkan menurut",
   "Date modified": "Tanggal diubah",
   "Date created": "Tanggal dibuat",
   "Sort ascending": "Urutkan menaik",
@@ -2413,9 +1686,7 @@
   "Disable rule": "Nonaktifkan aturan",
   "Progress Read": "Progres Membaca",
   "Auto-import new books from this folder": "Impor otomatis buku baru dari folder ini",
-  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground": {
-    "": "Saat buku baru ditambahkan ke folder ini, buku akan diimpor secara otomatis saat berikutnya Readest dibuka atau kembali ke latar depan."
-  },
+  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground.": "Saat buku baru ditambahkan ke folder ini, buku akan diimpor secara otomatis saat berikutnya Readest dibuka atau kembali ke latar depan.",
   "Reading aloud": "Sedang membacakan",
   "Open Book": "Buka Buku",
   "Stop reading aloud": "Hentikan pembacaan",
@@ -2442,27 +1713,18 @@
   "Page Curl": "Lengkung Halaman",
   "Animation Style": "Gaya Animasi",
   "Appearance": "Tampilan",
-  "Sets the text size of dictionary results, independent of the reading view": {
-    "": "Mengatur ukuran teks hasil kamus, tidak bergantung pada tampilan baca."
-  },
+  "Sets the text size of dictionary results, independent of the reading view.": "Mengatur ukuran teks hasil kamus, tidak bergantung pada tampilan baca.",
+  "Authentication failed. Reconnect in Settings.": "Autentikasi gagal. Hubungkan ulang di Pengaturan.",
   "Full Sync": "Sinkronisasi Penuh",
   "Waiting for sign-in…": "Menunggu proses masuk…",
   "Reconnect": "Hubungkan Ulang",
   "Reconnect required": "Perlu hubungkan ulang",
   "Use Google Drive": "Gunakan Google Drive",
-  "Sign-in opens in your browser": {
-    "": "Proses masuk akan terbuka di browser Anda."
-  },
-  "Readest only accesses the files it creates in your Drive": {
-    "": "Readest hanya mengakses file yang dibuatnya di Drive Anda."
-  },
-  "Sync your library, reading progress, and highlights with a WebDAV server": {
-    "": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan server WebDAV."
-  },
+  "Sign-in opens in your browser.": "Proses masuk akan terbuka di browser Anda.",
+  "Readest only accesses the files it creates in your Drive.": "Readest hanya mengakses file yang dibuatnya di Drive Anda.",
+  "Sync your library, reading progress, and highlights with a WebDAV server.": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan server WebDAV.",
   "Google Drive": "Google Drive",
-  "Sync your library, reading progress, and highlights with your Google Drive": {
-    "": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan Google Drive Anda."
-  },
+  "Sync your library, reading progress, and highlights with your Google Drive.": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan Google Drive Anda.",
   "Configured": "Terkonfigurasi",
   "Cloud Sync": "Sinkronisasi Cloud",
   "Extra Large": "Sangat Besar",
@@ -2479,13 +1741,9 @@
   "Not signed in": "Belum masuk",
   "Paused — plan required": "Dijeda — memerlukan paket",
   "Active · Book file uploads off": "Aktif · Unggah file buku nonaktif",
-  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in": {
-    "": "Pengaturan aplikasi, statistik membaca, dan kamus tetap disinkronkan melalui akun Readest Anda selama Anda masuk."
-  },
+  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.": "Pengaturan aplikasi, statistik membaca, dan kamus tetap disinkronkan melalui akun Readest Anda selama Anda masuk.",
   "Readest Cloud": "Readest Cloud",
-  "Sync your library, reading progress, and highlights with Readest Cloud": {
-    "": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan Readest Cloud."
-  },
+  "Sync your library, reading progress, and highlights with Readest Cloud.": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan Readest Cloud.",
   "Account and Storage": "Akun dan penyimpanan",
   "Manage your plan and stored files": "Kelola paket dan file tersimpan Anda",
   "{{count}} uploads failed: insufficient storage quota_other": "{{count}} unggahan gagal: kuota penyimpanan tidak mencukupi",
@@ -2504,15 +1762,9 @@
   "Secret Access Key": "Kunci Akses Rahasia",
   "Your Secret Access Key": "Kunci Akses Rahasia Anda",
   "S3-Compatible Storage": "Penyimpanan yang kompatibel dengan S3",
-  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO": {
-    "": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan bucket yang kompatibel dengan S3 seperti Cloudflare R2, AWS S3, atau MinIO."
-  },
-  "In the browser, the bucket must allow this site's origin in its CORS policy": {
-    "": "Di browser, kebijakan CORS bucket harus mengizinkan origin situs ini."
-  },
-  "Make sure the bucket exists and the credentials have read/write access before connecting": {
-    "": "Sebelum terhubung, pastikan bucket sudah ada dan kredensial memiliki akses baca/tulis."
-  },
+  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO.": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan bucket yang kompatibel dengan S3 seperti Cloudflare R2, AWS S3, atau MinIO.",
+  "In the browser, the bucket must allow this site's origin in its CORS policy.": "Di browser, kebijakan CORS bucket harus mengizinkan origin situs ini.",
+  "Make sure the bucket exists and the credentials have read/write access before connecting.": "Sebelum terhubung, pastikan bucket sudah ada dan kredensial memiliki akses baca/tulis.",
   "Premium": "Premium",
   "S3 Storage": "Penyimpanan S3",
   "Speed": "Kecepatan",
@@ -2530,88 +1782,46 @@
   "Feed added successfully": "Feed berhasil ditambahkan",
   "Could not add this feed": "Tidak dapat menambahkan feed ini",
   "Add Feed": "Tambah Feed",
-  "Paste an RSS, Atom, or JSON Feed URL to subscribe": {
-    "": "Tempel URL feed RSS, Atom, atau JSON untuk berlangganan."
-  },
+  "Paste an RSS, Atom, or JSON Feed URL to subscribe.": "Tempel URL feed RSS, Atom, atau JSON untuk berlangganan.",
   "Opening article…": "Membuka artikel…",
   "Feeds": "Feed",
   "Back to feed list": "Kembali ke daftar feed",
-  "No articles in this feed": {
-    "": "Tidak ada artikel di feed ini."
-  },
-  "No feeds yet": {
-    "": "Belum ada feed."
-  },
+  "No articles in this feed.": "Tidak ada artikel di feed ini.",
+  "No feeds yet.": "Belum ada feed.",
   "Add feed": "Tambah feed",
-  "Subscribe to a feed to see articles here": {
-    "": "Berlangganan feed untuk melihat artikel di sini."
-  },
+  "Subscribe to a feed to see articles here.": "Berlangganan feed untuk melihat artikel di sini.",
   "Refresh feed": "Segarkan feed",
   "Remove feed": "Hapus feed",
   "From Feed URL": "Dari URL Feed",
   "Subscribed to \"{{title}}\"": "Berlangganan \"{{title}}\"",
-  "This article has no full content; open it in a browser": {
-    "": "Artikel ini tidak memiliki konten lengkap; buka di peramban."
-  },
+  "This article has no full content; open it in a browser.": "Artikel ini tidak memiliki konten lengkap; buka di peramban.",
   "Import produced no book": "Impor tidak menghasilkan buku",
-  "You are already subscribed to this feed": {
-    "": "Anda sudah berlangganan feed ini."
-  },
+  "You are already subscribed to this feed.": "Anda sudah berlangganan feed ini.",
   "OneDrive": "OneDrive",
   "Use OneDrive": "Gunakan OneDrive",
-  "Sync your library, reading progress, and highlights with your Microsoft OneDrive": {
-    "": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan Microsoft OneDrive Anda."
-  },
-  "Readest only accesses the files it creates in your OneDrive": {
-    "": "Readest hanya mengakses file yang dibuatnya di OneDrive Anda."
-  },
+  "Sync your library, reading progress, and highlights with your Microsoft OneDrive.": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan Microsoft OneDrive Anda.",
+  "Readest only accesses the files it creates in your OneDrive.": "Readest hanya mengakses file yang dibuatnya di OneDrive Anda.",
   "{{minutes}}m left": "{{minutes}} mnt tersisa",
   "{{hours}}h left": "{{hours}} jam tersisa",
   "Time Remaining": "Sisa waktu",
   "Theme": "Tema",
   "Only while reading": "Hanya saat membaca",
-  "Unlocked on this device": {
-    " Your synced credentials are being decrypted": {
-      "": "Terbuka di perangkat ini. Kredensial tersinkronisasi Anda sedang didekripsi."
-    }
-  },
-  "Set on this account": {
-    " Enter it on this device to decrypt your synced credentials": {
-      "": "Disetel pada akun ini. Masukkan di perangkat ini untuk mendekripsi kredensial tersinkronisasi Anda."
-    }
-  },
+  "Unlocked on this device. Your synced credentials are being decrypted.": "Terbuka di perangkat ini. Kredensial tersinkronisasi Anda sedang didekripsi.",
+  "Set on this account. Enter it on this device to decrypt your synced credentials.": "Disetel pada akun ini. Masukkan di perangkat ini untuk mendekripsi kredensial tersinkronisasi Anda.",
   "Re-enter passphrase": "Masukkan ulang frasa sandi",
   "Enter passphrase": "Masukkan frasa sandi",
-  "Incorrect passphrase": {
-    " Please try again": {
-      "": "Frasa sandi salah. Silakan coba lagi."
-    }
-  },
-  "Wrong sync passphrase": {
-    " Re-enter it in Settings to unlock your credentials": {
-      "": "Frasa sandi sinkronisasi salah. Masukkan lagi di Pengaturan untuk membuka kredensial Anda."
-    }
-  },
+  "Incorrect passphrase. Please try again.": "Frasa sandi salah. Silakan coba lagi.",
+  "Wrong sync passphrase. Re-enter it in Settings to unlock your credentials.": "Frasa sandi sinkronisasi salah. Masukkan lagi di Pengaturan untuk membuka kredensial Anda.",
   "Turn on a provider in Cloud Sync settings to upload this book": "Aktifkan penyedia di pengaturan “Sinkronisasi Cloud” untuk mengunggah buku ini",
-  "Connected as {{account}}": {
-    " Turn {{provider}} on to start syncing": {
-      "": "Terhubung sebagai {{account}}. Aktifkan {{provider}} untuk mulai menyinkronkan."
-    }
-  },
-  "{{provider}} keeps a full copy of your books, progress, and annotations": {
-    "": "{{provider}} menyimpan salinan lengkap buku, progres membaca, dan anotasi Anda."
-  },
+  "Connected as {{account}}. Turn {{provider}} on to start syncing.": "Terhubung sebagai {{account}}. Aktifkan {{provider}} untuk mulai menyinkronkan.",
+  "{{provider}} keeps a full copy of your books, progress, and annotations.": "{{provider}} menyimpan salinan lengkap buku, progres membaca, dan anotasi Anda.",
   "Cloud sync providers": "Penyedia sinkronisasi cloud",
   "Sync with Readest Cloud": "Sinkronkan dengan Readest Cloud",
   "Sync with Google Drive": "Sinkronkan dengan Google Drive",
   "Sync with WebDAV": "Sinkronkan dengan WebDAV",
   "Sync with S3": "Sinkronkan dengan S3",
   "Sync with OneDrive": "Sinkronkan dengan OneDrive",
-  "Library sync is off": {
-    " Your books, progress, and annotations stay on this device": {
-      "": "Sinkronisasi perpustakaan nonaktif. Buku, progres membaca, dan anotasi Anda tetap di perangkat ini."
-    }
-  },
+  "Library sync is off. Your books, progress, and annotations stay on this device.": "Sinkronisasi perpustakaan nonaktif. Buku, progres membaca, dan anotasi Anda tetap di perangkat ini.",
   "Library sync via {{count}} providers_other": "Sinkronisasi pustaka melalui {{count}} penyedia",
   "Stop downloading": "Hentikan unduhan",
   "Resume download": "Lanjutkan unduhan",
@@ -2636,58 +1846,35 @@
   "TTS Player Style": "Gaya Pemutar TTS",
   "Show translation": "Tampilkan terjemahan",
   "Show original": "Tampilkan asli",
-  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts": {
-    "": "Seluruh dunia adalah panggung, dan semua pria dan wanita hanyalah pemain; mereka punya saat keluar dan saat masuk, dan seseorang dalam hidupnya memainkan banyak peran."
-  },
+  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts.": "Seluruh dunia adalah panggung, dan semua pria dan wanita hanyalah pemain; mereka punya saat keluar dan saat masuk, dan seseorang dalam hidupnya memainkan banyak peran.",
   "— William Shakespeare, As You Like It": "— William Shakespeare, As You Like It",
   "Failed to download and install update": "Gagal mengunduh dan memasang pembaruan",
   "Additional Margin (%)": "Margin Tambahan (%)",
   "End of Chapter": "Akhir bab",
   "Sign in to capture?": "Masuk untuk menangkap artikel?",
-  "This page on {{host}} looks like a login or verification screen": {
-    " Open it to sign in, then capture the article manually": {
-      "": "Halaman di {{host}} ini tampak seperti layar masuk atau verifikasi. Buka halaman untuk masuk, lalu tangkap artikel secara manual."
-    }
-  },
+  "This page on {{host}} looks like a login or verification screen. Open it to sign in, then capture the article manually.": "Halaman di {{host}} ini tampak seperti layar masuk atau verifikasi. Buka halaman untuk masuk, lalu tangkap artikel secara manual.",
   "Open Page": "Buka Halaman",
   "Sign in if needed, then capture": "Masuk jika perlu, lalu tangkap",
   "Capture": "Tangkap",
   "From Web Novel": "Dari novel web",
-  "No chapters could be downloaded": {
-    "": "Tidak ada bab yang dapat diunduh."
-  },
-  "{{count}} chapters could not be downloaded": {
-    "_other": "{{count}} bab tidak dapat diunduh."
-  },
+  "No chapters could be downloaded.": "Tidak ada bab yang dapat diunduh.",
+  "{{count}} chapters could not be downloaded._other": "{{count}} bab tidak dapat diunduh.",
   "Imported “{{title}}”": "“{{title}}” berhasil diimpor",
   "Import Web Novel": "Impor Novel Web",
   "Fetch Chapters": "Ambil Bab",
   "{{count}} chapters_other": "{{count}} bab",
   "Downloading chapters…": "Mengunduh bab…",
-  "This chapter could not be downloaded": {
-    "": "Bab ini tidak dapat diunduh."
-  },
+  "This chapter could not be downloaded.": "Bab ini tidak dapat diunduh.",
   "Auto-hide Cursor": "Sembunyikan kursor otomatis",
   "After a moment of inactivity": "Setelah beberapa saat tidak aktif",
   "Ambient Mode": "Mode Cahaya Sekitar",
   "Search in book contents": "Cari di konten buku",
   "Full Text Search": "Pencarian teks lengkap",
-  "Search contents in {{count}} Book(s)": {
-    "": {
-      "": {
-        "_other": "Cari konten di {{count}} buku..."
-      }
-    }
-  },
+  "Search Books": "Cari buku",
+  "Search contents in {{count}} Book(s)..._other": "Cari konten di {{count}} buku...",
   "Fuzzy": "Fuzzy",
   "Searching {{title}}": "Mencari {{title}}",
-  "Searching": {
-    "": {
-      "": {
-        "": "Mencari..."
-      }
-    }
-  },
+  "Searching...": "Mencari...",
   "{{count}}+ results_other": "{{count}}+ hasil",
   "Search stopped": "Pencarian dihentikan",
   "{{title}}, {{count}} results_other": "{{title}}, {{count}} hasil",
@@ -2697,66 +1884,34 @@
   "Search query is too long": "Kata pencarian terlalu panjang",
   "Favorites, To Read": "Favorit, Akan Dibaca",
   "Babylon": "Babylon",
-  "Babylon dictionaries are single ": {
-    "bgl files": {
-      "": "Kamus Babylon berupa berkas .bgl tunggal."
-    }
-  },
+  "Babylon dictionaries are single .bgl files.": "Kamus Babylon berupa berkas .bgl tunggal.",
   "Cover Image": "Gambar Sampul",
   "Public cover image URL (empty if unavailable)": "URL publik gambar sampul (kosong jika tidak tersedia)",
   "Include Book Cover": "Sertakan Sampul Buku",
   "Watched Folders": "Folder yang dipantau",
-  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books": {
-    " Each folder keeps the structure it was imported with": {
-      "": "Readest memindai ulang folder ini saat dibuka atau kembali ke latar depan dan mengimpor buku baru. Setiap folder mempertahankan struktur saat diimpor."
-    }
-  },
-  "No folders are watched": {
-    "": "Tidak ada folder yang dipantau."
-  },
+  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books. Each folder keeps the structure it was imported with.": "Readest memindai ulang folder ini saat dibuka atau kembali ke latar depan dan mengimpor buku baru. Setiap folder mempertahankan struktur saat diimpor.",
+  "No folders are watched.": "Tidak ada folder yang dipantau.",
   "Flat": "Datar",
   "Stop watching": "Berhenti memantau",
   "Select Readest Annotations File": "Pilih file anotasi Readest",
-  "This is not a Readest annotations file": {
-    "": "Ini bukan file anotasi Readest."
-  },
+  "This is not a Readest annotations file.": "Ini bukan file anotasi Readest.",
   "{{count}} relocated_other": "{{count}} dipindahkan",
   "{{count}} not found in this book_other": "{{count}} tidak ditemukan di buku ini",
-  "Failed to export annotations": {
-    "": "Gagal mengekspor anotasi."
-  },
+  "Failed to export annotations.": "Gagal mengekspor anotasi.",
   "Markdown": "Markdown",
   "Plain Text": "Teks Biasa",
   "JSON (Readest)": "JSON (Readest)",
-  "A machine-readable file that Readest can import back into any book": {
-    "": "File yang dapat dibaca mesin dan bisa diimpor kembali oleh Readest ke buku mana pun."
-  },
-  "Import highlights and notes exported from Readest or another reading app": {
-    "": "Impor sorotan dan catatan yang diekspor dari Readest atau aplikasi baca lain."
-  },
+  "A machine-readable file that Readest can import back into any book.": "File yang dapat dibaca mesin dan bisa diimpor kembali oleh Readest ke buku mana pun.",
+  "Import highlights and notes exported from Readest or another reading app.": "Impor sorotan dan catatan yang diekspor dari Readest atau aplikasi baca lain.",
   "Readest": "Readest",
-  "Readest annotations file (": {
-    "json)": "File anotasi Readest (.json)"
-  },
+  "Readest annotations file (.json)": "File anotasi Readest (.json)",
   "Downloading {{count}} book(s)_other": "Mengunduh {{count}} buku",
   "Failed to download {{count}} book(s)_other": "Gagal mengunduh {{count}} buku",
-  "Search annotations": {
-    "": {
-      "": {
-        "": "Cari anotasi..."
-      }
-    }
-  },
+  "Search annotations...": "Cari anotasi...",
   "Add Note": "Tambahkan Catatan",
   "No Matching Annotations": "Tidak ada anotasi yang cocok",
   "Reader": "Tampilan Baca",
-  "Search excerpts": {
-    "": {
-      "": {
-        "": "Cari kutipan..."
-      }
-    }
-  },
+  "Search excerpts...": "Cari kutipan...",
   "Copy Link": "Salin tautan",
   "Copy link to text after selection": "Salin tautan ke teks setelah pemilihan",
   "Remaining Time": "Waktu Tersisa",
@@ -2765,89 +1920,56 @@
   "Current Time": "Waktu Sekarang",
   "Battery Status": "Status Baterai",
   "Battery Percentage": "Persentase Baterai",
-  "The system file picker is not available in Gaming Mode": {
-    " Please switch to Desktop Mode to select files": {
-      "": "Pemilih berkas sistem tidak tersedia dalam Mode Gaming. Silakan beralih ke Mode Desktop untuk memilih berkas."
-    }
-  },
+  "The system file picker is not available in Gaming Mode. Please switch to Desktop Mode to select files.": "Pemilih berkas sistem tidak tersedia dalam Mode Gaming. Silakan beralih ke Mode Desktop untuk memilih berkas.",
   "Book narration": "Narasi buku",
   "Narration": "Narasi",
   "Includes narration": "Menyertakan narasi",
   "Back to Read Aloud": "Kembali ke Baca Nyaring",
   "Vertical Scrolling": "Gulir Vertikal",
   "Horizontal Scrolling": "Gulir Horizontal",
-  "Connect to your BookOrbit server": {
-    "": "Hubungkan ke server BookOrbit Anda."
-  },
+  "Connect to your BookOrbit server.": "Hubungkan ke server BookOrbit Anda.",
   "BookOrbit": "BookOrbit",
   "Sync Reading Progress": "Sinkronkan Kemajuan Membaca",
   "Sync Highlights and Bookmarks": "Sinkronkan Sorotan dan Markah",
   "Sync Reading Statistics": "Sinkronkan Statistik Membaca",
   "Sync Reading Status": "Sinkronkan Status Membaca",
-  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address": {
-    "": "Buat kredensial KOReader di BookOrbit melalui Pengaturan > Integrasi > KOReader, lalu masukkan di sini bersama alamat server Anda."
-  },
+  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address.": "Buat kredensial KOReader di BookOrbit melalui Pengaturan > Integrasi > KOReader, lalu masukkan di sini bersama alamat server Anda.",
   "Release to remove bookmark": "Lepaskan untuk menghapus penanda",
   "Pull down to remove bookmark": "Tarik ke bawah untuk menghapus penanda",
   "Release to add bookmark": "Lepaskan untuk menambahkan penanda",
   "Pull down to add bookmark": "Tarik ke bawah untuk menambahkan penanda",
   "Sign in to Readest": "Masuk ke Readest",
-  "Sync your library, reading progress, and highlights across your devices": {
-    "": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda di semua perangkat Anda."
-  },
+  "Sync your library, reading progress, and highlights across your devices.": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda di semua perangkat Anda.",
   "or continue with email": "atau lanjutkan dengan email",
-  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\"": {
-    "": "Tekan tombol pada remote controller atau keyboard Anda, atau gunakan gerakan Apple Pencil, setelah mengetuk \"Atur tombol\"."
-  },
+  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\".": "Tekan tombol pada remote controller atau keyboard Anda, atau gunakan gerakan Apple Pencil, setelah mengetuk \"Atur tombol\".",
   "Pencil Double Tap": "Ketuk Dua Kali Apple Pencil",
   "Pencil Squeeze": "Remas Apple Pencil",
   "Pages": "Jumlah Halaman",
   "Go to Page": "Pergi ke Halaman",
   "Turn Off": "Matikan",
-  "iCloud is not available on this device": {
-    "": "iCloud tidak tersedia di perangkat ini."
-  },
-  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on": {
-    "": "Masuk ke iCloud di Pengaturan Sistem dan pastikan iCloud Drive diaktifkan."
-  },
+  "iCloud is not available on this device.": "iCloud tidak tersedia di perangkat ini.",
+  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on.": "Masuk ke iCloud di Pengaturan Sistem dan pastikan iCloud Drive diaktifkan.",
   "Use iCloud": "Gunakan iCloud",
-  "Your library is stored in your iCloud Drive and counts against its storage": {
-    "": "Perpustakaan Anda disimpan di iCloud Drive Anda dan dihitung dalam penyimpanannya."
-  },
+  "Your library is stored in your iCloud Drive and counts against its storage.": "Perpustakaan Anda disimpan di iCloud Drive Anda dan dihitung dalam penyimpanannya.",
   "iCloud": "iCloud",
-  "Sync your library, reading progress, and highlights with your iCloud Drive": {
-    "": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan iCloud Drive Anda."
-  },
+  "Sync your library, reading progress, and highlights with your iCloud Drive.": "Sinkronkan perpustakaan, progres membaca, dan sorotan Anda dengan iCloud Drive Anda.",
   "Sync with iCloud": "Sinkronkan dengan iCloud",
   "Delete All Books?": "Hapus semua buku?",
+  "This action cannot be undone. Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations. Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage. Other signed-in devices keep their own copies.": "Tindakan ini tidak dapat dibatalkan. Setiap buku akan dihapus dari perangkat ini dan dari pustaka cloud Readest Anda, beserta kemajuan baca, markah, dan anotasi. Buku yang Anda impor di tempat tetap menyimpan berkas aslinya, dan buku yang diunggah ke penyimpanan cloud tetap ada di sana sampai Anda menghapusnya di «Kelola Penyimpanan». Perangkat lain yang masuk tetap menyimpan salinannya sendiri.",
   "Danger Zone": "Zona Berbahaya",
   "Delete All Books": "Hapus Semua Buku",
-  "All books deleted": {
-    "": "Semua buku telah dihapus."
-  },
-  "Failed to delete books": {
-    " Please try again later": {
-      "": "Gagal menghapus buku. Silakan coba lagi nanti."
-    }
-  },
+  "All books deleted.": "Semua buku telah dihapus.",
+  "Failed to delete books. Please try again later.": "Gagal menghapus buku. Silakan coba lagi nanti.",
   "Download {{format}}": "Unduh {{format}}",
   "More formats": "Format lainnya",
   "Send to Nearby Device": "Kirim ke Perangkat Terdekat",
   "Nearby": "Terdekat",
   "{{matched}} of {{total}}": "{{matched}} dari {{total}}",
-  "Purchases restored successfully": {
-    "": "Pembelian berhasil dipulihkan."
-  },
+  "Purchases restored successfully.": "Pembelian berhasil dipulihkan.",
   "Refresh devices": "Segarkan perangkat",
-  "Enable Nearby BookDrop in Settings to send books": {
-    "": "Aktifkan Nearby BookDrop di Pengaturan untuk mengirim buku."
-  },
+  "Enable Nearby BookDrop in Settings to send books.": "Aktifkan Nearby BookDrop di Pengaturan untuk mengirim buku.",
   "Sending to {{alias}}": "Mengirim ke {{alias}}",
-  "No devices found": {
-    " Make sure Nearby BookDrop or LocalSend is open on the other device": {
-      "": "Tidak ada perangkat yang ditemukan. Pastikan Nearby BookDrop atau LocalSend terbuka di perangkat lain."
-    }
-  },
+  "No devices found. Make sure Nearby BookDrop or LocalSend is open on the other device.": "Tidak ada perangkat yang ditemukan. Pastikan Nearby BookDrop atau LocalSend terbuka di perangkat lain.",
   "{{count}} book(s) skipped (not on this device)_other": "{{count}} buku dilewati (tidak ada di perangkat ini)",
   "Failed to import {{filename}}": "Gagal mengimpor {{filename}}",
   "Transfer from {{alias}} cancelled": "Transfer dari {{alias}} dibatalkan",
@@ -2863,59 +1985,33 @@
   "and {{count}} more_other": "dan {{count}} lainnya",
   "{{count}} unsupported file(s) will be skipped_other": "{{count}} berkas yang tidak didukung akan dilewati",
   "Nearby BookDrop": "Nearby BookDrop",
-  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network": {
-    "": "Kirim buku ke perangkat Readest terdekat dan ke aplikasi LocalSend melalui jaringan lokal Anda."
-  },
+  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network.": "Kirim buku ke perangkat Readest terdekat dan ke aplikasi LocalSend melalui jaringan lokal Anda.",
   "Enable Nearby BookDrop": "Aktifkan Nearby BookDrop",
   "Receive books while Readest is open": "Terima buku saat Readest terbuka",
   "Visible as": "Terlihat sebagai",
   "Port {{port}}": "Port {{port}}",
-  "Incoming books are added to your library after you accept each transfer request": {
-    "": "Buku yang masuk ditambahkan ke perpustakaan setelah Anda menerima setiap permintaan transfer."
-  },
-  "Only book files are accepted; other file types are declined automatically": {
-    "": "Hanya berkas buku yang diterima; jenis berkas lain ditolak secara otomatis."
-  },
-  "Device discovery via multicast is unavailable; devices may need a manual refresh": {
-    "": "Penemuan perangkat melalui multicast tidak tersedia; perangkat mungkin perlu disegarkan secara manual."
-  },
+  "Incoming books are added to your library after you accept each transfer request.": "Buku yang masuk ditambahkan ke perpustakaan setelah Anda menerima setiap permintaan transfer.",
+  "Only book files are accepted; other file types are declined automatically.": "Hanya berkas buku yang diterima; jenis berkas lain ditolak secara otomatis.",
+  "Device discovery via multicast is unavailable; devices may need a manual refresh.": "Penemuan perangkat melalui multicast tidak tersedia; perangkat mungkin perlu disegarkan secara manual.",
   "On": "Aktif",
-  "Not available for this book": {
-    "": "Tidak tersedia untuk buku ini."
-  },
+  "Not available for this book.": "Tidak tersedia untuk buku ini.",
   "Start of Book": "Awal buku",
   "End of Book": "Akhir buku",
-  "This folder is an external library": {
-    " Uncheck to stop reading its books in place; future imports will copy books into the library": {
-      "": "Folder ini adalah pustaka eksternal. Hapus centang untuk berhenti membaca bukunya di tempat; impor berikutnya akan menyalin buku ke pustaka."
-    }
-  },
+  "This folder is an external library. Uncheck to stop reading its books in place; future imports will copy books into the library.": "Folder ini adalah pustaka eksternal. Hapus centang untuk berhenti membaca bukunya di tempat; impor berikutnya akan menyalin buku ke pustaka.",
   "More Settings": "Pengaturan Lainnya",
   "Right-to-Left Pages": "Halaman Kanan ke Kiri",
   "Send Document Metadata": "Kirim Metadata Dokumen",
   "Hide covers": "Sembunyikan sampul buku",
   "Auto-download from “{{name}}”?": "Unduh otomatis dari “{{name}}”?",
   "Stop auto-downloading from “{{name}}”?": "Hentikan unduh otomatis dari “{{name}}”?",
-  "Readest will automatically download every new publication from this catalog when the app syncs": {
-    " This may download a large number of books": {
-      "": "Readest akan otomatis mengunduh setiap publikasi baru dari katalog ini saat aplikasi disinkronkan. Ini dapat mengunduh sejumlah besar buku."
-    }
-  },
-  "New publications from this catalog will no longer be downloaded automatically": {
-    "": "Publikasi baru dari katalog ini tidak akan diunduh otomatis lagi."
-  },
+  "Readest will automatically download every new publication from this catalog when the app syncs. This may download a large number of books.": "Readest akan otomatis mengunduh setiap publikasi baru dari katalog ini saat aplikasi disinkronkan. Ini dapat mengunduh sejumlah besar buku.",
+  "New publications from this catalog will no longer be downloaded automatically.": "Publikasi baru dari katalog ini tidak akan diunduh otomatis lagi.",
   "{{count}} episodes_other": "{{count}} episode",
   "Downloading {{title}}": "Mengunduh {{title}}",
   "Audiobook": "Buku Audio",
   "Audiobooks open in the player": "Buku audio dibuka di pemutar",
-  "Cannot open the library folder \"{{path}}\"": {
-    " Reconnect it, or choose another folder in Settings": {
-      "": "Tidak dapat membuka folder perpustakaan “{{path}}”. Hubungkan ulang, atau pilih folder lain di Pengaturan."
-    }
-  },
-  "Failed to load your library": {
-    "": "Gagal memuat perpustakaan Anda."
-  },
+  "Cannot open the library folder \"{{path}}\". Reconnect it, or choose another folder in Settings.": "Tidak dapat membuka folder perpustakaan “{{path}}”. Hubungkan ulang, atau pilih folder lain di Pengaturan.",
+  "Failed to load your library.": "Gagal memuat perpustakaan Anda.",
   "No episodes found": "Tidak ada episode ditemukan",
   "Played": "Telah Diputar",
   "Chapters": "Bab",
@@ -2930,75 +2026,39 @@
   "Preview {{chapter}}": "Pratinjau {{chapter}}",
   "No matching audio chapters": "Tidak ada bab audio yang cocok",
   "Book configuration is unavailable": "Konfigurasi buku tidak tersedia",
-  "This book has no table of contents to map to audio chapters": {
-    "": "Buku ini tidak memiliki daftar isi untuk dipetakan ke bab audio."
-  },
+  "This book has no table of contents to map to audio chapters.": "Buku ini tidak memiliki daftar isi untuk dipetakan ke bab audio.",
   "Reading audio metadata {{current}} of {{total}}": "Membaca metadata audio {{current}} dari {{total}}",
-  "No playable audio chapters were found": {
-    "": "Tidak ditemukan bab audio yang dapat diputar."
-  },
-  "Failed to read audiobook files": {
-    "": "Gagal membaca file buku audio."
-  },
-  "Failed to preview the audiobook": {
-    "": "Gagal memutar pratinjau buku audio."
-  },
+  "No playable audio chapters were found.": "Tidak ditemukan bab audio yang dapat diputar.",
+  "Failed to read audiobook files.": "Gagal membaca file buku audio.",
+  "Failed to preview the audiobook.": "Gagal memutar pratinjau buku audio.",
   "Saving audiobook": "Menyimpan buku audio",
-  "Select audiobook files before saving": {
-    "": "Pilih file buku audio sebelum menyimpan."
-  },
-  "Audiobook paired successfully": {
-    "": "Buku audio berhasil dipasangkan."
-  },
-  "Failed to save the audiobook": {
-    "": "Gagal menyimpan buku audio."
-  },
+  "Select audiobook files before saving.": "Pilih file buku audio sebelum menyimpan.",
+  "Audiobook paired successfully.": "Buku audio berhasil dipasangkan.",
+  "Failed to save the audiobook.": "Gagal menyimpan buku audio.",
   "Removing audiobook": "Menghapus buku audio",
-  "Audiobook removed from this device": {
-    "": "Buku audio dihapus dari perangkat ini."
-  },
-  "Failed to remove the audiobook": {
-    "": "Gagal menghapus buku audio."
-  },
+  "Audiobook removed from this device.": "Buku audio dihapus dari perangkat ini.",
+  "Failed to remove the audiobook.": "Gagal menghapus buku audio.",
   "Paired Audiobook": "Buku Audio yang Dipasangkan",
-  "Manage the local recording paired with this ebook": {
-    "": "Kelola rekaman lokal yang dipasangkan dengan ebook ini."
-  },
+  "Manage the local recording paired with this ebook.": "Kelola rekaman lokal yang dipasangkan dengan ebook ini.",
   "{{files}} files · {{chapters}} audio chapters · {{duration}}": "{{files}} file · {{chapters}} bab audio · {{duration}}",
   "Remove audiobook files from this device?": "Hapus file buku audio dari perangkat ini?",
-  "The ebook, notes, and reading progress will be kept": {
-    "": "Ebook, catatan, dan progres membaca akan tetap disimpan."
-  },
+  "The ebook, notes, and reading progress will be kept.": "Ebook, catatan, dan progres membaca akan tetap disimpan.",
   "Replace Audio": "Ganti Audio",
   "Edit Mapping": "Edit Pemetaan",
   "Pair Audiobook": "Pasangkan Buku Audio",
-  "Pair a local recording with “{{book}}”": {
-    " Select one M4B file or a set of MP3 or M4A tracks in playback order": {
-      "": "Pasangkan rekaman lokal dengan “{{book}}”. Pilih satu file M4B atau sekumpulan trek MP3 atau M4A sesuai urutan pemutaran."
-    }
-  },
+  "Pair a local recording with “{{book}}”. Select one M4B file or a set of MP3 or M4A tracks in playback order.": "Pasangkan rekaman lokal dengan “{{book}}”. Pilih satu file M4B atau sekumpulan trek MP3 atau M4A sesuai urutan pemutaran.",
   "this ebook": "ebook ini",
   "Select Audio Files": "Pilih File Audio",
   "Align One Chapter": "Selaraskan Satu Bab",
-  "Choose one known match": {
-    " Readest will map the remaining chapters sequentially from it": {
-      "": "Pilih satu kecocokan yang diketahui. Readest akan memetakan bab yang tersisa secara berurutan mulai dari sana."
-    }
-  },
+  "Choose one known match. Readest will map the remaining chapters sequentially from it.": "Pilih satu kecocokan yang diketahui. Readest akan memetakan bab yang tersisa secara berurutan mulai dari sana.",
   "Ebook chapter": "Bab ebook",
   "Audio chapter or track": "Bab audio atau trek",
   "Stop audio preview": "Hentikan pratinjau audio",
   "Preview selected audio chapter": "Pratinjau bab audio yang dipilih",
-  "{{ebook}} ebook chapters and {{audio}} audio chapters were found": {
-    " Unmatched items will stay unpaired": {
-      "": "Ditemukan {{ebook}} bab ebook dan {{audio}} bab audio. Item yang tidak cocok akan tetap tidak dipasangkan."
-    }
-  },
+  "{{ebook}} ebook chapters and {{audio}} audio chapters were found. Unmatched items will stay unpaired.": "Ditemukan {{ebook}} bab ebook dan {{audio}} bab audio. Item yang tidak cocok akan tetap tidak dipasangkan.",
   "Review Mapping": "Tinjau Pemetaan",
   "Review Chapter Mapping": "Tinjau Pemetaan Bab",
-  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio": {
-    "": "Sesuaikan baris mana pun, gunakan kembali bab audio, atau biarkan bab ebook tanpa audio."
-  },
+  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio.": "Sesuaikan baris mana pun, gunakan kembali bab audio, atau biarkan bab ebook tanpa audio.",
   "{{mapped}} mapped · {{unmapped}} ebook chapters without audio · {{unused}} unused audio chapters": "{{mapped}} dipetakan · {{unmapped}} bab ebook tanpa audio · {{unused}} bab audio tidak terpakai",
   "Audio for {{chapter}}": "Audio untuk {{chapter}}",
   "Manage Audiobook": "Kelola Buku Audio",
@@ -3014,28 +2074,18 @@
   "Yomitan": "Yomitan",
   "Indexing…": "Mengindeks…",
   "Server URL must start with http:// or https://": "URL server harus dimulai dengan http:// atau https://",
-  "Failed to connect to the Audiobookshelf server": {
-    " Check the URL and credentials": {
-      "": "Gagal terhubung ke server Audiobookshelf. Periksa URL dan kredensial."
-    }
-  },
+  "Failed to connect to the Audiobookshelf server. Check the URL and credentials.": "Gagal terhubung ke server Audiobookshelf. Periksa URL dan kredensial.",
   "Audiobookshelf": "Audiobookshelf",
-  "Sync audiobooks from your Audiobookshelf server into your library": {
-    "": "Sinkronkan buku audio dari server Audiobookshelf Anda ke perpustakaan Anda."
-  },
+  "Sync audiobooks from your Audiobookshelf server into your library.": "Sinkronkan buku audio dari server Audiobookshelf Anda ke perpustakaan Anda.",
   "Servers": "Server",
   "Connected to {{version}}": "Terhubung ke {{version}}",
   "Add Another Server": "Tambahkan Server Lain",
   "Add Server": "Tambahkan Server",
-  "Failed to load libraries from the server": {
-    "": "Gagal memuat perpustakaan dari server."
-  },
+  "Failed to load libraries from the server.": "Gagal memuat perpustakaan dari server.",
   "All Servers": "Semua Server",
   "Last synced {{time}}": "Terakhir disinkronkan {{time}}",
   "Libraries to Sync": "Perpustakaan untuk Disinkronkan",
-  "No book libraries found on this server": {
-    "": "Tidak ditemukan perpustakaan buku di server ini."
-  },
+  "No book libraries found on this server.": "Tidak ditemukan perpustakaan buku di server ini.",
   "Sync Now": "Sinkronkan Sekarang",
   "Remove Server": "Hapus Server",
   "{{count}} server_other": "{{count}} server",
@@ -3047,34 +2097,18 @@
   "Words per minute": "Kata per menit",
   "View Book Cover": "Lihat Sampul Buku",
   "Includes {{count}} orphaned book file(s) not in your library_other": "Termasuk {{count}} file buku yatim yang tidak ada di perpustakaan Anda",
-  "This will delete all cached files and orphaned book files not in your library": {
-    " This cannot be undone": {
-      "": "Tindakan ini akan menghapus semua file cache dan file buku yatim yang tidak ada di perpustakaan Anda. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
+  "This will delete all cached files and orphaned book files not in your library. This cannot be undone.": "Tindakan ini akan menghapus semua file cache dan file buku yatim yang tidak ada di perpustakaan Anda. Tindakan ini tidak dapat dibatalkan.",
   "Link Book": "Tautkan Buku",
   "Link Hardcover Book": "Tautkan Buku Hardcover",
-  "Pick the Hardcover book that matches “{{book}}”": {
-    " Reading progress and notes will sync to it": {
-      "": "Pilih buku Hardcover yang cocok dengan “{{book}}”. Progres membaca dan catatan akan disinkronkan ke buku tersebut."
-    }
-  },
+  "Pick the Hardcover book that matches “{{book}}”. Reading progress and notes will sync to it.": "Pilih buku Hardcover yang cocok dengan “{{book}}”. Progres membaca dan catatan akan disinkronkan ke buku tersebut.",
   "Currently linked": "Saat ini tertaut",
   "Unlink": "Lepas Tautan",
   "Search Hardcover": "Cari di Hardcover",
-  "No matching books found": {
-    " Try a different title or author": {
-      "": "Tidak ada buku yang cocok. Coba judul atau penulis lain."
-    }
-  },
+  "No matching books found. Try a different title or author.": "Tidak ada buku yang cocok. Coba judul atau penulis lain.",
   "On your shelf": "Di rak Anda",
   "Linked": "Tertaut",
   "Linked to “{{title}}”": "Ditautkan ke “{{title}}”",
-  "Hardcover link removed": {
-    " The next sync will match the book again": {
-      "": "Tautan Hardcover dihapus. Sinkronisasi berikutnya akan mencocokkan buku lagi."
-    }
-  },
+  "Hardcover link removed. The next sync will match the book again.": "Tautan Hardcover dihapus. Sinkronisasi berikutnya akan mencocokkan buku lagi.",
   "{{pages}} pages": "{{pages}} halaman",
   "{{readers}} readers": "{{readers}} pembaca",
   "From Web Browser": "Dari browser web",
@@ -3087,37 +2121,28 @@
   "Open in Browser": "Buka di browser",
   "Sign out of this site": "Keluar dari situs ini",
   "Not secure": "Tidak aman",
+  "Importing": "Mengimpor",
   "Added to library": "Ditambahkan ke perpustakaan",
   "Not a supported book format": "Format buku tidak didukung",
   "Shortcuts": "Pintasan",
   "Customize keyboard and mouse controls": "Sesuaikan kontrol keyboard dan mouse",
-  "Choose the keyboard keys or mouse buttons that control Readest": {
-    "": "Pilih tombol keyboard atau tombol mouse yang mengontrol Readest."
-  },
+  "Choose the keyboard keys or mouse buttons that control Readest.": "Pilih tombol keyboard atau tombol mouse yang mengontrol Readest.",
   "Reset all": "Reset semua",
   "Replace shortcut?": "Ganti pintasan?",
-  "The shortcut {{shortcut}} is already assigned to {{actions}}": {
-    "": "Pintasan {{shortcut}} sudah ditetapkan untuk {{actions}}."
-  },
+  "The shortcut {{shortcut}} is already assigned to {{actions}}.": "Pintasan {{shortcut}} sudah ditetapkan untuk {{actions}}.",
   "Toggle Table of Contents": "Alihkan Daftar Isi",
   "{{title}} Chapter {{chapter}}": "{{title}} Bab {{chapter}}",
   "{{title}} Chapters {{first}} - {{last}}": "{{title}} Bab {{first}} - {{last}}",
   "{{title}} ({{count}} chapters)_other": "{{title}} ({{count}} bab)",
   "Loading audiobook chapters": "Memuat bab buku audio",
-  "Failed to load the audiobook": {
-    "": "Gagal memuat buku audio."
-  },
-  "Audiobook unpaired": {
-    "": "Pemasangan buku audio dilepas."
-  },
+  "Failed to load the audiobook.": "Gagal memuat buku audio.",
+  "Audiobook unpaired.": "Pemasangan buku audio dilepas.",
   "{{chapters}} audio chapters · {{duration}} · Streamed from {{server}}": "{{chapters}} bab audio · {{duration}} · Dialirkan dari {{server}}",
   "Unpair this audiobook?": "Lepaskan pemasangan buku audio ini?",
   "Choose from Audiobookshelf": "Pilih dari Audiobookshelf",
   "Streamed from your server, nothing to download": "Dialirkan dari server Anda, tanpa unduhan",
   "Choose Audiobook": "Pilih Buku Audio",
-  "Pick the Audiobookshelf audiobook to pair with “{{book}}”": {
-    "": "Pilih buku audio Audiobookshelf untuk dipasangkan dengan “{{book}}”."
-  },
+  "Pick the Audiobookshelf audiobook to pair with “{{book}}”.": "Pilih buku audio Audiobookshelf untuk dipasangkan dengan “{{book}}”.",
   "Search audiobooks": "Cari buku audio",
   "No matching audiobooks": "Tidak ada buku audio yang cocok",
   "Last Synced — {{provider}}": "Sinkronisasi terakhir — {{provider}}",
@@ -3128,29 +2153,15 @@
   "Couldn't save": "Tidak dapat menyimpan",
   "Waiting for a valid book position": "Menunggu posisi buku yang valid",
   "Saved": "Tersimpan",
-  "Unsaved Notebook changes conflict with the latest saved version": {
-    "": "Perubahan Buku Catatan yang belum disimpan bertentangan dengan versi tersimpan terbaru."
-  },
+  "Unsaved Notebook changes conflict with the latest saved version.": "Perubahan Buku Catatan yang belum disimpan bertentangan dengan versi tersimpan terbaru.",
   "Use latest saved": "Gunakan versi tersimpan terbaru",
   "Recover draft": "Pulihkan draf",
   "Start writing about this book…": "Mulai tulis tentang buku ini…",
   "All notes": "Semua catatan",
-  "Notebook is too large to save": {
-    " Copy or remove some text to continue": {
-      "": "Buku Catatan terlalu besar untuk disimpan. Salin atau hapus sebagian teks untuk melanjutkan."
-    }
-  },
-  "Notebook recovery is unavailable": {
-    " Keep this book open until it saves": {
-      "": "Pemulihan Buku Catatan tidak tersedia. Biarkan buku ini terbuka sampai tersimpan."
-    }
-  },
+  "Notebook is too large to save. Copy or remove some text to continue.": "Buku Catatan terlalu besar untuk disimpan. Salin atau hapus sebagian teks untuk melanjutkan.",
+  "Notebook recovery is unavailable. Keep this book open until it saves.": "Pemulihan Buku Catatan tidak tersedia. Biarkan buku ini terbuka sampai tersimpan.",
   "Notebook could not be saved": "Buku Catatan tidak dapat disimpan",
-  "Readest could not save this Notebook or create a local recovery copy": {
-    " Keep the book open, retry, copy the draft, or discard it before continuing": {
-      "": "Readest tidak dapat menyimpan Buku Catatan ini atau membuat salinan pemulihan lokal. Biarkan buku tetap terbuka, coba lagi, salin drafnya, atau buang sebelum melanjutkan."
-    }
-  },
+  "Readest could not save this Notebook or create a local recovery copy. Keep the book open, retry, copy the draft, or discard it before continuing.": "Readest tidak dapat menyimpan Buku Catatan ini atau membuat salinan pemulihan lokal. Biarkan buku tetap terbuka, coba lagi, salin drafnya, atau buang sebelum melanjutkan.",
   "Keep open": "Biarkan terbuka",
   "Copy draft": "Salin draf",
   "Discard & Continue": "Buang dan Lanjutkan",
@@ -3162,39 +2173,18 @@
   "Notes synced to Notion": "Catatan disinkronkan ke Notion",
   "Notion sync failed": "Sinkronisasi Notion gagal",
   "Invalid Notion database ID or URL": "ID atau URL basis data Notion tidak valid",
-  "Unable to connect to Notion": {
-    " Please check your network connection": {
-      "": "Tidak dapat terhubung ke Notion. Periksa koneksi jaringan Anda."
-    }
-  },
-  "This Notion database has multiple data sources": {
-    " Paste a data source ID instead": {
-      "": "Basis data Notion ini memiliki beberapa sumber data. Tempel ID sumber data sebagai gantinya."
-    }
-  },
-  "The Notion database is unavailable or has not been shared with this integration": {
-    "": "Basis data Notion tidak tersedia atau belum dibagikan dengan integrasi ini."
-  },
-  "Connected to Notion": {
-    " Last synced {{time}}": {
-      "": "Terhubung ke Notion. Terakhir disinkronkan {{time}}."
-    }
-  },
+  "Unable to connect to Notion. Please check your network connection.": "Tidak dapat terhubung ke Notion. Periksa koneksi jaringan Anda.",
+  "This Notion database has multiple data sources. Paste a data source ID instead.": "Basis data Notion ini memiliki beberapa sumber data. Tempel ID sumber data sebagai gantinya.",
+  "The Notion database is unavailable or has not been shared with this integration.": "Basis data Notion tidak tersedia atau belum dibagikan dengan integrasi ini.",
+  "Connected to Notion": "Terhubung ke Notion",
   "Invalid Notion access token": "Token akses Notion tidak valid",
   "Disconnected from Notion": "Terputus dari Notion",
-  "Connect a Notion database to sync highlights and notes": {
-    "": "Hubungkan basis data Notion untuk menyinkronkan sorotan dan catatan."
-  },
+  "Connected to Notion. Last synced {{time}}.": "Terhubung ke Notion. Terakhir disinkronkan {{time}}.",
+  "Connect a Notion database to sync highlights and notes.": "Hubungkan basis data Notion untuk menyinkronkan sorotan dan catatan.",
   "Create an integration and share a database with it at": "Buat integrasi dan bagikan basis data dengannya di",
   "Notion": "Notion",
   "Include Chapter Heading": "Sertakan judul bab",
-  "Paste your Notion integration token (secret_": {
-    "": {
-      "": {
-        ")": "Tempel token integrasi Notion Anda (secret_...)"
-      }
-    }
-  },
+  "Paste your Notion integration token (secret_...)": "Tempel token integrasi Notion Anda (secret_...)",
   "Database ID": "ID basis data",
   "Paste the Notion database ID to sync into": "Tempel ID basis data Notion tujuan sinkronisasi",
   "Billing interval": "Interval penagihan",
@@ -3209,37 +2199,21 @@
   "Paired Devices": "Perangkat yang Dipasangkan",
   "Paired {{date}}": "Dipasangkan {{date}}",
   "Unpair": "Batalkan Pemasangan",
-  "Books from paired devices are accepted automatically, without asking": {
-    "": "Buku dari perangkat yang dipasangkan diterima secara otomatis, tanpa konfirmasi."
-  },
+  "Books from paired devices are accepted automatically, without asking.": "Buku dari perangkat yang dipasangkan diterima secara otomatis, tanpa konfirmasi.",
   "As {{alias}}": "Sebagai {{alias}}",
-  "Keep this screen on so nearby devices can find you": {
-    "": "Biarkan layar ini tetap menyala agar perangkat di sekitar dapat menemukan Anda."
-  },
-  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible": {
-    "": "Perangkat menghilang dari daftar saat layarnya mati; biarkan layar menyala agar tetap terlihat."
-  },
+  "Keep this screen on so nearby devices can find you.": "Biarkan layar ini tetap menyala agar perangkat di sekitar dapat menemukan Anda.",
+  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible.": "Perangkat menghilang dari daftar saat layarnya mati; biarkan layar menyala agar tetap terlihat.",
   "{{name}}'s Readest": "Readest {{name}}",
   "Gamepad Support": "Dukungan Gamepad",
   "Navigate with a connected controller": "Navigasi dengan pengontrol yang terhubung",
   "Lock Horizontal Panning": "Kunci geser horizontal",
   "Select ReadEra Backup File": "Pilih file cadangan ReadEra",
-  "This is not a ReadEra backup file": {
-    "": "Ini bukan file cadangan ReadEra."
-  },
-  "This book was not found in the ReadEra backup": {
-    "": "Buku ini tidak ditemukan dalam cadangan ReadEra."
-  },
+  "This is not a ReadEra backup file.": "Ini bukan file cadangan ReadEra.",
+  "This book was not found in the ReadEra backup.": "Buku ini tidak ditemukan dalam cadangan ReadEra.",
   "ReadEra": "ReadEra",
-  "ReadEra backup file (": {
-    "bak)": "File cadangan ReadEra (.bak)"
-  },
+  "ReadEra backup file (.bak)": "File cadangan ReadEra (.bak)",
   "BookOrbit Sync": "Sinkronisasi BookOrbit",
-  "Store your library, reading progress, and highlights in your Readest account": {
-    " You can change this any time in Settings": {
-      "": "Simpan perpustakaan, progres membaca, dan sorotan Anda di akun Readest Anda. Anda dapat mengubahnya kapan saja di Pengaturan."
-    }
-  },
+  "Store your library, reading progress, and highlights in your Readest account. You can change this any time in Settings.": "Simpan perpustakaan, progres membaca, dan sorotan Anda di akun Readest Anda. Anda dapat mengubahnya kapan saja di Pengaturan.",
   "{{alias}} wants to send you {{count}} book(s)_other": "{{alias}} ingin mengirimi Anda {{count}} buku",
   "Speech": "Ucapan",
   "Skip Parenthetical Readings": "Lewati Bacaan dalam Tanda Kurung",
@@ -3247,40 +2221,24 @@
   "Case sensitive": "Peka huruf besar dan kecil",
   "Only for TTS": "Hanya untuk TTS",
   "(removes the text)": "(menghapus teksnya)",
-  "Replace text automatically as you read or listen, in this book or your library": {
-    "": "Ganti teks secara otomatis saat Anda membaca atau mendengarkan, di buku ini atau di seluruh perpustakaan Anda."
-  },
+  "Replace text automatically as you read or listen, in this book or your library.": "Ganti teks secara otomatis saat Anda membaca atau mendengarkan, di buku ini atau di seluruh perpustakaan Anda.",
+  "Find": "Cari",
+  "Replace with": "Ganti dengan",
   "Scope": "Cakupan",
   "Changes the spoken text only": "Hanya mengubah teks yang dibacakan",
-  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings": {
-    "": "Menggunakan Readest di web? Tambahkan {{origin}} ke Allowed CORS Origins pada pengaturan server Audiobookshelf Anda."
-  },
+  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings.": "Menggunakan Readest di web? Tambahkan {{origin}} ke Allowed CORS Origins pada pengaturan server Audiobookshelf Anda.",
   "View the Audiobookshelf CORS setup guide": "Lihat panduan pengaturan CORS Audiobookshelf",
   "Selected text": "Teks terpilih",
   "Use Chapter List": "Gunakan Daftar Bab",
-  "Paste the link to a web novel’s chapter list": {
-    " For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List": {
-      "": "Tempelkan tautan ke daftar bab novel web. Untuk situs khusus anggota, masuk dengan Browser, buka daftar bab, lalu pilih Gunakan Daftar Bab."
-    }
-  },
+  "Paste the link to a web novel’s chapter list. For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List.": "Tempelkan tautan ke daftar bab novel web. Untuk situs khusus anggota, masuk dengan Browser, buka daftar bab, lalu pilih Gunakan Daftar Bab.",
   "Sign in with Browser": "Masuk dengan Peramban",
   "Preparing your book…": "Mempersiapkan buku Anda…",
-  "Keep Readest open until the import is complete": {
-    "": "Biarkan Readest tetap terbuka hingga impor selesai."
-  },
-  "Open a website, sign in if needed, then choose Clip Page to save it to your library": {
-    " Books you download are also imported": {
-      "": "Buka situs web, masuk jika perlu, lalu pilih Halaman Klip untuk menyimpannya ke perpustakaan Anda. Buku yang Anda unduh juga diimpor."
-    }
-  },
+  "Keep Readest open until the import is complete.": "Biarkan Readest tetap terbuka hingga impor selesai.",
+  "Open a website, sign in if needed, then choose Clip Page to save it to your library. Books you download are also imported.": "Buka situs web, masuk jika perlu, lalu pilih Halaman Klip untuk menyimpannya ke perpustakaan Anda. Buku yang Anda unduh juga diimpor.",
   "Web URL": "URL web",
   "Loading chapter…": "Memuat bab…",
   "Clip Page": "Halaman Klip",
-  "This selection spans formatting or paragraph boundaries": {
-    " Select a smaller piece of text, or choose another replacement scope": {
-      "": "Pilihan ini melintasi batas pemformatan atau paragraf. Pilih potongan teks yang lebih pendek, atau pilih cakupan penggantian lain."
-    }
-  },
+  "This selection spans formatting or paragraph boundaries. Select a smaller piece of text, or choose another replacement scope.": "Pilihan ini melintasi batas pemformatan atau paragraf. Pilih potongan teks yang lebih pendek, atau pilih cakupan penggantian lain.",
   "Open External Link": "Buka tautan eksternal",
   "Available Offline": "Tersedia offline",
   "Download for Offline": "Unduh untuk penggunaan offline",
@@ -3289,9 +2247,7 @@
   "Play a sound when a transfer finishes": "Putar suara saat transfer selesai",
   "Pull-Down to Bookmark": "Tarik ke bawah untuk menambahkan penanda",
   "Pronunciation": "Pelafalan",
-  "Plays the recording a dictionary bundles with the entry, when it has one": {
-    "": "Memutar rekaman yang disertakan kamus pada entri, jika ada."
-  },
+  "Plays the recording a dictionary bundles with the entry, when it has one.": "Memutar rekaman yang disertakan kamus pada entri, jika ada.",
   "Auto-play Pronunciation": "Putar pelafalan otomatis",
   "Failed to start playback": "Gagal memulai pemutaran",
   "Playing this catalog requires the desktop or mobile app": "Memutar katalog ini memerlukan aplikasi desktop atau seluler",
@@ -3299,14 +2255,8 @@
   "{{minutes}}m": "{{minutes}} mnt",
   "{{seconds}}s": "{{seconds}} dtk",
   "Could not read the length of every track in this audiobook": "Tidak dapat membaca durasi setiap trek dalam buku audio ini",
-  "Manage the streamed audiobook paired with this ebook": {
-    "": "Kelola buku audio streaming yang dipasangkan dengan ebook ini."
-  },
-  "Failed to upload the library index": {
-    " Please sync again": {
-      "": "Gagal mengunggah indeks perpustakaan. Silakan sinkronkan kembali."
-    }
-  },
+  "Manage the streamed audiobook paired with this ebook.": "Kelola buku audio streaming yang dipasangkan dengan ebook ini.",
+  "Failed to upload the library index. Please sync again.": "Gagal mengunggah indeks perpustakaan. Silakan sinkronkan kembali.",
   "Search results": "Hasil pencarian",
   "Filter group": "Grup filter",
   "Match": "Cocokkan",
@@ -3315,16 +2265,8 @@
   "Any condition (OR)": "Salah satu kondisi (OR)",
   "Filter help": "Bantuan filter",
   "Use Add condition to choose a field, a comparison, and a value": "Gunakan Tambah kondisi untuk memilih bidang, perbandingan, dan nilai",
-  "All conditions (AND) requires every condition to match": {
-    " Any condition (OR) requires at least one match": {
-      "": "Semua kondisi (AND) mengharuskan setiap kondisi cocok. Salah satu kondisi (OR) mengharuskan setidaknya satu yang cocok."
-    }
-  },
-  "Use Add filter group to nest conditions with their own AND or OR setting": {
-    " For example, match unread books AND a group of two authors joined by OR": {
-      "": "Gunakan Tambah grup filter untuk menyusun kondisi bertingkat dengan pengaturan AND atau OR sendiri. Misalnya, cocokkan buku yang belum dibaca AND grup berisi dua penulis yang digabung dengan OR."
-    }
-  },
+  "All conditions (AND) requires every condition to match. Any condition (OR) requires at least one match.": "Semua kondisi (AND) mengharuskan setiap kondisi cocok. Salah satu kondisi (OR) mengharuskan setidaknya satu yang cocok.",
+  "Use Add filter group to nest conditions with their own AND or OR setting. For example, match unread books AND a group of two authors joined by OR.": "Gunakan Tambah grup filter untuk menyusun kondisi bertingkat dengan pengaturan AND atau OR sendiri. Misalnya, cocokkan buku yang belum dibaca AND grup berisi dua penulis yang digabung dengan OR.",
   "Filter field": "Bidang filter",
   "Missing column: {{name}}": "Kolom tidak ditemukan: {{name}}",
   "Filter comparison": "Perbandingan filter",
@@ -3350,40 +2292,18 @@
   "Bookshelf name": "Nama rak buku",
   "Disabled": "Nonaktif",
   "Rename bookshelf": "Ganti nama rak buku",
-  "Keep at least one bookshelf enabled": {
-    "": "Biarkan setidaknya satu rak buku tetap aktif."
-  },
-  "Failed to save bookshelves": {
-    "": "Gagal menyimpan rak buku."
-  },
+  "Keep at least one bookshelf enabled.": "Biarkan setidaknya satu rak buku tetap aktif.",
+  "Failed to save bookshelves.": "Gagal menyimpan rak buku.",
   "Bookshelves": "Rak Buku",
-  "Picked up {{name}}": {
-    "": "{{name}} diambil."
-  },
-  "{{name}}: position {{position}}": {
-    "": "{{name}}: posisi {{position}}."
-  },
-  "Dropped {{name}}": {
-    "": "{{name}} dilepas."
-  },
-  "Reordering cancelled": {
-    "": "Pengurutan ulang dibatalkan."
-  },
-  "Drag to reorder, or use Alt + Left or Right arrow keys": {
-    " Press F2 to rename": {
-      "": "Seret untuk mengurutkan ulang, atau gunakan Alt + tombol panah Kiri atau Kanan. Tekan F2 untuk mengganti nama."
-    }
-  },
+  "Picked up {{name}}.": "{{name}} diambil.",
+  "{{name}}: position {{position}}.": "{{name}}: posisi {{position}}.",
+  "Dropped {{name}}.": "{{name}} dilepas.",
+  "Reordering cancelled.": "Pengurutan ulang dibatalkan.",
+  "Drag to reorder, or use Alt + Left or Right arrow keys. Press F2 to rename.": "Seret untuk mengurutkan ulang, atau gunakan Alt + tombol panah Kiri atau Kanan. Tekan F2 untuk mengganti nama.",
   "Add bookshelf": "Tambah rak buku",
   "New bookshelf {{number}}": "Rak buku baru {{number}}",
   "Bookshelf status": "Status rak buku",
-  "Saving": {
-    "": {
-      "": {
-        "": "Menyimpan..."
-      }
-    }
-  },
+  "Saving...": "Menyimpan...",
   "Bookshelf settings": "Pengaturan rak buku",
   "Enabled": "Aktif",
   "Carousel layout": "Tata letak korsel",
@@ -3391,8 +2311,10 @@
   "Skeuomorphic covers": "Sampul skeuomorfik",
   "Grouping": "Pengelompokan",
   "Use global grouping": "Gunakan pengelompokan global",
+  "Group by": "Kelompokkan menurut",
   "Sorting": "Pengurutan",
   "Use global sorting": "Gunakan pengurutan global",
+  "Then by": "Lalu menurut",
   "Secondary sort ascending": "Urutan sekunder naik",
   "Exclusive": "Eksklusif",
   "Matching books take priority over other exclusive shelves": "Buku yang cocok diprioritaskan dibanding rak eksklusif lainnya",
@@ -3404,28 +2326,16 @@
   "{{displayed}} displayed · {{matching}} matching · {{excluded}} excluded": "{{displayed}} ditampilkan · {{matching}} cocok · {{excluded}} dikecualikan",
   "Reset bookshelf?": "Reset rak buku?",
   "Delete bookshelf?": "Hapus rak buku?",
-  "Restore the settings for “{{name}}”? Its name and position will stay the same": {
-    " Your books will not change": {
-      "": "Pulihkan pengaturan untuk “{{name}}”? Nama dan posisinya tetap sama. Buku Anda tidak akan berubah."
-    }
-  },
-  "Delete “{{name}}”? Your books will stay in the library": {
-    "": "Hapus “{{name}}”? Buku Anda akan tetap ada di perpustakaan."
-  },
+  "Restore the settings for “{{name}}”? Its name and position will stay the same. Your books will not change.": "Pulihkan pengaturan untuk “{{name}}”? Nama dan posisinya tetap sama. Buku Anda tidak akan berubah.",
+  "Delete “{{name}}”? Your books will stay in the library.": "Hapus “{{name}}”? Buku Anda akan tetap ada di perpustakaan.",
   "Manage Bookshelves": "Kelola Rak Buku",
   "Audiobooks": "Buku Audio",
   "Podcasts": "Podcast",
   "Finished books": "Buku selesai",
   "Publication date": "Tanggal terbit",
-  "Complete every filter condition": {
-    "": "Lengkapi setiap kondisi filter."
-  },
-  "Enter a bookshelf name": {
-    "": "Masukkan nama rak buku."
-  },
-  "Exclusive shelves need a complete filter and cannot include other exclusive shelves": {
-    "": "Rak eksklusif memerlukan filter lengkap dan tidak dapat menyertakan rak eksklusif lainnya."
-  },
+  "Complete every filter condition.": "Lengkapi setiap kondisi filter.",
+  "Enter a bookshelf name.": "Masukkan nama rak buku.",
+  "Exclusive shelves need a complete filter and cannot include other exclusive shelves.": "Rak eksklusif memerlukan filter lengkap dan tidak dapat menyertakan rak eksklusif lainnya.",
   "Editor": "Editor",
   "Series index": "Nomor seri",
   "Books in series": "Buku dalam seri",
@@ -3453,17 +2363,11 @@
   "Within the last": "Dalam kurun terakhir",
   "Is set": "Diisi",
   "Is not set": "Tidak diisi",
-  "Duplicate bookshelf": {
-    "": "Rak buku duplikat."
-  },
-  "Built-in bookshelves cannot be deleted": {
-    "": "Rak buku bawaan tidak dapat dihapus."
-  },
+  "Duplicate bookshelf.": "Rak buku duplikat.",
+  "Built-in bookshelves cannot be deleted.": "Rak buku bawaan tidak dapat dihapus.",
   "{{name}} · Drag to reorder": "{{name}} · Seret untuk mengurutkan ulang",
   "{{name}} (disabled) · Drag to reorder": "{{name}} (nonaktif) · Seret untuk mengurutkan ulang",
-  "This bookshelf has too many or too long filter conditions": {
-    "": "Rak buku ini memiliki kondisi filter yang terlalu banyak atau terlalu panjang."
-  },
+  "This bookshelf has too many or too long filter conditions.": "Rak buku ini memiliki kondisi filter yang terlalu banyak atau terlalu panjang.",
   "Previous page": "Halaman sebelumnya",
   "Next page": "Halaman berikutnya",
   "Tag Books": "Beri Tag Buku",
@@ -3471,11 +2375,7 @@
   "Create New Tag": "Buat Tag Baru",
   "Tag name": "Nama tag",
   "No tags yet": "Belum ada tag",
-  "Failed to save note": {
-    " Please try again": {
-      "": "Gagal menyimpan catatan. Silakan coba lagi."
-    }
-  },
+  "Failed to save note. Please try again.": "Gagal menyimpan catatan. Silakan coba lagi.",
   "Dialogue Highlighting": "Penyorotan Dialog",
   "Background": "Latar Belakang",
   "Follows the theme color": "Mengikuti warna tema",
@@ -3514,61 +2414,29 @@
   "Every 10 pages": "Setiap 10 Halaman",
   "Every 15 pages": "Setiap 15 Halaman",
   "Every 20 pages": "Setiap 20 Halaman",
-  "Pagebound link removed": {
-    " The next sync will match the book again": {
-      "": "Tautan Pagebound dihapus. Sinkronisasi berikutnya akan mencocokkan buku lagi."
-    }
-  },
+  "Pagebound link removed. The next sync will match the book again.": "Tautan Pagebound dihapus. Sinkronisasi berikutnya akan mencocokkan buku lagi.",
   "Link Pagebound Book": "Tautkan Buku Pagebound",
-  "Pick the Pagebound book that matches “{{book}}”": {
-    " Reading progress will sync to it": {
-      "": "Pilih buku Pagebound yang cocok dengan “{{book}}”. Kemajuan membaca akan disinkronkan ke buku tersebut."
-    }
-  },
+  "Pick the Pagebound book that matches “{{book}}”. Reading progress will sync to it.": "Pilih buku Pagebound yang cocok dengan “{{book}}”. Kemajuan membaca akan disinkronkan ke buku tersebut.",
   "Search Pagebound": "Cari di Pagebound",
   "Pagebound Sync": "Sinkronisasi Pagebound",
   "Reading progress synced to Pagebound": "Progres membaca disinkronkan ke Pagebound",
   "Pagebound progress sync failed: {{error}}": "Sinkronisasi progres Pagebound gagal: {{error}}",
   "Unable to sign in to Pagebound: {{error}}": "Tidak dapat masuk ke Pagebound: {{error}}",
   "Disconnected from Pagebound": "Terputus dari Pagebound",
-  "Connected to Pagebound": {
-    " Last synced {{time}}": {
-      "": "Terhubung ke Pagebound. Sinkronisasi terakhir {{time}}."
-    }
-  },
-  "Sign in with your Pagebound email and password to sync reading progress": {
-    "": "Masuk dengan email dan kata sandi Pagebound Anda untuk menyinkronkan kemajuan membaca."
-  },
-  "If you use Apple or Google sign-in, set a password in Pagebound first": {
-    "": "Jika Anda masuk dengan Apple atau Google, atur kata sandi di Pagebound terlebih dahulu."
-  },
+  "Connected to Pagebound. Last synced {{time}}.": "Terhubung ke Pagebound. Sinkronisasi terakhir {{time}}.",
+  "Sign in with your Pagebound email and password to sync reading progress.": "Masuk dengan email dan kata sandi Pagebound Anda untuk menyinkronkan kemajuan membaca.",
+  "If you use Apple or Google sign-in, set a password in Pagebound first.": "Jika Anda masuk dengan Apple atau Google, atur kata sandi di Pagebound terlebih dahulu.",
   "Pagebound": "Pagebound",
-  "Book not found in BookOrbit": {
-    " Link it under Unmatched KOReader Books in BookOrbit to sync it": {
-      "": "Buku tidak ditemukan di BookOrbit. Tautkan di bagian \"Unmatched KOReader Books\" pada BookOrbit untuk menyinkronkannya."
-    }
-  },
+  "Book not found in BookOrbit. Link it under Unmatched KOReader Books in BookOrbit to sync it.": "Buku tidak ditemukan di BookOrbit. Tautkan di bagian \"Unmatched KOReader Books\" pada BookOrbit untuk menyinkronkannya.",
   "Download status": "Status unduhan",
   "Local only": "Hanya lokal",
   "Cloud only": "Hanya di cloud",
-  "The reader gets your Readest library, reading statistics and reading progress": {
-    " Only enter a code shown on your own reader": {
-      "": "Pembaca akan mendapatkan perpustakaan Readest, statistik membaca, dan kemajuan membaca Anda. Masukkan hanya kode yang ditampilkan di pembaca Anda sendiri."
-    }
-  },
+  "The reader gets your Readest library, reading statistics and reading progress. Only enter a code shown on your own reader.": "Pembaca akan mendapatkan perpustakaan Readest, statistik membaca, dan kemajuan membaca Anda. Masukkan hanya kode yang ditampilkan di pembaca Anda sendiri.",
   "Sign in to continue": "Masuk untuk melanjutkan",
-  "Your reader is linked": {
-    " It finishes signing in on its own": {
-      "": "Pembaca Anda sudah tertaut. Pembaca akan menyelesaikan proses masuk dengan sendirinya."
-    }
-  },
+  "Your reader is linked. It finishes signing in on its own.": "Pembaca Anda sudah tertaut. Pembaca akan menyelesaikan proses masuk dengan sendirinya.",
   "Code": "Kode",
   "Linking to {{account}}": "Menautkan ke {{account}}",
-  "Could not link the reader": {
-    " Check the code, or sign in again on the reader": {
-      "": "Tidak dapat menautkan pembaca. Periksa kode, atau masuk lagi di pembaca."
-    }
-  },
+  "Could not link the reader. Check the code, or sign in again on the reader.": "Tidak dapat menautkan pembaca. Periksa kode, atau masuk lagi di pembaca.",
   "Link Reader": "Tautkan pembaca",
   "Failed to copy the image": "Gagal menyalin gambar",
   "Copy Image": "Salin Gambar",
@@ -3576,11 +2444,7 @@
   "Custom translation providers, prompts, and (encrypted) API keys": "Penyedia terjemahan khusus, prompt, dan kunci API (terenkripsi)",
   "Custom Translators": "Penerjemah Khusus",
   "Add Translator": "Tambah Penerjemah",
-  "Use your own API key with an OpenAI-compatible service or DeepL": {
-    " Requests go directly from this device to the service": {
-      "": "Gunakan kunci API Anda sendiri dengan layanan yang kompatibel dengan OpenAI atau DeepL. Permintaan dikirim langsung dari perangkat ini ke layanan."
-    }
-  },
+  "Use your own API key with an OpenAI-compatible service or DeepL. Requests go directly from this device to the service.": "Gunakan kunci API Anda sendiri dengan layanan yang kompatibel dengan OpenAI atau DeepL. Permintaan dikirim langsung dari perangkat ini ke layanan.",
   "Type": "Jenis",
   "Optional for local servers": "Opsional untuk server lokal",
   "Fetch Models": "Ambil Model",
@@ -3589,22 +2453,14 @@
   "Test": "Uji",
   "Delete Translator": "Hapus Penerjemah",
   "Add Prompt": "Tambah Prompt",
-  "Instructions sent to AI translators with every request": {
-    " Choose a prompt per book under Translation": {
-      "": "Instruksi yang dikirim ke penerjemah AI pada setiap permintaan. Pilih prompt per buku di bagian Terjemahan."
-    }
-  },
+  "Instructions sent to AI translators with every request. Choose a prompt per book under Translation.": "Instruksi yang dikirim ke penerjemah AI pada setiap permintaan. Pilih prompt per buku di bagian Terjemahan.",
   "Literary": "Sastra",
   "Prompt": "Prompt",
   "Placeholders: {{placeholders}}": "Placeholder: {{placeholders}}",
-  "Output formatting rules are added automatically": {
-    "": "Aturan pemformatan keluaran ditambahkan secara otomatis."
-  },
+  "Output formatting rules are added automatically.": "Aturan pemformatan keluaran ditambahkan secara otomatis.",
   "Duplicate": "Duplikat",
   "Reset to Default": "Atur Ulang ke Default",
-  "Add translation services with your own API key, and prompts that tell AI translators how to translate": {
-    "": "Tambahkan layanan terjemahan dengan kunci API Anda sendiri, serta prompt yang memberi tahu penerjemah AI cara menerjemahkan."
-  },
+  "Add translation services with your own API key, and prompts that tell AI translators how to translate.": "Tambahkan layanan terjemahan dengan kunci API Anda sendiri, serta prompt yang memberi tahu penerjemah AI cara menerjemahkan.",
   "Prompts": "Prompt",
   "Check the API key for {{name}}": "Periksa kunci API untuk {{name}}",
   "Translation Prompt": "Prompt Terjemahan",
@@ -3615,24 +2471,14 @@
   "Bold Italic": "Tebal miring",
   "Font Style": "Gaya font",
   "Failed to share the image": "Gagal membagikan gambar",
-  "Hardcover access was denied": {
-    "": "Akses ke Hardcover ditolak."
-  },
-  "The code expired": {
-    " Please try again": {
-      "": "Kode telah kedaluwarsa. Silakan coba lagi."
-    }
-  },
+  "Hardcover access was denied.": "Akses ke Hardcover ditolak.",
+  "The code expired. Please try again.": "Kode telah kedaluwarsa. Silakan coba lagi.",
   "Scan this QR code": "Pindai kode QR ini",
   "— or —": "— atau —",
   "Visit {{url}} and enter": "<0>Kunjungi </0><1>{{url}}</1><2> dan masukkan kode</2>",
   "Context Dictionary": "Kamus Konteks",
-  "Add an OpenAI-compatible translator in Custom Translators to use it": {
-    "": "Tambahkan penerjemah yang kompatibel dengan OpenAI di Penerjemah Khusus untuk menggunakannya."
-  },
-  "Explains the selected text as it is used in the passage, in your translation target language": {
-    "": "Menjelaskan teks yang dipilih sesuai penggunaannya dalam bagian bacaan, dalam bahasa target terjemahan Anda."
-  },
+  "Add an OpenAI-compatible translator in Custom Translators to use it.": "Tambahkan penerjemah yang kompatibel dengan OpenAI di Penerjemah Khusus untuk menggunakannya.",
+  "Explains the selected text as it is used in the passage, in your translation target language.": "Menjelaskan teks yang dipilih sesuai penggunaannya dalam bagian bacaan, dalam bahasa target terjemahan Anda.",
   "AI Translator": "Penerjemah AI",
   "Examples": "Contoh",
   "Synonyms": "Sinonim",
@@ -3647,9 +2493,7 @@
   "Paper": "Kertas",
   "Night": "Malam",
   "Reader Theme": "Tema Baca",
-  "The quote was shortened to fit the card": {
-    "": "Kutipan dipersingkat agar muat di kartu."
-  },
+  "The quote was shortened to fit the card.": "Kutipan dipersingkat agar muat di kartu.",
   "Classic": "Klasik",
   "Centered": "Tengah",
   "Serif": "Serif",
@@ -3659,11 +2503,7 @@
   "QR Code": "Kode QR",
   "Links to this passage in Readest": "Tautan ke bagian ini di Readest",
   "via {{app}}": "via {{app}}",
-  "Daily TTS limit reached": {
-    " Upgrade your plan or try again tomorrow": {
-      "": "Batas TTS harian tercapai. Tingkatkan paket Anda atau coba lagi besok."
-    }
-  },
+  "Daily TTS limit reached. Upgrade your plan or try again tomorrow.": "Batas TTS harian tercapai. Tingkatkan paket Anda atau coba lagi besok.",
   "Pro": "Pro",
   "Plus": "Plus",
   "TTS not available for this page": "TTS tidak tersedia untuk halaman ini",
@@ -3677,46 +2517,24 @@
   "Drawing": "Gambar",
   "TTS Services": "Layanan TTS",
   "Custom text-to-speech services and (encrypted) API keys": "Layanan teks-ke-ucapan khusus dan kunci API (terenkripsi)",
-  "Hello! This is how this voice sounds": {
-    "": "Halo! Seperti inilah suara ini."
-  },
+  "Hello! This is how this voice sounds.": "Halo! Seperti inilah suara ini.",
   "Custom TTS Services": "Layanan TTS khusus",
   "Add TTS Service": "Tambah layanan TTS",
-  "Use your own API key with an OpenAI-compatible speech service": {
-    " Requests go directly from this device to the service": {
-      "": "Gunakan kunci API Anda sendiri dengan layanan ucapan yang kompatibel dengan OpenAI. Permintaan dikirim langsung dari perangkat ini ke layanan."
-    }
-  },
+  "Use your own API key with an OpenAI-compatible speech service. Requests go directly from this device to the service.": "Gunakan kunci API Anda sendiri dengan layanan ucapan yang kompatibel dengan OpenAI. Permintaan dikirim langsung dari perangkat ini ke layanan.",
   "Voices": "Suara",
   "Instructions": "Instruksi",
   "Optional, for models that accept a speaking style": "Opsional, untuk model yang menerima gaya bicara",
   "Delete TTS Service": "Hapus layanan TTS",
-  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server": {
-    " Its voices appear in the voice list for every book": {
-      "": "Bacakan dengan layanan ucapan kompatibel OpenAI milik Anda sendiri, seperti OpenAI atau server Kokoro yang di-host sendiri. Suaranya muncul di daftar suara setiap buku."
-    }
-  },
+  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server. Its voices appear in the voice list for every book.": "Bacakan dengan layanan ucapan kompatibel OpenAI milik Anda sendiri, seperti OpenAI atau server Kokoro yang di-host sendiri. Suaranya muncul di daftar suara setiap buku.",
   "Use your own OpenAI-compatible speech service": "Gunakan layanan ucapan kompatibel OpenAI milik Anda sendiri",
   "{{count}} voices available_other": "{{count}} suara tersedia",
   "Multilingual": "Multibahasa",
   "Expressive": "Ekspresif",
   "Show Page Thumbnails": "Tampilkan Gambar Mini Halaman",
   "Allow Self-Signed Certificate": "Izinkan Sertifikat Tanda Tangan Sendiri",
-  "Skips certificate checks for this server": {
-    " Turn it off if the server has a valid certificate": "Melewati pemeriksaan sertifikat untuk server ini. Matikan jika server memiliki sertifikat yang valid"
-  },
-  "Some changes didn't sync because this device's clock is off": {
-    " Set the date and time automatically, then try again": {
-      "": "Beberapa perubahan tidak tersinkron karena jam perangkat ini tidak tepat. Atur tanggal dan waktu secara otomatis, lalu coba lagi."
-    }
-  },
-  "Creating package for {{count}} book(s)": {
-    "": {
-      "": {
-        "_other": "Membuat paket untuk {{count}} buku..."
-      }
-    }
-  },
+  "Skips certificate checks for this server. Turn it off if the server has a valid certificate": "Melewati pemeriksaan sertifikat untuk server ini. Matikan jika server memiliki sertifikat yang valid",
+  "Some changes didn't sync because this device's clock is off. Set the date and time automatically, then try again.": "Beberapa perubahan tidak tersinkron karena jam perangkat ini tidak tepat. Atur tanggal dan waktu secara otomatis, lalu coba lagi.",
+  "Creating package for {{count}} book(s)..._other": "Membuat paket untuk {{count}} buku...",
   "No local files available to pack": "Tidak ada file lokal untuk dikemas",
   "{{count}} book(s) omitted (file not available locally)_other": "{{count}} buku dilewati (file tidak tersedia secara lokal)",
   "Exported {{filename}}": "{{filename}} diekspor",
@@ -3744,15 +2562,9 @@
   "Daily average {{time}}": "Rata-rata harian {{time}}",
   "Failed to load reading statistics": "Gagal memuat statistik membaca",
   "From Pasted Text": "Dari teks yang ditempel",
-  "Could not read the clipboard": {
-    " Paste into the text box instead": {
-      "": "Tidak dapat membaca papan klip. Tempelkan teks ke kotak teks."
-    }
-  },
+  "Could not read the clipboard. Paste into the text box instead.": "Tidak dapat membaca papan klip. Tempelkan teks ke kotak teks.",
   "Pasted Text": "Teks yang ditempel",
-  "Failed to import book": {
-    "": "Gagal mengimpor buku."
-  },
+  "Failed to import book.": "Gagal mengimpor buku.",
   "Import Pasted Text": "Impor teks yang ditempel",
   "Paste an article or notes to read or listen to them like a book": "Tempelkan artikel atau catatan untuk dibaca atau didengarkan seperti buku",
   "Text": "Teks",
@@ -3791,9 +2603,7 @@
   "Learning": "Sedang dipelajari",
   "Mastered": "Dikuasai",
   "Looked-up words, their sentences, and Learning / Mastered marks": "Kata yang dicari, kalimatnya, dan tanda Sedang dipelajari / Dikuasai",
-  "Keeps each looked-up word with its sentence for review and export": {
-    "": "Menyimpan setiap kata yang dicari beserta kalimatnya untuk diulas dan diekspor."
-  },
+  "Keeps each looked-up word with its sentence for review and export.": "Menyimpan setiap kata yang dicari beserta kalimatnya untuk diulas dan diekspor.",
   "Save Looked-up Words": "Simpan kata yang dicari",
   "Hint": "Petunjuk",
   "Short hint shown above the word": "Petunjuk singkat di atas kata",
@@ -3807,12 +2617,8 @@
   "No sentences saved": "Belum ada kalimat",
   "Open in book": "Buka di buku",
   "Looked Up": "Dicari",
-  "Failed to export vocabulary": {
-    "": "Gagal mengekspor kosakata."
-  },
-  "Words you look up while reading appear here": {
-    "": "Kata yang Anda cari saat membaca akan muncul di sini."
-  },
+  "Failed to export vocabulary.": "Gagal mengekspor kosakata.",
+  "Words you look up while reading appear here.": "Kata yang Anda cari saat membaca akan muncul di sini.",
   "Search words": "Cari kata",
   "Export CSV": "Ekspor CSV",
   "Export to Anki": "Ekspor ke Anki",
@@ -3837,101 +2643,45 @@
   "Preview voices and choose the one each language is read with": "Dengarkan suara dan pilih suara pembaca untuk setiap bahasa",
   "Preview voices with the page you are reading and choose one for this language": "Dengarkan suara dengan halaman yang sedang Anda baca dan pilih satu untuk bahasa ini",
   "Stop Preview": "Hentikan pratinjau",
-  "Voices are busy right now": {
-    " Try again in a moment": "Suara sedang sibuk. Coba lagi sebentar lagi"
-  },
-  "You have used today's voice previews": {
-    " Try again tomorrow": "Anda telah menggunakan pratinjau suara hari ini. Coba lagi besok"
-  },
+  "Voices are busy right now. Try again in a moment": "Suara sedang sibuk. Coba lagi sebentar lagi",
+  "You have used today's voice previews. Try again tomorrow": "Anda telah menggunakan pratinjau suara hari ini. Coba lagi besok",
   "Voice Library": "Pustaka suara",
-  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud": {
-    "_other": "Hapus file unduhan dari {{count}} buku dan simpan di Cloud."
-  },
+  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud._other": "Hapus file unduhan dari {{count}} buku dan simpan di Cloud.",
   "Import from Anki": "Impor dari Anki",
   "Deck": "Dek",
-  "New words come in as Learning": {
-    " Words Anki counts as mature come in as Mastered": {
-      "": "Kata baru masuk sebagai “Sedang dipelajari”. Kata yang dianggap matang oleh Anki masuk sebagai “Dikuasai”."
-    }
-  },
-  "Allow Readest to access AnkiDroid in system settings": {
-    "": "Izinkan Readest mengakses AnkiDroid di pengaturan sistem."
-  },
-  "Open AnkiDroid once, then try again": {
-    "": "Buka AnkiDroid sekali, lalu coba lagi."
-  },
-  "Could not reach AnkiDroid": {
-    "": "Tidak dapat terhubung ke AnkiDroid."
-  },
+  "New words come in as Learning. Words Anki counts as mature come in as Mastered.": "Kata baru masuk sebagai “Sedang dipelajari”. Kata yang dianggap matang oleh Anki masuk sebagai “Dikuasai”.",
+  "Allow Readest to access AnkiDroid in system settings.": "Izinkan Readest mengakses AnkiDroid di pengaturan sistem.",
+  "Open AnkiDroid once, then try again.": "Buka AnkiDroid sekali, lalu coba lagi.",
+  "Could not reach AnkiDroid.": "Tidak dapat terhubung ke AnkiDroid.",
   "Added {{count}} words to Anki_other": "{{count}} kata ditambahkan ke Anki",
-  "No decks in AnkiDroid": {
-    "": "Tidak ada dek di AnkiDroid."
-  },
+  "No decks in AnkiDroid.": "Tidak ada dek di AnkiDroid.",
   "{{count}} skipped_other": "{{count}} dilewati",
-  "Update AnkiDroid to bring back mastered words": {
-    "": "Perbarui AnkiDroid untuk membawa kembali kata yang dikuasai."
-  },
+  "Update AnkiDroid to bring back mastered words.": "Perbarui AnkiDroid untuk membawa kembali kata yang dikuasai.",
   "Imported {{count}} new words_other": "{{count}} kata baru diimpor",
   "{{count}} now Mastered_other": "{{count}} kini “Dikuasai”",
   "Sync with Anki": "Sinkronkan dengan Anki",
-  "Import Anki Deck": {
-    "": {
-      "": {
-        "": "Impor Dek Anki..."
-      }
-    }
-  },
+  "Import Anki Deck...": "Impor Dek Anki...",
   "In sync with Anki": "Sinkron dengan Anki",
   "Grimmory": "Grimmory",
   "Grimmory Sync": "Sinkronisasi Grimmory",
-  "Connect to your Grimmory server": {
-    "": "Hubungkan ke server Grimmory Anda."
-  },
-  "Sign in with your Grimmory account": {
-    "": "Masuk dengan akun Grimmory Anda."
-  },
-  "Books are matched by file: a book syncs when the same file is in your Grimmory library": {
-    "": "Buku dicocokkan berdasarkan file: buku tersinkron jika file yang sama ada di perpustakaan Grimmory Anda."
-  },
-  "Book not found in Grimmory": {
-    " Add the same file to Grimmory to sync it": {
-      "": "Buku tidak ditemukan di Grimmory. Tambahkan file yang sama ke Grimmory untuk menyinkronkannya."
-    }
-  },
-  "Not a Grimmory server": {
-    " Check the Server URL": {
-      "": "Bukan server Grimmory. Periksa URL server."
-    }
-  },
-  "Invalid credentials": {
-    "": "Kredensial tidak valid."
-  },
-  "Connection error": {
-    "": "Kesalahan koneksi."
-  },
+  "Connect to your Grimmory server.": "Hubungkan ke server Grimmory Anda.",
+  "Sign in with your Grimmory account.": "Masuk dengan akun Grimmory Anda.",
+  "Books are matched by file: a book syncs when the same file is in your Grimmory library.": "Buku dicocokkan berdasarkan file: buku tersinkron jika file yang sama ada di perpustakaan Grimmory Anda.",
+  "Book not found in Grimmory. Add the same file to Grimmory to sync it.": "Buku tidak ditemukan di Grimmory. Tambahkan file yang sama ke Grimmory untuk menyinkronkannya.",
+  "Not a Grimmory server. Check the Server URL.": "Bukan server Grimmory. Periksa URL server.",
+  "Invalid credentials.": "Kredensial tidak valid.",
+  "Connection error.": "Kesalahan koneksi.",
   "Obsidian Sync": "Sinkronisasi Obsidian",
   "Notes synced to Obsidian": "Catatan disinkronkan ke Obsidian",
   "Obsidian sync failed": "Sinkronisasi Obsidian gagal",
   "Type {{word}} to confirm": "Ketik {{word}} untuk mengonfirmasi",
-  "This account has a paid plan or purchases": {
-    "": "Akun ini memiliki paket berbayar atau pembelian."
-  },
+  "This account has a paid plan or purchases.": "Akun ini memiliki paket berbayar atau pembelian.",
   "Search Book Covers": "Cari Sampul Buku",
   "Enter a name and an http(s) URL template containing %WORD%": "Masukkan nama dan templat URL http(s) yang berisi %WORD%",
   "Failed to save search engines": "Gagal menyimpan mesin pencari",
-  "Could not load the cover image": {
-    " Try another image or download it and use Replace": {
-      "": "Tidak dapat memuat gambar sampul. Coba gambar lain atau unduh gambarnya lalu gunakan “Ganti”."
-    }
-  },
-  "Browse for an image, choose the cover, then confirm it in the cover panel": {
-    "": "Telusuri gambar, pilih sampul, lalu konfirmasi di panel sampul."
-  },
-  "Search opens in a new tab": {
-    " Download a cover image, then use Replace to choose the file": {
-      "": "Pencarian dibuka di tab baru. Unduh gambar sampul, lalu gunakan “Ganti” untuk memilih filenya."
-    }
-  },
+  "Could not load the cover image. Try another image or download it and use Replace.": "Tidak dapat memuat gambar sampul. Coba gambar lain atau unduh gambarnya lalu gunakan “Ganti”.",
+  "Browse for an image, choose the cover, then confirm it in the cover panel.": "Telusuri gambar, pilih sampul, lalu konfirmasi di panel sampul.",
+  "Search opens in a new tab. Download a cover image, then use Replace to choose the file.": "Pencarian dibuka di tab baru. Unduh gambar sampul, lalu gunakan “Ganti” untuk memilih filenya.",
   "Use this image as the book cover?": "Gunakan gambar ini sebagai sampul buku?",
   "Use this cover": "Gunakan sampul ini",
   "Add Search Engine": "Tambah Mesin Pencari",
@@ -3943,70 +2693,38 @@
   "Could not update File Explorer thumbnails": "Tidak dapat memperbarui gambar mini File Explorer",
   "Custom Instructions": "Instruksi Kustom",
   "Dictionary Instructions": "Instruksi Kamus",
-  "Explain the selected text in {{targetLang}}": {
-    " Focus on historical context and word origins": {
-      " Skip examples and synonyms": {
-        "": "Jelaskan teks yang dipilih dalam {{targetLang}}. Fokus pada konteks sejarah dan asal-usul kata. Lewati contoh dan sinonim."
-      }
-    }
-  },
-  "The selected text, surrounding passage, book title, and author are included automatically": {
-    " Leave blank to use the default prompt": {
-      "": "Teks yang dipilih, bagian teks di sekitarnya, judul buku, dan penulis disertakan secara otomatis. Biarkan kosong untuk menggunakan prompt default."
-    }
-  },
+  "Explain the selected text in {{targetLang}}. Focus on historical context and word origins. Skip examples and synonyms.": "Jelaskan teks yang dipilih dalam {{targetLang}}. Fokus pada konteks sejarah dan asal-usul kata. Lewati contoh dan sinonim.",
+  "The selected text, surrounding passage, book title, and author are included automatically. Leave blank to use the default prompt.": "Teks yang dipilih, bagian teks di sekitarnya, judul buku, dan penulis disertakan secara otomatis. Biarkan kosong untuk menggunakan prompt default.",
   "Variables:": "Variabel:",
   "Maximum Output Tokens": "Token Keluaran Maksimum",
   "Provider Default": "Default Penyedia",
-  "File Name uses the original filename, including its extension": {
-    "": "“Nama File” menggunakan nama file asli, termasuk ekstensinya."
-  },
+  "File Name uses the original filename, including its extension.": "“Nama File” menggunakan nama file asli, termasuk ekstensinya.",
   "Obsidian": "Obsidian",
-  "Keep a note for each book in your Obsidian vault with its highlights": {
-    "": "Simpan satu catatan untuk setiap buku beserta sorotannya di vault Obsidian Anda."
-  },
+  "Keep a note for each book in your Obsidian vault with its highlights.": "Simpan satu catatan untuk setiap buku beserta sorotannya di vault Obsidian Anda.",
   "Vault Folder": "Folder Vault",
   "Not set": "Belum diatur",
   "Choose Folder": "Pilih Folder",
   "Sync Highlights": "Sinkronkan Sorotan",
-  "Choose a folder inside your vault, such as Readest": {
-    "": "Pilih folder di dalam vault Anda, misalnya Readest."
-  },
-  "A book is synced when you open it and whenever its notes change": {
-    "": "Buku disinkronkan saat Anda membukanya dan setiap kali catatannya berubah."
-  },
-  "Text you write in a book note is kept": {
-    " A highlight you edit or delete there is left as you made it": {
-      "": "Teks yang Anda tulis di catatan buku tetap disimpan. Sorotan yang Anda edit atau hapus di sana tetap seperti yang Anda tinggalkan."
-    }
-  },
+  "Choose a folder inside your vault, such as Readest.": "Pilih folder di dalam vault Anda, misalnya Readest.",
+  "A book is synced when you open it and whenever its notes change.": "Buku disinkronkan saat Anda membukanya dan setiap kali catatannya berubah.",
+  "Text you write in a book note is kept. A highlight you edit or delete there is left as you made it.": "Teks yang Anda tulis di catatan buku tetap disimpan. Sorotan yang Anda edit atau hapus di sana tetap seperti yang Anda tinggalkan.",
   "Ruler Style": "Gaya Penggaris",
   "Band": "Jalur",
   "Line": "Garis",
   "Line Thickness": "Ketebalan Garis",
   "Transparent Image Background": "Latar Belakang Gambar Transparan",
   "Choose cover": "Pilih sampul",
-  "Choose an image on this page": {
-    "": "Pilih gambar di halaman ini."
-  },
-  "Open the full-size image preview, then choose the cover again": {
-    "": "Buka pratinjau gambar ukuran penuh, lalu pilih sampul lagi."
-  },
+  "Choose an image on this page.": "Pilih gambar di halaman ini.",
+  "Open the full-size image preview, then choose the cover again.": "Buka pratinjau gambar ukuran penuh, lalu pilih sampul lagi.",
   "Book cover": "Sampul buku",
-  "Browse for a cover, then choose it here": {
-    "": "Telusuri sampul, lalu pilih di sini."
-  },
+  "Browse for a cover, then choose it here.": "Telusuri sampul, lalu pilih di sini.",
   "Cover selected": "Sampul dipilih",
   "Choose another": "Pilih yang lain",
   "Clear Deleted Books": "Bersihkan buku yang dihapus",
   "Also removes the covers, progress, and notes they left behind": "Juga menghapus sampul, progres, dan catatan yang tersisa",
   "Exit Parallel Sync": "Keluar dari sinkronisasi paralel",
   "Enter Parallel Sync": "Masuk ke sinkronisasi paralel",
-  "This will delete all cached files and the files left behind by deleted books": {
-    " This cannot be undone": {
-      "": "Ini akan menghapus semua file cache dan file yang tersisa dari buku yang dihapus. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
+  "This will delete all cached files and the files left behind by deleted books. This cannot be undone.": "Ini akan menghapus semua file cache dan file yang tersisa dari buku yang dihapus. Tindakan ini tidak dapat dibatalkan.",
   "Working": "Berfungsi",
   "Needs attention": "Perlu perhatian",
   "Not checked yet": "Belum diperiksa",
@@ -4054,15 +2772,7 @@
   "Previous Week": "Minggu sebelumnya",
   "Next Week": "Minggu berikutnya",
   "API Key (optional)": "Kunci API (opsional)",
-  "On BookOrbit 3": {
-    "8": {
-      "0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password": {
-        " Choose Read and write so your listening position syncs": {
-          "": "Di BookOrbit 3.8.0 atau yang lebih baru, kunci API dari Pengaturan > Akun > Kunci API mengalirkan buku audio tanpa kata sandi akun Anda. Pilih Baca dan tulis agar posisi mendengarkan Anda tersinkron."
-        }
-      }
-    }
-  },
+  "On BookOrbit 3.8.0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password. Choose Read and write so your listening position syncs.": "Di BookOrbit 3.8.0 atau yang lebih baru, kunci API dari Pengaturan > Akun > Kunci API mengalirkan buku audio tanpa kata sandi akun Anda. Pilih Baca dan tulis agar posisi mendengarkan Anda tersinkron.",
   "Could not sign in to BookOrbit for audiobooks": "Tidak dapat masuk ke BookOrbit untuk buku audio",
   "No reading statistics yet": "Belum ada statistik membaca",
   "Delete Statistics": "Hapus Statistik",
@@ -4071,34 +2781,16 @@
   "Last Read": "Terakhir Dibaca",
   "Failed to delete reading statistics": "Gagal menghapus statistik membaca",
   "Delete the reading statistics of “{{title}}”?": "Hapus statistik membaca “{{title}}”?",
-  "Its reading time is removed from all your devices": {
-    " This can’t be undone": {
-      "": "Waktu membacanya akan dihapus dari semua perangkat Anda. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
-  "Its reading time is removed from this device": {
-    " This can’t be undone": {
-      "": "Waktu membacanya akan dihapus dari perangkat ini. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
+  "Its reading time is removed from all your devices. This can’t be undone.": "Waktu membacanya akan dihapus dari semua perangkat Anda. Tindakan ini tidak dapat dibatalkan.",
+  "Its reading time is removed from this device. This can’t be undone.": "Waktu membacanya akan dihapus dari perangkat ini. Tindakan ini tidak dapat dibatalkan.",
   "Statistics by Book": "Statistik per Buku",
   "Each book’s reading time, most recently read first": "Waktu membaca tiap buku, yang terakhir dibaca lebih dulu",
   "Look up text in the context dictionary after selection": "Cari teks di kamus konteks setelah pemilihan",
-  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it": {
-    "": "Aktifkan di atas untuk bertanya pada setiap pencarian, atau tambahkan alat Kamus Konteks ke bilah alat pilihan untuk bertanya hanya saat Anda mengetuknya."
-  },
+  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it.": "Aktifkan di atas untuk bertanya pada setiap pencarian, atau tambahkan alat Kamus Konteks ke bilah alat pilihan untuk bertanya hanya saat Anda mengetuknya.",
   "Failed to merge reading statistics": "Gagal menggabungkan statistik membaca",
   "Merge “{{source}}” into “{{target}}”?": "Gabungkan “{{source}}” ke “{{target}}”?",
-  "Its reading time moves to the other book on all your devices": {
-    " This can’t be undone": {
-      "": "Waktu membacanya akan dipindahkan ke buku lain di semua perangkat Anda. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
-  "Its reading time moves to the other book on this device": {
-    " This can’t be undone": {
-      "": "Waktu membacanya akan dipindahkan ke buku lain di perangkat ini. Tindakan ini tidak dapat dibatalkan."
-    }
-  },
+  "Its reading time moves to the other book on all your devices. This can’t be undone.": "Waktu membacanya akan dipindahkan ke buku lain di semua perangkat Anda. Tindakan ini tidak dapat dibatalkan.",
+  "Its reading time moves to the other book on this device. This can’t be undone.": "Waktu membacanya akan dipindahkan ke buku lain di perangkat ini. Tindakan ini tidak dapat dibatalkan.",
   "Merge": "Gabungkan",
   "Merge “{{title}}” into:": "Gabungkan “{{title}}” ke:",
   "Merge Statistics": "Gabungkan Statistik",
@@ -4118,41 +2810,23 @@
   "Alphabetical Z-A": "Abjad Z-A",
   "All Languages": "Semua bahasa",
   "Pin to Notebook": "Sematkan ke buku catatan",
-  "Look up a word to see its definitions here": {
-    "": "Cari sebuah kata untuk melihat definisinya di sini."
-  },
+  "Look up a word to see its definitions here.": "Cari sebuah kata untuk melihat definisinya di sini.",
   "Add Audio to Anki Cards": "Tambahkan Audio ke Kartu Anki",
-  "Each card can read its word aloud with your device's text-to-speech": {
-    " Readest adds new fields to its note type and fills them on the cards it already added": {
-      "": "Setiap kartu dapat membacakan katanya dengan teks-ke-ucapan perangkat Anda. Readest menambahkan kolom baru ke jenis catatannya dan mengisinya pada kartu yang sudah ditambahkan."
-    }
-  },
-  "Sync AnkiDroid with AnkiWeb before you continue": {
-    " After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload": {
-      "": "Sinkronkan AnkiDroid dengan AnkiWeb sebelum melanjutkan. Setelah perubahan ini, sinkronisasi AnkiDroid berikutnya akan meminta mengunggah atau mengunduh seluruh koleksi: pilih Unggah."
-    }
-  },
+  "Each card can read its word aloud with your device's text-to-speech. Readest adds new fields to its note type and fills them on the cards it already added.": "Setiap kartu dapat membacakan katanya dengan teks-ke-ucapan perangkat Anda. Readest menambahkan kolom baru ke jenis catatannya dan mengisinya pada kartu yang sudah ditambahkan.",
+  "Sync AnkiDroid with AnkiWeb before you continue. After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload.": "Sinkronkan AnkiDroid dengan AnkiWeb sebelum melanjutkan. Setelah perubahan ini, sinkronisasi AnkiDroid berikutnya akan meminta mengunggah atau mengunduh seluruh koleksi: pilih Unggah.",
   "Add Audio": "Tambahkan Audio",
   "Added audio to {{count}} cards_other": "Audio ditambahkan ke {{count}} kartu",
-  "Ask on conflict only applies to manual syncs started here": {
-    "": "Ask on conflict only applies to manual syncs started here."
-  },
+  "Ask on conflict only applies to manual syncs started here.": "Ask on conflict only applies to manual syncs started here.",
   "Sync Fonts": "Sync Fonts",
   "Sync highlights, bookmarks, and annotations": "Sync highlights, bookmarks, and annotations",
-  "Reading progress or highlights differ": {
-    " Which copy should win?": "Reading progress or highlights differ. Which copy should win?"
-  },
+  "Reading progress or highlights differ. Which copy should win?": "Reading progress or highlights differ. Which copy should win?",
   "Sync Book Data": "Sync Book Data",
   "Sync reading status (to-read, reading, finished)": "Sync reading status (to-read, reading, finished)",
   "Nutstore": "Nutstore",
-  "Requires Readest Premium": {
-    "": "Memerlukan Readest Premium."
-  },
+  "Requires Readest Premium.": "Memerlukan Readest Premium.",
   "Sync Dictionaries": "Sync Dictionaries",
   "Active · Book file sync off": "Active · Book file sync off",
-  "Sync your library, reading progress, and highlights with Nutstore": {
-    "": "Sync your library, reading progress, and highlights with Nutstore."
-  },
+  "Sync your library, reading progress, and highlights with Nutstore.": "Sync your library, reading progress, and highlights with Nutstore.",
   "Sync reading progress across your devices": "Sync reading progress across your devices",
   "Sync with Nutstore": "Sync with Nutstore",
   "Apply to all conflicts in this run": "Apply to all conflicts in this run",
@@ -4161,16 +2835,8 @@
   "Sync App Settings": "Sync App Settings",
   "{{count}} note(s)": "{{count}} note(s)",
   "Sync automatically in the background": "Sync automatically in the background",
-  "Use an app password, not your Nutstore account password": {
-    "": "Use an app password, not your Nutstore account password."
-  },
-  "This server is also configured in WebDAV": {
-    " Both providers would write to the same folder": {
-      "": "This server is also configured in WebDAV. Both providers would write to the same folder."
-    }
-  },
+  "Use an app password, not your Nutstore account password.": "Use an app password, not your Nutstore account password.",
+  "This server is also configured in WebDAV. Both providers would write to the same folder.": "This server is also configured in WebDAV. Both providers would write to the same folder.",
   "Syncs book files to your other devices": "Syncs book files to your other devices",
-  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync": {
-    "": "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync."
-  }
+  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync.": "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync."
 }

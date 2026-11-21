@@ -6,43 +6,19 @@
   "Your email address": "כתובת האימייל שלך",
   "Your password": "הסיסמה שלך",
   "Sign in": "התחברות",
-  "Signing in": {
-    "": {
-      "": {
-        "": "מתחבר..."
-      }
-    }
-  },
+  "Signing in...": "מתחבר...",
   "Sign in with {{provider}}": "התחבר באמצעות {{provider}}",
   "Already have an account? Sign in": "כבר יש לך חשבון? התחבר",
   "Create a Password": "צור סיסמה",
   "Sign up": "הרשמה",
-  "Signing up": {
-    "": {
-      "": {
-        "": "נרשם..."
-      }
-    }
-  },
+  "Signing up...": "נרשם...",
   "Don't have an account? Sign up": "אין לך חשבון? הרשם",
   "Check your email for the confirmation link": "בדוק את האימייל שלך עבור קישור האישור",
-  "Signing in ": {
-    "": {
-      "": {
-        "": "מתחבר..."
-      }
-    }
-  },
+  "Signing in ...": "מתחבר...",
   "Send a magic link email": "שלח אימייל עם קישור קסם",
   "Check your email for the magic link": "בדוק את האימייל שלך עבור קישור הקסם",
   "Send reset password instructions": "שלח הוראות לאיפוס סיסמה",
-  "Sending reset instructions ": {
-    "": {
-      "": {
-        "": "שולח הוראות לאיפוס..."
-      }
-    }
-  },
+  "Sending reset instructions ...": "שולח הוראות לאיפוס...",
   "Forgot your password?": "שכחת את הסיסמה?",
   "Check your email for the password reset link": "בדוק את האימייל שלך עבור הקישור לאיפוס הסיסמה",
   "Phone number": "מספר טלפון",
@@ -54,36 +30,18 @@
   "New Password": "סיסמה חדשה",
   "Your new password": "הסיסמה החדשה שלך",
   "Update password": "עדכן סיסמה",
-  "Updating password ": {
-    "": {
-      "": {
-        "": "מעדכן סיסמה..."
-      }
-    }
-  },
+  "Updating password ...": "מעדכן סיסמה...",
   "Your password has been updated": "הסיסמה שלך עודכנה",
   "Back": "חזור",
   "Back / Close": "חזור / סגור",
-  "Confirmation email sent! Please check your old and new email addresses to confirm the change": {
-    "": "אימייל אישור נשלח! אנא בדוק את כתובות האימייל הישנה והחדשה שלך כדי לאשר את השינוי."
-  },
+  "Confirmation email sent! Please check your old and new email addresses to confirm the change.": "אימייל אישור נשלח! אנא בדוק את כתובות האימייל הישנה והחדשה שלך כדי לאשר את השינוי.",
   "Failed to update email": "עדכון האימייל נכשל",
   "New Email": "אימייל חדש",
   "Your new email": "כתובת האימייל החדשה שלך",
-  "Updating email ": {
-    "": {
-      "": {
-        "": "מעדכן אימייל..."
-      }
-    }
-  },
+  "Updating email ...": "מעדכן אימייל...",
   "Update email": "עדכן אימייל",
   "Current email": "אימייל נוכחי",
-  "Something went wrong": {
-    " Don't worry, our team has been notified and we're working on a fix": {
-      "": "משהו השתבש. אל דאגה, הצוות שלנו קיבל הודעה ואנחנו עובדים על תיקון."
-    }
-  },
+  "Something went wrong. Don't worry, our team has been notified and we're working on a fix.": "משהו השתבש. אל דאגה, הצוות שלנו קיבל הודעה ואנחנו עובדים על תיקון.",
   "Error Details:": "פרטי שגיאה:",
   "Try Again": "נסה שוב",
   "Your Library": "הספרייה שלך",
@@ -125,16 +83,10 @@
   "From Directory": "מתיקייה",
   "Online Library": "ספרייה מקוונת",
   "OPDS Catalogs": "קטלוגי OPDS",
-  "Search in {{count}} Book(s)": {
-    "": {
-      "": {
-        "_one": "חפש בספר אחד...",
-        "_two": "חפש ב-{{count}} ספרים...",
-        "_other": "חפש ב-{{count}} ספרים..."
-      }
-    }
-  },
-  "Search Books": "חיפוש ספרים",
+  "Search in {{count}} Book(s)..._one": "חפש בספר אחד...",
+  "Search in {{count}} Book(s)..._two": "חפש ב-{{count}} ספרים...",
+  "Search in {{count}} Book(s)..._other": "חפש ב-{{count}} ספרים...",
+  "Search Books...": "חפש ספרים...",
   "Clear Search": "נקה חיפוש",
   "Select Books": "בחר ספרים",
   "Deselect": "בטל בחירה",
@@ -142,47 +94,25 @@
   "View Menu": "תפריט תצוגה",
   "Settings Menu": "תפריט הגדרות",
   "Failed to select directory": "בחירת התיקייה נכשלה",
-  "The new data directory must be different from the current one": {
-    "": "תיקיית הנתונים החדשה חייבת להיות שונה מהנוכחית."
-  },
+  "The new data directory must be different from the current one.": "תיקיית הנתונים החדשה חייבת להיות שונה מהנוכחית.",
   "Migration failed: {{error}}": "ההעברה נכשלה: {{error}}",
   "Change Data Location": "שנה מיקום נתונים",
   "Current Data Location": "מיקום נתונים נוכחי",
-  "Loading": "טוען",
+  "Loading...": "טוען...",
   "File count: {{size}}": "מספר קבצים: {{size}}",
   "Total size: {{size}}": "גודל כולל: {{size}}",
-  "Calculating file info": {
-    "": {
-      "": {
-        "": "מחשב פרטי קבצים..."
-      }
-    }
-  },
+  "Calculating file info...": "מחשב פרטי קבצים...",
   "New Data Location": "מיקום נתונים חדש",
   "Choose New Folder": "בחר תיקייה חדשה",
   "Choose Different Folder": "בחר תיקייה שונה",
-  "Migrating data": {
-    "": {
-      "": {
-        "": "מעביר נתונים..."
-      }
-    }
-  },
+  "Migrating data...": "מעביר נתונים...",
   "Copying: {{file}}": "מעתיק: {{file}}",
   "{{current}} of {{total}} files": "{{current}} מתוך {{total}} קבצים",
   "Migration completed successfully!": "ההעברה הושלמה בהצלחה!",
-  "Your data has been moved to the new location": {
-    " Please restart the application to complete the process": {
-      "": "הנתונים שלך הועברו למיקום החדש. אנא הפעל מחדש את האפליקציה כדי להשלים את התהליך."
-    }
-  },
+  "Your data has been moved to the new location. Please restart the application to complete the process.": "הנתונים שלך הועברו למיקום החדש. אנא הפעל מחדש את האפליקציה כדי להשלים את התהליך.",
   "Migration failed": "ההעברה נכשלה",
   "Important Notice": "הודעה חשובה",
-  "This will move all your app data to the new location": {
-    " Make sure the destination has enough free space": {
-      "": "פעולה זו תעביר את כל נתוני האפליקציה למיקום החדש. ודא שבמקור יש מספיק שטח פנוי."
-    }
-  },
+  "This will move all your app data to the new location. Make sure the destination has enough free space.": "פעולה זו תעביר את כל נתוני האפליקציה למיקום החדש. ודא שבמקור יש מספיק שטח פנוי.",
   "Close": "סגור",
   "Restart App": "הפעל מחדש אפליקציה",
   "Start Migration": "התחל העברה",
@@ -227,13 +157,7 @@
   "Uploaded": "הועלה",
   "Downloaded": "הורד",
   "Deleted": "נמחק",
-  "Waiting": {
-    "": {
-      "": {
-        "": "ממתין..."
-      }
-    }
-  },
+  "Waiting...": "ממתין...",
   "Failed": "נכשל",
   "Completed": "הושלם",
   "Cancelled": "בוטל",
@@ -264,14 +188,12 @@
   "Descending": "סדר יורד",
   "Columns": "עמודות",
   "Auto": "אוטומטי",
-  "Group by": "קבץ לפי",
-  "Sort by": "מיין לפי",
+  "Group by...": "קבץ לפי...",
+  "Sort by...": "מיין לפי...",
   "{{count}} book(s) synced_one": "סונכרן ספר אחד",
   "{{count}} book(s) synced_two": "סונכרנו {{count}} ספרים",
   "{{count}} book(s) synced_other": "סונכרנו {{count}} ספרים",
-  "No supported files found": {
-    " Supported formats: {{formats}}": "לא נמצאו קבצים נתמכים. פורמטים נתמכים: {{formats}}"
-  },
+  "No supported files found. Supported formats: {{formats}}": "לא נמצאו קבצים נתמכים. פורמטים נתמכים: {{formats}}",
   "No chapters detected": "לא זוהו פרקים",
   "Failed to parse the EPUB file": "ניתוח קובץ ה-EPUB נכשל",
   "This book format is not supported": "פורמט ספר זה אינו נתמך",
@@ -295,17 +217,9 @@
   "Library Header": "כותרת הספרייה",
   "Library Sync Progress": "התקדמות סנכרון הספרייה",
   "URL must start with http:// or https://": "הכתובת חייבת להתחיל ב-http:// או https://",
-  "Adding LAN addresses is not supported in the web app version": {
-    "": "הוספת כתובות LAN אינה נתמכת בגרסת אפליקציית האינטרנט."
-  },
-  "Invalid OPDS catalog": {
-    " Please check the URL": {
-      "": "קטלוג OPDS לא תקין. אנא בדוק את הכתובת."
-    }
-  },
-  "Browse and download books from online catalogs": {
-    "": "עיון והורדת ספרים מקטלוגים מקוונים."
-  },
+  "Adding LAN addresses is not supported in the web app version.": "הוספת כתובות LAN אינה נתמכת בגרסת אפליקציית האינטרנט.",
+  "Invalid OPDS catalog. Please check the URL.": "קטלוג OPDS לא תקין. אנא בדוק את הכתובת.",
+  "Browse and download books from online catalogs": "דפדף והורד ספרים מקטלוגים מקוונים",
   "My Catalogs": "הקטלוגים שלי",
   "Add Catalog": "הוסף קטלוג",
   "No catalogs yet": "אין קטלוגים עדיין",
@@ -324,13 +238,7 @@
   "Password": "סיסמה",
   "Description (optional)": "תיאור (אופציונלי)",
   "A brief description of this catalog": "תיאור קצר של קטלוג זה",
-  "Validating": {
-    "": {
-      "": {
-        "": "מאמת..."
-      }
-    }
-  },
+  "Validating...": "מאמת...",
   "View All": "הצג הכל",
   "First": "ראשון",
   "Previous": "הקודם",
@@ -338,13 +246,7 @@
   "Last": "אחרון",
   "Forward": "קדימה",
   "Home": "בית",
-  "Search in OPDS Catalog": {
-    "": {
-      "": {
-        "": "חפש בקטלוג OPDS..."
-      }
-    }
-  },
+  "Search in OPDS Catalog...": "חפש בקטלוג OPDS...",
   "Untitled": "ללא שם",
   "{{count}} items_one": "פריט אחד",
   "{{count}} items_two": "{{count}} פריטים",
@@ -364,24 +266,12 @@
   "Identifier": "מזהה",
   "Tags": "תגיות",
   "Tag": "תגית",
-  "Title, Author, Tag, etc": {
-    "": {
-      "": {
-        "": "כותרת, מחבר, תגית, וכו'..."
-      }
-    }
-  },
+  "Title, Author, Tag, etc...": "כותרת, מחבר, תגית, וכו'...",
   "Query": "שאילתה",
   "Subject": "נושא",
   "Count": "מספר",
   "Start Page": "דף התחלה",
-  "Search": {
-    "": {
-      "": {
-        "": "חיפוש..."
-      }
-    }
-  },
+  "Search": "חיפוש",
   "Enter {{terms}}": "הזן {{terms}}",
   "No search results found": "לא נמצאו תוצאות חיפוש",
   "Failed to load OPDS feed: {{status}} {{statusText}}": "טעינת פיד ה-OPDS נכשלה: {{status}} {{statusText}}",
@@ -404,9 +294,7 @@
   "Read text aloud after selection": "הקרא טקסט בקול לאחר הבחירה",
   "Proofread": "הגהה",
   "Proofread text after selection": "בצע הגהה לטקסט לאחר הבחירה",
-  "Word limit of 30 words exceeded": {
-    "": "חרגת ממכסת 30 המילים."
-  },
+  "Word limit of 30 words exceeded.": "חרגת ממכסת 30 המילים.",
   "No annotations to export": "אין הערות לייצוא",
   "Exported successfully": "יוצא בהצלחה",
   "Copied to clipboard": "הועתק ללוח",
@@ -474,13 +362,7 @@
   "All occurrences in your library": "כל המופעים בספרייה שלך",
   "Selected text:": "טקסט שנבחר:",
   "Replace with:": "החלף ב:",
-  "Enter text": {
-    "": {
-      "": {
-        "": "הזן טקסט..."
-      }
-    }
-  },
+  "Enter text...": "הזן טקסט...",
   "Apply": "החל",
   "Case sensitive:": "תלוי רישיות (Case sensitive):",
   "Whole word:": "מילה שלמה:",
@@ -491,25 +373,15 @@
   "Instant {{action}}": "{{action}} מיידי",
   "Login Required": "נדרשת התחבורות",
   "Quota Exceeded": "חרגת מהמכסה",
-  "Unable to fetch the translation": {
-    " Please log in first and try again": {
-      "": "לא ניתן לקבל את התרגום. אנא התחבר תחילה ונסה שוב."
-    },
-    " Try again later": {
-      "": "לא ניתן לקבל את התרגום. נסה שוב מאוחר יותר."
-    }
-  },
+  "Unable to fetch the translation. Please log in first and try again.": "לא ניתן לקבל את התרגום. אנא התחבר תחילה ונסה שוב.",
+  "Unable to fetch the translation. Try again later.": "לא ניתן לקבל את התרגום. נסה שוב מאוחר יותר.",
   "Original Text": "טקסט מקורי",
   "Auto Detect": "זיהוי אוטומטי",
   "(detected)": "(זוהה)",
   "Translated Text": "טקסט מתורגם",
   "System Language": "שפת המערכת",
-  "No translation available": {
-    "": "אין תרגום זמין."
-  },
-  "Translated by {{provider}}": {
-    "": "תורגם על ידי {{provider}}."
-  },
+  "No translation available.": "אין תרגום זמין.",
+  "Translated by {{provider}}.": "תורגם על ידי {{provider}}.",
   "Remove Bookmark": "הסר סימנייה",
   "Add Bookmark": "הוסף סימנייה",
   "Books Content": "תוכן ספרים",
@@ -552,9 +424,7 @@
   "Checksum Method": "שיטת סיכום ביקורת (Checksum)",
   "File Name": "שם קובץ",
   "Device Name": "שם מכשיר",
-  "Connect to your KOReader Sync server": {
-    "": "התחבר לשרת סנכרון KOReader שלך."
-  },
+  "Connect to your KOReader Sync server.": "התחבר לשרת סנכרון KOReader שלך.",
   "Server URL": "כתובת שרת",
   "Your Username": "שם המשתמש שלך",
   "Connect": "התחבר",
@@ -563,20 +433,8 @@
   "Index This Book": "אנדקס ספר זה",
   "Enable AI search and chat for this book": "הפעל חיפוש וצ'אט AI עבור ספר זה",
   "Start Indexing": "התחל אינדוקס",
-  "Indexing book": {
-    "": {
-      "": {
-        "": "מאנדקס ספר..."
-      }
-    }
-  },
-  "Preparing": {
-    "": {
-      "": {
-        "": "מכין..."
-      }
-    }
-  },
+  "Indexing book...": "מאנדקס ספר...",
+  "Preparing...": "מכין...",
   "Notebook": "מחברת",
   "Unpin Notebook": "בטל נעילת מחברת",
   "Pin Notebook": "נעל מחברת",
@@ -585,15 +443,10 @@
   "Resize Notebook": "שנה גודל מחברת",
   "Excerpts": "קטעים (Excerpts)",
   "AI": "AI",
-  "Add your notes here": {
-    "": {
-      "": {
-        "": "הוסף את ההערות שלך כאן..."
-      }
-    }
-  },
+  "Add your notes here...": "הוסף את ההערות שלך כאן...",
   "Page {{number}}": "דף {{number}}",
   "Previous Paragraph": "פסקה קודמת",
+  "Loading": "טוען",
   "Next Paragraph": "פסקה הבאה",
   "Exit Paragraph Mode": "צא ממצב פסקה",
   "{{number}} pages left in chapter": "<1>נותרו </1><0>{{number}}</0><1> דפים בפרק</1>",
@@ -671,6 +524,7 @@
   "Book Menu": "תפריט ספר",
   "Unpin Sidebar": "בטל נעילת סרגל צד",
   "Pin Sidebar": "נעל סרגל צד",
+  "Search...": "חיפוש...",
   "Clear search": "נקה חיפוש",
   "Search Options": "אפשרויות חיפוש",
   "Clear search history": "נקה היסטוריית חיפוש",
@@ -724,18 +578,7 @@
   "Approximately page {{page}} of {{total}} ({{percentage}}%)": "בערך דף {{page}} מתוך {{total}} ({{percentage}}%)",
   "Approximately {{percentage}}%": "בערך {{percentage}}%",
   "Delete Your Account?": "למחוק את החשבון שלך?",
-  "This action cannot be undone": {
-    " All your data in the cloud will be permanently deleted": {
-      "": "פעולה זו אינה ניתנת לביטול. כל הנתונים שלך בענן יימחקו לצמיתות."
-    },
-    " Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations": {
-      " Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage": {
-        " Other signed-in devices keep their own copies": {
-          "": "לא ניתן לבטל פעולה זו. כל הספרים יוסרו ממכשיר זה ומספריית הענן שלך ב-Readest, יחד עם התקדמות הקריאה, הסימניות וההערות. ספרים שייבאת במקומם שומרים על הקבצים המקוריים שלהם, וספרים שהועלו לאחסון הענן יישארו שם עד שתסיר אותם ב«נהל אחסון». מכשירים אחרים שמחוברים לחשבון שומרים על העותקים שלהם."
-        }
-      }
-    }
-  },
+  "This action cannot be undone. All your data in the cloud will be permanently deleted.": "פעולה זו אינה ניתנת לביטול. כל הנתונים שלך בענן יימחקו לצמיתות.",
   "Delete Permanently": "מחק לצמיתות",
   "Restore Purchase": "שחזר רכישה",
   "Manage Subscription": "נהל מנוי",
@@ -765,13 +608,7 @@
   "Quota": "מכסה",
   "Used": "בשימוש",
   "Files": "קבצים",
-  "Search files": {
-    "": {
-      "": {
-        "": "חפש קבצים..."
-      }
-    }
-  },
+  "Search files...": "חפש קבצים...",
   "Newest First": "החדש ביותר קודם",
   "Oldest First": "הישן ביותר קודם",
   "Largest First": "הגדול ביותר קודם",
@@ -792,164 +629,76 @@
   "Are you sure to delete {{count}} selected file(s)?_two": "האם אתה בטוח שברצונך למחוק {{count}} קבצים שנבחרו?",
   "Are you sure to delete {{count}} selected file(s)?_other": "האם אתה בטוח שברצונך למחוק {{count}} קבצים שנבחרו?",
   "Failed to create checkout session": "יצירת מסע הקופה נכשלה",
-  "No purchases found to restore": {
-    "": "לא נמצאו רכישות לשחזור."
-  },
-  "Failed to restore purchases": {
-    "": "שחזור הרכישות נכשל."
-  },
-  "Failed to manage subscription": {
-    "": "ניהול המנוי נכשל."
-  },
-  "Failed to delete user": {
-    " Please try again later": {
-      "": "מחיקת המשתמש נכשלה. אנא נסה שוב מאוחר יותר."
-    }
-  },
-  "Loading profile": {
-    "": {
-      "": {
-        "": "טוען פרופיל..."
-      }
-    }
-  },
-  "Processing your payment": {
-    "": {
-      "": {
-        "": "מעבד את התשלום שלך..."
-      }
-    }
-  },
-  "Please wait while we confirm your subscription": {
-    "": "אנא המתן בזמן שאנו מאשרים את המנוי שלך."
-  },
+  "No purchases found to restore.": "לא נמצאו רכישות לשחזור.",
+  "Failed to restore purchases.": "שחזור הרכישות נכשל.",
+  "Failed to manage subscription.": "ניהול המנוי נכשל.",
+  "Failed to delete user. Please try again later.": "מחיקת המשתמש נכשלה. אנא נסה שוב מאוחר יותר.",
+  "Loading profile...": "טוען פרופיל...",
+  "Processing your payment...": "מעבד את התשלום שלך...",
+  "Please wait while we confirm your subscription.": "אנא המתן בזמן שאנו מאשרים את המנוי שלך.",
   "Payment Processing": "עיבוד תשלום",
-  "Your payment is being processed": {
-    " This usually takes a few moments": {
-      "": "התשלום שלך מעובד. זה בדרך כלל לוקח כמה רגעים."
-    }
-  },
+  "Your payment is being processed. This usually takes a few moments.": "התשלום שלך מעובד. זה בדרך כלל לוקח כמה רגעים.",
   "Payment Failed": "התשלום נכשל",
-  "We couldn't process your subscription": {
-    " Please try again or contact support if the issue persists": {
-      "": "לא הצלחנו לעבד את המנוי שלך. אנא נסה שוב או צור קשר עם התמיכה אם הבעיה נמשכת."
-    }
-  },
+  "We couldn't process your subscription. Please try again or contact support if the issue persists.": "לא הצלחנו לעבד את המנוי שלך. אנא נסה שוב או צור קשר עם התמיכה אם הבעיה נמשכת.",
   "Back to Profile": "חזור לפרופיל",
   "Purchase Successful!": "הרכישה הצליחה!",
   "Subscription Successful!": "המנוי הצליח!",
-  "Thank you for your purchase! Your payment has been processed successfully": {
-    "": "תודה על הרכישה! התשלום שלך עובד בהצלחה."
-  },
-  "Thank you for your subscription! Your payment has been processed successfully": {
-    "": "תודה על המנוי! התשלום שלך עובד בהצלחה."
-  },
+  "Thank you for your purchase! Your payment has been processed successfully.": "תודה על הרכישה! התשלום שלך עובד בהצלחה.",
+  "Thank you for your subscription! Your payment has been processed successfully.": "תודה על המנוי! התשלום שלך עובד בהצלחה.",
   "Email:": "אימייל:",
   "Plan:": "תוכנית:",
   "Amount:": "סכום:",
   "Order ID:": "מזהה הזמנה:",
-  "Need help? Contact our support team at support@readest": {
-    "com": "צריך עזרה? צור קשר עם צוות התמיכה שלנו בכתובת support@readest.com"
-  },
+  "Need help? Contact our support team at support@readest.com": "צריך עזרה? צור קשר עם צוות התמיכה שלנו בכתובת support@readest.com",
   "Lifetime Plan": "תוכנית לכל החיים",
   "lifetime": "לכל החיים",
   "One-Time Payment": "תשלום חד-פעמי",
-  "Make a single payment to enjoy lifetime access to specific features on all devices": {
-    " Purchase specific features or services only when you need them": {
-      "": "בצע תשלום אחד כדי ליהנות מגישה לכל החיים לתכונות ספציפיות בכל המכשירים. רכוש תכונות או שירותים ספציפיים רק כשאתה צריך אותם."
-    }
-  },
+  "Make a single payment to enjoy lifetime access to specific features on all devices. Purchase specific features or services only when you need them.": "בצע תשלום אחד כדי ליהנות מגישה לכל החיים לתכונות ספציפיות בכל המכשירים. רכוש תכונות או שירותים ספציפיים רק כשאתה צריך אותם.",
   "Expand Cloud Sync Storage": "הרחב את נפח אחסון סנכרון הענן",
-  "Expand your cloud storage forever with a one-time purchase": {
-    " Each additional purchase adds more space": {
-      "": "הרחב את אחסון הענן שלך לתמיד ברכישה חד-פעמית. כל רכישה נוספת מוסיפה עוד מקום."
-    }
-  },
+  "Expand your cloud storage forever with a one-time purchase. Each additional purchase adds more space.": "הרחב את אחסון הענן שלך לתמיד ברכישה חד-פעמית. כל רכישה נוספת מוסיפה עוד מקום.",
   "Unlock All Customization Options": "פתח את כל אפשרויות ההתאמה האישית",
-  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services": {
-    "": "פתח ערכות נושא נוספות, גופנים, אפשרויות פריסה והקראה בקול, מתרגמים ושירותי אחסון ענן."
-  },
+  "Unlock additional themes, fonts, layout options and read aloud, translators, cloud storage services.": "פתח ערכות נושא נוספות, גופנים, אפשרויות פריסה והקראה בקול, מתרגמים ושירותי אחסון ענן.",
   "Free Plan": "תוכנית חינמית",
   "month": "חודש",
   "year": "שנה",
   "Cross-Platform Sync": "סנכרון בין פלטפורמות",
-  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again": {
-    "": "סנכרן בצורה חלקה את הספרייה, ההתקדמות, ההדגשות וההערות שלך בכל המכשירים שלך - לעולם אל תאבד את המקום שלך שוב."
-  },
+  "Seamlessly sync your library, progress, highlights, and notes across all your devices—never lose your place again.": "סנכרן בצורה חלקה את הספרייה, ההתקדמות, ההדגשות וההערות שלך בכל המכשירים שלך - לעולם אל תאבד את המקום שלך שוב.",
   "Customizable Reading": "קריאה מותאמת אישית",
-  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience": {
-    "": "התאם אישית כל פרט עם גופנים מתכווננים, פריסות, ערכות נושא והגדרות תצוגה מתקדמות לחוויית קריאה מושלמת."
-  },
+  "Personalize every detail with adjustable fonts, layouts, themes, and advanced display settings for the perfect reading experience.": "התאם אישית כל פרט עם גופנים מתכווננים, פריסות, ערכות נושא והגדרות תצוגה מתקדמות לחוויית קריאה מושלמת.",
   "AI Read Aloud": "הקראה בקול של AI",
-  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life": {
-    "": "תהנה מקריאה ללא ידיים עם קולות AI בעלי צליל טבעי שמפיחים חיים בספרים שלך."
-  },
+  "Enjoy hands-free reading with natural-sounding AI voices that bring your books to life.": "תהנה מקריאה ללא ידיים עם קולות AI בעלי צליל טבעי שמפיחים חיים בספרים שלך.",
   "AI Translations": "תרגומי AI",
-  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language": {
-    "": "תרגם כל טקסט באופן מיידי עם הכוח של Google, Azure או DeepL - הבן תוכן בכל שפה."
-  },
+  "Translate any text instantly with the power of Google, Azure, or DeepL—understand content in any language.": "תרגם כל טקסט באופן מיידי עם הכוח של Google, Azure או DeepL - הבן תוכן בכל שפה.",
   "Community Support": "תמיכת קהילה",
-  "Connect with fellow readers and get help fast in our friendly community channels": {
-    "": "התחבר לקוראים עמיתים וקבל עזרה מהירה בערוצי הקהילה הידידותיים שלנו."
-  },
+  "Connect with fellow readers and get help fast in our friendly community channels.": "התחבר לקוראים עמיתים וקבל עזרה מהירה בערוצי הקהילה הידידותיים שלנו.",
   "Cloud Sync Storage": "נפח אחסון סנכרון ענן",
   "AI Translations (per day)": "תרגומי AI (ליום)",
   "Plus Plan": "תוכנית Plus",
   "Includes All Free Plan Benefits": "כולל את כל יתרונות התוכנית החינמית",
   "Unlimited AI Read Aloud Hours": "שעות הקראה בקול של AI ללא הגבלה",
-  "Listen without limits—convert as much text as you like into immersive audio": {
-    "": "האזן ללא הגבלה - המר כמה טקסט שתרצה לאודיו סוחף."
-  },
+  "Listen without limits—convert as much text as you like into immersive audio.": "האזן ללא הגבלה - המר כמה טקסט שתרצה לאודיו סוחף.",
   "More AI Translations": "יותר תרגומי AI",
-  "Unlock enhanced translation capabilities with more daily usage and advanced options": {
-    "": "פתח יכולות תרגום משופרות עם שימוש יומי רב יותר ואפשרויות מתקדמות."
-  },
+  "Unlock enhanced translation capabilities with more daily usage and advanced options.": "פתח יכולות תרגום משופרות עם שימוש יומי רב יותר ואפשרויות מתקדמות.",
   "DeepL Pro Access": "גישה ל-DeepL Pro",
-  "Translate up to 100,000 characters daily with the most accurate translation engine available": {
-    "": "תרגם עד 100,000 תווים ביום עם מנוע התרגום המדויק ביותר שיש."
-  },
-  "Securely store and access your entire reading collection with up to 5 GB of cloud storage": {
-    "": "אחסן וגש בצורה מאובטחת לכל אוסף הקריאה שלך עם עד 5 ג'יגה-בייט של אחסון ענן."
-  },
+  "Translate up to 100,000 characters daily with the most accurate translation engine available.": "תרגם עד 100,000 תווים ביום עם מנוע התרגום המדויק ביותר שיש.",
+  "Securely store and access your entire reading collection with up to 5 GB of cloud storage.": "אחסן וגש בצורה מאובטחת לכל אוסף הקריאה שלך עם עד 5 ג'יגה-בייט של אחסון ענן.",
   "Priority Support": "תמיכה בעדיפות",
-  "Enjoy faster responses and dedicated assistance whenever you need help": {
-    "": "תהנה מתגובות מהירות יותר וסיוע ייעודי בכל פעם שאתה צריך עזרה."
-  },
+  "Enjoy faster responses and dedicated assistance whenever you need help.": "תהנה מתגובות מהירות יותר וסיוע ייעודי בכל פעם שאתה צריך עזרה.",
   "Pro Plan": "תוכנית Pro",
   "Includes All Plus Plan Benefits": "כולל את כל יתרונות תוכנית ה-Plus",
   "Early Feature Access": "גישה מוקדמת לתכונות",
-  "Be the first to explore new features, updates, and innovations before anyone else": {
-    "": "היה הראשון לחקור תכונות חדשות, עדכונים וחדשנות לפני כולם."
-  },
+  "Be the first to explore new features, updates, and innovations before anyone else.": "היה הראשון לחקור תכונות חדשות, עדכונים וחדשנות לפני כולם.",
   "Advanced AI Tools": "כלי AI מתקדמים",
-  "Harness powerful AI tools for smarter reading, translation, and content discovery": {
-    "": "רתום כלי AI עוצמתיים לקריאה, תרגום וגילוי תוכן חכמים יותר."
-  },
-  "Translate up to 500,000 characters daily with the most accurate translation engine available": {
-    "": "תרגם עד 500,000 תווים ביום עם מנוע התרגום המדויק ביותר שיש."
-  },
-  "Securely store and access your entire reading collection with up to 20 GB of cloud storage": {
-    "": "אחסן וגש בצורה מאובטחת לכל אוסף הקריאה שלך עם עד 20 ג'יגה-בייט של אחסון ענן."
-  },
+  "Harness powerful AI tools for smarter reading, translation, and content discovery.": "רתום כלי AI עוצמתיים לקריאה, תרגום וגילוי תוכן חכמים יותר.",
+  "Translate up to 500,000 characters daily with the most accurate translation engine available.": "תרגם עד 500,000 תווים ביום עם מנוע התרגום המדויק ביותר שיש.",
+  "Securely store and access your entire reading collection with up to 20 GB of cloud storage.": "אחסן וגש בצורה מאובטחת לכל אוסף הקריאה שלך עם עד 20 ג'יגה-בייט של אחסון ענן.",
   "Version {{version}}": "גרסה {{version}}",
   "Check Update": "בדוק עדכון",
   "Already the latest version": "כבר בגרסה האחרונה",
-  "Checking for updates": {
-    "": {
-      "": {
-        "": "בודק עדכונים..."
-      }
-    }
-  },
+  "Checking for updates...": "בודק עדכונים...",
   "Error checking for updates": "שגיאה בבדיקת עדכונים",
   "Command Palette": "לוח פקודות",
-  "Search settings and actions": {
-    "": {
-      "": {
-        "": "חפש הגדרות ופעולות..."
-      }
-    }
-  },
+  "Search settings and actions...": "חפש הגדרות ופעולות...",
   "No results found for": "לא נמצאו תוצאות עבור",
   "Type to search settings and actions": "הקלד כדי לחפש הגדרות ופעולות",
   "Recent": "אחרונים",
@@ -992,12 +741,8 @@
   "Are you sure to delete the selected book?": "האם אתה בטוח שברצונך למחוק את הספר הנבחר?",
   "Are you sure to delete the cloud backup of the selected book?": "האם אתה בטוח שברצונך למחוק את גיבוי הענן של הספר הנבחר?",
   "Are you sure to delete the local copy of the selected book?": "האם אתה בטוח שברצונך למחוק את העותק המקומי של הספר הנבחר?",
-  "Book exported successfully": {
-    "": "הספר יוצא בהצלחה."
-  },
-  "Failed to export the book": {
-    "": "ייצוא הספר נכשל."
-  },
+  "Book exported successfully.": "הספר יוצא בהצלחה.",
+  "Failed to export the book.": "ייצוא הספר נכשל.",
   "Edit Metadata": "ערוך מטא-נתונים",
   "Book Details": "פרטי ספר",
   "Unknown": "לא ידוע",
@@ -1018,9 +763,7 @@
   "Please enter a model ID": "אנא הזן מזהה מודל",
   "Model not available or invalid": "המודל אינו זמין או לא תקין",
   "Failed to validate model": "אימות המודל נכשל",
-  "Couldn't connect to Ollama": {
-    " Is it running?": "לא ניתן להתחבר ל-Ollama. האם הוא פועל?"
-  },
+  "Couldn't connect to Ollama. Is it running?": "לא ניתן להתחבר ל-Ollama. האם הוא פועל?",
   "Invalid API key or connection failed": "מפתח API לא תקין או שהחיבור נכשל",
   "Connection failed": "החיבור נכשל",
   "AI Assistant": "עוזר AI",
@@ -1034,21 +777,11 @@
   "Embedding Model": "מודל Embedding",
   "No models detected": "לא זוהו מודלים",
   "AI Gateway Configuration": "תצורת AI Gateway",
-  "Choose from a selection of high-quality, economical AI models": {
-    " You can also bring your own model by selecting \"Custom Model\" below": {
-      "": "בחר מתוך מבחר מודלי AI איכותיים וחסכוניים. אתה יכול גם להביא מודל משלך על ידי בחירה ב-\"Custom Model\" למטה."
-    }
-  },
+  "Choose from a selection of high-quality, economical AI models. You can also bring your own model by selecting \"Custom Model\" below.": "בחר מתוך מבחר מודלי AI איכותיים וחסכוניים. אתה יכול גם להביא מודל משלך על ידי בחירה ב-\"Custom Model\" למטה.",
   "API Key": "מפתח API",
   "Get Key": "קבל מפתח",
   "Model": "מודל",
-  "Custom Model": {
-    "": {
-      "": {
-        "": "מודל מותאם אישית..."
-      }
-    }
-  },
+  "Custom Model...": "מודל מותאם אישית...",
   "Custom Model ID": "מזהה מודל מותאם אישית",
   "Validate": "אמת",
   "Model available": "מודל זמין",
@@ -1110,24 +843,14 @@
   "Color E-Ink Mode": "מצב E-Ink צבעוני",
   "Security": "אבטחה",
   "Allow JavaScript": "אפשר JavaScript",
-  "Enable only if you trust the file": {
-    "": "הפעל רק אם אתה בוטח בקובץ."
-  },
+  "Enable only if you trust the file.": "הפעל רק אם אתה בוטח בקובץ.",
   "Font": "גופן",
   "Custom Fonts": "גופנים מותאמים אישית",
   "Cancel Delete": "בטל מחיקה",
   "Delete Font": "מחק גופן",
   "Import Font": "ייבוא גופן",
   "Tips": "טיפים",
-  "Supported font formats: ": {
-    "ttf, ": {
-      "otf, ": {
-        "woff, ": {
-          "woff2": "פורמטי גופנים נתמכים: .ttf, .otf, .woff, .woff2"
-        }
-      }
-    }
-  },
+  "Supported font formats: .ttf, .otf, .woff, .woff2": "פורמטי גופנים נתמכים: .ttf, .otf, .woff, .woff2",
   "Custom fonts can be selected from the font lists in the Font panel": "ניתן לבחור גופנים מותאמים אישית מתוך רשימות הגופנים בפאנל הגופן",
   "Apply to All Books": "החל על כל הספרים",
   "Apply to This Book": "החל על ספר זה",
@@ -1163,9 +886,7 @@
   "Translate To": "תרגם ל-",
   "Punctuation": "פיסוק",
   "Replace Quotation Marks": "החלף גרשיים",
-  "Enabled only in vertical layout": {
-    "": "פעיל רק בפריסה אנכית."
-  },
+  "Enabled only in vertical layout.": "פעיל רק בפריסה אנכית.",
   "Convert Simplified and Traditional Chinese": "המר סינית מופשטת ומסורתית",
   "Convert Mode": "מצב המרה",
   "Override Book Layout": "דרוס פריסת ספר",
@@ -1204,21 +925,9 @@
   "Portrait": "לאורך (Portrait)",
   "Landscape": "לרוחב (Landscape)",
   "Custom Content CSS": "CSS מותאם אישית לתוכן",
-  "Enter CSS for book content styling": {
-    "": {
-      "": {
-        "": "הזן CSS לעיצוב תוכן הספר..."
-      }
-    }
-  },
+  "Enter CSS for book content styling...": "הזן CSS לעיצוב תוכן הספר...",
   "Custom Reader UI CSS": "CSS מותאם אישית לממשק הקורא",
-  "Enter CSS for reader interface styling": {
-    "": {
-      "": {
-        "": "הזן CSS לעיצוב ממשק הקורא..."
-      }
-    }
-  },
+  "Enter CSS for reader interface styling...": "הזן CSS לעיצוב ממשק הקורא...",
   "Decrease": "הקטן",
   "Increase": "הגדל",
   "Layout": "פריסה",
@@ -1228,9 +937,7 @@
   "Settings Panels": "לוחות הגדרות",
   "Get Help from the Readest Community": "קבל עזרה מקהילת Readest",
   "A new version of Readest is available!": "גרסה חדנה של Readest זמינה!",
-  "Readest {{newVersion}} is available (installed version {{currentVersion}})": {
-    "": "Readest {{newVersion}} זמינה (הגרסה המותקנת היא {{currentVersion}})."
-  },
+  "Readest {{newVersion}} is available (installed version {{currentVersion}}).": "Readest {{newVersion}} זמינה (הגרסה המותקנת היא {{currentVersion}}).",
   "Download and install now?": "להוריד ולהתקין עכשיו?",
   "Downloading {{downloaded}} of {{contentLength}}": "מוריד {{downloaded}} מתוך {{contentLength}}",
   "Download finished": "ההורדה הסתיימה",
@@ -1240,27 +947,17 @@
   "What's New in Readest": "מה חדש ב-Readest",
   "Minimize": "מזער",
   "Maximize or Restore": "הגדל או שחזר",
-  "Failed to load subscription plans": {
-    "": "טעינת תוכניות המנוי נכנלה."
-  },
+  "Failed to load subscription plans.": "טעינת תוכניות המנוי נכנלה.",
   "Select Files": "בחר קבצים",
   "Select Image": "בחר תמונה",
   "Select Video": "בחר וידאו",
   "Select Audio": "בחר אודיו",
   "Select Fonts": "בחר גופנים",
   "Storage": "אחסון",
-  "{{percentage}}% of Cloud Sync Space Used": {
-    "": "{{percentage}}% משטח האחסון בענן בשימוש."
-  },
+  "{{percentage}}% of Cloud Sync Space Used.": "{{percentage}}% משטח האחסון בענן בשימוש.",
   "Translation Characters": "תווי תרגום",
-  "{{percentage}}% of Daily Translation Characters Used": {
-    "": "{{percentage}}% מתווי התרגום היומיים בשימוש."
-  },
-  "Daily translation quota reached": {
-    " Upgrade your plan to continue using AI translations": {
-      "": "מכסת התרגום היומית הושגה. שדרג את התוכנית שלך כדי להמשיך להשתמש בתרגומי AI."
-    }
-  },
+  "{{percentage}}% of Daily Translation Characters Used.": "{{percentage}}% מתווי התרגום היומיים בשימוש.",
+  "Daily translation quota reached. Upgrade your plan to continue using AI translations.": "מכסת התרגום היומית הושגה. שדרג את התוכנית שלך כדי להמשיך להשתמש בתרגומי AI.",
   "Page Margins": "שולי עמוד",
   "AI Provider": "ספק AI",
   "Ollama URL": "כתובת Ollama",
@@ -1306,19 +1003,13 @@
   "Zoomed": "בזום",
   "Zoom level": "רמת זום",
   "Table viewer": "מציג טבלאות",
-  "Unable to connect to Readwise": {
-    " Please check your network connection": {
-      "": "לא ניתן להתחבר ל-Readwise. אנא בדוק את חיבור הרשת שלך."
-    }
-  },
+  "Unable to connect to Readwise. Please check your network connection.": "לא ניתן להתחבר ל-Readwise. אנא בדוק את חיבור הרשת שלך.",
   "Invalid Readwise access token": "אסימون גישה של Readwise לא חוקי",
   "Disconnected from Readwise": "נותק מ-Readwise",
   "Never": "לעולם לא",
   "Sync Enabled": "סנכרון מופעל",
   "Disconnect": "נתק",
-  "Connect your Readwise account to sync highlights": {
-    "": "חבר את חשבון Readwise שלך כדי לסנכרן את ההדגשות."
-  },
+  "Connect your Readwise account to sync highlights.": "חבר את חשבון Readwise שלך כדי לסנכרן את ההדגשות.",
   "Get your access token at": "קבל את אסימון הגישה שלך ב-",
   "Access Token": "אסימון גישה",
   "Paste your Readwise access token": "הדבק את אסימון הגישה של Readwise שלך",
@@ -1331,13 +1022,7 @@
   "Page:": "עמוד:",
   "Page: {{number}}": "עמוד: {{number}}",
   "Annotation page number": "מספר עמוד הערה",
-  "Translating": {
-    "": {
-      "": {
-        "": "מתרגם..."
-      }
-    }
-  },
+  "Translating...": "מתרגם...",
   "Hide Scrollbar": "הסתר סרגל גלילה",
   "Skip to last reading position": "דלג למיקום הקריאה האחרון",
   "Show context": "הצג הקשר",
@@ -1365,34 +1050,14 @@
   "Backup & Restore": "גיבוי ושחזור",
   "Backup Library": "גיבוי ספרייה",
   "Restore Library": "שחזור ספרייה",
-  "Creating backup": {
-    "": {
-      "": {
-        "": "יוצר גיבוי..."
-      }
-    }
-  },
-  "Restoring library": {
-    "": {
-      "": {
-        "": "משחזר ספרייה..."
-      }
-    }
-  },
+  "Creating backup...": "יוצר גיבוי...",
+  "Restoring library...": "משחזר ספרייה...",
   "{{current}} of {{total}} items": "{{current}} מתוך {{total}} פריטים",
   "Backup completed successfully!": "הגיבוי הושלם בהצלחה!",
   "Restore completed successfully!": "השחזור הושלם בהצלחה!",
-  "{{added}} books added, {{updated}} books updated": {
-    "": "{{added}} ספרים נוספו, {{updated}} ספרים עודכנו."
-  },
+  "{{added}} books added, {{updated}} books updated.": "{{added}} ספרים נוספו, {{updated}} ספרים עודכנו.",
   "Operation failed": "הפעולה נכשלה",
-  "Loading library": {
-    "": {
-      "": {
-        "": "טוען ספרייה..."
-      }
-    }
-  },
+  "Loading library...": "טוען ספרייה...",
   "{{count}} books refreshed_one": "ספר {{count}} רוענן",
   "{{count}} books refreshed_two": "{{count}} ספרים רועננו",
   "{{count}} books refreshed_other": "{{count}} ספרים רועננו",
@@ -1450,38 +1115,18 @@
   "Select reading speed": "בחר מהירות קריאה",
   "Drag to seek": "גרור לחיפוש",
   "Punctuation Delay": "השהיית פיסוק",
-  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing": {
-    "": "אנא אשר שחיבור OPDS זה יועבר דרך שרתי Readest באפליקציית האינטרנט לפני שתמשיך."
-  },
+  "Please confirm that this OPDS connection will be proxied through Readest servers on the web app before continuing.": "אנא אשר שחיבור OPDS זה יועבר דרך שרתי Readest באפליקציית האינטרנט לפני שתמשיך.",
   "Custom Headers (optional)": "כותרות מותאמות אישית (אופציונלי)",
-  "Add one header per line using \"Header-Name: value\"": {
-    "": "הוסף כותרת אחת לכל שורה בפורמט \"Header-Name: value\"."
-  },
-  "I understand this OPDS connection will be proxied through Readest servers on the web app": {
-    " If I do not trust Readest with these credentials or headers, I should use the native app instead": {
-      "": "אני מבין שחיבור OPDS זה יועבר דרך שרתי Readest באפליקציית האינטרנט. אם אינני סומך על Readest עם פרטי ההתחברות או הכותרות האלה, עליי להשתמש באפליקציה המקורית."
-    }
-  },
-  "Unable to connect to Hardcover": {
-    " Please check your network connection": {
-      "": "לא ניתן להתחבר ל-Hardcover. אנא בדוק את חיבור הרשת שלך."
-    }
-  },
+  "Add one header per line using \"Header-Name: value\".": "הוסף כותרת אחת לכל שורה בפורמט \"Header-Name: value\".",
+  "I understand this OPDS connection will be proxied through Readest servers on the web app. If I do not trust Readest with these credentials or headers, I should use the native app instead.": "אני מבין שחיבור OPDS זה יועבר דרך שרתי Readest באפליקציית האינטרנט. אם אינני סומך על Readest עם פרטי ההתחברות או הכותרות האלה, עליי להשתמש באפליקציה המקורית.",
+  "Unable to connect to Hardcover. Please check your network connection.": "לא ניתן להתחבר ל-Hardcover. אנא בדוק את חיבור הרשת שלך.",
   "Disconnected from Hardcover": "מנותק מ-Hardcover",
-  "Connect your Hardcover account to sync reading progress and notes": {
-    "": "חבר את חשבון ה-Hardcover שלך לסנכרון התקדמות קריאה והערות."
-  },
+  "Connect your Hardcover account to sync reading progress and notes.": "חבר את חשבון ה-Hardcover שלך לסנכרון התקדמות קריאה והערות.",
   "Hardcover Sync": "סנכרון Hardcover",
   "Push Notes": "שלח הערות",
-  "No annotations or excerpts to sync for this book": {
-    "": "אין הערות או ציטוטים לסנכרון עבור ספר זה."
-  },
-  "Configure Hardcover in Settings first": {
-    "": "הגדר תחילה את Hardcover בהגדרות."
-  },
-  "No new Hardcover note changes to sync": {
-    "": "אין שינויים חדשים בהערות Hardcover לסנכרון."
-  },
+  "No annotations or excerpts to sync for this book.": "אין הערות או ציטוטים לסנכרון עבור ספר זה.",
+  "Configure Hardcover in Settings first.": "הגדר תחילה את Hardcover בהגדרות.",
+  "No new Hardcover note changes to sync.": "אין שינויים חדשים בהערות Hardcover לסנכרון.",
   "Hardcover synced: {{inserted}} new, {{updated}} updated, {{skipped}} unchanged": "Hardcover סונכרן: {{inserted}} חדשים, {{updated}} עודכנו, {{skipped}} ללא שינוי",
   "Hardcover notes sync failed: {{error}}": "סנכרון הערות Hardcover נכשל: {{error}}",
   "Reading progress synced to Hardcover": "התקדמות הקריאה סונכרנה ל-Hardcover",
@@ -1495,11 +1140,7 @@
   "Edit OPDS Catalog": "עריכת קטלוג OPDS",
   "Save Changes": "שמור שינויים",
   "Use Book Layout": "השתמש בפריסת הספר",
-  "End of this section": {
-    " Continue to the next": {
-      "": "סוף הסעיף הזה. המשך לסעיף הבא."
-    }
-  },
+  "End of this section. Continue to the next.": "סוף הסעיף הזה. המשך לסעיף הבא.",
   "Auto-download": "הורדה אוטומטית",
   "Auto-download new items": "הורד פריטים חדשים באופן אוטומטי",
   "Automatically download new publications when the app syncs": "הורדה אוטומטית של פרסומים חדשים כאשר האפליקציה מסתנכרנת",
@@ -1526,20 +1167,12 @@
   "Read (Stream)": "קרא (זרם)",
   "Failed to start stream": "הפעלת הזרם נכשלה",
   "No dictionaries enabled": "לא הופעלו מילונים",
-  "Enable a dictionary in Settings → Language → Dictionaries": {
-    "": "הפעילו מילון מההגדרות ← שפה ← מילונים."
-  },
+  "Enable a dictionary in Settings → Language → Dictionaries.": "הפעילו מילון מההגדרות ← שפה ← מילונים.",
   "Wiktionary": "ויקימילון",
   "Drag to reorder": "גררו כדי לסדר מחדש",
   "Built-in": "מובנה",
-  "Bundle is missing on this device": {
-    " Re-import to use it": {
-      "": "החבילה חסרה במכשיר הזה. ייבאו מחדש כדי להשתמש בה."
-    }
-  },
-  "This dictionary format is not supported": {
-    "": "תבנית המילון הזו אינה נתמכת."
-  },
+  "Bundle is missing on this device. Re-import to use it.": "החבילה חסרה במכשיר הזה. ייבאו מחדש כדי להשתמש בה.",
+  "This dictionary format is not supported.": "תבנית המילון הזו אינה נתמכת.",
   "MDict": "MDict",
   "StarDict": "StarDict",
   "Imported {{count}} dictionary_one": "יובא {{count}} מילון",
@@ -1551,51 +1184,21 @@
   "Delete Dictionary": "מחק מילון",
   "Importing…": "מייבא…",
   "Import Dictionary": "ייבא מילון",
-  "No dictionaries available": {
-    "": "אין מילונים זמינים."
-  },
-  "StarDict bundles need ": {
-    "ifo, ": {
-      "idx, and ": {
-        "dict": {
-          "dz files (": {
-            "syn optional)": {
-              "": "חבילות StarDict דורשות קבצי .ifo,‏ .idx ו-.dict.dz (.syn אופציונלי)."
-            }
-          }
-        }
-      }
-    }
-  },
-  "Select all the bundle files together when importing": {
-    "": "בחרו את כל קבצי החבילה יחד בעת הייבוא."
-  },
+  "No dictionaries available.": "אין מילונים זמינים.",
+  "StarDict bundles need .ifo, .idx, and .dict.dz files (.syn optional).": "חבילות StarDict דורשות קבצי .ifo,‏ .idx ו-.dict.dz (.syn אופציונלי).",
+  "Select all the bundle files together when importing.": "בחרו את כל קבצי החבילה יחד בעת הייבוא.",
   "Manage Dictionaries": "ניהול מילונים",
   "Select Dictionary Files": "בחירת קבצי מילון",
   "Read on Wikipedia →": "קראו בוויקיפדיה →",
   "This link can't be opened": "לא ניתן לפתוח את הקישור",
-  "The annotation link is missing required information": {
-    " The original link may have been truncated": {
-      "": "בקישור ההערה חסר מידע נדרש. ייתכן שהקישור המקורי נקטע."
-    }
-  },
+  "The annotation link is missing required information. The original link may have been truncated.": "בקישור ההערה חסר מידע נדרש. ייתכן שהקישור המקורי נקטע.",
   "Go to Readest": "מעבר אל Readest",
-  "Open-source ebook reader for everyone, on every device": {
-    "": "קורא ספרים אלקטרוניים בקוד פתוח לכולם, בכל מכשיר."
-  },
+  "Open-source ebook reader for everyone, on every device.": "קורא ספרים אלקטרוניים בקוד פתוח לכולם, בכל מכשיר.",
   "Open in Readest": "פתיחה ב-Readest",
   "If Readest didn't open automatically, choose an option below:": "אם Readest לא נפתח אוטומטית, בחרו אפשרות מהאפשרויות שלמטה:",
-  "Continue reading where you left off": {
-    "": "המשיכו לקרוא מהמקום שעצרתם."
-  },
+  "Continue reading where you left off.": "המשיכו לקרוא מהמקום שעצרתם.",
   "Readest logo": "הסמל של Readest",
-  "Opening Readest": {
-    "": {
-      "": {
-        "": "פותח את Readest…"
-      }
-    }
-  },
+  "Opening Readest...": "פותח את Readest…",
   "Open in Readest app": "פתיחה באפליקציית Readest",
   "Continue in browser": "המשך בדפדפן",
   "Don't have Readest?": "אין לך את Readest?",
@@ -1621,9 +1224,7 @@
   "Missing share token": "אסימון שיתוף חסר",
   "Could not add to your library": "לא ניתן היה להוסיף לספרייה שלך",
   "This share link is no longer available": "קישור השיתוף הזה כבר אינו זמין",
-  "The original link may have expired or been revoked": {
-    "": "הקישור המקורי אולי פג תוקפו או בוטל."
-  },
+  "The original link may have expired or been revoked.": "הקישור המקורי אולי פג תוקפו או בוטל.",
   "Get Readest": "הורד את Readest",
   "Loading shared book…": "טוען ספר משותף…",
   "Adding…": "מוסיף…",
@@ -1633,9 +1234,7 @@
   "Expired": "פג תוקף",
   "Shared books": "ספרים משותפים",
   "You haven't shared any books yet": "עדיין לא שיתפת ספרים",
-  "Open a book and tap Share to send it to a friend": {
-    "": "פתח ספר והקש על שיתוף כדי לשלוח אותו לחבר."
-  },
+  "Open a book and tap Share to send it to a friend.": "פתח ספר והקש על שיתוף כדי לשלוח אותו לחבר.",
   "{{count}} active_one": "{{count}} פעיל",
   "{{count}} active_two": "{{count}} פעילים",
   "{{count}} active_other": "{{count}} פעילים",
@@ -1647,19 +1246,11 @@
   "Loading…": "טוען…",
   "Load more": "טען עוד",
   "Could not load shared book": "לא ניתן היה לטעון את הספר המשותף",
-  "The share link is missing required information": {
-    "": "בקישור השיתוף חסר מידע נדרש."
-  },
-  "Please check your connection and try again": {
-    "": "בדוק את החיבור שלך ונסה שוב."
-  },
+  "The share link is missing required information.": "בקישור השיתוף חסר מידע נדרש.",
+  "Please check your connection and try again.": "בדוק את החיבור שלך ונסה שוב.",
   "Sign in to import shared books": "היכנס כדי לייבא ספרים משותפים",
   "Already in your library": "כבר בספרייה שלך",
-  "Added to your library": {
-    " It will sync to your other devices": {
-      "": "נוסף לספרייה שלך. הוא יסונכרן עם המכשירים האחרים שלך."
-    }
-  },
+  "Added to your library": "נוסף לספרייה שלך",
   "Could not import shared book": "לא ניתן היה לייבא את הספר המשותף",
   "Manage Shared Links": "ניהול קישורי שיתוף",
   "Expires in": "יפוג בעוד",
@@ -1683,64 +1274,30 @@
   "Last Synced": "סונכרן לאחרונה",
   "DICT": "DICT",
   "Slob": "Slob",
-  "DICT bundles need a ": {
-    "index file and a ": {
-      "dict": {
-        "dz file": {
-          "": "חבילות DICT דורשות קובץ ‎.index‎ וקובץ ‎.dict.dz‎."
-        }
-      }
-    }
-  },
-  "Slob bundles need a ": {
-    "slob file": {
-      "": "חבילות Slob דורשות קובץ ‎.slob‎."
-    }
-  },
-  "URL template must start with http(s):// and contain %WORD%": {
-    "": "תבנית כתובת ה-URL חייבת להתחיל ב-http(s):// ולהכיל ‎%WORD%‎."
-  },
+  "DICT bundles need a .index file and a .dict.dz file.": "חבילות DICT דורשות קובץ ‎.index‎ וקובץ ‎.dict.dz‎.",
+  "Slob bundles need a .slob file.": "חבילות Slob דורשות קובץ ‎.slob‎.",
+  "URL template must start with http(s):// and contain %WORD%.": "תבנית כתובת ה-URL חייבת להתחיל ב-http(s):// ולהכיל ‎%WORD%‎.",
   "Web": "אינטרנט",
   "Add Web Search": "הוסף חיפוש באינטרנט",
   "Edit Web Search": "ערוך חיפוש באינטרנט",
-  "e": {
-    "g": {
-      " Google": "לדוגמה: Google"
-    }
-  },
+  "e.g. Google": "לדוגמה: Google",
   "URL Template": "תבנית URL",
-  "Use %WORD% where the looked-up word should appear": {
-    "": "השתמש ב-%WORD% היכן שהמילה המבוקשת צריכה להופיע."
-  },
+  "Use %WORD% where the looked-up word should appear.": "השתמש ב-%WORD% היכן שהמילה המבוקשת צריכה להופיע.",
   "Open the search result in your browser:": "פתח את תוצאת החיפוש בדפדפן שלך:",
   "Open in {{name}}": "פתח ב-{{name}}",
   "Book Fingerprint": "טביעת אצבע של הספר",
   "Search the web": "חיפוש באינטרנט",
   "App deeplink (readest://)": "קישור עמוק לאפליקציה (readest://)",
   "Universal web link (https://)": "קישור אינטרנט אוניברסלי (https://)",
-  "Name cannot be empty": {
-    "": "השם אינו יכול להיות ריק."
-  },
+  "Name cannot be empty.": "השם אינו יכול להיות ריק.",
   "Replaced {{count}} existing dictionary_one": "הוחלף {{count}} מילון קיים",
   "Replaced {{count}} existing dictionary_two": "הוחלפו {{count}} מילונים קיימים",
   "Replaced {{count}} existing dictionary_other": "הוחלפו {{count}} מילונים קיימים",
   "Cancel Edit": "בטל עריכה",
   "Edit Dictionary": "ערוך מילון",
-  "MDict bundles use ": {
-    "mdx files; companion ": {
-      "mdd and ": {
-        "css files are optional": {
-          "": "חבילות MDict משתמשות בקובצי .mdx; קובצי .mdd ו‑.css נלווים הם אופציונליים."
-        }
-      }
-    }
-  },
+  "MDict bundles use .mdx files; companion .mdd and .css files are optional.": "חבילות MDict משתמשות בקובצי .mdx; קובצי .mdd ו‑.css נלווים הם אופציונליים.",
   "Dictionary name": "שם המילון",
-  "This audio can't play here — the dictionary uses an outdated format": {
-    " Try one with Opus, MP3, or WAV audio": {
-      "": "לא ניתן להשמיע את השמע הזה כאן — המילון משתמש בפורמט מיושן. נסה מילון עם שמע Opus, MP3 או WAV."
-    }
-  },
+  "This audio can't play here — the dictionary uses an outdated format. Try one with Opus, MP3, or WAV audio.": "לא ניתן להשמיע את השמע הזה כאן — המילון משתמש בפורמט מיושן. נסה מילון עם שמע Opus, MP3 או WAV.",
   "File uploaded: {{title}}": "הקובץ הועלה: {{title}}",
   "File downloaded: {{title}}": "קובץ הורד: {{title}}",
   "Deleted cloud copy of the file: {{title}}": "עותק הענן של הקובץ נמחק: {{title}}",
@@ -1753,59 +1310,29 @@
   "Change PIN…": "שנה PIN…",
   "Disable PIN…": "השבת PIN…",
   "Sync passphrase ready": "ביטוי הסיסמה לסנכרון מוכן",
-  "This permanently deletes the encrypted credentials we sync (e": {
-    "g": {
-      ", OPDS catalog passwords) on every device": {
-        " Local copies are preserved": {
-          " You will need to re-enter the sync passphrase or set a new one": {
-            " Continue?": "פעולה זו מוחקת לצמיתות את פרטי ההתחברות המוצפנים שאנו מסנכרנים (למשל, סיסמאות קטלוג OPDS) בכל מכשיר. עותקים מקומיים נשמרים. תצטרך להזין מחדש את ביטוי הסיסמה לסנכרון או להגדיר אחד חדש. להמשיך?"
-          }
-        }
-      }
-    }
-  },
+  "This permanently deletes the encrypted credentials we sync (e.g., OPDS catalog passwords) on every device. Local copies are preserved. You will need to re-enter the sync passphrase or set a new one. Continue?": "פעולה זו מוחקת לצמיתות את פרטי ההתחברות המוצפנים שאנו מסנכרנים (למשל, סיסמאות קטלוג OPDS) בכל מכשיר. עותקים מקומיים נשמרים. תצטרך להזין מחדש את ביטוי הסיסמה לסנכרון או להגדיר אחד חדש. להמשיך?",
   "Sync passphrase": "ביטוי סיסמה לסנכרון",
   "Set passphrase": "הגדרת ביטוי סיסמה",
   "Forgot passphrase": "שכחת את ביטוי הסיסמה",
   "Incorrect PIN": "PIN שגוי",
   "App locked": "האפליקציה נעולה",
   "Enter your PIN": "הזן את ה-PIN שלך",
-  "Readest is locked": {
-    " Enter your 4-digit PIN to continue": {
-      "": "Readest נעול. הזן את ה-PIN בן 4 הספרות שלך כדי להמשיך."
-    }
-  },
+  "Readest is locked. Enter your 4-digit PIN to continue.": "Readest נעול. הזן את ה-PIN בן 4 הספרות שלך כדי להמשיך.",
   "PIN code": "קוד PIN",
-  "Forgetting your PIN locks you out of this device": {
-    " You'll need to clear the app's data to reset it": {
-      "": "שכחת ה-PIN תנעל אותך מחוץ למכשיר זה. תצטרך לנקות את נתוני האפליקציה כדי לאפס אותו."
-    }
-  },
+  "Forgetting your PIN locks you out of this device. You'll need to clear the app's data to reset it.": "שכחת ה-PIN תנעל אותך מחוץ למכשיר זה. תצטרך לנקות את נתוני האפליקציה כדי לאפס אותו.",
   "Passphrase must be at least 8 characters": "ביטוי הסיסמה חייב להכיל לפחות 8 תווים",
   "Passphrases do not match": "ביטויי הסיסמה אינם תואמים",
   "Set sync passphrase": "הגדרת ביטוי סיסמה לסנכרון",
   "Enter sync passphrase": "הזן ביטוי סיסמה לסנכרון",
-  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync": {
-    " We never see this passphrase": {
-      " Pick something memorable — there is no recovery without it": {
-        "": "ביטוי סיסמה לסנכרון מצפין את השדות הרגישים שלך (כמו פרטי התחברות לקטלוג OPDS) לפני שהם מסונכרנים. אנו לעולם לא רואים את ביטוי הסיסמה הזה. בחר משהו זכיר — אין שחזור בלעדיו."
-      }
-    }
-  },
-  "Enter the sync passphrase you set on another device to decrypt your synced credentials": {
-    "": "הזן את ביטוי הסיסמה לסנכרון שהגדרת במכשיר אחר כדי לפענח את פרטי ההתחברות המסונכרנים שלך."
-  },
+  "A sync passphrase encrypts your sensitive fields (like OPDS catalog credentials) before they sync. We never see this passphrase. Pick something memorable — there is no recovery without it.": "ביטוי סיסמה לסנכרון מצפין את השדות הרגישים שלך (כמו פרטי התחברות לקטלוג OPDS) לפני שהם מסונכרנים. אנו לעולם לא רואים את ביטוי הסיסמה הזה. בחר משהו זכיר — אין שחזור בלעדיו.",
+  "Enter the sync passphrase you set on another device to decrypt your synced credentials.": "הזן את ביטוי הסיסמה לסנכרון שהגדרת במכשיר אחר כדי לפענח את פרטי ההתחברות המסונכרנים שלך.",
   "Confirm passphrase": "אישור ביטוי הסיסמה",
   "Unlock": "פתח",
   "Set PIN": "הגדר PIN",
   "Change PIN": "שנה PIN",
   "Disable PIN": "השבת PIN",
-  "Enter your current PIN, then choose a new 4-digit PIN": {
-    "": "הזן את ה-PIN הנוכחי שלך, ולאחר מכן בחר PIN חדש בן 4 ספרות."
-  },
-  "Enter your current PIN to disable the app lock": {
-    "": "הזן את ה-PIN הנוכחי שלך כדי להשבית את נעילת האפליקציה."
-  },
+  "Enter your current PIN, then choose a new 4-digit PIN.": "הזן את ה-PIN הנוכחי שלך, ולאחר מכן בחר PIN חדש בן 4 ספרות.",
+  "Enter your current PIN to disable the app lock.": "הזן את ה-PIN הנוכחי שלך כדי להשבית את נעילת האפליקציה.",
   "PIN must be {{length}} digits": "ה-PIN חייב להיות בן {{length}} ספרות",
   "PINs do not match": "ה-PINs אינם תואמים",
   "Current PIN": "PIN נוכחי",
@@ -1821,46 +1348,20 @@
   "Custom background textures": "טקסטורות רקע מותאמות אישית",
   "OPDS catalogs": "קטלוגי OPDS",
   "Saved catalog URLs and (encrypted) credentials": "כתובות קטלוגים שמורות ופרטי גישה (מוצפנים)",
-  "Sync passphrase data on the server was reset": {
-    " Re-encrypting your credentials under the new passphrase…": "נתוני סיסמת הסנכרון בשרת אופסו. מצפין מחדש את פרטי הגישה עם הסיסמה החדשה…"
-  },
+  "Sync passphrase data on the server was reset. Re-encrypting your credentials under the new passphrase…": "נתוני סיסמת הסנכרון בשרת אופסו. מצפין מחדש את פרטי הגישה עם הסיסמה החדשה…",
   "Failed to decrypt synced credentials": "פענוח פרטי הגישה המסונכרנים נכשל",
   "Imported dictionary bundles and settings": "חבילות מילונים מיובאות והגדרות",
-  "Choose what syncs across your devices": {
-    " Disabling a category stops this device from sending or receiving rows of that kind": {
-      " Anything already on the server is left alone, re-enabling resumes from where you stopped": {
-        "": "בחר מה מסונכרן בין המכשירים שלך. השבתת קטגוריה גורמת למכשיר זה להפסיק לשלוח או לקבל רשומות מהסוג הזה. מה שכבר נמצא בשרת נשאר כפי שהוא, והפעלה מחדש ממשיכה מהמקום שבו עצרת."
-      }
-    }
-  },
+  "Choose what syncs across your devices. Disabling a category stops this device from sending or receiving rows of that kind. Anything already on the server is left alone, re-enabling resumes from where you stopped.": "בחר מה מסונכרן בין המכשירים שלך. השבתת קטגוריה גורמת למכשיר זה להפסיק לשלוח או לקבל רשומות מהסוג הזה. מה שכבר נמצא בשרת נשאר כפי שהוא, והפעלה מחדש ממשיכה מהמקום שבו עצרת.",
   "Data Sync": "סנכרון נתונים",
   "Manage Fonts": "ניהול גופנים",
   "App settings": "הגדרות אפליקציה",
   "Theme, highlight colours, and integrations (KOSync, Readwise, Hardcover)": "ערכת נושא, צבעי הדגשה ושילובים (KOSync, Readwise, Hardcover)",
   "Required while Dictionaries sync is enabled": "נדרש כל עוד סנכרון המילונים מופעל",
-  "Pick a 4-digit PIN": {
-    " You will need to enter it every time you open Readest": {
-      " There is no way to recover a forgotten PIN": {
-        " Clearing the app data is the only way to reset it": {
-          "": "בחר PIN בן 4 ספרות. תצטרך להזין אותו בכל פעם שתפתח את Readest. אין דרך לשחזר PIN שנשכח. ניקוי נתוני האפליקציה הוא הדרך היחידה לאפס אותו."
-        }
-      }
-    }
-  },
+  "Pick a 4-digit PIN. You will need to enter it every time you open Readest. There is no way to recover a forgotten PIN. Clearing the app data is the only way to reset it.": "בחר PIN בן 4 ספרות. תצטרך להזין אותו בכל פעם שתפתח את Readest. אין דרך לשחזר PIN שנשכח. ניקוי נתוני האפליקציה הוא הדרך היחידה לאפס אותו.",
   "Credentials": "אישורים",
-  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV": {
-    " When disabled, credentials remain on this device only and are never uploaded": {
-      "": "אסימונים, שמות משתמש וסיסמאות עבור OPDS, KOReader, Hardcover, Readwise ו-WebDAV. כאשר מבוטל, האישורים נשמרים רק במכשיר זה ולעולם אינם מועלים."
-    }
-  },
-  "Sensitive synced fields are encrypted before upload": {
-    " Set a passphrase now or later when encryption is needed": {
-      "": "שדות מסונכרנים רגישים מוצפנים לפני העלאה. הגדר ביטוי סיסמה עכשיו או מאוחר יותר, כאשר תידרש הצפנה."
-    }
-  },
-  "Reading progress on this device differs from \"{{deviceName}}\"": {
-    "": "התקדמות הקריאה במכשיר זה שונה מ-\"{{deviceName}}\"."
-  },
+  "Tokens, usernames, and passwords for OPDS, KOReader, Hardcover, Readwise, and WebDAV. When disabled, credentials remain on this device only and are never uploaded.": "אסימונים, שמות משתמש וסיסמאות עבור OPDS, KOReader, Hardcover, Readwise ו-WebDAV. כאשר מבוטל, האישורים נשמרים רק במכשיר זה ולעולם אינם מועלים.",
+  "Sensitive synced fields are encrypted before upload. Set a passphrase now or later when encryption is needed.": "שדות מסונכרנים רגישים מוצפנים לפני העלאה. הגדר ביטוי סיסמה עכשיו או מאוחר יותר, כאשר תידרש הצפנה.",
+  "Reading progress on this device differs from \"{{deviceName}}\".": "התקדמות הקריאה במכשיר זה שונה מ-\"{{deviceName}}\".",
   "This device": "מכשיר זה",
   "Red": "אדום",
   "Yellow": "צהוב",
@@ -1871,40 +1372,27 @@
   "Add custom color": "הוספת צבע מותאם אישית",
   "Add label": "הוספת תווית",
   "Choose color": "בחירת צבע",
-  "Connected to Hardcover": {
-    " Last synced {{time}}": {
-      "": "מחובר ל-Hardcover. סנכרון אחרון {{time}}."
-    }
-  },
+  "Connected to Hardcover. Last synced {{time}}.": "מחובר ל-Hardcover. סנכרון אחרון {{time}}.",
   "Integrations": "שילובים",
   "Hardcover": "Hardcover",
-  "Connected to Readwise": {
-    " Last synced {{time}}": {
-      "": "מחובר ל-Readwise. סנכרון אחרון {{time}}."
-    }
-  },
+  "Connected to Readwise. Last synced {{time}}.": "מחובר ל-Readwise. סנכרון אחרון {{time}}.",
   "Readwise": "Readwise",
+  "Browse and download books from online catalogs.": "עיון והורדת ספרים מקטלוגים מקוונים.",
   "Connected as {{user}}": "מחובר בתור {{user}}",
   "Not connected": "לא מחובר",
   "{{count}} catalog_one": "קטלוג אחד",
   "{{count}} catalog_two": "{{count}} קטלוגים",
   "{{count}} catalog_other": "{{count}} קטלוגים",
   "No catalogs": "אין קטלוגים",
-  "Connect Readest to external services for sync, highlights, and catalogs": {
-    "": "חבר את Readest לשירותים חיצוניים לסנכרון, הדגשות וקטלוגים."
-  },
+  "Connect Readest to external services for sync, highlights, and catalogs.": "חבר את Readest לשירותים חיצוניים לסנכרון, הדגשות וקטלוגים.",
   "Reading Sync": "סנכרון קריאה",
   "Content Sources": "מקורות תוכן",
   "Scroll tabs": "גלילת לשוניות",
   "Catalog actions": "פעולות קטלוג",
   "File Content": "תוכן הקובץ",
   "Start your library": "התחילו את הספרייה שלכם",
-  "Pick a book from your device to add it to your library": {
-    "": "בחרו ספר מהמכשיר שלכם כדי להוסיף אותו לספרייה."
-  },
-  "Drop a book anywhere on this window, or pick one from your computer": {
-    "": "שחררו ספר בכל מקום בחלון הזה, או בחרו אחד מהמחשב שלכם."
-  },
+  "Pick a book from your device to add it to your library.": "בחרו ספר מהמכשיר שלכם כדי להוסיף אותו לספרייה.",
+  "Drop a book anywhere on this window, or pick one from your computer.": "שחררו ספר בכל מקום בחלון הזה, או בחרו אחד מהמחשב שלכם.",
   "Sign in to sync your library": "התחברו לסנכרון הספרייה שלכם",
   "Clear": "נקה",
   "Listening…": "מאזין…",
@@ -1925,75 +1413,39 @@
   "Page Down": "עמוד הבא",
   "Space": "רווח",
   "Enter": "אנטר",
-  "Press a button on your remote controller or keyboard after tapping \"Set key\"": {
-    "": "לחץ על כפתור בשלט הרחוק או במקלדת לאחר הקשה על \"הגדר מקש\"."
-  },
+  "Press a button on your remote controller or keyboard after tapping \"Set key\".": "לחץ על כפתור בשלט הרחוק או במקלדת לאחר הקשה על \"הגדר מקש\".",
   "Use Volume Keys": "השתמש במקשי עוצמת קול",
   "Custom Page Turner": "מהפך עמודים מותאם אישית",
-  "Cleared {{count}} highlights and notes": {
-    "_one": "{{count}} הדגשה והערה נוקו.",
-    "_two": "{{count}} הדגשות והערות נוקו.",
-    "_other": "{{count}} הדגשות והערות נוקו."
-  },
+  "Cleared {{count}} highlights and notes._one": "{{count}} הדגשה והערה נוקו.",
+  "Cleared {{count}} highlights and notes._two": "{{count}} הדגשות והערות נוקו.",
+  "Cleared {{count}} highlights and notes._other": "{{count}} הדגשות והערות נוקו.",
   "Clear Annotations": "נקה הערות",
   "Are you sure to clear all {{count}} highlights and notes?_one": "האם לנקות {{count}} הדגשה והערה?",
   "Are you sure to clear all {{count}} highlights and notes?_two": "האם לנקות את כל {{count}} ההדגשות וההערות?",
   "Are you sure to clear all {{count}} highlights and notes?_other": "האם לנקות את כל {{count}} ההדגשות וההערות?",
   "Discord": "Discord",
-  "Leave blank to use the official Readwise API": {
-    " Set a custom URL only to target a self-hosted, Readwise-compatible service": {
-      "": "השאירו ריק כדי להשתמש ב-API הרשמי של Readwise. הגדירו כתובת URL מותאמת אישית רק כדי להפנות לשירות בעל אירוח עצמי התואם ל-Readwise."
-    }
-  },
+  "Leave blank to use the official Readwise API. Set a custom URL only to target a self-hosted, Readwise-compatible service.": "השאירו ריק כדי להשתמש ב-API הרשמי של Readwise. הגדירו כתובת URL מותאמת אישית רק כדי להפנות לשירות בעל אירוח עצמי התואם ל-Readwise.",
   "Custom URL": "כתובת URL מותאמת אישית",
-  "Book is not ready yet, please try again": {
-    "": "הספר עדיין לא מוכן, נסה שוב."
-  },
+  "Book is not ready yet, please try again.": "הספר עדיין לא מוכן, נסה שוב.",
   "Select Moon+ Reader Export File": "בחר קובץ ייצוא של Moon+ Reader",
-  "Failed to read the selected file": {
-    "": "קריאת הקובץ הנבחר נכשלה."
-  },
-  "No annotations found in the file": {
-    "": "לא נמצאו הערות בקובץ."
-  },
-  "Failed to import annotations": {
-    "": "ייבוא ההערות נכשל."
-  },
-  "No annotations could be located in this book": {
-    "": "לא ניתן היה לאתר הערות בספר זה."
-  },
+  "Failed to read the selected file.": "קריאת הקובץ הנבחר נכשלה.",
+  "No annotations found in the file.": "לא נמצאו הערות בקובץ.",
+  "Failed to import annotations.": "ייבוא ההערות נכשל.",
+  "No annotations could be located in this book.": "לא ניתן היה לאתר הערות בספר זה.",
   "Imported {{count}} annotations_one": "יובאה הערה אחת",
   "Imported {{count}} annotations_two": "יובאו שתי הערות",
   "Imported {{count}} annotations_other": "יובאו {{count}} הערות",
   "No new annotations to import": "אין הערות חדשות לייבוא",
   "Character Mode": "מצב תווים",
   "Highlight Word": "הדגשת מילה",
-  "Create a backup of your library and settings or restore from a previous backup": {
-    " Restoring will merge with your current library": {
-      "": "צור גיבוי של הספרייה וההגדרות שלך או שחזר מגיבוי קודם. השחזור ימוזג עם הספרייה הנוכחית שלך."
-    }
-  },
-  "Include account credentials (sync tokens, passwords)": {
-    " The backup file is not encrypted": {
-      "": "כלול את פרטי הכניסה לחשבון (אסימוני סנכרון, סיסמאות). קובץ הגיבוי אינו מוצפן."
-    }
-  },
-  "Your library and settings have been saved to the selected location": {
-    "": "הספרייה וההגדרות שלך נשמרו במיקום שנבחר."
-  },
-  "Settings have been restored": {
-    "": "ההגדרות שוחזרו."
-  },
+  "Create a backup of your library and settings or restore from a previous backup. Restoring will merge with your current library.": "צור גיבוי של הספרייה וההגדרות שלך או שחזר מגיבוי קודם. השחזור ימוזג עם הספרייה הנוכחית שלך.",
+  "Include account credentials (sync tokens, passwords). The backup file is not encrypted.": "כלול את פרטי הכניסה לחשבון (אסימוני סנכרון, סיסמאות). קובץ הגיבוי אינו מוצפן.",
+  "Your library and settings have been saved to the selected location.": "הספרייה וההגדרות שלך נשמרו במיקום שנבחר.",
+  "Settings have been restored.": "ההגדרות שוחזרו.",
   "Could not fetch this page": "לא ניתן היה לטעון את הדף הזה",
   "Send to Readest": "שליחה אל Readest",
-  "Sign in to send books and articles to your library": {
-    "": "התחבר כדי לשלוח ספרים ומאמרים אל הספרייה שלך."
-  },
-  "Drop a book or document, or paste an article link": {
-    " It syncs to all your devices": {
-      "": "גרור ספר או מסמך, או הדבק קישור למאמר. הוא יסונכרן לכל המכשירים שלך."
-    }
-  },
+  "Sign in to send books and articles to your library.": "התחבר כדי לשלוח ספרים ומאמרים אל הספרייה שלך.",
+  "Drop a book or document, or paste an article link. It syncs to all your devices.": "גרור ספר או מסמך, או הדבק קישור למאמר. הוא יסונכרן לכל המכשירים שלך.",
   "Drop a book or document, or tap to choose": "גרור ספר או מסמך, או הקש לבחירה",
   "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML": "EPUB, PDF, MOBI, AZW3, FB2, CBZ, TXT, DOCX, RTF, HTML",
   "Paste an article URL": "הדבק כתובת URL של מאמר",
@@ -2008,45 +1460,27 @@
   "Could not add sender": "לא ניתן היה להוסיף שולח",
   "Could not approve sender": "לא ניתן היה לאשר שולח",
   "Could not remove sender": "לא ניתן היה להסיר שולח",
-  "Email books and articles straight into your library": {
-    "": "שלח ספרים ומאמרים ישירות אל הספרייה שלך באימייל."
-  },
+  "Email books and articles straight into your library.": "שלח ספרים ומאמרים ישירות אל הספרייה שלך באימייל.",
   "Your inbound address": "כתובת הקבלה שלך",
   "Change address name": "שינוי שם הכתובת",
   "Copy address": "העתק כתובת",
   "Customize your address name": "התאמה אישית של שם הכתובת שלך",
   "your-name": "your-name",
   "Approved senders": "שולחים מאושרים",
-  "No approved senders yet": {
-    " Add an email to let it send to your library": {
-      "": "אין עדיין שולחים מאושרים. הוסף אימייל כדי לאפשר לו לשלוח אל הספרייה שלך."
-    }
-  },
+  "No approved senders yet. Add an email to let it send to your library.": "אין עדיין שולחים מאושרים. הוסף אימייל כדי לאפשר לו לשלוח אל הספרייה שלך.",
   "Pending approval": "ממתין לאישור",
   "Approve": "אשר",
   "Add a sender": "הוספת שולח",
-  "name@example": {
-    "com": "name@example.com"
-  },
+  "name@example.com": "name@example.com",
   "Recent activity": "פעילות אחרונה",
-  "Nothing sent yet": {
-    " Email a book to your address above": {
-      "": "עדיין לא נשלח דבר. שלח ספר אל הכתובת שלך למעלה באימייל."
-    }
-  },
+  "Nothing sent yet. Email a book to your address above.": "עדיין לא נשלח דבר. שלח ספר אל הכתובת שלך למעלה באימייל.",
   "Process incoming items on this device": "עיבוד פריטים נכנסים במכשיר זה",
   "Email books to your library": "שליחת ספרים אל הספרייה שלך באימייל",
-  "Email a book or document to this address from an approved sender below": {
-    "": "שלחו ספר או מסמך לכתובת זו משולח מאושר מהרשימה למטה."
-  },
-  "Download and import books emailed to your address": {
-    "": "הורדה וייבוא של ספרים שנשלחו לכתובת שלך בדוא״ל."
-  },
+  "Email a book or document to this address from an approved sender below.": "שלחו ספר או מסמך לכתובת זו משולח מאושר מהרשימה למטה.",
+  "Download and import books emailed to your address.": "הורדה וייבוא של ספרים שנשלחו לכתובת שלך בדוא״ל.",
   "System Dictionary": "מילון המערכת",
   "System": "מערכת",
-  "System dictionary integration is coming soon on this platform": {
-    "": "שילוב מילון המערכת יהיה זמין בקרוב בפלטפורמה זו."
-  },
+  "System dictionary integration is coming soon on this platform.": "שילוב מילון המערכת יהיה זמין בקרוב בפלטפורמה זו.",
   "Waiting to be processed": "ממתין לעיבוד",
   "Processing…": "מעבד…",
   "Folder": "תיקייה",
@@ -2057,17 +1491,11 @@
   "KB": "KB",
   "Folder Structure": "מבנה תיקיות",
   "Create groups from subfolders": "צור קבוצות מתת-תיקיות",
-  "Each first-level subfolder becomes a library group": {
-    "": "כל תת-תיקייה ברמה הראשונה הופכת לקבוצה בספרייה."
-  },
+  "Each first-level subfolder becomes a library group.": "כל תת-תיקייה ברמה הראשונה הופכת לקבוצה בספרייה.",
   "Import all into library": "ייבא הכול לספרייה",
-  "Recursively add every matching file directly to the library": {
-    "": "הוסף באופן רקורסיבי כל קובץ תואם ישירות לספרייה."
-  },
+  "Recursively add every matching file directly to the library.": "הוסף באופן רקורסיבי כל קובץ תואם ישירות לספרייה.",
   "OK": "אישור",
-  "No matching books found in the selected folder": {
-    "": "לא נמצאו ספרים תואמים בתיקייה שנבחרה."
-  },
+  "No matching books found in the selected folder.": "לא נמצאו ספרים תואמים בתיקייה שנבחרה.",
   "Send a web article": "שלח מאמר אינטרנט",
   "Enter a URL starting with http:// or https://": "הזן URL שמתחיל ב-http:// או ב-https://",
   "Import": "יבוא",
@@ -2078,21 +1506,11 @@
   "Saved to Readest": "נשמר ב-Readest",
   "Apply to every occurrence in the book": "החל על כל מופע בספר",
   "Saving article from share…": "שומר מאמר משיתוף…",
-  "Saved “{{title}}” to your library": {
-    "": "\"{{title}}\" נשמר לספרייה שלך."
-  },
-  "WebDAV authentication failed": {
-    " Reconnect in Settings": {
-      "": "אימות WebDAV נכשל. התחבר מחדש בהגדרות."
-    }
-  },
+  "Saved “{{title}}” to your library.": "\"{{title}}\" נשמר לספרייה שלך.",
+  "WebDAV authentication failed. Reconnect in Settings.": "אימות WebDAV נכשל. התחבר מחדש בהגדרות.",
   "Downloading": "מוריד",
   "Uploading": "מעלה",
-  "Sync finished with {{failed}} failure(s)": {
-    " {{ok}} ok": {
-      "": "הסנכרון הסתיים עם {{failed}} כשלים. {{ok}} הצליחו."
-    }
-  },
+  "Sync finished with {{failed}} failure(s). {{ok}} ok.": "הסנכרון הסתיים עם {{failed}} כשלים. {{ok}} הצליחו.",
   "WebDAV": "WebDAV",
   "Upload Book Files": "העלאת קובצי ספרים",
   "Sync now": "סנכרן עכשיו",
@@ -2101,19 +1519,11 @@
   "Root Directory": "תיקיית שורש",
   "Syncing…": "מסנכרן…",
   "Cleanup": "ניקוי",
-  "Sync failed": {
-    "": "הסנכרון נכשל."
-  },
-  "Deleted {{n}} book(s) from server": {
-    "": "נמחקו {{n}} ספרים מהשרת."
-  },
+  "Sync failed": "הסנכרון נכשל",
+  "Deleted {{n}} book(s) from server.": "נמחקו {{n}} ספרים מהשרת.",
   "Failed to load directory": "טעינת התיקייה נכשלה",
-  "File download is only supported on the desktop and mobile apps": {
-    "": "הורדת קבצים נתמכת רק באפליקציות שולחן העבודה והנייד."
-  },
-  "Downloaded \"{{title}}\" to your library": {
-    "": "\"{{title}}\" הורד לספרייה שלך."
-  },
+  "File download is only supported on the desktop and mobile apps.": "הורדת קבצים נתמכת רק באפליקציות שולחן העבודה והנייד.",
+  "Downloaded \"{{title}}\" to your library.": "\"{{title}}\" הורד לספרייה שלך.",
   "Failed to download \"{{name}}\": {{error}}": "הורדת \"{{name}}\" נכשלה: {{error}}",
   "Up": "למעלה",
   "Cleanup · {{count}} book(s)_one": "ניקוי · ספר אחד",
@@ -2132,151 +1542,69 @@
   "Select all": "בחר הכל",
   "{{n}} selected": "{{n}} נבחרו",
   "Delete from server": "מחק מהשרת",
-  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\")": {
-    "": "נמחקו {{ok}} מתוך {{total}} ספרים מהשרת; {{n}} נכשלו (ראשון: \"{{first}}\")."
-  },
-  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\")": {
-    "": "לא ניתן למחוק אף אחד מהספרים ({{n}}; ראשון: \"{{first}}\")."
-  },
+  "Deleted {{ok}} of {{total}} book(s) from server; {{n}} failed (first: \"{{first}}\").": "נמחקו {{ok}} מתוך {{total}} ספרים מהשרת; {{n}} נכשלו (ראשון: \"{{first}}\").",
+  "Couldn't delete any of {{n}} book(s) from server (first: \"{{first}}\").": "לא ניתן למחוק אף אחד מהספרים ({{n}}; ראשון: \"{{first}}\").",
   "Syncing {{n}} / {{total}}": "מסנכרן {{n}} / {{total}}",
-  "Install the Readest browser extension to send the article you are reading to your library": {
-    " It clips the page from your browser so paywalled and login-only sites still work": {
-      "": "התקן את הרחבת הדפדפן של Readest כדי לשלוח את המאמר שאתה קורא לספרייה שלך. היא חותכת את הדף מהדפדפן שלך כך שאתרים בתשלום ואתרים הדורשים התחברות עדיין יעבדו."
-    }
-  },
-  "Sync passphrase forgotten": {
-    " All encrypted fields cleared": {
-      "": "משפט הסיסמה לסנכרון נשכח. כל השדות המוצפנים נמחקו."
-    }
-  },
-  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected": {
-    " The deletion cannot be undone": {
-      " The bytes on the server will be permanently gone": {
-        "": "למחוק {{n}} ספרים משרת ה-WebDAV?\n\nפעולה זו מסירה רק את הקבצים המרוחקים; הספרייה המקומית שלך אינה מושפעת. לא ניתן לבטל את המחיקה. הבייטים בשרת ייעלמו לתמיד."
-      }
-    }
-  },
+  "Install the Readest browser extension to send the article you are reading to your library. It clips the page from your browser so paywalled and login-only sites still work.": "התקן את הרחבת הדפדפן של Readest כדי לשלוח את המאמר שאתה קורא לספרייה שלך. היא חותכת את הדף מהדפדפן שלך כך שאתרים בתשלום ואתרים הדורשים התחברות עדיין יעבדו.",
+  "Added to your library. It will sync to your other devices.": "נוסף לספרייה שלך. הוא יסונכרן עם המכשירים האחרים שלך.",
+  "Sync passphrase forgotten. All encrypted fields cleared.": "משפט הסיסמה לסנכרון נשכח. כל השדות המוצפנים נמחקו.",
+  "Delete {{n}} book(s) from the WebDAV server?\n\nThis only removes the remote files; your local library is unaffected. The deletion cannot be undone. The bytes on the server will be permanently gone.": "למחוק {{n}} ספרים משרת ה-WebDAV?\n\nפעולה זו מסירה רק את הקבצים המרוחקים; הספרייה המקומית שלך אינה מושפעת. לא ניתן לבטל את המחיקה. הבייטים בשרת ייעלמו לתמיד.",
   "{{action}} {{n}} / {{total}}": "{{action}} {{n}} / {{total}}",
   "Email books straight to your library": "שלח ספרים ישירות לספרייה שלך באמצעות אימייל",
-  "Forward attachments and articles to your private Readest address": {
-    " Available on the Plus, Pro, and Lifetime plans": {
-      "": "העבר קבצים מצורפים ומאמרים לכתובת Readest הפרטית שלך. זמין בתוכניות Plus, Pro ו-Lifetime."
-    }
-  },
+  "Forward attachments and articles to your private Readest address. Available on the Plus, Pro, and Lifetime plans.": "העבר קבצים מצורפים ומאמרים לכתובת Readest הפרטית שלך. זמין בתוכניות Plus, Pro ו-Lifetime.",
   "View plans": "הצג תוכניות",
-  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension": {
-    "": "עדיין תוכל לחתוך מאמרים בחינם באמצעות כפתור השליחה בתוך האפליקציה, תפריט השיתוף בנייד או הרחבת הדפדפן."
-  },
-  "": {
-    "": {
-      "": {
-        "": "…"
-      }
-    }
-  },
+  "You can still clip articles for free with the in-app Send button, the mobile Share menu, or the browser extension.": "עדיין תוכל לחתוך מאמרים בחינם באמצעות כפתור השליחה בתוך האפליקציה, תפריט השיתוף בנייד או הרחבת הדפדפן.",
+  "...": "…",
   "Server URL is required": "נדרשת כתובת URL של שרת",
-  "Authentication failed": {
-    " Reconnect in Settings": {
-      "": "האימות נכשל. התחבר מחדש בהגדרות."
-    }
-  },
+  "Authentication failed": "האימות נכשל",
   "Root directory not found": "תיקיית השורש לא נמצאה",
   "Unexpected server response (status {{status}})": "תגובה לא צפויה מהשרת (סטטוס {{status}})",
   "Network error": "שגיאת רשת",
   "Remote resource not found": "משאב מרוחק לא נמצא",
   "Sync failed (status {{status}})": "הסנכרון נכשל (סטטוס {{status}})",
-  "Book file no longer exists": {
-    " Confirm deletion to remove it from the library": {
-      "": "קובץ הספר אינו קיים יותר. אשר את המחיקה כדי להסיר אותו מהספרייה."
-    }
-  },
+  "Sync failed.": "הסנכרון נכשל.",
+  "Book file no longer exists. Confirm deletion to remove it from the library.": "קובץ הספר אינו קיים יותר. אשר את המחיקה כדי להסיר אותו מהספרייה.",
   "Read books in place": "קרא ספרים במקומם",
-  "iOS doesn't allow importing the \"On My iPhone\" root": {
-    " Open it and pick a specific subfolder (e": {
-      "g": {
-        " Readest, Downloads), then try again": {
-          "": "iOS אינו מאפשר ייבוא של שורש \"ב-iPhone שלי\". פתח אותו ובחר תת-תיקייה ספציפית (לדוגמה Readest, Downloads), ונסה שוב."
-        }
-      }
-    }
-  },
-  "Couldn't read this folder": {
-    " Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again": {
-      "": "לא ניתן לקרוא תיקייה זו. מיקומים מסוימים ב-iOS (כמו שורש \"ב-iPhone שלי\" או הרמה העליונה של iCloud Drive) אינם ניתנים לסריקה — אנא בחר תת-תיקייה ספציפית ונסה שוב."
-    },
-    " Please pick the folder again, or choose a different location": {
-      "": "לא ניתן לקרוא תיקייה זו. אנא בחר את התיקייה שוב, או בחר מיקום אחר."
-    }
-  },
+  "iOS doesn't allow importing the \"On My iPhone\" root. Open it and pick a specific subfolder (e.g. Readest, Downloads), then try again.": "iOS אינו מאפשר ייבוא של שורש \"ב-iPhone שלי\". פתח אותו ובחר תת-תיקייה ספציפית (לדוגמה Readest, Downloads), ונסה שוב.",
+  "Couldn't read this folder. Some iOS locations (like the \"On My iPhone\" root or iCloud Drive top-level) can't be scanned — please pick a specific subfolder and try again.": "לא ניתן לקרוא תיקייה זו. מיקומים מסוימים ב-iOS (כמו שורש \"ב-iPhone שלי\" או הרמה העליונה של iCloud Drive) אינם ניתנים לסריקה — אנא בחר תת-תיקייה ספציפית ונסה שוב.",
+  "Couldn't read this folder. Please pick the folder again, or choose a different location.": "לא ניתן לקרוא תיקייה זו. אנא בחר את התיקייה שוב, או בחר מיקום אחר.",
   "Download Again": "הורד שוב",
   "Failed to fetch models": "אחזור המודלים נכשל",
   "OpenAI Compatible": "תואם OpenAI",
   "OpenAI Compatible Configuration": "תצורה תואמת OpenAI",
-  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint": {
-    " Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services": {
-      " The model list is fetched live from the endpoint you configure": {
-        "": "הבא מפתח API משלך עבור OpenAI או כל endpoint תואם OpenAI. עובד גם עם Together / Groq / vLLM / OpenRouter ושירותים תואמי OpenAI אחרים. רשימת המודלים נמשכת ישירות מה-endpoint שאתה מגדיר."
-      }
-    }
-  },
+  "Bring your own API key for OpenAI or any OpenAI-compatible endpoint. Also works with Together / Groq / vLLM / OpenRouter and other OpenAI-compatible services. The model list is fetched live from the endpoint you configure.": "הבא מפתח API משלך עבור OpenAI או כל endpoint תואם OpenAI. עובד גם עם Together / Groq / vLLM / OpenRouter ושירותים תואמי OpenAI אחרים. רשימת המודלים נמשכת ישירות מה-endpoint שאתה מגדיר.",
   "Base URL": "כתובת בסיס",
   "LLM Model": "מודל LLM",
-  "Enter an API key, then refresh to load available models": {
-    "": "הזן מפתח API, ולאחר מכן רענן כדי לטעון את המודלים הזמינים."
-  },
+  "Enter an API key, then refresh to load available models.": "הזן מפתח API, ולאחר מכן רענן כדי לטעון את המודלים הזמינים.",
   "None (disable RAG)": "ללא (השבת RAG)",
-  "Optional": {
-    " Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable": {
-      "": "אופציונלי. השאר ריק אם ה-endpoint שלך אינו תומך ב-embeddings — הצ'אט עדיין יעבוד אך תכונות RAG לא יהיו זמינות."
-    }
-  },
+  "Optional. Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable.": "אופציונלי. השאר ריק אם ה-endpoint שלך אינו תומך ב-embeddings — הצ'אט עדיין יעבוד אך תכונות RAG לא יהיו זמינות.",
   "Reedy Retrieval (Beta)": "אחזור Reedy (בטא)",
-  "Uses Turso vector search + CFI-anchored citations": {
-    " The model decides when to look up passages instead of getting them stuffed into the system prompt": {
-      "": "משתמש בחיפוש וקטורי של Turso + ציטוטים עם עיגון CFI. המודל מחליט מתי לחפש קטעים במקום לדחוס אותם בהנחיית המערכת."
-    }
-  },
-  "Reedy is desktop-only in this beta": {
-    " Use the Readest desktop app to try it": {
-      "": "Reedy זמין רק במחשב שולחני בבטא זו. השתמש באפליקציית הדסקטופ של Readest כדי לנסות אותו."
-    }
-  },
+  "Uses Turso vector search + CFI-anchored citations. The model decides when to look up passages instead of getting them stuffed into the system prompt.": "משתמש בחיפוש וקטורי של Turso + ציטוטים עם עיגון CFI. המודל מחליט מתי לחפש קטעים במקום לדחוס אותם בהנחיית המערכת.",
+  "Reedy is desktop-only in this beta. Use the Readest desktop app to try it.": "Reedy זמין רק במחשב שולחני בבטא זו. השתמש באפליקציית הדסקטופ של Readest כדי לנסות אותו.",
   "Use Reedy retrieval": "השתמש באחזור Reedy",
   "Use agent runtime (experimental)": "השתמש בסביבת זמן ריצה של סוכן (ניסיוני)",
   "Send Reedy feedback": "שלח משוב Reedy",
   "OpenRouter API Key": "מפתח API של OpenRouter",
   "OpenRouter Base URL": "כתובת בסיס OpenRouter",
   "OpenRouter Model": "מודל OpenRouter",
-  "Disable System Dictionary first to change this": {
-    "": "השבת תחילה את מילון המערכת כדי לשנות זאת."
-  },
+  "Disable System Dictionary first to change this.": "השבת תחילה את מילון המערכת כדי לשנות זאת.",
   "App service is not available": "שירות האפליקציה אינו זמין",
   "Unsupported dictionary: {{reason}}": "מילון לא נתמך: {{reason}}",
   "{{count}} dictionary is unsupported and disabled_one": "{{count}} מילון אינו נתמך ומושבת",
   "{{count}} dictionary is unsupported and disabled_two": "{{count}} מילונים אינם נתמכים ומושבתים",
   "{{count}} dictionary is unsupported and disabled_other": "{{count}} מילונים אינם נתמכים ומושבתים",
   "No new dictionaries were imported": "לא יובאו מילונים חדשים",
-  "Read books from their original folders instead of copying them into the library": {
-    " Saves disk space; cloud auto-upload still works if enabled": {
-      "": "קריאת ספרים מתיקיותיהם המקוריות במקום העתקתם לספרייה. חוסך מקום בדיסק; העלאה אוטומטית לענן עדיין פועלת אם היא מופעלת."
-    }
-  },
+  "Read books from their original folders instead of copying them into the library. Saves disk space; cloud auto-upload still works if enabled.": "קריאת ספרים מתיקיותיהם המקוריות במקום העתקתם לספרייה. חוסך מקום בדיסק; העלאה אוטומטית לענן עדיין פועלת אם היא מופעלת.",
   "Swipe to Paginate": "החלקה להחלפת עמוד",
-  "Share anonymous usage data so we can understand how Readest is used and make it better": {
-    "": "שתפו נתוני שימוש אנונימיים כדי שנוכל להבין כיצד נעשה שימוש ב‑Readest ולשפר אותו."
-  },
+  "Share anonymous usage data so we can understand how Readest is used and make it better.": "שתפו נתוני שימוש אנונימיים כדי שנוכל להבין כיצד נעשה שימוש ב‑Readest ולשפר אותו.",
   "Anonymous, aggregated feature usage": "שימוש בתכונות באופן אנונימי ומצרפי",
   "No personal information": "ללא מידע אישי",
   "No book content or reading data": "ללא תוכן ספרים או נתוני קריאה",
   "Share anonymous data": "שתף נתונים אנונימיים",
   "Not now": "לא עכשיו",
-  "You can change this anytime in Settings": {
-    "": "אפשר לשנות זאת בכל עת בהגדרות."
-  },
-  "Then by": "ואז לפי",
-  "Some files could not be added to your library": {
-    "": "לא ניתן היה להוסיף חלק מהקבצים לספרייה שלך."
-  },
+  "You can change this anytime in Settings.": "אפשר לשנות זאת בכל עת בהגדרות.",
+  "Then by...": "ואז לפי...",
+  "Some files could not be added to your library.": "לא ניתן היה להוסיף חלק מהקבצים לספרייה שלך.",
   "Failed to import {{count}} books_one": "ייבוא ספר אחד נכשל",
   "Failed to import {{count}} books_two": "ייבוא שני ספרים נכשל",
   "Failed to import {{count}} books_other": "ייבוא {{count}} ספרים נכשל",
@@ -2286,13 +1614,7 @@
   "New Catalog": "קטלוג חדש",
   "Catalog already in My Catalogs": "הקטלוג כבר נמצא בקטלוגים שלי",
   "Catalog added successfully": "הקטלוג נוסף בהצלחה",
-  "Importing annotations": {
-    "": {
-      "": {
-        "": "מייבא הערות..."
-      }
-    }
-  },
+  "Importing annotations...": "מייבא הערות...",
   "Annotation Link": "קישור הערה",
   "App Link": "קישור אפליקציה",
   "Web Link": "קישור אינטרנט",
@@ -2300,47 +1622,23 @@
   "Import Annotations": "ייבוא הערות",
   "Import From": "ייבוא מ",
   "Moon+ Reader": "Moon+ Reader",
-  "Moon+ Reader export file (": {
-    "mrexpt)": "קובץ ייצוא של Moon+ Reader ‏(.mrexpt)"
-  },
-  "Importing": "מייבא",
+  "Moon+ Reader export file (.mrexpt)": "קובץ ייצוא של Moon+ Reader ‏(.mrexpt)",
+  "Importing...": "מייבא...",
   "Swipe for Brightness": "החלקה לכוונון בהירות",
   "Slide along the left edge": "החליקו לאורך הקצה השמאלי",
   "Failed to read cache": "קריאת המטמון נכשלה",
   "Failed to clear cache": "ניקוי המטמון נכשל",
-  "Calculating cache size": {
-    "": {
-      "": {
-        "": "מחשב את גודל המטמון…"
-      }
-    }
-  },
+  "Calculating cache size...": "מחשב את גודל המטמון…",
   "Cache cleared": "המטמון נוקה",
   "{{count}} files_one": "קובץ אחד",
   "{{count}} files_two": "{{count}} קבצים",
   "{{count}} files_other": "{{count}} קבצים",
   "Manage Cache": "ניהול מטמון",
   "Deleting: {{file}}": "מוחק: {{file}}",
-  "Clearing cache": {
-    "": {
-      "": {
-        "": "מנקה מטמון…"
-      }
-    }
-  },
-  "This will delete all cached files": {
-    " This cannot be undone": {
-      "": "פעולה זו תמחק את כל הקבצים השמורים במטמון. לא ניתן לבטל פעולה זו."
-    }
-  },
+  "Clearing cache...": "מנקה מטמון…",
+  "This will delete all cached files. This cannot be undone.": "פעולה זו תמחק את כל הקבצים השמורים במטמון. לא ניתן לבטל פעולה זו.",
   "Confirm Clear": "אישור ניקוי",
-  "Clearing": {
-    "": {
-      "": {
-        "": "מנקה…"
-      }
-    }
-  },
+  "Clearing...": "מנקה…",
   "Clear Cache": "נקה מטמון",
   "No Annotations": "אין הדגשות",
   "No Bookmarks": "אין סימניות",
@@ -2354,9 +1652,7 @@
   "Previous word": "מילה קודמת",
   "Previous word (,)": "מילה קודמת (,)",
   "Next word": "מילה הבאה",
-  "Next word (": {
-    ")": "מילה הבאה (.)"
-  },
+  "Next word (.)": "מילה הבאה (.)",
   "Start Delay": "השהיית התחלה",
   "Off": "כבוי",
   "Look up": "חיפוש",
@@ -2366,16 +1662,10 @@
   "Share": "שיתוף",
   "Share text after selection": "שיתוף טקסט לאחר הבחירה",
   "Customize Toolbar": "התאמת סרגל הכלים",
-  "Drag tools between the rows to show or hide them and reorder the toolbar": {
-    " You can also tap a tool to move it": {
-      "": "גררו כלים בין השורות כדי להציג או להסתיר אותם ולסדר מחדש את סרגל הכלים. אפשר גם להקיש על כלי כדי להעביר אותו."
-    }
-  },
+  "Drag tools between the rows to show or hide them and reorder the toolbar. You can also tap a tool to move it.": "גררו כלים בין השורות כדי להציג או להסתיר אותם ולסדר מחדש את סרגל הכלים. אפשר גם להקיש על כלי כדי להעביר אותו.",
   "In toolbar": "בסרגל הכלים",
   "Available": "זמינים",
-  "All tools are in the toolbar": {
-    "": "כל הכלים נמצאים בסרגל הכלים."
-  },
+  "All tools are in the toolbar.": "כל הכלים נמצאים בסרגל הכלים.",
   "Add all": "הוסף הכול",
   "Clear all": "נקה הכול",
   "No tools, drag one here": "אין כלים, גררו אחד לכאן",
@@ -2389,22 +1679,13 @@
   " · estimated": " · משוער",
   "Downloading Word Lens data…": "מוריד נתוני Word Lens…",
   "Word Lens": "Word Lens",
-  "Show a short native-language hint above difficult words": {
-    "": "הצגת רמז קצר בשפת האם מעל מילים קשות.",
-    " Words above your level get a hint": {
-      "": "מציג רמז קצר בשפת האם שלך מעל מילים קשות. מילים מעל הרמה שלך מקבלות רמז."
-    }
-  },
+  "Show a short native-language hint above difficult words.": "הצגת רמז קצר בשפת האם מעל מילים קשות.",
   "Word Lens data downloaded": "נתוני Word Lens הורדו",
   "Failed to download Word Lens data": "הורדת נתוני Word Lens נכשלה",
   "Word Lens data removed": "נתוני Word Lens הוסרו",
   "Data pack": "חבילת נתונים",
-  "Open a book to manage its data pack": {
-    "": "פתח ספר כדי לנהל את חבילת הנתונים שלו."
-  },
-  "No data available for this language pair yet": {
-    "": "אין עדיין נתונים זמינים עבור צמד שפות זה."
-  },
+  "Open a book to manage its data pack.": "פתח ספר כדי לנהל את חבילת הנתונים שלו.",
+  "No data available for this language pair yet.": "אין עדיין נתונים זמינים עבור צמד שפות זה.",
   "Enable Word Lens": "הפעלת Word Lens",
   "Vocabulary level": "רמת אוצר מילים",
   "Data": "נתונים",
@@ -2417,9 +1698,7 @@
   "Content is neither valid XML nor JSON": "התוכן אינו XML או JSON תקין",
   "Clear Pending": "נקה בהמתנה",
   "Reading statistics": "סטטיסטיקת קריאה",
-  "Reading time and pages read, synced across your devices and KOReader": {
-    "": "זמן קריאה ועמודים שנקראו, מסונכרנים בין המכשירים שלך ו-KOReader."
-  },
+  "Reading time and pages read, synced across your devices and KOReader.": "זמן קריאה ועמודים שנקראו, מסונכרנים בין המכשירים שלך ו-KOReader.",
   "Auto Sync": "סנכרון אוטומטי",
   "Purged book data: {{title}}": "נתוני הספר נמחקו: {{title}}",
   "Failed to purge book data: {{title}}": "מחיקת נתוני הספר נכשלה: {{title}}",
@@ -2433,6 +1712,7 @@
   "Face ID": "Face ID",
   "Touch ID": "Touch ID",
   "biometrics": "ביומטריה",
+  "Show a short native-language hint above difficult words. Words above your level get a hint.": "מציג רמז קצר בשפת האם שלך מעל מילים קשות. מילים מעל הרמה שלך מקבלות רמז.",
   "Level": "רמה",
   "CEFR level": "רמת CEFR",
   "Webtoon Mode": "מצב ובטון",
@@ -2441,26 +1721,19 @@
   "Share Image": "שיתוף התמונה",
   "Save Image": "שמירת התמונה",
   "Image saved to gallery": "התמונה נשמרה בגלריה",
-  "Please select a whole word or uncheck the \"Whole word\" option": {
-    "": "יש לבחור מילה שלמה או לבטל את האפשרות \"מילה שלמה\"."
-  },
+  "Please select a whole word or uncheck the \"Whole word\" option.": "יש לבחור מילה שלמה או לבטל את האפשרות \"מילה שלמה\".",
   "Regex:": "Regex:",
   "Invalid regular expression": "ביטוי רגולרי לא תקין",
   "Find pattern cannot be empty": "תבנית החיפוש לא יכולה להיות ריקה",
   "Add Rule": "הוסף כלל",
-  "Find": "חיפוש",
-  "Replace with": "החלף ב",
+  "Find...": "חיפוש...",
+  "Replace with...": "החלף ב...",
   "Purge & Delete": "נקה ומחק",
   "Purge all reading data": "נקה את כל נתוני הקריאה",
-  "This permanently erases reading progress, notes, and bookmarks": {
-    " This cannot be undone": {
-      "": "פעולה זו מוחקת לצמיתות את התקדמות הקריאה, ההערות והסימניות. לא ניתן לבטל פעולה זו."
-    }
-  },
-  "Also erase reading progress, notes, and bookmarks": {
-    "": "מוחק גם את התקדמות הקריאה, ההערות והסימניות."
-  },
+  "This permanently erases reading progress, notes, and bookmarks. This cannot be undone.": "פעולה זו מוחקת לצמיתות את התקדמות הקריאה, ההערות והסימניות. לא ניתן לבטל פעולה זו.",
+  "Also erase reading progress, notes, and bookmarks.": "מוחק גם את התקדמות הקריאה, ההערות והסימניות.",
   "Filter": "סינון",
+  "Sort by": "מיין לפי",
   "Date modified": "תאריך שינוי",
   "Date created": "תאריך יצירה",
   "Sort ascending": "מיון עולה",
@@ -2477,9 +1750,7 @@
   "Disable rule": "השבת כלל",
   "Progress Read": "התקדמות קריאה",
   "Auto-import new books from this folder": "ייבוא אוטומטי של ספרים חדשים מתיקייה זו",
-  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground": {
-    "": "כאשר ספרים חדשים מתווספים לתיקייה זו, הם ייובאו אוטומטית בפעם הבאה ש-Readest ייפתח או יחזור לחזית."
-  },
+  "When new books are added to this folder, import them automatically the next time Readest opens or returns to the foreground.": "כאשר ספרים חדשים מתווספים לתיקייה זו, הם ייובאו אוטומטית בפעם הבאה ש-Readest ייפתח או יחזור לחזית.",
   "Reading aloud": "מקריא בקול",
   "Open Book": "פתח ספר",
   "Stop reading aloud": "הפסק הקראה בקול",
@@ -2508,27 +1779,18 @@
   "Page Curl": "קיפול דף",
   "Animation Style": "סגנון אנימציה",
   "Appearance": "מראה",
-  "Sets the text size of dictionary results, independent of the reading view": {
-    "": "קובע את גודל הטקסט של תוצאות המילון, ללא תלות בתצוגת הקריאה."
-  },
+  "Sets the text size of dictionary results, independent of the reading view.": "קובע את גודל הטקסט של תוצאות המילון, ללא תלות בתצוגת הקריאה.",
+  "Authentication failed. Reconnect in Settings.": "האימות נכשל. התחבר מחדש בהגדרות.",
   "Full Sync": "סנכרון מלא",
   "Waiting for sign-in…": "ממתין להתחברות…",
   "Reconnect": "התחבר מחדש",
   "Reconnect required": "נדרש חיבור מחדש",
   "Use Google Drive": "השתמש ב-Google Drive",
-  "Sign-in opens in your browser": {
-    "": "ההתחברות נפתחת בדפדפן שלך."
-  },
-  "Readest only accesses the files it creates in your Drive": {
-    "": "Readest ניגש רק לקבצים שהוא יוצר ב-Drive שלך."
-  },
-  "Sync your library, reading progress, and highlights with a WebDAV server": {
-    "": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם שרת WebDAV."
-  },
+  "Sign-in opens in your browser.": "ההתחברות נפתחת בדפדפן שלך.",
+  "Readest only accesses the files it creates in your Drive.": "Readest ניגש רק לקבצים שהוא יוצר ב-Drive שלך.",
+  "Sync your library, reading progress, and highlights with a WebDAV server.": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם שרת WebDAV.",
   "Google Drive": "Google Drive",
-  "Sync your library, reading progress, and highlights with your Google Drive": {
-    "": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם Google Drive שלך."
-  },
+  "Sync your library, reading progress, and highlights with your Google Drive.": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם Google Drive שלך.",
   "Configured": "מוגדר",
   "Cloud Sync": "סנכרון ענן",
   "Extra Large": "גדול במיוחד",
@@ -2545,13 +1807,9 @@
   "Not signed in": "לא מחובר",
   "Paused — plan required": "מושהה — נדרש מינוי",
   "Active · Book file uploads off": "פעיל · העלאת קובצי ספרים כבויה",
-  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in": {
-    "": "הגדרות האפליקציה, סטטיסטיקות קריאה ומילונים ממשיכים להסתנכרן דרך חשבון Readest שלך כל עוד אתה מחובר."
-  },
+  "App settings, reading statistics, and dictionaries still sync through your Readest account while signed in.": "הגדרות האפליקציה, סטטיסטיקות קריאה ומילונים ממשיכים להסתנכרן דרך חשבון Readest שלך כל עוד אתה מחובר.",
   "Readest Cloud": "Readest Cloud",
-  "Sync your library, reading progress, and highlights with Readest Cloud": {
-    "": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם Readest Cloud."
-  },
+  "Sync your library, reading progress, and highlights with Readest Cloud.": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם Readest Cloud.",
   "Account and Storage": "חשבון ואחסון",
   "Manage your plan and stored files": "נהל את המינוי והקבצים המאוחסנים שלך",
   "{{count}} uploads failed: insufficient storage quota_one": "העלאה {{count}} נכשלה: מכסת אחסון לא מספקת",
@@ -2572,15 +1830,9 @@
   "Secret Access Key": "מפתח גישה סודי",
   "Your Secret Access Key": "מפתח הגישה הסודי שלך",
   "S3-Compatible Storage": "אחסון תואם S3",
-  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO": {
-    "": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם דלי תואם S3 כגון Cloudflare R2, AWS S3 או MinIO."
-  },
-  "In the browser, the bucket must allow this site's origin in its CORS policy": {
-    "": "בדפדפן, מדיניות ה-CORS של הדלי חייבת לאפשר את המקור של אתר זה."
-  },
-  "Make sure the bucket exists and the credentials have read/write access before connecting": {
-    "": "לפני ההתחברות ודא שהדלי קיים ושלאישורי הגישה יש הרשאות קריאה/כתיבה."
-  },
+  "Sync your library, reading progress, and highlights with an S3-compatible bucket such as Cloudflare R2, AWS S3, or MinIO.": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם דלי תואם S3 כגון Cloudflare R2, AWS S3 או MinIO.",
+  "In the browser, the bucket must allow this site's origin in its CORS policy.": "בדפדפן, מדיניות ה-CORS של הדלי חייבת לאפשר את המקור של אתר זה.",
+  "Make sure the bucket exists and the credentials have read/write access before connecting.": "לפני ההתחברות ודא שהדלי קיים ושלאישורי הגישה יש הרשאות קריאה/כתיבה.",
   "Premium": "פרימיום",
   "S3 Storage": "אחסון S3",
   "Speed": "מהירות",
@@ -2598,88 +1850,46 @@
   "Feed added successfully": "ההזנה נוספה בהצלחה",
   "Could not add this feed": "לא ניתן להוסיף הזנה זו",
   "Add Feed": "הוספת הזנה",
-  "Paste an RSS, Atom, or JSON Feed URL to subscribe": {
-    "": "הדביקו כתובת URL של הזנת RSS, Atom או JSON כדי להירשם."
-  },
+  "Paste an RSS, Atom, or JSON Feed URL to subscribe.": "הדביקו כתובת URL של הזנת RSS, Atom או JSON כדי להירשם.",
   "Opening article…": "פותח מאמר…",
   "Feeds": "הזנות",
   "Back to feed list": "חזרה לרשימת ההזנות",
-  "No articles in this feed": {
-    "": "אין מאמרים בהזנה זו."
-  },
-  "No feeds yet": {
-    "": "אין הזנות עדיין."
-  },
+  "No articles in this feed.": "אין מאמרים בהזנה זו.",
+  "No feeds yet.": "אין הזנות עדיין.",
   "Add feed": "הוספת הזנה",
-  "Subscribe to a feed to see articles here": {
-    "": "הירשמו להזנה כדי לראות כאן מאמרים."
-  },
+  "Subscribe to a feed to see articles here.": "הירשמו להזנה כדי לראות כאן מאמרים.",
   "Refresh feed": "רענון הזנה",
   "Remove feed": "הסרת הזנה",
   "From Feed URL": "מכתובת הזנה",
   "Subscribed to \"{{title}}\"": "נרשמת אל \"{{title}}\"",
-  "This article has no full content; open it in a browser": {
-    "": "למאמר זה אין תוכן מלא; פתחו אותו בדפדפן."
-  },
+  "This article has no full content; open it in a browser.": "למאמר זה אין תוכן מלא; פתחו אותו בדפדפן.",
   "Import produced no book": "הייבוא לא יצר ספר",
-  "You are already subscribed to this feed": {
-    "": "כבר נרשמת להזנה זו."
-  },
+  "You are already subscribed to this feed.": "כבר נרשמת להזנה זו.",
   "OneDrive": "OneDrive",
   "Use OneDrive": "השתמש ב-OneDrive",
-  "Sync your library, reading progress, and highlights with your Microsoft OneDrive": {
-    "": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם Microsoft OneDrive שלך."
-  },
-  "Readest only accesses the files it creates in your OneDrive": {
-    "": "Readest ניגש רק לקבצים שהוא יוצר ב-OneDrive שלך."
-  },
+  "Sync your library, reading progress, and highlights with your Microsoft OneDrive.": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם Microsoft OneDrive שלך.",
+  "Readest only accesses the files it creates in your OneDrive.": "Readest ניגש רק לקבצים שהוא יוצר ב-OneDrive שלך.",
   "{{minutes}}m left": "נותרו {{minutes}} דקות",
   "{{hours}}h left": "נותרו {{hours}} שעות",
   "Time Remaining": "זמן שנותר",
   "Theme": "ערכת נושא",
   "Only while reading": "רק בזמן הקריאה",
-  "Unlocked on this device": {
-    " Your synced credentials are being decrypted": {
-      "": "נפתח במכשיר הזה. פרטי הכניסה המסונכרנים שלך מפוענחים."
-    }
-  },
-  "Set on this account": {
-    " Enter it on this device to decrypt your synced credentials": {
-      "": "הוגדר בחשבון הזה. הזן אותו במכשיר הזה כדי לפענח את פרטי הכניסה המסונכרנים."
-    }
-  },
+  "Unlocked on this device. Your synced credentials are being decrypted.": "נפתח במכשיר הזה. פרטי הכניסה המסונכרנים שלך מפוענחים.",
+  "Set on this account. Enter it on this device to decrypt your synced credentials.": "הוגדר בחשבון הזה. הזן אותו במכשיר הזה כדי לפענח את פרטי הכניסה המסונכרנים.",
   "Re-enter passphrase": "הזן שוב ביטוי סיסמה",
   "Enter passphrase": "הזן ביטוי סיסמה",
-  "Incorrect passphrase": {
-    " Please try again": {
-      "": "ביטוי סיסמה שגוי. נסה שוב."
-    }
-  },
-  "Wrong sync passphrase": {
-    " Re-enter it in Settings to unlock your credentials": {
-      "": "ביטוי סיסמה לסנכרון שגוי. הזן אותו שוב בהגדרות כדי לפתוח את פרטי הכניסה."
-    }
-  },
+  "Incorrect passphrase. Please try again.": "ביטוי סיסמה שגוי. נסה שוב.",
+  "Wrong sync passphrase. Re-enter it in Settings to unlock your credentials.": "ביטוי סיסמה לסנכרון שגוי. הזן אותו שוב בהגדרות כדי לפתוח את פרטי הכניסה.",
   "Turn on a provider in Cloud Sync settings to upload this book": "הפעל ספק בהגדרות “סנכרון ענן” כדי להעלות את הספר הזה",
-  "Connected as {{account}}": {
-    " Turn {{provider}} on to start syncing": {
-      "": "מחובר בתור {{account}}. הפעל את {{provider}} כדי להתחיל לסנכרן."
-    }
-  },
-  "{{provider}} keeps a full copy of your books, progress, and annotations": {
-    "": "{{provider}} שומר עותק מלא של הספרים, ההתקדמות וההערות שלך."
-  },
+  "Connected as {{account}}. Turn {{provider}} on to start syncing.": "מחובר בתור {{account}}. הפעל את {{provider}} כדי להתחיל לסנכרן.",
+  "{{provider}} keeps a full copy of your books, progress, and annotations.": "{{provider}} שומר עותק מלא של הספרים, ההתקדמות וההערות שלך.",
   "Cloud sync providers": "ספקי סנכרון בענן",
   "Sync with Readest Cloud": "סנכרון עם Readest Cloud",
   "Sync with Google Drive": "סנכרון עם Google Drive",
   "Sync with WebDAV": "סנכרון עם WebDAV",
   "Sync with S3": "סנכרון עם S3",
   "Sync with OneDrive": "סנכרון עם OneDrive",
-  "Library sync is off": {
-    " Your books, progress, and annotations stay on this device": {
-      "": "סנכרון הספרייה כבוי. הספרים, ההתקדמות וההערות שלך נשארים במכשיר הזה."
-    }
-  },
+  "Library sync is off. Your books, progress, and annotations stay on this device.": "סנכרון הספרייה כבוי. הספרים, ההתקדמות וההערות שלך נשארים במכשיר הזה.",
   "Library sync via {{count}} providers_one": "סנכרון הספרייה באמצעות {{count}} ספק",
   "Library sync via {{count}} providers_two": "סנכרון הספרייה באמצעות {{count}} ספקים",
   "Library sync via {{count}} providers_other": "סנכרון הספרייה באמצעות {{count}} ספקים",
@@ -2706,31 +1916,21 @@
   "TTS Player Style": "סגנון נגן TTS",
   "Show translation": "הצג תרגום",
   "Show original": "הצג מקור",
-  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts": {
-    "": "כל העולם במה, וכל הגברים והנשים אינם אלא שחקנים; יש להם יציאות ויש להם כניסות, ואדם אחד משחק בימי חייו תפקידים רבים."
-  },
+  "All the world’s a stage, and all the men and women merely players; they have their exits and their entrances, and one man in his time plays many parts.": "כל העולם במה, וכל הגברים והנשים אינם אלא שחקנים; יש להם יציאות ויש להם כניסות, ואדם אחד משחק בימי חייו תפקידים רבים.",
   "— William Shakespeare, As You Like It": "— ויליאם שייקספיר, כטוב בעיניכם",
   "Failed to download and install update": "הורדת העדכון והתקנתו נכשלו",
   "Additional Margin (%)": "שוליים נוספים (%)",
   "End of Chapter": "סוף הפרק",
   "Sign in to capture?": "להתחבר כדי ללכוד?",
-  "This page on {{host}} looks like a login or verification screen": {
-    " Open it to sign in, then capture the article manually": {
-      "": "הדף הזה ב-{{host}} נראה כמו מסך התחברות או אימות. פתחו אותו כדי להתחבר, ואז לכדו את המאמר ידנית."
-    }
-  },
+  "This page on {{host}} looks like a login or verification screen. Open it to sign in, then capture the article manually.": "הדף הזה ב-{{host}} נראה כמו מסך התחברות או אימות. פתחו אותו כדי להתחבר, ואז לכדו את המאמר ידנית.",
   "Open Page": "פתיחת הדף",
   "Sign in if needed, then capture": "התחברו אם צריך, ואז לכדו",
   "Capture": "לכידה",
   "From Web Novel": "מרומן רשת",
-  "No chapters could be downloaded": {
-    "": "לא ניתן היה להוריד אף פרק."
-  },
-  "{{count}} chapters could not be downloaded": {
-    "_one": "לא ניתן היה להוריד פרק אחד.",
-    "_two": "לא ניתן היה להוריד {{count}} פרקים.",
-    "_other": "לא ניתן היה להוריד {{count}} פרקים."
-  },
+  "No chapters could be downloaded.": "לא ניתן היה להוריד אף פרק.",
+  "{{count}} chapters could not be downloaded._one": "לא ניתן היה להוריד פרק אחד.",
+  "{{count}} chapters could not be downloaded._two": "לא ניתן היה להוריד {{count}} פרקים.",
+  "{{count}} chapters could not be downloaded._other": "לא ניתן היה להוריד {{count}} פרקים.",
   "Imported “{{title}}”": "“{{title}}” יובא",
   "Import Web Novel": "ייבוא רומן רשת",
   "Fetch Chapters": "אחזור פרקים",
@@ -2738,32 +1938,19 @@
   "{{count}} chapters_two": "{{count}} פרקים",
   "{{count}} chapters_other": "{{count}} פרקים",
   "Downloading chapters…": "מוריד פרקים…",
-  "This chapter could not be downloaded": {
-    "": "לא ניתן היה להוריד את הפרק הזה."
-  },
+  "This chapter could not be downloaded.": "לא ניתן היה להוריד את הפרק הזה.",
   "Auto-hide Cursor": "הסתרה אוטומטית של הסמן",
   "After a moment of inactivity": "לאחר רגע של חוסר פעילות",
   "Ambient Mode": "מצב תאורת סביבה",
   "Search in book contents": "חיפוש בתוכן הספרים",
   "Full Text Search": "חיפוש טקסט מלא",
-  "Search contents in {{count}} Book(s)": {
-    "": {
-      "": {
-        "_one": "חיפוש תוכן בספר {{count}}...",
-        "_two": "חיפוש תוכן ב-{{count}} ספרים...",
-        "_other": "חיפוש תוכן ב-{{count}} ספרים..."
-      }
-    }
-  },
+  "Search Books": "חיפוש ספרים",
+  "Search contents in {{count}} Book(s)..._one": "חיפוש תוכן בספר {{count}}...",
+  "Search contents in {{count}} Book(s)..._two": "חיפוש תוכן ב-{{count}} ספרים...",
+  "Search contents in {{count}} Book(s)..._other": "חיפוש תוכן ב-{{count}} ספרים...",
   "Fuzzy": "מקורב",
   "Searching {{title}}": "מחפש ב-{{title}}",
-  "Searching": {
-    "": {
-      "": {
-        "": "מחפש..."
-      }
-    }
-  },
+  "Searching...": "מחפש...",
   "{{count}}+ results_one": "{{count}}+ תוצאה",
   "{{count}}+ results_two": "{{count}}+ תוצאות",
   "{{count}}+ results_other": "{{count}}+ תוצאות",
@@ -2779,74 +1966,42 @@
   "Search query is too long": "שאילתת החיפוש ארוכה מדי",
   "Favorites, To Read": "מועדפים, לקריאה",
   "Babylon": "Babylon",
-  "Babylon dictionaries are single ": {
-    "bgl files": {
-      "": "מילוני Babylon הם קבצי ‎.bgl‎ בודדים."
-    }
-  },
+  "Babylon dictionaries are single .bgl files.": "מילוני Babylon הם קבצי ‎.bgl‎ בודדים.",
   "Cover Image": "תמונת כריכה",
   "Public cover image URL (empty if unavailable)": "כתובת URL ציבורית של תמונת הכריכה (ריק אם אינה זמינה)",
   "Include Book Cover": "כלול כריכת ספר",
   "Watched Folders": "תיקיות במעקב",
-  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books": {
-    " Each folder keeps the structure it was imported with": {
-      "": "Readest סורק מחדש את התיקיות האלה כשהוא נפתח או חוזר לחזית ומייבא ספרים חדשים. כל תיקייה שומרת על המבנה שאיתו יובאה."
-    }
-  },
-  "No folders are watched": {
-    "": "אין תיקיות במעקב."
-  },
+  "Readest re-scans these folders when it opens or returns to the foreground and imports any new books. Each folder keeps the structure it was imported with.": "Readest סורק מחדש את התיקיות האלה כשהוא נפתח או חוזר לחזית ומייבא ספרים חדשים. כל תיקייה שומרת על המבנה שאיתו יובאה.",
+  "No folders are watched.": "אין תיקיות במעקב.",
   "Flat": "ללא קבוצות",
   "Stop watching": "הפסק מעקב",
   "Select Readest Annotations File": "בחר קובץ הערות של Readest",
-  "This is not a Readest annotations file": {
-    "": "זהו אינו קובץ הערות של Readest."
-  },
+  "This is not a Readest annotations file.": "זהו אינו קובץ הערות של Readest.",
   "{{count}} relocated_one": "{{count}} מוקמו מחדש",
   "{{count}} relocated_two": "{{count}} מוקמו מחדש",
   "{{count}} relocated_other": "{{count}} מוקמו מחדש",
   "{{count}} not found in this book_one": "{{count}} לא נמצאו בספר זה",
   "{{count}} not found in this book_two": "{{count}} לא נמצאו בספר זה",
   "{{count}} not found in this book_other": "{{count}} לא נמצאו בספר זה",
-  "Failed to export annotations": {
-    "": "ייצוא ההערות נכשל."
-  },
+  "Failed to export annotations.": "ייצוא ההערות נכשל.",
   "Markdown": "Markdown",
   "Plain Text": "טקסט רגיל",
   "JSON (Readest)": "JSON (Readest)",
-  "A machine-readable file that Readest can import back into any book": {
-    "": "קובץ קריא למכונה ש-Readest יכולה לייבא בחזרה לכל ספר."
-  },
-  "Import highlights and notes exported from Readest or another reading app": {
-    "": "ייבא הדגשות והערות שיוצאו מ-Readest או מאפליקציית קריאה אחרת."
-  },
+  "A machine-readable file that Readest can import back into any book.": "קובץ קריא למכונה ש-Readest יכולה לייבא בחזרה לכל ספר.",
+  "Import highlights and notes exported from Readest or another reading app.": "ייבא הדגשות והערות שיוצאו מ-Readest או מאפליקציית קריאה אחרת.",
   "Readest": "Readest",
-  "Readest annotations file (": {
-    "json)": "קובץ הערות של Readest ‏(.json)"
-  },
+  "Readest annotations file (.json)": "קובץ הערות של Readest ‏(.json)",
   "Downloading {{count}} book(s)_one": "מוריד ספר אחד",
   "Downloading {{count}} book(s)_two": "מוריד {{count}} ספרים",
   "Downloading {{count}} book(s)_other": "מוריד {{count}} ספרים",
   "Failed to download {{count}} book(s)_one": "הורדת ספר אחד נכשלה",
   "Failed to download {{count}} book(s)_two": "הורדת {{count}} ספרים נכשלה",
   "Failed to download {{count}} book(s)_other": "הורדת {{count}} ספרים נכשלה",
-  "Search annotations": {
-    "": {
-      "": {
-        "": "חפש הערות..."
-      }
-    }
-  },
+  "Search annotations...": "חפש הערות...",
   "Add Note": "הוסף הערה",
   "No Matching Annotations": "אין הערות תואמות",
   "Reader": "מצב קריאה",
-  "Search excerpts": {
-    "": {
-      "": {
-        "": "חפש קטעים..."
-      }
-    }
-  },
+  "Search excerpts...": "חפש קטעים...",
   "Copy Link": "העתק קישור",
   "Copy link to text after selection": "העתק קישור לטקסט לאחר הבחירה",
   "Remaining Time": "זמן נותר",
@@ -2855,89 +2010,56 @@
   "Current Time": "השעה הנוכחית",
   "Battery Status": "מצב סוללה",
   "Battery Percentage": "אחוזי סוללה",
-  "The system file picker is not available in Gaming Mode": {
-    " Please switch to Desktop Mode to select files": {
-      "": "בוחר הקבצים של המערכת אינו זמין במצב משחק. יש לעבור למצב שולחן עבודה כדי לבחור קבצים."
-    }
-  },
+  "The system file picker is not available in Gaming Mode. Please switch to Desktop Mode to select files.": "בוחר הקבצים של המערכת אינו זמין במצב משחק. יש לעבור למצב שולחן עבודה כדי לבחור קבצים.",
   "Book narration": "קריינות הספר",
   "Narration": "קריינות",
   "Includes narration": "כולל קריינות",
   "Back to Read Aloud": "חזרה להקראה",
   "Vertical Scrolling": "גלילה אנכית",
   "Horizontal Scrolling": "גלילה אופקית",
-  "Connect to your BookOrbit server": {
-    "": "התחבר לשרת BookOrbit שלך."
-  },
+  "Connect to your BookOrbit server.": "התחבר לשרת BookOrbit שלך.",
   "BookOrbit": "BookOrbit",
   "Sync Reading Progress": "סנכרון התקדמות הקריאה",
   "Sync Highlights and Bookmarks": "סנכרון הדגשות וסימניות",
   "Sync Reading Statistics": "סנכרון סטטיסטיקות קריאה",
   "Sync Reading Status": "סנכרון סטטוס קריאה",
-  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address": {
-    "": "צור פרטי התחברות של KOReader ב-BookOrbit תחת הגדרות > אינטגרציות > KOReader, ולאחר מכן הזן אותם כאן יחד עם כתובת השרת שלך."
-  },
+  "Create KOReader credentials in BookOrbit under Settings > Integrations > KOReader, then enter them here with your server address.": "צור פרטי התחברות של KOReader ב-BookOrbit תחת הגדרות > אינטגרציות > KOReader, ולאחר מכן הזן אותם כאן יחד עם כתובת השרת שלך.",
   "Release to remove bookmark": "שחרר להסרת הסימנייה",
   "Pull down to remove bookmark": "משוך למטה להסרת הסימנייה",
   "Release to add bookmark": "שחרר להוספת סימנייה",
   "Pull down to add bookmark": "משוך למטה להוספת סימנייה",
   "Sign in to Readest": "התחבר אל Readest",
-  "Sync your library, reading progress, and highlights across your devices": {
-    "": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך בכל המכשירים שלך."
-  },
+  "Sync your library, reading progress, and highlights across your devices.": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך בכל המכשירים שלך.",
   "or continue with email": "או המשך עם אימייל",
-  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\"": {
-    "": "לחץ על כפתור בשלט הרחוק או במקלדת, או השתמש במחוות Apple Pencil, לאחר הקשה על \"הגדר מקש\"."
-  },
+  "Press a button on your remote controller or keyboard, or use an Apple Pencil gesture, after tapping \"Set key\".": "לחץ על כפתור בשלט הרחוק או במקלדת, או השתמש במחוות Apple Pencil, לאחר הקשה על \"הגדר מקש\".",
   "Pencil Double Tap": "הקשה כפולה על Apple Pencil",
   "Pencil Squeeze": "לחיצה על Apple Pencil",
   "Pages": "דפים",
   "Go to Page": "עבור לעמוד",
   "Turn Off": "כיבוי",
-  "iCloud is not available on this device": {
-    "": "iCloud אינו זמין במכשיר זה."
-  },
-  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on": {
-    "": "התחבר ל-iCloud בהגדרות המערכת וודא ש-iCloud Drive מופעל."
-  },
+  "iCloud is not available on this device.": "iCloud אינו זמין במכשיר זה.",
+  "Sign in to iCloud in System Settings and make sure iCloud Drive is turned on.": "התחבר ל-iCloud בהגדרות המערכת וודא ש-iCloud Drive מופעל.",
   "Use iCloud": "השתמש ב-iCloud",
-  "Your library is stored in your iCloud Drive and counts against its storage": {
-    "": "הספרייה שלך מאוחסנת ב-iCloud Drive שלך ונספרת בשטח האחסון שלו."
-  },
+  "Your library is stored in your iCloud Drive and counts against its storage.": "הספרייה שלך מאוחסנת ב-iCloud Drive שלך ונספרת בשטח האחסון שלו.",
   "iCloud": "iCloud",
-  "Sync your library, reading progress, and highlights with your iCloud Drive": {
-    "": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם iCloud Drive שלך."
-  },
+  "Sync your library, reading progress, and highlights with your iCloud Drive.": "סנכרן את הספרייה, התקדמות הקריאה וההדגשות שלך עם iCloud Drive שלך.",
   "Sync with iCloud": "סנכרון עם iCloud",
   "Delete All Books?": "למחוק את כל הספרים?",
+  "This action cannot be undone. Every book will be removed from this device and from your Readest cloud library, along with reading progress, bookmarks, and annotations. Books you imported in place keep their original files, and books uploaded to cloud storage stay there until you remove them under Manage Storage. Other signed-in devices keep their own copies.": "לא ניתן לבטל פעולה זו. כל הספרים יוסרו ממכשיר זה ומספריית הענן שלך ב-Readest, יחד עם התקדמות הקריאה, הסימניות וההערות. ספרים שייבאת במקומם שומרים על הקבצים המקוריים שלהם, וספרים שהועלו לאחסון הענן יישארו שם עד שתסיר אותם ב«נהל אחסון». מכשירים אחרים שמחוברים לחשבון שומרים על העותקים שלהם.",
   "Danger Zone": "אזור מסוכן",
   "Delete All Books": "מחק את כל הספרים",
-  "All books deleted": {
-    "": "כל הספרים נמחקו."
-  },
-  "Failed to delete books": {
-    " Please try again later": {
-      "": "מחיקת הספרים נכשלה. נסה שוב מאוחר יותר."
-    }
-  },
+  "All books deleted.": "כל הספרים נמחקו.",
+  "Failed to delete books. Please try again later.": "מחיקת הספרים נכשלה. נסה שוב מאוחר יותר.",
   "Download {{format}}": "הורדת {{format}}",
   "More formats": "תבניות נוספות",
   "Send to Nearby Device": "שליחה למכשיר קרוב",
   "Nearby": "בקרבת מקום",
   "{{matched}} of {{total}}": "{{matched}} מתוך {{total}}",
-  "Purchases restored successfully": {
-    "": "הרכישות שוחזרו בהצלחה."
-  },
+  "Purchases restored successfully.": "הרכישות שוחזרו בהצלחה.",
   "Refresh devices": "רענון מכשירים",
-  "Enable Nearby BookDrop in Settings to send books": {
-    "": "הפעילו את Nearby BookDrop בהגדרות כדי לשלוח ספרים."
-  },
+  "Enable Nearby BookDrop in Settings to send books.": "הפעילו את Nearby BookDrop בהגדרות כדי לשלוח ספרים.",
   "Sending to {{alias}}": "שולח אל {{alias}}",
-  "No devices found": {
-    " Make sure Nearby BookDrop or LocalSend is open on the other device": {
-      "": "לא נמצאו מכשירים. ודאו ש-Nearby BookDrop או LocalSend פתוח במכשיר השני."
-    }
-  },
+  "No devices found. Make sure Nearby BookDrop or LocalSend is open on the other device.": "לא נמצאו מכשירים. ודאו ש-Nearby BookDrop או LocalSend פתוח במכשיר השני.",
   "{{count}} book(s) skipped (not on this device)_one": "ספר אחד דולג (לא נמצא במכשיר זה)",
   "{{count}} book(s) skipped (not on this device)_two": "{{count}} ספרים דולגו (לא נמצאים במכשיר זה)",
   "{{count}} book(s) skipped (not on this device)_other": "{{count}} ספרים דולגו (לא נמצאים במכשיר זה)",
@@ -2965,61 +2087,35 @@
   "{{count}} unsupported file(s) will be skipped_two": "{{count}} קבצים שאינם נתמכים ידולגו",
   "{{count}} unsupported file(s) will be skipped_other": "{{count}} קבצים שאינם נתמכים ידולגו",
   "Nearby BookDrop": "Nearby BookDrop",
-  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network": {
-    "": "שלחו ספרים למכשירי Readest קרובים ולאפליקציות LocalSend דרך הרשת המקומית שלכם."
-  },
+  "Drop books to nearby Readest devices, and to LocalSend apps, over your local network.": "שלחו ספרים למכשירי Readest קרובים ולאפליקציות LocalSend דרך הרשת המקומית שלכם.",
   "Enable Nearby BookDrop": "הפעלת Nearby BookDrop",
   "Receive books while Readest is open": "קבלת ספרים כאשר Readest פתוח",
   "Visible as": "מוצג בתור",
   "Port {{port}}": "פורט {{port}}",
-  "Incoming books are added to your library after you accept each transfer request": {
-    "": "ספרים נכנסים מתווספים לספרייה לאחר אישור כל בקשת העברה."
-  },
-  "Only book files are accepted; other file types are declined automatically": {
-    "": "רק קובצי ספרים מתקבלים; סוגי קבצים אחרים נדחים אוטומטית."
-  },
-  "Device discovery via multicast is unavailable; devices may need a manual refresh": {
-    "": "גילוי מכשירים באמצעות multicast אינו זמין; ייתכן שיידרש רענון ידני."
-  },
+  "Incoming books are added to your library after you accept each transfer request.": "ספרים נכנסים מתווספים לספרייה לאחר אישור כל בקשת העברה.",
+  "Only book files are accepted; other file types are declined automatically.": "רק קובצי ספרים מתקבלים; סוגי קבצים אחרים נדחים אוטומטית.",
+  "Device discovery via multicast is unavailable; devices may need a manual refresh.": "גילוי מכשירים באמצעות multicast אינו זמין; ייתכן שיידרש רענון ידני.",
   "On": "פעיל",
-  "Not available for this book": {
-    "": "לא זמין עבור ספר זה."
-  },
+  "Not available for this book.": "לא זמין עבור ספר זה.",
   "Start of Book": "תחילת הספר",
   "End of Book": "סוף הספר",
-  "This folder is an external library": {
-    " Uncheck to stop reading its books in place; future imports will copy books into the library": {
-      "": "תיקייה זו היא ספרייה חיצונית. בטלו את הסימון כדי להפסיק לקרוא את הספרים במקומם; בייבואים הבאים הספרים יועתקו לספרייה."
-    }
-  },
+  "This folder is an external library. Uncheck to stop reading its books in place; future imports will copy books into the library.": "תיקייה זו היא ספרייה חיצונית. בטלו את הסימון כדי להפסיק לקרוא את הספרים במקומם; בייבואים הבאים הספרים יועתקו לספרייה.",
   "More Settings": "הגדרות נוספות",
   "Right-to-Left Pages": "עמודים מימין לשמאל",
   "Send Document Metadata": "שליחת מטא-נתונים של המסמך",
   "Hide covers": "הסתר כריכות ספרים",
   "Auto-download from “{{name}}”?": "להוריד אוטומטית מ–“{{name}}”?",
   "Stop auto-downloading from “{{name}}”?": "להפסיק הורדה אוטומטית מ–“{{name}}”?",
-  "Readest will automatically download every new publication from this catalog when the app syncs": {
-    " This may download a large number of books": {
-      "": "Readest יוריד אוטומטית כל פרסום חדש מהקטלוג הזה בכל סנכרון של האפליקציה. ייתכן שיורדו ספרים רבים מאוד."
-    }
-  },
-  "New publications from this catalog will no longer be downloaded automatically": {
-    "": "פרסומים חדשים מהקטלוג הזה לא יורדו עוד באופן אוטומטי."
-  },
+  "Readest will automatically download every new publication from this catalog when the app syncs. This may download a large number of books.": "Readest יוריד אוטומטית כל פרסום חדש מהקטלוג הזה בכל סנכרון של האפליקציה. ייתכן שיורדו ספרים רבים מאוד.",
+  "New publications from this catalog will no longer be downloaded automatically.": "פרסומים חדשים מהקטלוג הזה לא יורדו עוד באופן אוטומטי.",
   "{{count}} episodes_one": "פרק אחד",
   "{{count}} episodes_two": "{{count}} פרקים",
   "{{count}} episodes_other": "{{count}} פרקים",
   "Downloading {{title}}": "מוריד את {{title}}",
   "Audiobook": "ספר קולי",
   "Audiobooks open in the player": "ספרים קוליים נפתחים בנגן",
-  "Cannot open the library folder \"{{path}}\"": {
-    " Reconnect it, or choose another folder in Settings": {
-      "": "לא ניתן לפתוח את תיקיית הספרייה “{{path}}”. התחבר אליה מחדש, או בחר תיקייה אחרת בהגדרות."
-    }
-  },
-  "Failed to load your library": {
-    "": "טעינת הספרייה שלך נכשלה."
-  },
+  "Cannot open the library folder \"{{path}}\". Reconnect it, or choose another folder in Settings.": "לא ניתן לפתוח את תיקיית הספרייה “{{path}}”. התחבר אליה מחדש, או בחר תיקייה אחרת בהגדרות.",
+  "Failed to load your library.": "טעינת הספרייה שלך נכשלה.",
   "No episodes found": "לא נמצאו פרקים",
   "Played": "הושמע",
   "Chapters": "פרקים",
@@ -3034,75 +2130,39 @@
   "Preview {{chapter}}": "תצוגה מקדימה של {{chapter}}",
   "No matching audio chapters": "אין פרקי שמע תואמים",
   "Book configuration is unavailable": "הגדרות הספר אינן זמינות",
-  "This book has no table of contents to map to audio chapters": {
-    "": "לספר זה אין תוכן עניינים למיפוי לפרקי שמע."
-  },
+  "This book has no table of contents to map to audio chapters.": "לספר זה אין תוכן עניינים למיפוי לפרקי שמע.",
   "Reading audio metadata {{current}} of {{total}}": "קורא מטא-נתוני שמע {{current}} מתוך {{total}}",
-  "No playable audio chapters were found": {
-    "": "לא נמצאו פרקי שמע הניתנים לניגון."
-  },
-  "Failed to read audiobook files": {
-    "": "קריאת קובצי הספר הקולי נכשלה."
-  },
-  "Failed to preview the audiobook": {
-    "": "התצוגה המקדימה של הספר הקולי נכשלה."
-  },
+  "No playable audio chapters were found.": "לא נמצאו פרקי שמע הניתנים לניגון.",
+  "Failed to read audiobook files.": "קריאת קובצי הספר הקולי נכשלה.",
+  "Failed to preview the audiobook.": "התצוגה המקדימה של הספר הקולי נכשלה.",
   "Saving audiobook": "שומר את הספר הקולי",
-  "Select audiobook files before saving": {
-    "": "בחר את קובצי הספר הקולי לפני השמירה."
-  },
-  "Audiobook paired successfully": {
-    "": "הספר הקולי צורף בהצלחה."
-  },
-  "Failed to save the audiobook": {
-    "": "שמירת הספר הקולי נכשלה."
-  },
+  "Select audiobook files before saving.": "בחר את קובצי הספר הקולי לפני השמירה.",
+  "Audiobook paired successfully.": "הספר הקולי צורף בהצלחה.",
+  "Failed to save the audiobook.": "שמירת הספר הקולי נכשלה.",
   "Removing audiobook": "מסיר את הספר הקולי",
-  "Audiobook removed from this device": {
-    "": "הספר הקולי הוסר ממכשיר זה."
-  },
-  "Failed to remove the audiobook": {
-    "": "הסרת הספר הקולי נכשלה."
-  },
+  "Audiobook removed from this device.": "הספר הקולי הוסר ממכשיר זה.",
+  "Failed to remove the audiobook.": "הסרת הספר הקולי נכשלה.",
   "Paired Audiobook": "הספר הקולי המצורף",
-  "Manage the local recording paired with this ebook": {
-    "": "ניהול ההקלטה המקומית המצורפת לספר האלקטרוני הזה."
-  },
+  "Manage the local recording paired with this ebook.": "ניהול ההקלטה המקומית המצורפת לספר האלקטרוני הזה.",
   "{{files}} files · {{chapters}} audio chapters · {{duration}}": "{{files}} קבצים · {{chapters}} פרקי שמע · {{duration}}",
   "Remove audiobook files from this device?": "להסיר את קובצי הספר הקולי ממכשיר זה?",
-  "The ebook, notes, and reading progress will be kept": {
-    "": "הספר האלקטרוני, ההערות והתקדמות הקריאה יישמרו."
-  },
+  "The ebook, notes, and reading progress will be kept.": "הספר האלקטרוני, ההערות והתקדמות הקריאה יישמרו.",
   "Replace Audio": "החלפת שמע",
   "Edit Mapping": "עריכת המיפוי",
   "Pair Audiobook": "צירוף ספר קולי",
-  "Pair a local recording with “{{book}}”": {
-    " Select one M4B file or a set of MP3 or M4A tracks in playback order": {
-      "": "צרף הקלטה מקומית ל“{{book}}”. בחר קובץ M4B אחד או סדרת רצועות MP3 או M4A לפי סדר הניגון."
-    }
-  },
+  "Pair a local recording with “{{book}}”. Select one M4B file or a set of MP3 or M4A tracks in playback order.": "צרף הקלטה מקומית ל“{{book}}”. בחר קובץ M4B אחד או סדרת רצועות MP3 או M4A לפי סדר הניגון.",
   "this ebook": "הספר האלקטרוני הזה",
   "Select Audio Files": "בחירת קובצי שמע",
   "Align One Chapter": "יישור פרק אחד",
-  "Choose one known match": {
-    " Readest will map the remaining chapters sequentially from it": {
-      "": "בחר התאמה ידועה אחת. Readest ימפה את שאר הפרקים ברצף החל ממנה."
-    }
-  },
+  "Choose one known match. Readest will map the remaining chapters sequentially from it.": "בחר התאמה ידועה אחת. Readest ימפה את שאר הפרקים ברצף החל ממנה.",
   "Ebook chapter": "פרק בספר האלקטרוני",
   "Audio chapter or track": "פרק שמע או רצועה",
   "Stop audio preview": "עצירת תצוגה מקדימה של שמע",
   "Preview selected audio chapter": "תצוגה מקדימה של פרק השמע הנבחר",
-  "{{ebook}} ebook chapters and {{audio}} audio chapters were found": {
-    " Unmatched items will stay unpaired": {
-      "": "נמצאו {{ebook}} פרקי ספר אלקטרוני ו-{{audio}} פרקי שמע. פריטים שלא הותאמו יישארו לא מצורפים."
-    }
-  },
+  "{{ebook}} ebook chapters and {{audio}} audio chapters were found. Unmatched items will stay unpaired.": "נמצאו {{ebook}} פרקי ספר אלקטרוני ו-{{audio}} פרקי שמע. פריטים שלא הותאמו יישארו לא מצורפים.",
   "Review Mapping": "סקירת המיפוי",
   "Review Chapter Mapping": "סקירת מיפוי הפרקים",
-  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio": {
-    "": "אפשר להתאים כל שורה, לעשות שימוש חוזר בפרק שמע, או להשאיר פרק בספר האלקטרוני ללא שמע."
-  },
+  "Adjust any row, reuse an audio chapter, or leave an ebook chapter without audio.": "אפשר להתאים כל שורה, לעשות שימוש חוזר בפרק שמע, או להשאיר פרק בספר האלקטרוני ללא שמע.",
   "{{mapped}} mapped · {{unmapped}} ebook chapters without audio · {{unused}} unused audio chapters": "{{mapped}} מותאמים · {{unmapped}} פרקי ספר אלקטרוני ללא שמע · {{unused}} פרקי שמע לא מנוצלים",
   "Audio for {{chapter}}": "שמע עבור {{chapter}}",
   "Manage Audiobook": "ניהול הספר הקולי",
@@ -3120,28 +2180,18 @@
   "Yomitan": "Yomitan",
   "Indexing…": "יוצר אינדקס…",
   "Server URL must start with http:// or https://": "כתובת השרת חייבת להתחיל ב-http:// או ב-https://",
-  "Failed to connect to the Audiobookshelf server": {
-    " Check the URL and credentials": {
-      "": "ההתחברות לשרת Audiobookshelf נכשלה. בדוק את הכתובת ואת פרטי הכניסה."
-    }
-  },
+  "Failed to connect to the Audiobookshelf server. Check the URL and credentials.": "ההתחברות לשרת Audiobookshelf נכשלה. בדוק את הכתובת ואת פרטי הכניסה.",
   "Audiobookshelf": "Audiobookshelf",
-  "Sync audiobooks from your Audiobookshelf server into your library": {
-    "": "סנכרן ספרים קוליים משרת ה-Audiobookshelf שלך אל הספרייה שלך."
-  },
+  "Sync audiobooks from your Audiobookshelf server into your library.": "סנכרן ספרים קוליים משרת ה-Audiobookshelf שלך אל הספרייה שלך.",
   "Servers": "שרתים",
   "Connected to {{version}}": "מחובר לגרסה {{version}}",
   "Add Another Server": "הוספת שרת נוסף",
   "Add Server": "הוספת שרת",
-  "Failed to load libraries from the server": {
-    "": "טעינת הספריות מהשרת נכשלה."
-  },
+  "Failed to load libraries from the server.": "טעינת הספריות מהשרת נכשלה.",
   "All Servers": "כל השרתים",
   "Last synced {{time}}": "סונכרן לאחרונה {{time}}",
   "Libraries to Sync": "ספריות לסנכרון",
-  "No book libraries found on this server": {
-    "": "לא נמצאו ספריות ספרים בשרת זה."
-  },
+  "No book libraries found on this server.": "לא נמצאו ספריות ספרים בשרת זה.",
   "Sync Now": "סנכרן עכשיו",
   "Remove Server": "הסרת שרת",
   "{{count}} server_one": "שרת אחד",
@@ -3157,34 +2207,18 @@
   "Includes {{count}} orphaned book file(s) not in your library_one": "כולל קובץ ספר יתום אחד שאינו בספרייה שלך",
   "Includes {{count}} orphaned book file(s) not in your library_two": "כולל {{count}} קובצי ספרים יתומים שאינם בספרייה שלך",
   "Includes {{count}} orphaned book file(s) not in your library_other": "כולל {{count}} קובצי ספרים יתומים שאינם בספרייה שלך",
-  "This will delete all cached files and orphaned book files not in your library": {
-    " This cannot be undone": {
-      "": "פעולה זו תמחק את כל הקבצים השמורים במטמון ואת קובצי הספרים היתומים שאינם בספרייה שלך. לא ניתן לבטל פעולה זו."
-    }
-  },
+  "This will delete all cached files and orphaned book files not in your library. This cannot be undone.": "פעולה זו תמחק את כל הקבצים השמורים במטמון ואת קובצי הספרים היתומים שאינם בספרייה שלך. לא ניתן לבטל פעולה זו.",
   "Link Book": "קישור ספר",
   "Link Hardcover Book": "קישור ספר ב-Hardcover",
-  "Pick the Hardcover book that matches “{{book}}”": {
-    " Reading progress and notes will sync to it": {
-      "": "בחרו את הספר ב-Hardcover שמתאים ל-„{{book}}“. התקדמות הקריאה וההערות יסונכרנו אליו."
-    }
-  },
+  "Pick the Hardcover book that matches “{{book}}”. Reading progress and notes will sync to it.": "בחרו את הספר ב-Hardcover שמתאים ל-„{{book}}“. התקדמות הקריאה וההערות יסונכרנו אליו.",
   "Currently linked": "מקושר כעת",
   "Unlink": "ביטול קישור",
   "Search Hardcover": "חיפוש ב-Hardcover",
-  "No matching books found": {
-    " Try a different title or author": {
-      "": "לא נמצאו ספרים תואמים. נסו כותרת או מחבר אחרים."
-    }
-  },
+  "No matching books found. Try a different title or author.": "לא נמצאו ספרים תואמים. נסו כותרת או מחבר אחרים.",
   "On your shelf": "במדף שלך",
   "Linked": "מקושר",
   "Linked to “{{title}}”": "קושר אל „{{title}}“",
-  "Hardcover link removed": {
-    " The next sync will match the book again": {
-      "": "הקישור ל-Hardcover הוסר. הסנכרון הבא יתאים את הספר מחדש."
-    }
-  },
+  "Hardcover link removed. The next sync will match the book again.": "הקישור ל-Hardcover הוסר. הסנכרון הבא יתאים את הספר מחדש.",
   "{{pages}} pages": "{{pages}} עמודים",
   "{{readers}} readers": "{{readers}} קוראים",
   "From Web Browser": "מדפדפן אינטרנט",
@@ -3197,18 +2231,15 @@
   "Open in Browser": "פתיחה בדפדפן",
   "Sign out of this site": "התנתקות מאתר זה",
   "Not secure": "לא מאובטח",
+  "Importing": "מייבא",
   "Added to library": "נוסף לספרייה",
   "Not a supported book format": "פורמט ספר לא נתמך",
   "Shortcuts": "קיצורי דרך",
   "Customize keyboard and mouse controls": "התאמה אישית של פקדי המקלדת והעכבר",
-  "Choose the keyboard keys or mouse buttons that control Readest": {
-    "": "בחר את מקשי המקלדת או לחצני העכבר ששולטים ב-Readest."
-  },
+  "Choose the keyboard keys or mouse buttons that control Readest.": "בחר את מקשי המקלדת או לחצני העכבר ששולטים ב-Readest.",
   "Reset all": "אפס הכול",
   "Replace shortcut?": "להחליף את הקיצור?",
-  "The shortcut {{shortcut}} is already assigned to {{actions}}": {
-    "": "הקיצור {{shortcut}} כבר משויך אל {{actions}}."
-  },
+  "The shortcut {{shortcut}} is already assigned to {{actions}}.": "הקיצור {{shortcut}} כבר משויך אל {{actions}}.",
   "Toggle Table of Contents": "הצג/הסתר תוכן עניינים",
   "{{title}} Chapter {{chapter}}": "{{title}} פרק {{chapter}}",
   "{{title}} Chapters {{first}} - {{last}}": "{{title}} פרקים {{first}} - {{last}}",
@@ -3216,20 +2247,14 @@
   "{{title}} ({{count}} chapters)_two": "{{title}} (שני פרקים)",
   "{{title}} ({{count}} chapters)_other": "{{title}} ({{count}} פרקים)",
   "Loading audiobook chapters": "טוען את פרקי הספר הקולי",
-  "Failed to load the audiobook": {
-    "": "טעינת הספר הקולי נכשלה."
-  },
-  "Audiobook unpaired": {
-    "": "צירוף הספר הקולי בוטל."
-  },
+  "Failed to load the audiobook.": "טעינת הספר הקולי נכשלה.",
+  "Audiobook unpaired.": "צירוף הספר הקולי בוטל.",
   "{{chapters}} audio chapters · {{duration}} · Streamed from {{server}}": "{{chapters}} פרקי שמע · {{duration}} · הזרמה מ-{{server}}",
   "Unpair this audiobook?": "לבטל את צירוף הספר הקולי הזה?",
   "Choose from Audiobookshelf": "בחירה מ-Audiobookshelf",
   "Streamed from your server, nothing to download": "מוזרם מהשרת שלכם, אין מה להוריד",
   "Choose Audiobook": "בחירת ספר קולי",
-  "Pick the Audiobookshelf audiobook to pair with “{{book}}”": {
-    "": "בחרו את הספר הקולי מ-Audiobookshelf שיצורף אל “{{book}}”."
-  },
+  "Pick the Audiobookshelf audiobook to pair with “{{book}}”.": "בחרו את הספר הקולי מ-Audiobookshelf שיצורף אל “{{book}}”.",
   "Search audiobooks": "חיפוש ספרים קוליים",
   "No matching audiobooks": "לא נמצאו ספרים קוליים תואמים",
   "Last Synced — {{provider}}": "סונכרן לאחרונה — {{provider}}",
@@ -3242,29 +2267,15 @@
   "Couldn't save": "השמירה נכשלה",
   "Waiting for a valid book position": "ממתין למיקום תקין בספר",
   "Saved": "נשמר",
-  "Unsaved Notebook changes conflict with the latest saved version": {
-    "": "שינויים שלא נשמרו במחברת מתנגשים עם הגרסה השמורה האחרונה."
-  },
+  "Unsaved Notebook changes conflict with the latest saved version.": "שינויים שלא נשמרו במחברת מתנגשים עם הגרסה השמורה האחרונה.",
   "Use latest saved": "להשתמש בגרסה השמורה האחרונה",
   "Recover draft": "שחזור טיוטה",
   "Start writing about this book…": "כתוב על הספר הזה…",
   "All notes": "כל ההערות",
-  "Notebook is too large to save": {
-    " Copy or remove some text to continue": {
-      "": "המחברת גדולה מדי לשמירה. העתק או הסר טקסט כדי להמשיך."
-    }
-  },
-  "Notebook recovery is unavailable": {
-    " Keep this book open until it saves": {
-      "": "שחזור המחברת אינו זמין. השאר את הספר פתוח עד להשלמת השמירה."
-    }
-  },
+  "Notebook is too large to save. Copy or remove some text to continue.": "המחברת גדולה מדי לשמירה. העתק או הסר טקסט כדי להמשיך.",
+  "Notebook recovery is unavailable. Keep this book open until it saves.": "שחזור המחברת אינו זמין. השאר את הספר פתוח עד להשלמת השמירה.",
   "Notebook could not be saved": "לא ניתן היה לשמור את המחברת",
-  "Readest could not save this Notebook or create a local recovery copy": {
-    " Keep the book open, retry, copy the draft, or discard it before continuing": {
-      "": "Readest לא הצליח לשמור את המחברת הזו או ליצור עותק שחזור מקומי. השאר את הספר פתוח, נסה שוב, העתק את הטיוטה או מחק אותה לפני שתמשיך."
-    }
-  },
+  "Readest could not save this Notebook or create a local recovery copy. Keep the book open, retry, copy the draft, or discard it before continuing.": "Readest לא הצליח לשמור את המחברת הזו או ליצור עותק שחזור מקומי. השאר את הספר פתוח, נסה שוב, העתק את הטיוטה או מחק אותה לפני שתמשיך.",
   "Keep open": "להשאיר פתוח",
   "Copy draft": "העתק טיוטה",
   "Discard & Continue": "מחק והמשך",
@@ -3278,39 +2289,18 @@
   "Notes synced to Notion": "ההערות סונכרנו ל-Notion",
   "Notion sync failed": "סנכרון Notion נכשל",
   "Invalid Notion database ID or URL": "מזהה או כתובת URL של מסד נתונים Notion אינם חוקיים",
-  "Unable to connect to Notion": {
-    " Please check your network connection": {
-      "": "לא ניתן להתחבר ל-Notion. בדוק את חיבור הרשת שלך."
-    }
-  },
-  "This Notion database has multiple data sources": {
-    " Paste a data source ID instead": {
-      "": "מסד הנתונים הזה ב-Notion מכיל מספר מקורות נתונים. הדבק במקום זאת מזהה מקור נתונים."
-    }
-  },
-  "The Notion database is unavailable or has not been shared with this integration": {
-    "": "מסד הנתונים של Notion אינו זמין או לא שותף עם האינטגרציה הזו."
-  },
-  "Connected to Notion": {
-    " Last synced {{time}}": {
-      "": "מחובר ל-Notion. סונכרן לאחרונה {{time}}."
-    }
-  },
+  "Unable to connect to Notion. Please check your network connection.": "לא ניתן להתחבר ל-Notion. בדוק את חיבור הרשת שלך.",
+  "This Notion database has multiple data sources. Paste a data source ID instead.": "מסד הנתונים הזה ב-Notion מכיל מספר מקורות נתונים. הדבק במקום זאת מזהה מקור נתונים.",
+  "The Notion database is unavailable or has not been shared with this integration.": "מסד הנתונים של Notion אינו זמין או לא שותף עם האינטגרציה הזו.",
+  "Connected to Notion": "מחובר ל-Notion",
   "Invalid Notion access token": "אסימון גישה ל-Notion אינו חוקי",
   "Disconnected from Notion": "מנותק מ-Notion",
-  "Connect a Notion database to sync highlights and notes": {
-    "": "חבר מסד נתונים של Notion כדי לסנכרן הדגשות והערות."
-  },
+  "Connected to Notion. Last synced {{time}}.": "מחובר ל-Notion. סונכרן לאחרונה {{time}}.",
+  "Connect a Notion database to sync highlights and notes.": "חבר מסד נתונים של Notion כדי לסנכרן הדגשות והערות.",
   "Create an integration and share a database with it at": "צור אינטגרציה ושתף איתה מסד נתונים בכתובת",
   "Notion": "Notion",
   "Include Chapter Heading": "כלול כותרת פרק",
-  "Paste your Notion integration token (secret_": {
-    "": {
-      "": {
-        ")": "הדבק את אסימון האינטגרציה שלך ב-Notion (secret_...)"
-      }
-    }
-  },
+  "Paste your Notion integration token (secret_...)": "הדבק את אסימון האינטגרציה שלך ב-Notion (secret_...)",
   "Database ID": "מזהה מסד הנתונים",
   "Paste the Notion database ID to sync into": "הדבק את מזהה מסד הנתונים של Notion לסנכרון",
   "Billing interval": "מחזור חיוב",
@@ -3325,37 +2315,21 @@
   "Paired Devices": "מכשירים מצומדים",
   "Paired {{date}}": "צומד בתאריך {{date}}",
   "Unpair": "ביטול צימוד",
-  "Books from paired devices are accepted automatically, without asking": {
-    "": "ספרים ממכשירים מצומדים מתקבלים אוטומטית, ללא שאלה."
-  },
+  "Books from paired devices are accepted automatically, without asking.": "ספרים ממכשירים מצומדים מתקבלים אוטומטית, ללא שאלה.",
   "As {{alias}}": "בתור {{alias}}",
-  "Keep this screen on so nearby devices can find you": {
-    "": "השאירו מסך זה דולק כדי שמכשירים בקרבת מקום יוכלו למצוא אתכם."
-  },
-  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible": {
-    "": "מכשירים נעלמים מהרשימה כשהמסך שלהם כבה; השאירו את המסך דולק כדי להישאר גלויים."
-  },
+  "Keep this screen on so nearby devices can find you.": "השאירו מסך זה דולק כדי שמכשירים בקרבת מקום יוכלו למצוא אתכם.",
+  "Devices disappear from the list when their screen turns off; keep the screen on to stay visible.": "מכשירים נעלמים מהרשימה כשהמסך שלהם כבה; השאירו את המסך דולק כדי להישאר גלויים.",
   "{{name}}'s Readest": "Readest של {{name}}",
   "Gamepad Support": "תמיכה בבקר משחק",
   "Navigate with a connected controller": "ניווט באמצעות בקר מחובר",
   "Lock Horizontal Panning": "נעל הזזה אופקית",
   "Select ReadEra Backup File": "בחר קובץ גיבוי של ReadEra",
-  "This is not a ReadEra backup file": {
-    "": "זהו אינו קובץ גיבוי של ReadEra."
-  },
-  "This book was not found in the ReadEra backup": {
-    "": "הספר הזה לא נמצא בגיבוי של ReadEra."
-  },
+  "This is not a ReadEra backup file.": "זהו אינו קובץ גיבוי של ReadEra.",
+  "This book was not found in the ReadEra backup.": "הספר הזה לא נמצא בגיבוי של ReadEra.",
   "ReadEra": "ReadEra",
-  "ReadEra backup file (": {
-    "bak)": "קובץ גיבוי של ReadEra ‏(.bak)"
-  },
+  "ReadEra backup file (.bak)": "קובץ גיבוי של ReadEra ‏(.bak)",
   "BookOrbit Sync": "סנכרון BookOrbit",
-  "Store your library, reading progress, and highlights in your Readest account": {
-    " You can change this any time in Settings": {
-      "": "אחסן את הספרייה, התקדמות הקריאה וההדגשות שלך בחשבון Readest שלך. תוכל לשנות זאת בכל עת בהגדרות."
-    }
-  },
+  "Store your library, reading progress, and highlights in your Readest account. You can change this any time in Settings.": "אחסן את הספרייה, התקדמות הקריאה וההדגשות שלך בחשבון Readest שלך. תוכל לשנות זאת בכל עת בהגדרות.",
   "{{alias}} wants to send you {{count}} book(s)_one": "{{alias}} רוצה לשלוח לכם ספר אחד",
   "{{alias}} wants to send you {{count}} book(s)_two": "{{alias}} רוצה לשלוח לכם {{count}} ספרים",
   "{{alias}} wants to send you {{count}} book(s)_other": "{{alias}} רוצה לשלוח לכם {{count}} ספרים",
@@ -3365,40 +2339,24 @@
   "Case sensitive": "תלוי רישיות (Case sensitive)",
   "Only for TTS": "רק עבור TTS",
   "(removes the text)": "(מסיר את הטקסט)",
-  "Replace text automatically as you read or listen, in this book or your library": {
-    "": "החלפת טקסט אוטומטית בזמן קריאה או האזנה, בספר הזה או בכל הספרייה."
-  },
+  "Replace text automatically as you read or listen, in this book or your library.": "החלפת טקסט אוטומטית בזמן קריאה או האזנה, בספר הזה או בכל הספרייה.",
+  "Find": "חיפוש",
+  "Replace with": "החלף ב",
   "Scope": "טווח",
   "Changes the spoken text only": "משנה רק את הטקסט המוקרא",
-  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings": {
-    "": "משתמשים ב-Readest בדפדפן? הוסיפו את {{origin}} למקורות ה-CORS המורשים בהגדרות שרת Audiobookshelf."
-  },
+  "Using Readest on the web? Add {{origin}} to Allowed CORS Origins in your Audiobookshelf server settings.": "משתמשים ב-Readest בדפדפן? הוסיפו את {{origin}} למקורות ה-CORS המורשים בהגדרות שרת Audiobookshelf.",
   "View the Audiobookshelf CORS setup guide": "הצגת מדריך הגדרת CORS של Audiobookshelf",
   "Selected text": "טקסט שנבחר",
   "Use Chapter List": "השתמש ברשימת פרקים",
-  "Paste the link to a web novel’s chapter list": {
-    " For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List": {
-      "": "הדבק את הקישור לרשימת הפרקים של רומן אינטרנט. עבור אתרים לחברים בלבד, היכנס באמצעות דפדפן, פתח את רשימת הפרקים ולאחר מכן בחר השתמש ברשימת פרקים."
-    }
-  },
+  "Paste the link to a web novel’s chapter list. For members-only sites, sign in with Browser, open the chapter list, then choose Use Chapter List.": "הדבק את הקישור לרשימת הפרקים של רומן אינטרנט. עבור אתרים לחברים בלבד, היכנס באמצעות דפדפן, פתח את רשימת הפרקים ולאחר מכן בחר השתמש ברשימת פרקים.",
   "Sign in with Browser": "היכנס באמצעות דפדפן",
   "Preparing your book…": "מכין את הספר שלך…",
-  "Keep Readest open until the import is complete": {
-    "": "השאר את Readest פתוח עד להשלמת הייבוא."
-  },
-  "Open a website, sign in if needed, then choose Clip Page to save it to your library": {
-    " Books you download are also imported": {
-      "": "פתח אתר, היכנס במידת הצורך ולאחר מכן בחר דף קליפ כדי לשמור אותו בספרייה שלך. גם ספרים שאתה מוריד מיובאים."
-    }
-  },
+  "Keep Readest open until the import is complete.": "השאר את Readest פתוח עד להשלמת הייבוא.",
+  "Open a website, sign in if needed, then choose Clip Page to save it to your library. Books you download are also imported.": "פתח אתר, היכנס במידת הצורך ולאחר מכן בחר דף קליפ כדי לשמור אותו בספרייה שלך. גם ספרים שאתה מוריד מיובאים.",
   "Web URL": "כתובת אתר אינטרנט",
   "Loading chapter…": "טוען פרק…",
   "Clip Page": "דף קליפ",
-  "This selection spans formatting or paragraph boundaries": {
-    " Select a smaller piece of text, or choose another replacement scope": {
-      "": "הבחירה חוצה גבולות של עיצוב או פסקה. יש לבחור קטע טקסט קצר יותר, או לבחור טווח החלפה אחר."
-    }
-  },
+  "This selection spans formatting or paragraph boundaries. Select a smaller piece of text, or choose another replacement scope.": "הבחירה חוצה גבולות של עיצוב או פסקה. יש לבחור קטע טקסט קצר יותר, או לבחור טווח החלפה אחר.",
   "Open External Link": "פתיחת קישור חיצוני",
   "Available Offline": "זמין במצב לא מקוון",
   "Download for Offline": "הורדה לשימוש לא מקוון",
@@ -3407,9 +2365,7 @@
   "Play a sound when a transfer finishes": "השמע צליל בסיום העברה",
   "Pull-Down to Bookmark": "משוך למטה להוספת סימנייה",
   "Pronunciation": "הגייה",
-  "Plays the recording a dictionary bundles with the entry, when it has one": {
-    "": "מנגן את ההקלטה שהמילון מצרף לערך, כאשר היא קיימת."
-  },
+  "Plays the recording a dictionary bundles with the entry, when it has one.": "מנגן את ההקלטה שהמילון מצרף לערך, כאשר היא קיימת.",
   "Auto-play Pronunciation": "נגן הגייה אוטומטית",
   "Failed to start playback": "ההפעלה נכשלה",
   "Playing this catalog requires the desktop or mobile app": "השמעת קטלוג זה מחייבת את אפליקציית שולחן העבודה או הנייד",
@@ -3417,14 +2373,8 @@
   "{{minutes}}m": "{{minutes}} ד׳",
   "{{seconds}}s": "{{seconds}} שנ׳",
   "Could not read the length of every track in this audiobook": "לא ניתן היה לקרוא את אורך כל הרצועות בספר השמע הזה",
-  "Manage the streamed audiobook paired with this ebook": {
-    "": "ניהול ספר השמע המוזרם המשויך לספר האלקטרוני הזה."
-  },
-  "Failed to upload the library index": {
-    " Please sync again": {
-      "": "העלאת אינדקס הספרייה נכשלה. יש לסנכרן שוב."
-    }
-  },
+  "Manage the streamed audiobook paired with this ebook.": "ניהול ספר השמע המוזרם המשויך לספר האלקטרוני הזה.",
+  "Failed to upload the library index. Please sync again.": "העלאת אינדקס הספרייה נכשלה. יש לסנכרן שוב.",
   "Search results": "תוצאות חיפוש",
   "Filter group": "קבוצת סינון",
   "Match": "התאמה",
@@ -3433,16 +2383,8 @@
   "Any condition (OR)": "תנאי כלשהו (OR)",
   "Filter help": "עזרה בסינון",
   "Use Add condition to choose a field, a comparison, and a value": "השתמשו ב\"הוסף תנאי\" כדי לבחור שדה, השוואה וערך",
-  "All conditions (AND) requires every condition to match": {
-    " Any condition (OR) requires at least one match": {
-      "": "\"כל התנאים (AND)\" דורש שכל התנאים יתקיימו. \"תנאי כלשהו (OR)\" דורש לפחות התאמה אחת."
-    }
-  },
-  "Use Add filter group to nest conditions with their own AND or OR setting": {
-    " For example, match unread books AND a group of two authors joined by OR": {
-      "": "השתמשו ב\"הוסף קבוצת סינון\" כדי לקנן תנאים עם הגדרת AND או OR משלהם. לדוגמה, התאמה של ספרים שלא נקראו AND קבוצה של שני מחברים המחוברים ב-OR."
-    }
-  },
+  "All conditions (AND) requires every condition to match. Any condition (OR) requires at least one match.": "\"כל התנאים (AND)\" דורש שכל התנאים יתקיימו. \"תנאי כלשהו (OR)\" דורש לפחות התאמה אחת.",
+  "Use Add filter group to nest conditions with their own AND or OR setting. For example, match unread books AND a group of two authors joined by OR.": "השתמשו ב\"הוסף קבוצת סינון\" כדי לקנן תנאים עם הגדרת AND או OR משלהם. לדוגמה, התאמה של ספרים שלא נקראו AND קבוצה של שני מחברים המחוברים ב-OR.",
   "Filter field": "שדה סינון",
   "Missing column: {{name}}": "עמודה חסרה: {{name}}",
   "Filter comparison": "השוואת סינון",
@@ -3468,40 +2410,18 @@
   "Bookshelf name": "שם מדף הספרים",
   "Disabled": "מושבת",
   "Rename bookshelf": "שנה שם מדף ספרים",
-  "Keep at least one bookshelf enabled": {
-    "": "יש להשאיר לפחות מדף ספרים אחד מופעל."
-  },
-  "Failed to save bookshelves": {
-    "": "שמירת מדפי הספרים נכשלה."
-  },
+  "Keep at least one bookshelf enabled.": "יש להשאיר לפחות מדף ספרים אחד מופעל.",
+  "Failed to save bookshelves.": "שמירת מדפי הספרים נכשלה.",
   "Bookshelves": "מדפי ספרים",
-  "Picked up {{name}}": {
-    "": "{{name}} נאסף."
-  },
-  "{{name}}: position {{position}}": {
-    "": "{{name}}: מיקום {{position}}."
-  },
-  "Dropped {{name}}": {
-    "": "{{name}} שוחרר."
-  },
-  "Reordering cancelled": {
-    "": "הסידור מחדש בוטל."
-  },
-  "Drag to reorder, or use Alt + Left or Right arrow keys": {
-    " Press F2 to rename": {
-      "": "גררו כדי לסדר מחדש, או השתמשו ב-Alt + מקשי החצים שמאלה או ימינה. הקישו F2 כדי לשנות שם."
-    }
-  },
+  "Picked up {{name}}.": "{{name}} נאסף.",
+  "{{name}}: position {{position}}.": "{{name}}: מיקום {{position}}.",
+  "Dropped {{name}}.": "{{name}} שוחרר.",
+  "Reordering cancelled.": "הסידור מחדש בוטל.",
+  "Drag to reorder, or use Alt + Left or Right arrow keys. Press F2 to rename.": "גררו כדי לסדר מחדש, או השתמשו ב-Alt + מקשי החצים שמאלה או ימינה. הקישו F2 כדי לשנות שם.",
   "Add bookshelf": "הוסף מדף ספרים",
   "New bookshelf {{number}}": "מדף ספרים חדש {{number}}",
   "Bookshelf status": "סטטוס מדף הספרים",
-  "Saving": {
-    "": {
-      "": {
-        "": "שומר..."
-      }
-    }
-  },
+  "Saving...": "שומר...",
   "Bookshelf settings": "הגדרות מדף הספרים",
   "Enabled": "מופעל",
   "Carousel layout": "פריסת קרוסלה",
@@ -3509,8 +2429,10 @@
   "Skeuomorphic covers": "כריכות תלת-ממדיות",
   "Grouping": "קיבוץ",
   "Use global grouping": "השתמש בקיבוץ הכללי",
+  "Group by": "קבץ לפי",
   "Sorting": "מיון",
   "Use global sorting": "השתמש במיון הכללי",
+  "Then by": "ואז לפי",
   "Secondary sort ascending": "מיון משני בסדר עולה",
   "Exclusive": "בלעדי",
   "Matching books take priority over other exclusive shelves": "לספרים תואמים יש עדיפות על פני מדפים בלעדיים אחרים",
@@ -3522,28 +2444,16 @@
   "{{displayed}} displayed · {{matching}} matching · {{excluded}} excluded": "{{displayed}} מוצגים · {{matching}} תואמים · {{excluded}} מוחרגים",
   "Reset bookshelf?": "לאפס את מדף הספרים?",
   "Delete bookshelf?": "למחוק את מדף הספרים?",
-  "Restore the settings for “{{name}}”? Its name and position will stay the same": {
-    " Your books will not change": {
-      "": "לשחזר את ההגדרות של \"{{name}}\"? השם והמיקום שלו יישארו ללא שינוי. הספרים שלך לא ישתנו."
-    }
-  },
-  "Delete “{{name}}”? Your books will stay in the library": {
-    "": "למחוק את \"{{name}}\"? הספרים שלך יישארו בספרייה."
-  },
+  "Restore the settings for “{{name}}”? Its name and position will stay the same. Your books will not change.": "לשחזר את ההגדרות של \"{{name}}\"? השם והמיקום שלו יישארו ללא שינוי. הספרים שלך לא ישתנו.",
+  "Delete “{{name}}”? Your books will stay in the library.": "למחוק את \"{{name}}\"? הספרים שלך יישארו בספרייה.",
   "Manage Bookshelves": "ניהול מדפי ספרים",
   "Audiobooks": "ספרים קוליים",
   "Podcasts": "פודקאסטים",
   "Finished books": "ספרים שהסתיימו",
   "Publication date": "תאריך פרסום",
-  "Complete every filter condition": {
-    "": "יש להשלים את כל תנאי הסינון."
-  },
-  "Enter a bookshelf name": {
-    "": "הזינו שם למדף הספרים."
-  },
-  "Exclusive shelves need a complete filter and cannot include other exclusive shelves": {
-    "": "מדפים בלעדיים דורשים סינון מלא ואינם יכולים לכלול מדפים בלעדיים אחרים."
-  },
+  "Complete every filter condition.": "יש להשלים את כל תנאי הסינון.",
+  "Enter a bookshelf name.": "הזינו שם למדף הספרים.",
+  "Exclusive shelves need a complete filter and cannot include other exclusive shelves.": "מדפים בלעדיים דורשים סינון מלא ואינם יכולים לכלול מדפים בלעדיים אחרים.",
   "Editor": "עורך",
   "Series index": "אינדקס סדרה",
   "Books in series": "ספרים בסדרה",
@@ -3571,17 +2481,11 @@
   "Within the last": "במהלך ה-",
   "Is set": "מוגדר",
   "Is not set": "לא מוגדר",
-  "Duplicate bookshelf": {
-    "": "מדף ספרים כפול."
-  },
-  "Built-in bookshelves cannot be deleted": {
-    "": "לא ניתן למחוק מדפי ספרים מובנים."
-  },
+  "Duplicate bookshelf.": "מדף ספרים כפול.",
+  "Built-in bookshelves cannot be deleted.": "לא ניתן למחוק מדפי ספרים מובנים.",
   "{{name}} · Drag to reorder": "{{name}} · גררו כדי לסדר מחדש",
   "{{name}} (disabled) · Drag to reorder": "{{name}} (מושבת) · גררו כדי לסדר מחדש",
-  "This bookshelf has too many or too long filter conditions": {
-    "": "למדף הספרים הזה יש יותר מדי תנאי סינון או תנאים ארוכים מדי."
-  },
+  "This bookshelf has too many or too long filter conditions.": "למדף הספרים הזה יש יותר מדי תנאי סינון או תנאים ארוכים מדי.",
   "Previous page": "העמוד הקודם",
   "Next page": "העמוד הבא",
   "Tag Books": "תייג ספרים",
@@ -3589,11 +2493,7 @@
   "Create New Tag": "צור תגית חדשה",
   "Tag name": "שם התגית",
   "No tags yet": "אין תגיות עדיין",
-  "Failed to save note": {
-    " Please try again": {
-      "": "שמירת ההערה נכשלה. נסה שוב."
-    }
-  },
+  "Failed to save note. Please try again.": "שמירת ההערה נכשלה. נסה שוב.",
   "Dialogue Highlighting": "הדגשת דיאלוג",
   "Background": "רקע",
   "Follows the theme color": "עוקב אחר צבע ערכת הנושא",
@@ -3640,61 +2540,29 @@
   "Every 10 pages": "כל 10 דפים",
   "Every 15 pages": "כל 15 דפים",
   "Every 20 pages": "כל 20 דפים",
-  "Pagebound link removed": {
-    " The next sync will match the book again": {
-      "": "הקישור ל-Pagebound הוסר. הסנכרון הבא יתאים את הספר מחדש."
-    }
-  },
+  "Pagebound link removed. The next sync will match the book again.": "הקישור ל-Pagebound הוסר. הסנכרון הבא יתאים את הספר מחדש.",
   "Link Pagebound Book": "קישור ספר ב-Pagebound",
-  "Pick the Pagebound book that matches “{{book}}”": {
-    " Reading progress will sync to it": {
-      "": "בחרו את הספר ב-Pagebound שתואם ל“{{book}}”. התקדמות הקריאה תסונכרן אליו."
-    }
-  },
+  "Pick the Pagebound book that matches “{{book}}”. Reading progress will sync to it.": "בחרו את הספר ב-Pagebound שתואם ל“{{book}}”. התקדמות הקריאה תסונכרן אליו.",
   "Search Pagebound": "חיפוש ב-Pagebound",
   "Pagebound Sync": "סנכרון Pagebound",
   "Reading progress synced to Pagebound": "התקדמות הקריאה סונכרנה ל-Pagebound",
   "Pagebound progress sync failed: {{error}}": "סנכרון התקדמות Pagebound נכשל: {{error}}",
   "Unable to sign in to Pagebound: {{error}}": "לא ניתן להתחבר ל-Pagebound: {{error}}",
   "Disconnected from Pagebound": "מנותק מ-Pagebound",
-  "Connected to Pagebound": {
-    " Last synced {{time}}": {
-      "": "מחובר ל-Pagebound. סנכרון אחרון {{time}}."
-    }
-  },
-  "Sign in with your Pagebound email and password to sync reading progress": {
-    "": "התחברו עם כתובת הדוא״ל והסיסמה של Pagebound כדי לסנכרן את התקדמות הקריאה."
-  },
-  "If you use Apple or Google sign-in, set a password in Pagebound first": {
-    "": "אם אתם מתחברים עם Apple או Google, הגדירו תחילה סיסמה ב-Pagebound."
-  },
+  "Connected to Pagebound. Last synced {{time}}.": "מחובר ל-Pagebound. סנכרון אחרון {{time}}.",
+  "Sign in with your Pagebound email and password to sync reading progress.": "התחברו עם כתובת הדוא״ל והסיסמה של Pagebound כדי לסנכרן את התקדמות הקריאה.",
+  "If you use Apple or Google sign-in, set a password in Pagebound first.": "אם אתם מתחברים עם Apple או Google, הגדירו תחילה סיסמה ב-Pagebound.",
   "Pagebound": "Pagebound",
-  "Book not found in BookOrbit": {
-    " Link it under Unmatched KOReader Books in BookOrbit to sync it": {
-      "": "הספר לא נמצא ב-BookOrbit. כדי לסנכרן אותו, קשרו אותו תחת \"Unmatched KOReader Books\" ב-BookOrbit."
-    }
-  },
+  "Book not found in BookOrbit. Link it under Unmatched KOReader Books in BookOrbit to sync it.": "הספר לא נמצא ב-BookOrbit. כדי לסנכרן אותו, קשרו אותו תחת \"Unmatched KOReader Books\" ב-BookOrbit.",
   "Download status": "מצב הורדה",
   "Local only": "מקומי בלבד",
   "Cloud only": "בענן בלבד",
-  "The reader gets your Readest library, reading statistics and reading progress": {
-    " Only enter a code shown on your own reader": {
-      "": "הקורא יקבל את ספריית Readest שלך, סטטיסטיקות הקריאה והתקדמות הקריאה. יש להזין רק קוד שמוצג בקורא שלך."
-    }
-  },
+  "The reader gets your Readest library, reading statistics and reading progress. Only enter a code shown on your own reader.": "הקורא יקבל את ספריית Readest שלך, סטטיסטיקות הקריאה והתקדמות הקריאה. יש להזין רק קוד שמוצג בקורא שלך.",
   "Sign in to continue": "יש להתחבר כדי להמשיך",
-  "Your reader is linked": {
-    " It finishes signing in on its own": {
-      "": "הקורא שלך מקושר. הוא ישלים את ההתחברות בעצמו."
-    }
-  },
+  "Your reader is linked. It finishes signing in on its own.": "הקורא שלך מקושר. הוא ישלים את ההתחברות בעצמו.",
   "Code": "קוד",
   "Linking to {{account}}": "מקשר אל {{account}}",
-  "Could not link the reader": {
-    " Check the code, or sign in again on the reader": {
-      "": "לא ניתן לקשר את הקורא. יש לבדוק את הקוד או להתחבר מחדש בקורא."
-    }
-  },
+  "Could not link the reader. Check the code, or sign in again on the reader.": "לא ניתן לקשר את הקורא. יש לבדוק את הקוד או להתחבר מחדש בקורא.",
   "Link Reader": "קישור הקורא",
   "Failed to copy the image": "העתקת התמונה נכשלה",
   "Copy Image": "העתקת התמונה",
@@ -3702,11 +2570,7 @@
   "Custom translation providers, prompts, and (encrypted) API keys": "ספקי תרגום מותאמים אישית, הנחיות ומפתחות API (מוצפנים)",
   "Custom Translators": "מתרגמים מותאמים אישית",
   "Add Translator": "הוספת מתרגם",
-  "Use your own API key with an OpenAI-compatible service or DeepL": {
-    " Requests go directly from this device to the service": {
-      "": "השתמשו במפתח ה-API שלכם עם שירות תואם OpenAI או עם DeepL. הבקשות נשלחות ישירות מהמכשיר הזה אל השירות."
-    }
-  },
+  "Use your own API key with an OpenAI-compatible service or DeepL. Requests go directly from this device to the service.": "השתמשו במפתח ה-API שלכם עם שירות תואם OpenAI או עם DeepL. הבקשות נשלחות ישירות מהמכשיר הזה אל השירות.",
   "Type": "סוג",
   "Optional for local servers": "אופציונלי לשרתים מקומיים",
   "Fetch Models": "אחזור מודלים",
@@ -3715,22 +2579,14 @@
   "Test": "בדיקה",
   "Delete Translator": "מחיקת מתרגם",
   "Add Prompt": "הוספת הנחיה",
-  "Instructions sent to AI translators with every request": {
-    " Choose a prompt per book under Translation": {
-      "": "הוראות שנשלחות למתרגמי AI בכל בקשה. בחרו הנחיה לכל ספר תחת תרגום."
-    }
-  },
+  "Instructions sent to AI translators with every request. Choose a prompt per book under Translation.": "הוראות שנשלחות למתרגמי AI בכל בקשה. בחרו הנחיה לכל ספר תחת תרגום.",
   "Literary": "ספרותי",
   "Prompt": "הנחיה",
   "Placeholders: {{placeholders}}": "מצייני מקום: {{placeholders}}",
-  "Output formatting rules are added automatically": {
-    "": "כללי עיצוב הפלט מתווספים אוטומטית."
-  },
+  "Output formatting rules are added automatically.": "כללי עיצוב הפלט מתווספים אוטומטית.",
   "Duplicate": "שכפול",
   "Reset to Default": "איפוס לברירת מחדל",
-  "Add translation services with your own API key, and prompts that tell AI translators how to translate": {
-    "": "הוסיפו שירותי תרגום עם מפתח ה-API שלכם, והנחיות שאומרות למתרגמי AI איך לתרגם."
-  },
+  "Add translation services with your own API key, and prompts that tell AI translators how to translate.": "הוסיפו שירותי תרגום עם מפתח ה-API שלכם, והנחיות שאומרות למתרגמי AI איך לתרגם.",
   "Prompts": "הנחיות",
   "Check the API key for {{name}}": "בדקו את מפתח ה-API של {{name}}",
   "Translation Prompt": "הנחיית תרגום",
@@ -3741,24 +2597,14 @@
   "Bold Italic": "מודגש נטוי",
   "Font Style": "סגנון גופן",
   "Failed to share the image": "שיתוף התמונה נכשל",
-  "Hardcover access was denied": {
-    "": "הגישה ל-Hardcover נדחתה."
-  },
-  "The code expired": {
-    " Please try again": {
-      "": "תוקף הקוד פג. נסה שוב."
-    }
-  },
+  "Hardcover access was denied.": "הגישה ל-Hardcover נדחתה.",
+  "The code expired. Please try again.": "תוקף הקוד פג. נסה שוב.",
   "Scan this QR code": "סרוק את קוד ה-QR הזה",
   "— or —": "— או —",
   "Visit {{url}} and enter": "<0>בקר ב-</0><1>{{url}}</1><2> והזן את הקוד</2>",
   "Context Dictionary": "מילון הקשר",
-  "Add an OpenAI-compatible translator in Custom Translators to use it": {
-    "": "כדי להשתמש בו, הוסיפו מתרגם תואם OpenAI במתרגמים מותאמים אישית."
-  },
-  "Explains the selected text as it is used in the passage, in your translation target language": {
-    "": "מסביר את הטקסט שנבחר כפי שהוא משמש בקטע, בשפת היעד של התרגום שלך."
-  },
+  "Add an OpenAI-compatible translator in Custom Translators to use it.": "כדי להשתמש בו, הוסיפו מתרגם תואם OpenAI במתרגמים מותאמים אישית.",
+  "Explains the selected text as it is used in the passage, in your translation target language.": "מסביר את הטקסט שנבחר כפי שהוא משמש בקטע, בשפת היעד של התרגום שלך.",
   "AI Translator": "מתרגם בינה מלאכותית",
   "Examples": "דוגמאות",
   "Synonyms": "מילים נרדפות",
@@ -3773,9 +2619,7 @@
   "Paper": "נייר",
   "Night": "לילה",
   "Reader Theme": "ערכת קריאה",
-  "The quote was shortened to fit the card": {
-    "": "הציטוט קוצר כדי להתאים לכרטיס."
-  },
+  "The quote was shortened to fit the card.": "הציטוט קוצר כדי להתאים לכרטיס.",
   "Classic": "קלאסי",
   "Centered": "ממורכז",
   "Serif": "סריף",
@@ -3785,11 +2629,7 @@
   "QR Code": "קוד QR",
   "Links to this passage in Readest": "קישור לקטע הזה ב-Readest",
   "via {{app}}": "דרך {{app}}",
-  "Daily TTS limit reached": {
-    " Upgrade your plan or try again tomorrow": {
-      "": "הגעת למגבלת ה-TTS היומית. שדרג את התוכנית שלך או נסה שוב מחר."
-    }
-  },
+  "Daily TTS limit reached. Upgrade your plan or try again tomorrow.": "הגעת למגבלת ה-TTS היומית. שדרג את התוכנית שלך או נסה שוב מחר.",
   "Pro": "Pro",
   "Plus": "Plus",
   "TTS not available for this page": "TTS אינו זמין עבור עמוד זה",
@@ -3803,25 +2643,15 @@
   "Drawing": "ציור",
   "TTS Services": "שירותי TTS",
   "Custom text-to-speech services and (encrypted) API keys": "שירותי המרת טקסט לדיבור מותאמים אישית ומפתחות API (מוצפנים)",
-  "Hello! This is how this voice sounds": {
-    "": "שלום! כך נשמע הקול הזה."
-  },
+  "Hello! This is how this voice sounds.": "שלום! כך נשמע הקול הזה.",
   "Custom TTS Services": "שירותי TTS מותאמים אישית",
   "Add TTS Service": "הוספת שירות TTS",
-  "Use your own API key with an OpenAI-compatible speech service": {
-    " Requests go directly from this device to the service": {
-      "": "השתמשו במפתח API משלכם עם שירות דיבור תואם OpenAI. הבקשות נשלחות ישירות מהמכשיר הזה לשירות."
-    }
-  },
+  "Use your own API key with an OpenAI-compatible speech service. Requests go directly from this device to the service.": "השתמשו במפתח API משלכם עם שירות דיבור תואם OpenAI. הבקשות נשלחות ישירות מהמכשיר הזה לשירות.",
   "Voices": "קולות",
   "Instructions": "הנחיות",
   "Optional, for models that accept a speaking style": "אופציונלי, למודלים שמקבלים סגנון דיבור",
   "Delete TTS Service": "מחיקת שירות TTS",
-  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server": {
-    " Its voices appear in the voice list for every book": {
-      "": "הקראה בקול עם שירות דיבור תואם OpenAI משלכם, כמו OpenAI או שרת Kokoro באירוח עצמי. הקולות שלו מופיעים ברשימת הקולות של כל ספר."
-    }
-  },
+  "Read aloud with your own OpenAI-compatible speech service, such as OpenAI or a self-hosted Kokoro server. Its voices appear in the voice list for every book.": "הקראה בקול עם שירות דיבור תואם OpenAI משלכם, כמו OpenAI או שרת Kokoro באירוח עצמי. הקולות שלו מופיעים ברשימת הקולות של כל ספר.",
   "Use your own OpenAI-compatible speech service": "השתמשו בשירות דיבור תואם OpenAI משלכם",
   "{{count}} voices available_one": "קול אחד זמין",
   "{{count}} voices available_two": "{{count}} קולות זמינים",
@@ -3830,23 +2660,11 @@
   "Expressive": "אקספרסיבי",
   "Show Page Thumbnails": "הצג תמונות ממוזערות של עמודים",
   "Allow Self-Signed Certificate": "אפשר אישור בחתימה עצמית",
-  "Skips certificate checks for this server": {
-    " Turn it off if the server has a valid certificate": "מדלג על בדיקת האישור עבור שרת זה. כבה זאת אם לשרת יש אישור תקף"
-  },
-  "Some changes didn't sync because this device's clock is off": {
-    " Set the date and time automatically, then try again": {
-      "": "חלק מהשינויים לא סונכרנו כי השעון של המכשיר הזה אינו מכוון. הגדר תאריך ושעה אוטומטיים ונסה שוב."
-    }
-  },
-  "Creating package for {{count}} book(s)": {
-    "": {
-      "": {
-        "_one": "יוצר חבילה עבור ספר אחד...",
-        "_two": "יוצר חבילה עבור {{count}} ספרים...",
-        "_other": "יוצר חבילה עבור {{count}} ספרים..."
-      }
-    }
-  },
+  "Skips certificate checks for this server. Turn it off if the server has a valid certificate": "מדלג על בדיקת האישור עבור שרת זה. כבה זאת אם לשרת יש אישור תקף",
+  "Some changes didn't sync because this device's clock is off. Set the date and time automatically, then try again.": "חלק מהשינויים לא סונכרנו כי השעון של המכשיר הזה אינו מכוון. הגדר תאריך ושעה אוטומטיים ונסה שוב.",
+  "Creating package for {{count}} book(s)..._one": "יוצר חבילה עבור ספר אחד...",
+  "Creating package for {{count}} book(s)..._two": "יוצר חבילה עבור {{count}} ספרים...",
+  "Creating package for {{count}} book(s)..._other": "יוצר חבילה עבור {{count}} ספרים...",
   "No local files available to pack": "אין קבצים מקומיים לאריזה",
   "{{count}} book(s) omitted (file not available locally)_one": "ספר אחד הושמט (הקובץ אינו זמין מקומית)",
   "{{count}} book(s) omitted (file not available locally)_two": "{{count}} ספרים הושמטו (הקבצים אינם זמינים מקומית)",
@@ -3878,15 +2696,9 @@
   "Daily average {{time}}": "ממוצע יומי {{time}}",
   "Failed to load reading statistics": "טעינת סטטיסטיקת הקריאה נכשלה",
   "From Pasted Text": "מטקסט מודבק",
-  "Could not read the clipboard": {
-    " Paste into the text box instead": {
-      "": "לא ניתן לקרוא את הלוח. הדביקו את הטקסט בתיבת הטקסט."
-    }
-  },
+  "Could not read the clipboard. Paste into the text box instead.": "לא ניתן לקרוא את הלוח. הדביקו את הטקסט בתיבת הטקסט.",
   "Pasted Text": "טקסט מודבק",
-  "Failed to import book": {
-    "": "ייבוא הספר נכשל."
-  },
+  "Failed to import book.": "ייבוא הספר נכשל.",
   "Import Pasted Text": "ייבוא טקסט מודבק",
   "Paste an article or notes to read or listen to them like a book": "הדביקו מאמר או הערות כדי לקרוא או להאזין להם כמו לספר",
   "Text": "טקסט",
@@ -3927,9 +2739,7 @@
   "Learning": "בלמידה",
   "Mastered": "נלמדה",
   "Looked-up words, their sentences, and Learning / Mastered marks": "מילים שחיפשת, המשפטים שלהן והסימונים בלמידה / נלמדה",
-  "Keeps each looked-up word with its sentence for review and export": {
-    "": "שומר כל מילה שחיפשת עם המשפט שלה לחזרה ולייצוא."
-  },
+  "Keeps each looked-up word with its sentence for review and export.": "שומר כל מילה שחיפשת עם המשפט שלה לחזרה ולייצוא.",
   "Save Looked-up Words": "שמירת מילים שחיפשת",
   "Hint": "רמז",
   "Short hint shown above the word": "רמז קצר שמוצג מעל המילה",
@@ -3943,12 +2753,8 @@
   "No sentences saved": "לא נשמרו משפטים",
   "Open in book": "פתח בספר",
   "Looked Up": "שחיפשת",
-  "Failed to export vocabulary": {
-    "": "ייצוא אוצר המילים נכשל."
-  },
-  "Words you look up while reading appear here": {
-    "": "מילים שתחפש בזמן הקריאה יופיעו כאן."
-  },
+  "Failed to export vocabulary.": "ייצוא אוצר המילים נכשל.",
+  "Words you look up while reading appear here.": "מילים שתחפש בזמן הקריאה יופיעו כאן.",
   "Search words": "חיפוש מילים",
   "Export CSV": "ייצוא ל-CSV",
   "Export to Anki": "ייצוא ל-Anki",
@@ -3973,46 +2779,26 @@
   "Preview voices and choose the one each language is read with": "האזינו לקולות ובחרו באיזה קול תוקרא כל שפה",
   "Preview voices with the page you are reading and choose one for this language": "האזינו לקולות עם העמוד שאתם קוראים ובחרו קול לשפה זו",
   "Stop Preview": "עצירת התצוגה המקדימה",
-  "Voices are busy right now": {
-    " Try again in a moment": "הקולות עמוסים כרגע. נסו שוב בעוד רגע"
-  },
-  "You have used today's voice previews": {
-    " Try again tomorrow": "ניצלתם את דגימות הקול של היום. נסו שוב מחר"
-  },
+  "Voices are busy right now. Try again in a moment": "הקולות עמוסים כרגע. נסו שוב בעוד רגע",
+  "You have used today's voice previews. Try again tomorrow": "ניצלתם את דגימות הקול של היום. נסו שוב מחר",
   "Voice Library": "ספריית קולות",
-  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud": {
-    "_one": "הסר את הקובץ שהורד של ספר אחד והשאר אותו בענן.",
-    "_two": "הסר את הקבצים שהורדו של {{count}} ספרים והשאר אותם בענן.",
-    "_other": "הסר את הקבצים שהורדו של {{count}} ספרים והשאר אותם בענן."
-  },
+  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud._one": "הסר את הקובץ שהורד של ספר אחד והשאר אותו בענן.",
+  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud._two": "הסר את הקבצים שהורדו של {{count}} ספרים והשאר אותם בענן.",
+  "Remove the downloaded files of {{count}} book(s) and keep them in the cloud._other": "הסר את הקבצים שהורדו של {{count}} ספרים והשאר אותם בענן.",
   "Import from Anki": "ייבוא מ-Anki",
   "Deck": "חפיסה",
-  "New words come in as Learning": {
-    " Words Anki counts as mature come in as Mastered": {
-      "": "מילים חדשות נכנסות כ„בלמידה”. מילים ש-Anki מחשיב כבשלות נכנסות כ„נלמדה”."
-    }
-  },
-  "Allow Readest to access AnkiDroid in system settings": {
-    "": "יש לאפשר ל-Readest גישה ל-AnkiDroid בהגדרות המערכת."
-  },
-  "Open AnkiDroid once, then try again": {
-    "": "יש לפתוח את AnkiDroid פעם אחת ולנסות שוב."
-  },
-  "Could not reach AnkiDroid": {
-    "": "לא ניתן להתחבר ל-AnkiDroid."
-  },
+  "New words come in as Learning. Words Anki counts as mature come in as Mastered.": "מילים חדשות נכנסות כ„בלמידה”. מילים ש-Anki מחשיב כבשלות נכנסות כ„נלמדה”.",
+  "Allow Readest to access AnkiDroid in system settings.": "יש לאפשר ל-Readest גישה ל-AnkiDroid בהגדרות המערכת.",
+  "Open AnkiDroid once, then try again.": "יש לפתוח את AnkiDroid פעם אחת ולנסות שוב.",
+  "Could not reach AnkiDroid.": "לא ניתן להתחבר ל-AnkiDroid.",
   "Added {{count}} words to Anki_one": "נוספו ל-Anki: {{count}}",
   "Added {{count}} words to Anki_two": "נוספו ל-Anki: {{count}}",
   "Added {{count}} words to Anki_other": "נוספו ל-Anki: {{count}}",
-  "No decks in AnkiDroid": {
-    "": "אין חפיסות ב-AnkiDroid."
-  },
+  "No decks in AnkiDroid.": "אין חפיסות ב-AnkiDroid.",
   "{{count}} skipped_one": "דולגו: {{count}}",
   "{{count}} skipped_two": "דולגו: {{count}}",
   "{{count}} skipped_other": "דולגו: {{count}}",
-  "Update AnkiDroid to bring back mastered words": {
-    "": "יש לעדכן את AnkiDroid כדי להחזיר מילים שנלמדו."
-  },
+  "Update AnkiDroid to bring back mastered words.": "יש לעדכן את AnkiDroid כדי להחזיר מילים שנלמדו.",
   "Imported {{count}} new words_one": "מילים חדשות שיובאו: {{count}}",
   "Imported {{count}} new words_two": "מילים חדשות שיובאו: {{count}}",
   "Imported {{count}} new words_other": "מילים חדשות שיובאו: {{count}}",
@@ -4020,64 +2806,28 @@
   "{{count}} now Mastered_two": "עכשיו „נלמדה”: {{count}}",
   "{{count}} now Mastered_other": "עכשיו „נלמדה”: {{count}}",
   "Sync with Anki": "סנכרון עם Anki",
-  "Import Anki Deck": {
-    "": {
-      "": {
-        "": "ייבוא חפיסת Anki..."
-      }
-    }
-  },
+  "Import Anki Deck...": "ייבוא חפיסת Anki...",
   "In sync with Anki": "מסונכרן עם Anki",
   "Grimmory": "Grimmory",
   "Grimmory Sync": "סנכרון Grimmory",
-  "Connect to your Grimmory server": {
-    "": "התחברו לשרת ה-Grimmory שלכם."
-  },
-  "Sign in with your Grimmory account": {
-    "": "היכנסו עם חשבון ה-Grimmory שלכם."
-  },
-  "Books are matched by file: a book syncs when the same file is in your Grimmory library": {
-    "": "ספרים מותאמים לפי קובץ: ספר מסתנכרן כשאותו קובץ נמצא בספריית ה-Grimmory שלכם."
-  },
-  "Book not found in Grimmory": {
-    " Add the same file to Grimmory to sync it": {
-      "": "הספר לא נמצא ב-Grimmory. הוסיפו את אותו קובץ ל-Grimmory כדי לסנכרן אותו."
-    }
-  },
-  "Not a Grimmory server": {
-    " Check the Server URL": {
-      "": "זה אינו שרת Grimmory. בדקו את כתובת השרת."
-    }
-  },
-  "Invalid credentials": {
-    "": "פרטי התחברות שגויים."
-  },
-  "Connection error": {
-    "": "שגיאת חיבור."
-  },
+  "Connect to your Grimmory server.": "התחברו לשרת ה-Grimmory שלכם.",
+  "Sign in with your Grimmory account.": "היכנסו עם חשבון ה-Grimmory שלכם.",
+  "Books are matched by file: a book syncs when the same file is in your Grimmory library.": "ספרים מותאמים לפי קובץ: ספר מסתנכרן כשאותו קובץ נמצא בספריית ה-Grimmory שלכם.",
+  "Book not found in Grimmory. Add the same file to Grimmory to sync it.": "הספר לא נמצא ב-Grimmory. הוסיפו את אותו קובץ ל-Grimmory כדי לסנכרן אותו.",
+  "Not a Grimmory server. Check the Server URL.": "זה אינו שרת Grimmory. בדקו את כתובת השרת.",
+  "Invalid credentials.": "פרטי התחברות שגויים.",
+  "Connection error.": "שגיאת חיבור.",
   "Obsidian Sync": "סנכרון Obsidian",
   "Notes synced to Obsidian": "ההערות סונכרנו ל-Obsidian",
   "Obsidian sync failed": "הסנכרון עם Obsidian נכשל",
   "Type {{word}} to confirm": "הקלד {{word}} לאישור",
-  "This account has a paid plan or purchases": {
-    "": "לחשבון זה יש תוכנית בתשלום או רכישות."
-  },
+  "This account has a paid plan or purchases.": "לחשבון זה יש תוכנית בתשלום או רכישות.",
   "Search Book Covers": "חיפוש כריכות ספרים",
   "Enter a name and an http(s) URL template containing %WORD%": "הזן שם ותבנית URL מסוג http(s) המכילה ‎%WORD%‎",
   "Failed to save search engines": "שמירת מנועי החיפוש נכשלה",
-  "Could not load the cover image": {
-    " Try another image or download it and use Replace": {
-      "": "לא ניתן לטעון את תמונת הכריכה. נסה תמונה אחרת, או הורד אותה והשתמש ב„החלף”."
-    }
-  },
-  "Browse for an image, choose the cover, then confirm it in the cover panel": {
-    "": "חפש תמונה, בחר את הכריכה ואז אשר אותה בחלונית הכריכה."
-  },
-  "Search opens in a new tab": {
-    " Download a cover image, then use Replace to choose the file": {
-      "": "החיפוש נפתח בכרטיסייה חדשה. הורד תמונת כריכה ואז השתמש ב„החלף” כדי לבחור את הקובץ."
-    }
-  },
+  "Could not load the cover image. Try another image or download it and use Replace.": "לא ניתן לטעון את תמונת הכריכה. נסה תמונה אחרת, או הורד אותה והשתמש ב„החלף”.",
+  "Browse for an image, choose the cover, then confirm it in the cover panel.": "חפש תמונה, בחר את הכריכה ואז אשר אותה בחלונית הכריכה.",
+  "Search opens in a new tab. Download a cover image, then use Replace to choose the file.": "החיפוש נפתח בכרטיסייה חדשה. הורד תמונת כריכה ואז השתמש ב„החלף” כדי לבחור את הקובץ.",
   "Use this image as the book cover?": "להשתמש בתמונה זו ככריכת הספר?",
   "Use this cover": "השתמש בכריכה זו",
   "Add Search Engine": "הוסף מנוע חיפוש",
@@ -4089,70 +2839,38 @@
   "Could not update File Explorer thumbnails": "לא ניתן לעדכן את התמונות הממוזערות בסייר הקבצים",
   "Custom Instructions": "הנחיות מותאמות אישית",
   "Dictionary Instructions": "הנחיות מילון",
-  "Explain the selected text in {{targetLang}}": {
-    " Focus on historical context and word origins": {
-      " Skip examples and synonyms": {
-        "": "הסבר את הטקסט הנבחר ב-{{targetLang}}. התמקד בהקשר ההיסטורי ובמקורות המילים. דלג על דוגמאות ומילים נרדפות."
-      }
-    }
-  },
-  "The selected text, surrounding passage, book title, and author are included automatically": {
-    " Leave blank to use the default prompt": {
-      "": "הטקסט הנבחר, הקטע שסביבו, שם הספר והמחבר נכללים אוטומטית. השאר ריק כדי להשתמש בהנחיית ברירת המחדל."
-    }
-  },
+  "Explain the selected text in {{targetLang}}. Focus on historical context and word origins. Skip examples and synonyms.": "הסבר את הטקסט הנבחר ב-{{targetLang}}. התמקד בהקשר ההיסטורי ובמקורות המילים. דלג על דוגמאות ומילים נרדפות.",
+  "The selected text, surrounding passage, book title, and author are included automatically. Leave blank to use the default prompt.": "הטקסט הנבחר, הקטע שסביבו, שם הספר והמחבר נכללים אוטומטית. השאר ריק כדי להשתמש בהנחיית ברירת המחדל.",
   "Variables:": "משתנים:",
   "Maximum Output Tokens": "מספר מרבי של אסימוני פלט",
   "Provider Default": "ברירת המחדל של הספק",
-  "File Name uses the original filename, including its extension": {
-    "": "האפשרות „שם קובץ” משתמשת בשם הקובץ המקורי, כולל הסיומת שלו."
-  },
+  "File Name uses the original filename, including its extension.": "האפשרות „שם קובץ” משתמשת בשם הקובץ המקורי, כולל הסיומת שלו.",
   "Obsidian": "Obsidian",
-  "Keep a note for each book in your Obsidian vault with its highlights": {
-    "": "שמירת פתק לכל ספר עם ההדגשות שלו בכספת ה-Obsidian שלך."
-  },
+  "Keep a note for each book in your Obsidian vault with its highlights.": "שמירת פתק לכל ספר עם ההדגשות שלו בכספת ה-Obsidian שלך.",
   "Vault Folder": "תיקיית הכספת",
   "Not set": "לא הוגדר",
   "Choose Folder": "בחירת תיקייה",
   "Sync Highlights": "סנכרון הדגשות",
-  "Choose a folder inside your vault, such as Readest": {
-    "": "יש לבחור תיקייה בתוך הכספת, למשל Readest."
-  },
-  "A book is synced when you open it and whenever its notes change": {
-    "": "ספר מסונכרן כשפותחים אותו ובכל פעם שההערות שלו משתנות."
-  },
-  "Text you write in a book note is kept": {
-    " A highlight you edit or delete there is left as you made it": {
-      "": "טקסט שכתבת בפתק של ספר נשמר. הדגשה שערכת או מחקת שם נשארת כפי שהשארת אותה."
-    }
-  },
+  "Choose a folder inside your vault, such as Readest.": "יש לבחור תיקייה בתוך הכספת, למשל Readest.",
+  "A book is synced when you open it and whenever its notes change.": "ספר מסונכרן כשפותחים אותו ובכל פעם שההערות שלו משתנות.",
+  "Text you write in a book note is kept. A highlight you edit or delete there is left as you made it.": "טקסט שכתבת בפתק של ספר נשמר. הדגשה שערכת או מחקת שם נשארת כפי שהשארת אותה.",
   "Ruler Style": "סגנון סרגל",
   "Band": "רצועה",
   "Line": "קו",
   "Line Thickness": "עובי קו",
   "Transparent Image Background": "רקע שקוף לתמונות",
   "Choose cover": "בחר כריכה",
-  "Choose an image on this page": {
-    "": "בחר תמונה בדף זה."
-  },
-  "Open the full-size image preview, then choose the cover again": {
-    "": "פתח את התצוגה המקדימה של התמונה בגודל מלא, ואז בחר שוב את הכריכה."
-  },
+  "Choose an image on this page.": "בחר תמונה בדף זה.",
+  "Open the full-size image preview, then choose the cover again.": "פתח את התצוגה המקדימה של התמונה בגודל מלא, ואז בחר שוב את הכריכה.",
   "Book cover": "כריכת הספר",
-  "Browse for a cover, then choose it here": {
-    "": "חפש כריכה, ואז בחר אותה כאן."
-  },
+  "Browse for a cover, then choose it here.": "חפש כריכה, ואז בחר אותה כאן.",
   "Cover selected": "הכריכה נבחרה",
   "Choose another": "בחר אחרת",
   "Clear Deleted Books": "ניקוי ספרים שנמחקו",
   "Also removes the covers, progress, and notes they left behind": "מסיר גם כריכות, התקדמות והערות שנותרו",
   "Exit Parallel Sync": "יציאה מסנכרון מקביל",
   "Enter Parallel Sync": "כניסה לסנכרון מקביל",
-  "This will delete all cached files and the files left behind by deleted books": {
-    " This cannot be undone": {
-      "": "פעולה זו תמחק את כל קובצי המטמון ואת הקבצים שנותרו מספרים שנמחקו. לא ניתן לבטל פעולה זו."
-    }
-  },
+  "This will delete all cached files and the files left behind by deleted books. This cannot be undone.": "פעולה זו תמחק את כל קובצי המטמון ואת הקבצים שנותרו מספרים שנמחקו. לא ניתן לבטל פעולה זו.",
   "Working": "פועל",
   "Needs attention": "דורש תשומת לב",
   "Not checked yet": "טרם נבדק",
@@ -4200,15 +2918,7 @@
   "Previous Week": "השבוע הקודם",
   "Next Week": "השבוע הבא",
   "API Key (optional)": "מפתח API (אופציונלי)",
-  "On BookOrbit 3": {
-    "8": {
-      "0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password": {
-        " Choose Read and write so your listening position syncs": {
-          "": "ב-BookOrbit 3.8.0 ואילך, מפתח API מתוך הגדרות > חשבון > מפתחות API מזרים ספרי שמע בלי סיסמת החשבון שלך. בחר קריאה וכתיבה כדי שמיקום ההאזנה שלך יסונכרן."
-        }
-      }
-    }
-  },
+  "On BookOrbit 3.8.0 or later, an API key from Settings > Account > API keys streams audiobooks without your account password. Choose Read and write so your listening position syncs.": "ב-BookOrbit 3.8.0 ואילך, מפתח API מתוך הגדרות > חשבון > מפתחות API מזרים ספרי שמע בלי סיסמת החשבון שלך. בחר קריאה וכתיבה כדי שמיקום ההאזנה שלך יסונכרן.",
   "Could not sign in to BookOrbit for audiobooks": "לא ניתן להתחבר ל-BookOrbit עבור ספרי שמע",
   "No reading statistics yet": "אין עדיין סטטיסטיקת קריאה",
   "Delete Statistics": "מחיקת סטטיסטיקה",
@@ -4217,34 +2927,16 @@
   "Last Read": "קריאה אחרונה",
   "Failed to delete reading statistics": "מחיקת סטטיסטיקת הקריאה נכשלה",
   "Delete the reading statistics of “{{title}}”?": "למחוק את סטטיסטיקת הקריאה של “{{title}}”?",
-  "Its reading time is removed from all your devices": {
-    " This can’t be undone": {
-      "": "זמן הקריאה שלו יוסר מכל המכשירים שלך. לא ניתן לבטל פעולה זו."
-    }
-  },
-  "Its reading time is removed from this device": {
-    " This can’t be undone": {
-      "": "זמן הקריאה שלו יוסר מהמכשיר הזה. לא ניתן לבטל פעולה זו."
-    }
-  },
+  "Its reading time is removed from all your devices. This can’t be undone.": "זמן הקריאה שלו יוסר מכל המכשירים שלך. לא ניתן לבטל פעולה זו.",
+  "Its reading time is removed from this device. This can’t be undone.": "זמן הקריאה שלו יוסר מהמכשיר הזה. לא ניתן לבטל פעולה זו.",
   "Statistics by Book": "סטטיסטיקה לפי ספר",
   "Each book’s reading time, most recently read first": "זמן הקריאה של כל ספר, מהנקרא לאחרונה",
   "Look up text in the context dictionary after selection": "חפש טקסט במילון ההקשר לאחר הבחירה",
-  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it": {
-    "": "הפעילו אותו למעלה כדי לשאול בכל חיפוש, או הוסיפו את הכלי „מילון הקשר” לסרגל הבחירה כדי לשאול רק כשמקישים עליו."
-  },
+  "Turn it on above to ask with every lookup, or add the Context Dictionary tool to the selection toolbar to ask only when you tap it.": "הפעילו אותו למעלה כדי לשאול בכל חיפוש, או הוסיפו את הכלי „מילון הקשר” לסרגל הבחירה כדי לשאול רק כשמקישים עליו.",
   "Failed to merge reading statistics": "מיזוג סטטיסטיקת הקריאה נכשל",
   "Merge “{{source}}” into “{{target}}”?": "למזג את “{{source}}” לתוך “{{target}}”?",
-  "Its reading time moves to the other book on all your devices": {
-    " This can’t be undone": {
-      "": "זמן הקריאה שלו יועבר לספר האחר בכל המכשירים שלך. לא ניתן לבטל פעולה זו."
-    }
-  },
-  "Its reading time moves to the other book on this device": {
-    " This can’t be undone": {
-      "": "זמן הקריאה שלו יועבר לספר האחר במכשיר הזה. לא ניתן לבטל פעולה זו."
-    }
-  },
+  "Its reading time moves to the other book on all your devices. This can’t be undone.": "זמן הקריאה שלו יועבר לספר האחר בכל המכשירים שלך. לא ניתן לבטל פעולה זו.",
+  "Its reading time moves to the other book on this device. This can’t be undone.": "זמן הקריאה שלו יועבר לספר האחר במכשיר הזה. לא ניתן לבטל פעולה זו.",
   "Merge": "מיזוג",
   "Merge “{{title}}” into:": "מיזוג “{{title}}” לתוך:",
   "Merge Statistics": "מיזוג סטטיסטיקה",
@@ -4264,43 +2956,25 @@
   "Alphabetical Z-A": "אלפביתי Z-A",
   "All Languages": "כל השפות",
   "Pin to Notebook": "הצמדה למחברת",
-  "Look up a word to see its definitions here": {
-    "": "חפשו מילה כדי לראות כאן את ההגדרות שלה."
-  },
+  "Look up a word to see its definitions here.": "חפשו מילה כדי לראות כאן את ההגדרות שלה.",
   "Add Audio to Anki Cards": "הוספת שמע לכרטיסי Anki",
-  "Each card can read its word aloud with your device's text-to-speech": {
-    " Readest adds new fields to its note type and fills them on the cards it already added": {
-      "": "כל כרטיס יכול להקריא את המילה שלו בעזרת המרת הטקסט לדיבור של המכשיר. Readest מוסיף שדות חדשים לסוג ההערה שלו וממלא אותם בכרטיסים שכבר הוסיף."
-    }
-  },
-  "Sync AnkiDroid with AnkiWeb before you continue": {
-    " After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload": {
-      "": "סנכרנו את AnkiDroid עם AnkiWeb לפני שתמשיכו. אחרי השינוי הזה, הסנכרון הבא של AnkiDroid ישאל אם להעלות או להוריד את כל האוסף: בחרו העלאה."
-    }
-  },
+  "Each card can read its word aloud with your device's text-to-speech. Readest adds new fields to its note type and fills them on the cards it already added.": "כל כרטיס יכול להקריא את המילה שלו בעזרת המרת הטקסט לדיבור של המכשיר. Readest מוסיף שדות חדשים לסוג ההערה שלו וממלא אותם בכרטיסים שכבר הוסיף.",
+  "Sync AnkiDroid with AnkiWeb before you continue. After this change, AnkiDroid's next sync asks to upload or download the whole collection: choose Upload.": "סנכרנו את AnkiDroid עם AnkiWeb לפני שתמשיכו. אחרי השינוי הזה, הסנכרון הבא של AnkiDroid ישאל אם להעלות או להוריד את כל האוסף: בחרו העלאה.",
   "Add Audio": "הוספת שמע",
   "Added audio to {{count}} cards_one": "נוסף שמע לכרטיסים: {{count}}",
   "Added audio to {{count}} cards_two": "נוסף שמע לכרטיסים: {{count}}",
   "Added audio to {{count}} cards_other": "נוסף שמע לכרטיסים: {{count}}",
-  "Ask on conflict only applies to manual syncs started here": {
-    "": "Ask on conflict only applies to manual syncs started here."
-  },
+  "Ask on conflict only applies to manual syncs started here.": "Ask on conflict only applies to manual syncs started here.",
   "Sync Fonts": "Sync Fonts",
   "Sync highlights, bookmarks, and annotations": "Sync highlights, bookmarks, and annotations",
-  "Reading progress or highlights differ": {
-    " Which copy should win?": "Reading progress or highlights differ. Which copy should win?"
-  },
+  "Reading progress or highlights differ. Which copy should win?": "Reading progress or highlights differ. Which copy should win?",
   "Sync Book Data": "Sync Book Data",
   "Sync reading status (to-read, reading, finished)": "Sync reading status (to-read, reading, finished)",
   "Nutstore": "Nutstore",
-  "Requires Readest Premium": {
-    "": "נדרש Readest Premium."
-  },
+  "Requires Readest Premium.": "נדרש Readest Premium.",
   "Sync Dictionaries": "Sync Dictionaries",
   "Active · Book file sync off": "Active · Book file sync off",
-  "Sync your library, reading progress, and highlights with Nutstore": {
-    "": "Sync your library, reading progress, and highlights with Nutstore."
-  },
+  "Sync your library, reading progress, and highlights with Nutstore.": "Sync your library, reading progress, and highlights with Nutstore.",
   "Sync reading progress across your devices": "Sync reading progress across your devices",
   "Sync with Nutstore": "Sync with Nutstore",
   "Apply to all conflicts in this run": "Apply to all conflicts in this run",
@@ -4309,16 +2983,8 @@
   "Sync App Settings": "Sync App Settings",
   "{{count}} note(s)": "{{count}} note(s)",
   "Sync automatically in the background": "Sync automatically in the background",
-  "Use an app password, not your Nutstore account password": {
-    "": "Use an app password, not your Nutstore account password."
-  },
-  "This server is also configured in WebDAV": {
-    " Both providers would write to the same folder": {
-      "": "This server is also configured in WebDAV. Both providers would write to the same folder."
-    }
-  },
+  "Use an app password, not your Nutstore account password.": "Use an app password, not your Nutstore account password.",
+  "This server is also configured in WebDAV. Both providers would write to the same folder.": "This server is also configured in WebDAV. Both providers would write to the same folder.",
   "Syncs book files to your other devices": "Syncs book files to your other devices",
-  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync": {
-    "": "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync."
-  }
+  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync.": "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync."
 }
