@@ -286,6 +286,20 @@ const IntegrationsPanel: React.FC = () => {
     setRequestedSubPage(null);
   }, [requestedSubPage, setRequestedSubPage, isCloudSyncPremium, userProfilePlan]);
 
+  // A provider row on an unentitled plan routes to the upgrade page, but only
+  // once there is an account to upgrade. Signed out it goes straight to the
+  // login page: /user would otherwise park the visitor on its "Loading
+  // profile..." screen for a second before handing off to /auth.
+  const openCloudProvider = (page: Exclude<SubPage, null>, isPremium: boolean) => {
+    if (!user) {
+      navigateToLogin(router);
+    } else if (isPremium) {
+      setSubPage(page);
+    } else {
+      navigateToProfile(router);
+    }
+  };
+
   // Sub-page wrapper matches the list-view's `my-4 w-full` so the
   // SubPageHeader's "Integrations" label lands at the exact same Y position
   // as the list-view's h2 — clicking a row reads as a navigation morph
@@ -503,7 +517,7 @@ const IntegrationsPanel: React.FC = () => {
           <NavigationRow
             title={_('Account and Storage')}
             status={_('Manage your plan and stored files')}
-            onClick={() => navigateToProfile(router)}
+            onClick={() => (user ? navigateToProfile(router) : navigateToLogin(router))}
           />
         </BoxedList>
       </div>
@@ -862,9 +876,7 @@ const IntegrationsPanel: React.FC = () => {
                 isEnabled: !!settings.nutstore?.enabled,
               })}
               onToggle={(next) => toggleCloudProvider('nutstore', next)}
-              onOpen={() =>
-                isNutstorePremium ? setSubPage('nutstore') : navigateToProfile(router)
-              }
+              onOpen={() => openCloudProvider('nutstore', isNutstorePremium)}
               toggleLabel={_('Sync with Nutstore')}
             />
             {/* Third-party providers are premium: every row carries the tier
@@ -887,9 +899,7 @@ const IntegrationsPanel: React.FC = () => {
                   isEnabled: !!settings.googleDrive?.enabled,
                 })}
                 onToggle={(next) => toggleCloudProvider('gdrive', next)}
-                onOpen={() =>
-                  isCloudSyncPremium ? setSubPage('gdrive') : navigateToProfile(router)
-                }
+                onOpen={() => openCloudProvider('gdrive', isCloudSyncPremium)}
                 toggleLabel={_('Sync with Google Drive')}
               />
             )}
@@ -905,7 +915,7 @@ const IntegrationsPanel: React.FC = () => {
                 isEnabled: !!settings.webdav?.enabled,
               })}
               onToggle={(next) => toggleCloudProvider('webdav', next)}
-              onOpen={() => (isCloudSyncPremium ? setSubPage('webdav') : navigateToProfile(router))}
+              onOpen={() => openCloudProvider('webdav', isCloudSyncPremium)}
               toggleLabel={_('Sync with WebDAV')}
             />
             <CloudProviderRow
@@ -920,7 +930,7 @@ const IntegrationsPanel: React.FC = () => {
                 isEnabled: !!settings.s3?.enabled,
               })}
               onToggle={(next) => toggleCloudProvider('s3', next)}
-              onOpen={() => (isCloudSyncPremium ? setSubPage('s3') : navigateToProfile(router))}
+              onOpen={() => openCloudProvider('s3', isCloudSyncPremium)}
               toggleLabel={_('Sync with S3')}
             />
             {(appService?.isDesktopApp ||
@@ -940,9 +950,7 @@ const IntegrationsPanel: React.FC = () => {
                   isEnabled: !!settings.onedrive?.enabled,
                 })}
                 onToggle={(next) => toggleCloudProvider('onedrive', next)}
-                onOpen={() =>
-                  isCloudSyncPremium ? setSubPage('onedrive') : navigateToProfile(router)
-                }
+                onOpen={() => openCloudProvider('onedrive', isCloudSyncPremium)}
                 toggleLabel={_('Sync with OneDrive')}
               />
             )}
@@ -959,9 +967,7 @@ const IntegrationsPanel: React.FC = () => {
                   isEnabled: !!settings.icloud?.enabled,
                 })}
                 onToggle={(next) => toggleCloudProvider('icloud', next)}
-                onOpen={() =>
-                  isCloudSyncPremium ? setSubPage('icloud') : navigateToProfile(router)
-                }
+                onOpen={() => openCloudProvider('icloud', isCloudSyncPremium)}
                 toggleLabel={_('Sync with iCloud')}
               />
             )}
