@@ -24,6 +24,26 @@ type TransientHighlightOverlayer = {
 const HIGHLIGHT_KEY = 'transient-highlight';
 const HIGHLIGHT_COLOR = '#808080';
 
+// One flash at a time per reader view. Without this the countdown of an older
+// flash keeps running after the next one is painted, and its timer deletes the
+// new highlight the moment it fires — so switching between notes made the grey
+// linger for anything between a fraction of a second and the full duration,
+// depending on how quickly the previous note was clicked.
+const activeFlashes = new WeakMap<
+  TransientHighlightView,
+  { timer: ReturnType<typeof setTimeout>; overlayer: TransientHighlightOverlayer }
+>();
+// Per view, so two reader panes flashing at once don't cancel each other.
+const flashGenerations = new WeakMap<TransientHighlightView, number>();
+
+const clearActiveFlash = (view: TransientHighlightView) => {
+  const active = activeFlashes.get(view);
+  if (!active) return;
+  clearTimeout(active.timer);
+  active.overlayer.remove(HIGHLIGHT_KEY);
+  activeFlashes.delete(view);
+};
+
 export interface TransientHighlightOptions {
   /** How long the flash stays before it is removed. */
   durationMs?: number;
@@ -34,13 +54,20 @@ export interface TransientHighlightOptions {
   expandToSentence?: boolean;
 }
 
+// Cross-chapter jumps mount a fresh section, and a big book can take well over
+// half a second to get there; the flash used to give up after 30 frames (~0.5s)
+// and silently skip the highlight, so the same click looked different depending
+// on how far it had to travel.
+const RENDER_WAIT_MS = 1500;
+
 const getRenderedContent = async (view: TransientHighlightView, index: number) => {
-  for (let attempt = 0; attempt < 30; attempt++) {
+  const deadline = performance.now() + RENDER_WAIT_MS;
+  for (;;) {
     const content = view.renderer.getContents().find((item) => item.index === index);
     if (content?.doc && content.overlayer) return content;
+    if (performance.now() >= deadline) return null;
     await new Promise<void>((resolve) => requestAnimationFrame(() => resolve()));
   }
-  return null;
 };
 
 const getTextPosition = (root: Element, offset: number) => {
@@ -123,10 +150,21 @@ export const showTransientHighlight = async (
   target: string,
   { durationMs = 4000, expandToSentence = true }: TransientHighlightOptions = {},
 ) => {
+  const generation = (flashGenerations.get(view) ?? 0) + 1;
+  flashGenerations.set(view, generation);
   const highlight = await getTargetHighlight(view, target, expandToSentence);
+  // A newer call took over while this one was still waiting for its section to
+  // render; painting now would flash a target the reader has already left.
+  if (flashGenerations.get(view) !== generation) return null;
   if (!highlight) return null;
   const { overlayer, range } = highlight;
-  overlayer.remove(HIGHLIGHT_KEY);
+  clearActiveFlash(view);
   overlayer.add(HIGHLIGHT_KEY, range, Overlayer.highlight, { color: HIGHLIGHT_COLOR });
-  return setTimeout(() => overlayer.remove(HIGHLIGHT_KEY), durationMs);
+  const timer = setTimeout(() => {
+    if (activeFlashes.get(view)?.timer !== timer) return;
+    activeFlashes.delete(view);
+    overlayer.remove(HIGHLIGHT_KEY);
+  }, durationMs);
+  activeFlashes.set(view, { timer, overlayer });
+  return timer;
 };

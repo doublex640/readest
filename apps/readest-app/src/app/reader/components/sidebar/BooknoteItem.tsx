@@ -149,6 +149,9 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   const revealOnHover = !appService?.isIOSApp;
   const itemRef = useRef<HTMLLIElement>(null);
   const longPressedRef = useRef(false);
+  // Bumped on every click so a slow cross-chapter jump cannot flash its target
+  // after a later click has already moved the reader elsewhere.
+  const navigateTokenRef = useRef(0);
   const { handlers: longPressHandlers } = useLongPress(
     {
       onLongPress: () => {
@@ -178,11 +181,13 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     // two-click expansion rule below still holds.
     const view = getView(bookKey);
     if (view) {
+      const token = ++navigateTokenRef.current;
       void (async () => {
         // FoliateView types goTo() as returning void; the wrapper in
         // types/view.ts returns the underlying promise, and the flash has to
         // wait for the target section to be laid out before it can be drawn.
         await view.goTo(cfi);
+        if (navigateTokenRef.current !== token) return;
         await showTransientHighlight(view, cfi, { expandToSentence: false });
       })().catch(() => {});
     }

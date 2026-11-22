@@ -150,4 +150,46 @@ describe('showTransientHighlight', () => {
 
     expect(overlayer.add).not.toHaveBeenCalled();
   });
+
+  // Switching between notes used to leave the previous countdown running, so
+  // its timer wiped the new flash as soon as it fired: the grey stayed up for
+  // anywhere between a fraction of a second and the full four, depending on
+  // how fast the reader moved to the next note.
+  it('keeps the newest flash for the full duration when the target switches', async () => {
+    vi.useFakeTimers();
+    const doc = document.implementation.createHTMLDocument();
+    doc.body.innerHTML = '<p>First note.</p><p>Second note.</p>';
+    const firstRange = doc.createRange();
+    firstRange.selectNodeContents(doc.querySelectorAll('p')[0]!);
+    const secondRange = doc.createRange();
+    secondRange.selectNodeContents(doc.querySelectorAll('p')[1]!);
+    const overlayer = { add: vi.fn(), remove: vi.fn() };
+    let range = firstRange;
+    const view = {
+      resolveNavigation: () => ({ index: 0, anchor: () => range }),
+      renderer: { getContents: () => [{ index: 0, doc, overlayer }] },
+    };
+
+    await showTransientHighlight(view as never, 'epubcfi(/6/2!/4/2:1)', {
+      expandToSentence: false,
+    });
+    await vi.advanceTimersByTimeAsync(1000);
+
+    range = secondRange;
+    await showTransientHighlight(view as never, 'epubcfi(/6/2!/4/4:1)', {
+      expandToSentence: false,
+    });
+    expect(overlayer.add.mock.calls[1]?.[1].toString()).toBe('Second note.');
+    overlayer.add.mockClear();
+    overlayer.remove.mockClear();
+
+    // t=4000: the first flash's timer would have fired here and removed the
+    // 'transient-highlight' key, which now belongs to the second flash.
+    await vi.advanceTimersByTimeAsync(3000);
+    expect(overlayer.remove).not.toHaveBeenCalled();
+
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(overlayer.remove).toHaveBeenCalledTimes(1);
+    expect(overlayer.remove).toHaveBeenCalledWith('transient-highlight');
+  });
 });
