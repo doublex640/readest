@@ -28,6 +28,9 @@ const textureStore = vi.hoisted(() => ({
   markAvailableByContentId: vi.fn(),
   softDeleteByContentId: vi.fn(),
   activateTextureByContentId: vi.fn(async () => {}),
+  findByContentId: vi.fn((contentId: string) =>
+    state.textures.find((t) => t['contentId'] === contentId),
+  ),
 }));
 
 const dictionaryStore = vi.hoisted(() => ({
@@ -154,20 +157,20 @@ describe('parseAssetIndex', () => {
 });
 
 describe('syncFileAssets', () => {
-  it('uploads a local font as bytes plus an index entry', async () => {
-    state.fonts = [
+  it('uploads a local texture as bytes plus an index entry', async () => {
+    state.textures = [
       {
         id: 'a1',
         contentId: 'cid1',
-        name: 'Literata',
-        path: 'a1/Literata.ttf',
+        name: 'Paper',
+        path: 'a1/Paper.png',
         bundleDir: 'a1',
         byteSize: 5,
         downloadedAt: 100,
       },
     ];
     const { provider, text, binary } = makeProvider();
-    const local = makeAppService({ 'a1/Literata.ttf': 'FONTS' });
+    const local = makeAppService({ 'a1/Paper.png': 'IMGS' });
 
     const result = await syncFileAssets(provider, {
       envConfig: {} as never,
@@ -175,26 +178,26 @@ describe('syncFileAssets', () => {
     });
 
     expect(result.uploaded).toBe(1);
-    expect(binary.get('/Readest/assets/fonts/cid1/Literata.ttf')).toBe('FONTS');
-    const index = JSON.parse(text.get('/Readest/assets/fonts/index.json')!);
-    expect(index.items.cid1).toMatchObject({ updatedAt: 100, files: [{ name: 'Literata.ttf' }] });
-    expect(index.items.cid1.fields.name).toBe('Literata');
+    expect(binary.get('/Readest/assets/textures/cid1/Paper.png')).toBe('IMGS');
+    const index = JSON.parse(text.get('/Readest/assets/textures/index.json')!);
+    expect(index.items.cid1).toMatchObject({ updatedAt: 100, files: [{ name: 'Paper.png' }] });
+    expect(index.items.cid1.fields.name).toBe('Paper');
   });
 
-  it('downloads a font the remote has and this device does not', async () => {
+  it('downloads a texture the remote has and this device does not', async () => {
     const { provider } = makeProvider(
       {
-        '/Readest/assets/fonts/index.json': JSON.stringify({
+        '/Readest/assets/textures/index.json': JSON.stringify({
           items: {
             cid2: {
-              fields: { name: 'Bitter' },
-              files: [{ name: 'Bitter.ttf', byteSize: 4 }],
+              fields: { name: 'Grain' },
+              files: [{ name: 'Grain.png', byteSize: 4 }],
               updatedAt: 200,
             },
           },
         }),
       },
-      { '/Readest/assets/fonts/cid2/Bitter.ttf': 'BITT' },
+      { '/Readest/assets/textures/cid2/Grain.png': 'GRAN' },
     );
     const local = makeAppService({});
 
@@ -204,28 +207,28 @@ describe('syncFileAssets', () => {
     });
 
     expect(result.downloaded).toBe(1);
-    const written = [...local.files.keys()].find((path) => path.endsWith('/Bitter.ttf'));
+    const written = [...local.files.keys()].find((path) => path.endsWith('/Grain.png'));
     expect(written).toBeTruthy();
-    expect(fontStore.applyRemoteFont).toHaveBeenCalledTimes(1);
-    const record = fontStore.applyRemoteFont.mock.calls[0]![0] as Record<string, unknown>;
-    expect(record).toMatchObject({ name: 'Bitter', contentId: 'cid2' });
-    expect(fontStore.markAvailableByContentId).toHaveBeenCalledWith('cid2');
-    expect(fontStore.activateFontByContentId).toHaveBeenCalledWith(expect.anything(), 'cid2');
+    expect(textureStore.applyRemoteTexture).toHaveBeenCalledTimes(1);
+    const record = textureStore.applyRemoteTexture.mock.calls[0]![0] as Record<string, unknown>;
+    expect(record).toMatchObject({ name: 'Grain', contentId: 'cid2' });
+    expect(textureStore.markAvailableByContentId).toHaveBeenCalledWith('cid2');
+    expect(textureStore.activateTextureByContentId).toHaveBeenCalledWith(expect.anything(), 'cid2');
   });
 
   it('applies a remote tombstone newer than the local copy', async () => {
-    state.fonts = [
+    state.textures = [
       {
         id: 'a1',
         contentId: 'cid3',
         name: 'Gone',
-        path: 'a1/Gone.ttf',
+        path: 'a1/Gone.png',
         bundleDir: 'a1',
         downloadedAt: 100,
       },
     ];
     const { provider } = makeProvider({
-      '/Readest/assets/fonts/index.json': JSON.stringify({
+      '/Readest/assets/textures/index.json': JSON.stringify({
         items: { cid3: { fields: { name: 'Gone' }, files: [], updatedAt: 300, deletedAt: 300 } },
       }),
     });
@@ -233,7 +236,7 @@ describe('syncFileAssets', () => {
     const result = await syncFileAssets(provider, options());
 
     expect(result.deleted).toBe(1);
-    expect(fontStore.softDeleteByContentId).toHaveBeenCalledWith('cid3');
+    expect(textureStore.softDeleteByContentId).toHaveBeenCalledWith('cid3');
   });
 
   it('does nothing for a kind the user switched off', async () => {
