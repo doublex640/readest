@@ -244,6 +244,32 @@ describe('TTSPlayerSheet', () => {
     expect((screen.getByLabelText('Previous Paragraph') as HTMLButtonElement).disabled).toBe(false);
   });
 
+  test('opened before the first utterance, it shows the predicted default voice and marks it', async () => {
+    // No resolved voice yet (the engine picks one on the first mark it
+    // speaks) and no remembered preference: the prediction falls to the
+    // sorted catalog's first enabled voice, so the caption names a voice
+    // and the picker's row carries the check mark from the first render.
+    const props = makeProps({ onGetVoiceId: vi.fn().mockReturnValue('') });
+    render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('Ava'))).toBeTruthy(); // caption
+    fireEvent.click(screen.getByLabelText('Voice'));
+    const current = screen.getByText('Ava').closest('button')!;
+    expect(current.getAttribute('aria-current')).toBe('true');
+  });
+
+  test('opened before the first utterance, it shows the remembered voice, not the catalog default', async () => {
+    TTSUtils.setPreferredClient('edge-tts', 'en');
+    TTSUtils.setPreferredVoice('edge-tts', 'en', 'guy');
+    const props = makeProps({ onGetVoiceId: vi.fn().mockReturnValue('') });
+    const { unmount } = render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('Guy'))).toBeTruthy();
+    // Closing and reopening (the host unmounts the sheet) keeps it: the
+    // prediction is deterministic, so it lands on the same voice again.
+    unmount();
+    render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('Guy'))).toBeTruthy();
+  });
+
   test('a voice list that arrives after a newer one is discarded', async () => {
     let answerEarly: (groups: typeof voiceGroups) => void = () => {};
     const props = makeProps({
@@ -684,6 +710,30 @@ describe('TTSPlayerSheet', () => {
     } finally {
       voicePluginRegistry.unregister('styled-tts');
     }
+  });
+
+  test('when engines share a voice id, the caption names the engine in use', async () => {
+    // Edge's Yunjian and mstrans' 云健 are one id; the engine actually in use
+    // is Edge even though the mstrans group lists first in the catalog.
+    const shared = [
+      {
+        id: 'mstrans',
+        name: 'MSTrans TTS',
+        engine: 'mstrans-tts',
+        voices: [{ id: 'ava', name: '云健', lang: 'en-US', disabled: false }],
+      },
+      ...voiceGroups,
+    ];
+    render(
+      <TTSPlayerSheet
+        {...makeProps({
+          onGetVoices: vi.fn().mockResolvedValue(shared),
+          onGetEngineName: vi.fn().mockReturnValue('edge-tts'),
+        })}
+      />,
+    );
+    await waitFor(() => screen.getByText('Ava'));
+    expect(screen.queryByText('云健')).toBeNull();
   });
 
   test('the voice filter narrows the list by name', async () => {

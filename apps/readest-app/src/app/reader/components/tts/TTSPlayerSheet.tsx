@@ -23,7 +23,7 @@ import { RiForward30Line, RiReplay15Line, RiVoiceAiFill } from 'react-icons/ri';
 import { TbArrowBarToRight } from 'react-icons/tb';
 import { useAppRouter } from '@/hooks/useAppRouter';
 import { TTSVoice, TTSVoicesGroup } from '@/services/tts';
-import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
+import { MEDIA_OVERLAY_CLIENT_NAME, MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import type { TTSLoopState } from '@/services/tts/TTSController';
 import { saveViewSettings } from '@/helpers/settings';
 import { useEnv } from '@/context/EnvContext';
@@ -43,6 +43,7 @@ import { getBookProgress } from '@/store/readerProgressStore';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
+import { TTSUtils } from '@/services/tts/TTSUtils';
 import Dialog from '@/components/Dialog';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
 import VoiceList from '@/components/tts/VoiceList';
@@ -65,6 +66,57 @@ type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters';
 // engine within it (those share an engine id). Mirrors the Settings voice
 // library so this picker narrows the very same groups that one does.
 const sectionKey = (group: TTSVoicesGroup) => `${group.engine}/${group.id}`;
+
+// The engines resolve their voice lazily — on the first mark they speak, not
+// at init — so a sheet opened before the first audible word reads '' from
+// getVoiceId() and would show no name on the caption and no check mark in
+// the list until it is closed and reopened. The voice that will speak is
+// knowable all the same: the engines pick it from the same persisted
+// preferences (preferred client, then preferred voice for the language) and
+// fall back to the sorted catalog's first enabled voice. Predicting here
+// keeps the caption and the check mark correct from the moment the sheet
+// opens, without adding a live-update channel to the engines.
+const predictDefaultVoice = (
+  groups: TTSVoicesGroup[],
+  lang: string,
+): { voiceId: string; engine: string } | null => {
+  // Narration is excluded: a book that ships its narrator already reports
+  // MEDIA_OVERLAY_VOICE_ID from getVoiceId() at once, so it never predicts.
+  // Groups without an engine name are skipped too: the prediction matches
+  // voices through their engine's persisted preferences.
+  const candidates = groups.filter(
+    (group) =>
+      !!group.engine &&
+      group.engine !== MEDIA_OVERLAY_CLIENT_NAME &&
+      !group.disabled &&
+      group.voices.some((voice) => !voice.disabled),
+  );
+  if (candidates.length === 0) return null;
+  const engineName = TTSUtils.getPreferredClient(lang) ?? TTSUtils.getPreferredClient() ?? '';
+  // With no remembered engine, mirror TTSController.init's availableClients[0]:
+  // Edge (the catalog every reader ships with) wins, then system TTS.
+  const group =
+    candidates.find((candidate) => candidate.engine === engineName) ??
+    ['edge-tts', 'native-tts']
+      .map((engine) => candidates.find((candidate) => candidate.engine === engine))
+      .find((found) => found) ??
+    candidates[0]!;
+  const engine = group.engine!;
+  const enabled = group.voices.filter((voice) => !voice.disabled);
+  const preferredVoiceId =
+    TTSUtils.getPreferredVoice(engine, lang) ??
+    TTSUtils.getPreferredVoice(engine, MULTILINGUAL_LANG);
+  const preferred = preferredVoiceId
+    ? enabled.find((voice) => voice.id === preferredVoiceId)
+    : undefined;
+  if (preferred) return { voiceId: preferred.id, engine };
+  // Keep in sync with providers/edge.ts pickDefaultVoice: Ana (a child voice)
+  // is never an accidental English default.
+  if (engine === 'edge-tts' && enabled[0]?.id === 'en-US-AnaNeural' && enabled[1]) {
+    return { voiceId: 'en-US-AriaNeural', engine };
+  }
+  return { voiceId: enabled[0]!.id, engine };
+};
 
 // Exported so the audiobook player route (src/app/player/components/PlayerView.tsx)
 // can reuse the same sleep-timer preset list instead of duplicating it.
@@ -343,6 +395,26 @@ const TTSPlayerSheet = ({
     setBrowsedSection(null);
   }, [ttsLang]);
 
+  // A voice the engine has already resolved always wins; otherwise predict
+  // the default (see predictDefaultVoice) so the caption and the picker's
+  // check mark are right from the first render. Runs whenever the voice list
+  // (re)loads, which also covers the clients-ready flip; it never overwrites
+  // a hand-picked voice, since those leave selectedVoice non-empty.
+  useEffect(() => {
+    if (!isOpen || !clientsReady || voiceGroups.length === 0 || selectedVoice) return;
+    const runningVoice = onGetVoiceId();
+    if (runningVoice) {
+      setSelectedVoice(runningVoice);
+      setSelectedEngine(onGetEngineName?.() ?? '');
+      return;
+    }
+    const predicted = predictDefaultVoice(voiceGroups, ttsLang);
+    if (!predicted) return;
+    setSelectedVoice(predicted.voiceId);
+    setSelectedEngine(predicted.engine);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [voiceGroups]);
+
   // Opens on the engine of the voice currently in use, never on a browsed one.
   const derivedSection = useMemo(() => {
     if (!selectedVoice) return '';
@@ -450,9 +522,17 @@ const TTSPlayerSheet = ({
   // A name a user's own service gave is shown as is; built-in names are UI strings.
   const voiceName = (item: TTSVoice | TTSVoicesGroup) =>
     item.literalName ? item.name : _(item.name);
-  const currentVoice = voiceGroups
-    .flatMap((group) => group.voices)
-    .find((voice) => voice.id === selectedVoice);
+  // Voice ids are not unique across engines (Edge's Yunjian and mstrans'
+  // 云健 share one), and the engine actually in use may not be the first
+  // group owning the id — resolve within it before falling back to any.
+  const currentVoice =
+    voiceGroups
+      .find(
+        (group) =>
+          group.engine === selectedEngine && group.voices.some((v) => v.id === selectedVoice),
+      )
+      ?.voices.find((voice) => voice.id === selectedVoice) ??
+    voiceGroups.flatMap((group) => group.voices).find((voice) => voice.id === selectedVoice);
   // Armed timer shows its live countdown on the button; the chapter-end mode
   // has no countdown so it just names itself; otherwise the button falls
   // back to naming the feature (the alarm icon already carries the
