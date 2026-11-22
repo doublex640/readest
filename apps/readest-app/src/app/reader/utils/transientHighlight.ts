@@ -24,6 +24,16 @@ type TransientHighlightOverlayer = {
 const HIGHLIGHT_KEY = 'transient-highlight';
 const HIGHLIGHT_COLOR = '#808080';
 
+export interface TransientHighlightOptions {
+  /** How long the flash stays before it is removed. */
+  durationMs?: number;
+  /**
+   * Widen a range target to the sentence that contains it. Footnote and search
+   * hits need this (their anchors are tiny); a booknote does not.
+   */
+  expandToSentence?: boolean;
+}
+
 const getRenderedContent = async (view: TransientHighlightView, index: number) => {
   for (let attempt = 0; attempt < 30; attempt++) {
     const content = view.renderer.getContents().find((item) => item.index === index);
@@ -69,7 +79,11 @@ const getBlockRange = (doc: Document, el: Element) => {
   return range;
 };
 
-const getTargetHighlight = async (view: TransientHighlightView, target: string) => {
+const getTargetHighlight = async (
+  view: TransientHighlightView,
+  target: string,
+  expandToSentence: boolean,
+) => {
   try {
     const { index, anchor } = view.resolveNavigation(target);
     const content = await getRenderedContent(view, index);
@@ -83,6 +97,7 @@ const getTargetHighlight = async (view: TransientHighlightView, target: string) 
       return range ? { overlayer, range } : null;
     }
     const range = resolved;
+    if (!expandToSentence) return { overlayer, range };
     const bounds = getSentenceBounds(range);
     if (!bounds) return { overlayer, range };
 
@@ -99,11 +114,19 @@ const getTargetHighlight = async (view: TransientHighlightView, target: string) 
   }
 };
 
-export const showTransientHighlight = async (view: TransientHighlightView, target: string) => {
-  const highlight = await getTargetHighlight(view, target);
+// A footnote anchor is often just an empty inline marker (`<a id="fn1"/>`), so
+// the sentence around it carries the cue; a booknote already spans the passage
+// the reader marked, so it flashes exactly that range instead
+// (`expandToSentence: false`, LOCAL CUSTOMIZATION for the sidebar list).
+export const showTransientHighlight = async (
+  view: TransientHighlightView,
+  target: string,
+  { durationMs = 4000, expandToSentence = true }: TransientHighlightOptions = {},
+) => {
+  const highlight = await getTargetHighlight(view, target, expandToSentence);
   if (!highlight) return null;
   const { overlayer, range } = highlight;
   overlayer.remove(HIGHLIGHT_KEY);
   overlayer.add(HIGHLIGHT_KEY, range, Overlayer.highlight, { color: HIGHLIGHT_COLOR });
-  return setTimeout(() => overlayer.remove(HIGHLIGHT_KEY), 4000);
+  return setTimeout(() => overlayer.remove(HIGHLIGHT_KEY), durationMs);
 };

@@ -18,6 +18,7 @@ import { writeTextToClipboard } from '@/utils/clipboard';
 import { nextBooknoteStamp } from '@/utils/booknoteStamp';
 import { DEFAULT_NOTE_EXPORT_CONFIG } from '@/services/constants';
 import { removeBookNoteOverlays } from '../../utils/annotatorUtil';
+import { showTransientHighlight } from '../../utils/transientHighlight';
 import { parseNoteMarkdown } from '../../utils/noteMarkdown';
 import { useSaveBooknoteNoteText } from '../../hooks/useSaveBooknoteNoteText';
 import { useInlineTextEditor } from '../../hooks/useInlineTextEditor';
@@ -168,12 +169,23 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     eventDispatcher.dispatch('navigate', { bookKey, cfi });
 
     onClick?.();
-    // LOCAL CUSTOMIZATION: match the bottom notes bar — select() both jumps to
-    // the passage and marks it as the current text selection, so the reader can
-    // see which paragraph this note belongs to. Upstream's goTo(cfi, { focus })
-    // would hand focus to the passage instead, which would break the two-click
-    // expansion rule below (the card has to keep the focus).
-    getView(bookKey)?.select(cfi);
+    // LOCAL CUSTOMIZATION: flash the passage instead of selecting it. select()
+    // marks the passage as the live text selection, which pops the annotation
+    // toolbar (and, on touch, the platform selection handles) on every click in
+    // the list — too heavy for a plain "where is this note" jump. A transient
+    // overlay gives the same cue and clears itself, the way a footnote jump or a
+    // search hit does. goTo() without `focus` keeps the focus on the card, so the
+    // two-click expansion rule below still holds.
+    const view = getView(bookKey);
+    if (view) {
+      void (async () => {
+        // FoliateView types goTo() as returning void; the wrapper in
+        // types/view.ts returns the underlying promise, and the flash has to
+        // wait for the target section to be laid out before it can be drawn.
+        await view.goTo(cfi);
+        await showTransientHighlight(view, cfi, { expandToSentence: false });
+      })().catch(() => {});
+    }
     // Every click selects this card, whether it expands, collapses or just
     // navigates. Selection is independent of the two-click expansion rule.
     onSelect?.(noteKey);

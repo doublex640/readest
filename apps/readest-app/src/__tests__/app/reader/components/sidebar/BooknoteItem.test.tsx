@@ -1,5 +1,5 @@
 import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import dayjs from 'dayjs';
 import relativeTime from 'dayjs/plugin/relativeTime';
@@ -26,7 +26,10 @@ const mocks = vi.hoisted(() => {
     toast: vi.fn(),
     addAnnotation: vi.fn(),
     select: vi.fn(),
-    goTo: vi.fn(),
+    // Navigations are awaited before the transient flash is drawn, so the mock
+    // has to resolve.
+    goTo: vi.fn(async () => {}),
+    showTransientHighlight: vi.fn(async () => null),
     saveConfig: vi.fn(),
     // Mirrors the real store: `updateBooknotes` writes back whatever array
     // it's called with (production code now returns a new array from
@@ -85,6 +88,12 @@ vi.mock('@/utils/clipboard', () => ({
 
 vi.mock('@/hooks/useResponsiveSize', () => ({
   useResponsiveSize: (size: number) => size,
+}));
+
+// LOCAL CUSTOMIZATION: clicking a card flashes the passage with an overlay
+// instead of selecting it (see the handler's comment in BooknoteItem).
+vi.mock('@/app/reader/utils/transientHighlight', () => ({
+  showTransientHighlight: mocks.showTransientHighlight,
 }));
 
 dayjs.extend(relativeTime);
@@ -239,14 +248,22 @@ describe('BooknoteItem', () => {
     expect(mocks.setNotebookVisible).not.toHaveBeenCalled();
   });
 
-  it('selects the passage in the book when the card is clicked', () => {
+  it('flashes the passage without selecting it when the card is clicked', async () => {
     const item = makeItem({ note: 'my note' });
     renderItem(item);
     fireEvent.click(screen.getByText('highlighted words'));
-    // Same mechanism as the bottom notes bar: select() marks the passage as
-    // the current text selection, while goTo() would only navigate.
-    expect(mocks.select).toHaveBeenCalledWith(item.cfi);
-    expect(mocks.goTo).not.toHaveBeenCalled();
+    // LOCAL CUSTOMIZATION: the passage used to be selected here, which popped
+    // the annotation toolbar on every click in the list. Now the jump is a plain
+    // goTo() plus a transient grey flash over the note's own range.
+    expect(mocks.select).not.toHaveBeenCalled();
+    expect(mocks.goTo).toHaveBeenCalledWith(item.cfi);
+    await waitFor(() =>
+      expect(mocks.showTransientHighlight).toHaveBeenCalledWith(
+        expect.objectContaining({ goTo: mocks.goTo }),
+        item.cfi,
+        { expandToSentence: false },
+      ),
+    );
   });
 
   it('shows Add Note on a bare highlight and saves a new note inline', async () => {
