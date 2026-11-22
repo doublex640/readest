@@ -48,6 +48,10 @@ vi.mock('@/store/sidebarStore', () => ({
       ...h.sidebar,
       clearSearch: h.clearSearch,
       getSearchNavState: () => h.searchNav,
+      // The notes bar is never active in these cases; its state has to answer
+      // anyway because the Escape handler asks before the search branch.
+      getBooknotesNavState: () => ({ activeBooknoteType: null }),
+      clearBooknotesNav: vi.fn(),
       setSearchBarVisible: h.setSearchBarVisible,
       setSearchTerm: vi.fn(),
       setSideBarBookKey: vi.fn(),
