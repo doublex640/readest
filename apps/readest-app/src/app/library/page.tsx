@@ -76,6 +76,7 @@ import { useOpenDeviceLink } from '@/hooks/useOpenDeviceLink';
 import { useClipUrlIngress } from '@/hooks/useClipUrlIngress';
 import { useWebBrowserDownloads } from '@/hooks/useWebBrowserDownloads';
 import { useKeyDownActions } from '@/hooks/useKeyDownActions';
+import { useEscapeToGoBack } from '@/hooks/useEscapeToGoBack';
 import { SelectedFile, resolveTauriFileName, useFileSelector } from '@/hooks/useFileSelector';
 import { lockScreenOrientation, selectDirectory, showFilePicker } from '@/utils/bridge';
 import { useAndroidPickedBooks } from '@/hooks/useAndroidFilePicker';
@@ -493,13 +494,39 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     handleLibraryNavigation(parentGroupId);
   };
 
-  const handleBackUpOneGroupLevelRef = useRef(handleBackUpOneGroupLevel);
-  handleBackUpOneGroupLevelRef.current = handleBackUpOneGroupLevel;
-  const triggerBackUpOneGroupLevel = useCallback(() => handleBackUpOneGroupLevelRef.current(), []);
+  // Leave whatever group view is open, one step. A folder group steps up the
+  // breadcrumb; a top-level folder group or a virtual group (series, author,
+  // tag, subject, status) returns to the main bookshelf. This is the same
+  // destination as the header back arrow, so Escape / Android Back and the
+  // visible button agree. `currentGroupPath` only resolves folder groups, so
+  // virtual groups need their own branch here.
+  const handleBackFromGroupView = () => {
+    if (currentGroupPath) {
+      handleBackUpOneGroupLevel();
+      return;
+    }
+    if (!currentVirtualGroup) return;
+    handleLibraryNavigation('');
+  };
 
+  const handleBackFromGroupViewRef = useRef(handleBackFromGroupView);
+  handleBackFromGroupViewRef.current = handleBackFromGroupView;
+  const triggerBackFromGroupView = useCallback(() => handleBackFromGroupViewRef.current(), []);
+
+  const isInGroupView = !!currentGroupPath || !!currentVirtualGroup;
+
+  // Android: intercept the system Back key while a group view is open.
   useKeyDownActions({
-    onCancel: triggerBackUpOneGroupLevel,
-    enabled: !!appService?.isAndroidApp && !!currentGroupPath,
+    onCancel: triggerBackFromGroupView,
+    enabled: !!appService?.isAndroidApp && isInGroupView,
+  });
+
+  // Desktop and web: Escape leaves the group view. Kept separate from
+  // `useKeyDownActions` because that hook has no keyboard-only guard — a dialog,
+  // menu, select or the search box must get Escape first.
+  useEscapeToGoBack(triggerBackFromGroupView, {
+    enabled: !appService?.isAndroidApp && isInGroupView,
+    ignoreTextInputs: true,
   });
 
   useEffect(() => {
