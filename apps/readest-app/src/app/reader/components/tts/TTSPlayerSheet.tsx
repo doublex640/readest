@@ -170,6 +170,8 @@ type TTSPlayerSheetProps = {
   // The engine actually in use, so same-id voices from other engines are not
   // also marked selected. Optional for hosts without engine tracking.
   onGetEngineName?: () => string;
+  // The voice the engine reads with, once it has resolved one.
+  voiceId: string;
   onSelectTimeout: (bookKey: string, value: number) => void;
   onSeek: (seconds: number) => Promise<void>;
   onSeekPreview: (seconds: number) => void;
@@ -218,6 +220,7 @@ const TTSPlayerSheet = ({
   onSetVoice,
   onGetVoiceId,
   onGetEngineName,
+  voiceId,
   onSelectTimeout,
   onSeek,
   onSeekPreview,
@@ -363,15 +366,16 @@ const TTSPlayerSheet = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Opened while the clients initialized: pick up the voice once they are
-  // ready, without leaving the view the user is on.
+  // Opened before the engine resolved its voice (on the first utterance, after
+  // the clients are ready): pick it up then, without leaving the view the user
+  // is on. A voice already shown stays.
   useEffect(() => {
-    if (isOpen && clientsReady) {
-      setSelectedVoice(onGetVoiceId());
+    if (isOpen && clientsReady && voiceId) {
+      setSelectedVoice((prev) => prev || voiceId);
       setSelectedEngine(onGetEngineName?.() ?? '');
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [clientsReady]);
+  }, [voiceId]);
 
   useEffect(() => {
     if (!isOpen) return;

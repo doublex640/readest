@@ -9,23 +9,28 @@ import type { ProgressHandler } from '@/utils/transfer';
 import type { TranslationFunc } from '@/hooks/useTranslation';
 import type { SystemSettings } from '@/types/settings';
 import type { UserPlan } from '@/types/quota';
+import type { CustomFont } from '@/styles/fonts';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useFileSyncStore } from '@/store/fileSyncStore';
+import { useCustomFontStore } from '@/store/customFontStore';
 import { isWebAppPlatform } from '@/services/environment';
 import { hasValidWebDriveToken } from '@/services/sync/providers/gdrive/auth/webTokenStore';
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import {
   getActiveFileSyncBackends,
   isAutoSyncEnabled,
+  isFileAssetSyncEnabled,
   settingsKeyForBackend,
 } from '@/services/sync/cloudSyncProvider';
+import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import {
   createFileSyncProvider,
   type FileSyncBackendKind,
 } from '@/services/sync/file/providerRegistry';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
 import { FileSyncEngine, type SyncLibraryResult } from '@/services/sync/file/engine';
+import { downloadFont, syncFonts } from '@/services/sync/file/fonts';
 import { syncFileAssets } from '@/services/sync/file/assets';
 import { syncSettingsFile } from '@/services/sync/file/settingsFile';
 import type { FileSyncProvider } from '@/services/sync/file/provider';
@@ -144,11 +149,10 @@ const syncOneBackend = async (
     await appService.saveSettings(next);
   }
 
-  const strategy = ps?.strategy ?? 'silent';
+  const strategy = ps?.strategy === 'prompt' ? 'silent' : (ps?.strategy ?? 'silent');
   const result = await engine.syncLibrary(useLibraryStore.getState().library, {
-    // `prompt` reaches the engine as itself; the engine degrades it to
-    // `silent` when no resolver is supplied, which is exactly what an
-    // unattended pass wants.
+    // This path is unattended, so `prompt` never reaches the engine as itself
+    // (see the `strategy` derivation above): there is no dialog to answer.
     strategy,
     syncBooks: ps?.syncBooks ?? false,
     syncProgress: ps?.syncProgress ?? true,
@@ -170,8 +174,21 @@ const syncOneBackend = async (
   });
 
   recordLibraryPass(kind, result);
-  // User assets (custom fonts, background textures, dictionary bundles) ride
-  // the same backend and the same strategy, as plain files under `assets/`.
+  // Custom fonts ride the same pass (#7793); a font failure is not a library one.
+  // The account-level font category and this backend's own font switch still
+  // gate it, the same pair the other asset kinds answer to.
+  if (
+    isSyncCategoryEnabled('font') &&
+    isFileAssetSyncEnabled(useSettingsStore.getState().settings, kind, 'font')
+  ) {
+    try {
+      await syncFonts(envConfig, built.provider, strategy);
+    } catch (e) {
+      console.warn('[cloudSync] font sync failed', kind, e);
+    }
+  }
+  // User assets (background textures, dictionary bundles) ride the same
+  // backend and the same strategy, as plain files under `assets/`.
   // Self-isolating: nothing here can fail the library pass.
   await syncFileAssets(built.provider, { envConfig, appService, strategy, backend: kind });
   // Whitelisted preferences (themes, highlight colours, dictionary prefs…)
@@ -332,6 +349,30 @@ export const runFileBookDownload = async (
         bookTitle: book.title,
         error: e instanceof Error ? e.message : String(e),
       });
+    }
+  }
+  return false;
+};
+
+/**
+ * Download a synced custom font when the user picks it (#7793), from the first
+ * enabled backend that holds it, then mount it as the Readest Cloud download
+ * handler does.
+ */
+export const runFileFontDownload = async (
+  envConfig: EnvConfigType,
+  font: CustomFont,
+): Promise<boolean> => {
+  const settings = useSettingsStore.getState().settings;
+  const appService = await envConfig.getAppService();
+  for (const kind of getReadyFileSyncBackends(settings)) {
+    try {
+      const provider = await createFileSyncProvider(kind, settings);
+      if (!provider || !(await downloadFont(provider, appService, font))) continue;
+      await useCustomFontStore.getState().activateFontByContentId(envConfig, font.contentId!);
+      return true;
+    } catch (e) {
+      console.warn('[cloudSync] font download failed', kind, font.name, e);
     }
   }
   return false;

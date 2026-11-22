@@ -1,16 +1,18 @@
 /**
- * User-asset sync for file backends (custom fonts, background textures,
- * dictionary bundles). Voice engines travel through the same subtree but in
- * their own module (`voiceAssets.ts`), because they are keyed by a mutable
- * manifest id rather than a hash of their bytes.
+ * User-asset sync for file backends (background textures, dictionary bundles).
+ * Custom fonts used to live here too; upstream now owns that wire layout
+ * (`fonts.ts`), so this module must not upload a second copy of every font.
+ * Voice engines travel through the same subtree but in their own module
+ * (`voiceAssets.ts`), because they are keyed by a mutable manifest id rather
+ * than a hash of their bytes.
  *
  * The Readest Cloud channel syncs each of these as a replica row plus a
  * manifest-committed binary upload. A WebDAV-style backend has no rows and no
  * manifest commit, so this module writes the same information as plain files
  * under `Readest/assets/<kind>/`:
  *
- *   assets/fonts/index.json          ← metadata for every item + its file list
- *   assets/fonts/<contentId>/<file>  ← the bytes themselves
+ *   assets/textures/index.json          ← metadata for every item + its file list
+ *   assets/textures/<contentId>/<file>  ← the bytes themselves
  *
  * Merge policy is deliberately the simplest one that cannot lose data: items
  * are keyed by `contentId`, which is a hash of the bytes, so two devices can
@@ -20,7 +22,7 @@
  *
  * Nothing here re-implements per-kind parsing: metadata is round-tripped
  * through the existing replica adapters (`pack` / `unpackRow`) and applied
- * through the same store mutators the cloud pull uses, so a font pulled from
+ * through the same store mutators the cloud pull uses, so a texture pulled from
  * Nutstore is indistinguishable from one pulled from Readest Cloud.
  */
 
@@ -28,17 +30,14 @@ import type { AppService, BaseDir } from '@/types/system';
 import type { EnvConfigType } from '@/services/environment';
 import type { FieldsObject, Hlc, ReplicaRow } from '@/types/replica';
 import type { ReplicaAdapter } from '@/services/sync/replicaRegistry';
-import type { CustomFont } from '@/styles/fonts';
 import type { CustomTexture } from '@/styles/textures';
 import type { ImportedDictionary } from '@/services/dictionaries/types';
 import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import { isFileAssetSyncEnabled } from '@/services/sync/cloudSyncProvider';
 import { useSettingsStore } from '@/store/settingsStore';
 import type { FileSyncBackendKind } from '@/services/sync/file/providerRegistry';
-import { fontAdapter } from '@/services/sync/adapters/font';
 import { textureAdapter } from '@/services/sync/adapters/texture';
 import { dictionaryAdapter, enumerateDictionaryFiles } from '@/services/sync/adapters/dictionary';
-import { useCustomFontStore, findFontByContentId } from '@/store/customFontStore';
 import { useCustomTextureStore } from '@/store/customTextureStore';
 import { useCustomDictionaryStore } from '@/store/customDictionaryStore';
 import { uniqueId } from '@/utils/misc';
@@ -412,23 +411,11 @@ const singleFile = <T extends AssetRecord>(record: T): AssetWireFile[] => {
 const singlePath = <T extends AssetRecord>(record: T, name: string): string =>
   record.bundleDir ? `${record.bundleDir}/${name}` : (record.path ?? name);
 
-const fontKind: AssetKindConfig<CustomFont> = {
-  kind: 'font',
-  dir: 'fonts',
-  baseDir: 'Fonts',
-  adapter: fontAdapter,
-  hydrate: (envConfig) => useCustomFontStore.getState().loadCustomFonts(envConfig),
-  list: () => useCustomFontStore.getState().fonts,
-  findByContentId: findFontByContentId,
-  applyRemote: (font) => useCustomFontStore.getState().applyRemoteFont(font),
-  markAvailable: (contentId) => useCustomFontStore.getState().markAvailableByContentId(contentId),
-  softDelete: (contentId) => useCustomFontStore.getState().softDeleteByContentId(contentId),
-  activate: (envConfig, contentId) =>
-    useCustomFontStore.getState().activateFontByContentId(envConfig, contentId),
-  files: singleFile,
-  lfp: singlePath,
-  stamp: (font) => font.deletedAt ?? font.downloadedAt ?? 0,
-};
+// Custom fonts are NOT handled here any more: upstream owns that wire layout
+// (`Readest/fonts.json` + `Readest/fonts/<contentId>/`, see `fonts.ts`), so this
+// module would otherwise upload every font twice under a different path. The
+// per-backend font switch this module used to honour is applied by the callers
+// of `syncFonts`.
 
 const textureKind: AssetKindConfig<CustomTexture> = {
   kind: 'texture',
@@ -502,7 +489,6 @@ export const syncFileAssets = async (
       console.warn(`file sync: ${cfg.kind} assets failed`, err);
     }
   };
-  await run(fontKind);
   await run(textureKind);
   await run(dictionaryKind);
 

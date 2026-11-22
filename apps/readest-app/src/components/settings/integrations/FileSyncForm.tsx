@@ -16,9 +16,14 @@ import {
   type SyncConflictChoice,
   type SyncConflictContext,
 } from '@/services/sync/file/engine';
+import { syncFonts } from '@/services/sync/file/fonts';
 import { FileSyncError } from '@/services/sync/file/provider';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
-import { cloudProviderDisplayName } from '@/services/sync/cloudSyncProvider';
+import {
+  cloudProviderDisplayName,
+  isFileAssetSyncEnabled,
+} from '@/services/sync/cloudSyncProvider';
+import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import {
   createFileSyncProvider,
   type FileSyncBackendKind,
@@ -227,6 +232,7 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       }
       const store = createAppLocalStore({ appService, settings, envConfig });
       const engine = new FileSyncEngine(provider, store);
+      const strategy = stored.strategy === 'prompt' ? 'silent' : (stored.strategy ?? 'silent');
       const result = await engine.syncLibrary(currentLibrary, {
         // `prompt` is honoured here because this is the one place a user is
         // actually sitting in front of the sync: every unattended run passes
@@ -250,9 +256,17 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
       });
 
       recordLibraryPass(kind, result);
-      // Fonts, backgrounds and dictionary bundles live beside the books as
-      // plain files; "Sync now" covers them too so a manual run leaves
-      // nothing half-synced. Failures there never fail the book pass.
+      // Custom fonts ride the same pass (#7793); a font failure is not a library one.
+      // The account-level font category and this backend's own font switch still
+      // gate it, the same pair the other asset kinds answer to.
+      if (isSyncCategoryEnabled('font') && isFileAssetSyncEnabled(settings, kind, 'font')) {
+        await syncFonts(envConfig, provider, strategy).catch((e) =>
+          console.warn('[cloudSync] font sync failed', kind, e),
+        );
+      }
+      // Backgrounds and dictionary bundles live beside the books as plain
+      // files; "Sync now" covers them too so a manual run leaves nothing
+      // half-synced. Failures there never fail the book pass.
       await syncFileAssets(provider, {
         envConfig,
         appService,

@@ -155,6 +155,7 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           onSetVoice={tts.handleSetVoice}
           onGetVoiceId={tts.handleGetVoiceId}
           onGetEngineName={tts.handleGetEngineName}
+          voiceId={tts.voiceId}
           onSelectTimeout={tts.handleSelectTimeout}
           onSeek={tts.handleSeekTo}
           onSeekPreview={tts.handleSeekPreview}
