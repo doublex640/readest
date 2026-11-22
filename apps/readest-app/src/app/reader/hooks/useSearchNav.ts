@@ -11,7 +11,8 @@ export function useSearchNav(bookKey: string) {
   const { getSearchNavState, setSearchResultIndex, clearSearch } = useSidebarStore();
 
   const searchNavState = getSearchNavState(bookKey);
-  const { searchTerm, searchResults, searchResultIndex, searchProgress } = searchNavState;
+  const { searchTerm, searchResults, searchResultIndex, searchProgress, searchNavActivated } =
+    searchNavState;
 
   // Flatten search results for navigation
   const flattenedResults = useMemo(() => {
@@ -29,7 +30,12 @@ export function useSearchNav(bookKey: string) {
 
   const totalResults = flattenedResults.length;
   const hasSearchResults = searchResults && totalResults > 0;
-  const showSearchNav = hasSearchResults;
+  // The bar only exists once a result was clicked (searchNavActivated, set by
+  // the sidebar's result click and reset on a new term / clear) — parity with
+  // the notes bar, which is gated by activeBooknoteType. A search that was
+  // never entered from the list must not pop the bar up when the sidebar
+  // closes.
+  const showSearchNav = hasSearchResults && searchNavActivated;
 
   // Get current section label
   const currentSection = useMemo(() => {

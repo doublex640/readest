@@ -10,6 +10,12 @@ interface SearchNavState {
   searchResultIndex: number;
   searchProgress: number; // 0 to 1, where 1 means search complete
   searchError: string | null; // invalid regex / nearby-words parse error, shown inline
+  // True once a result was clicked since the last search-term change or clear.
+  // The bottom search nav bar only exists after such a click — parity with the
+  // notes bar, whose activeBooknoteType is likewise click-gated — so a search
+  // that was never entered from the results list must not pop the bar up when
+  // the sidebar closes.
+  searchNavActivated: boolean;
 }
 
 // Per-book booknotes navigation state
@@ -50,6 +56,7 @@ interface SidebarState {
   setSearchResultIndex: (bookKey: string, index: number) => void;
   setSearchProgress: (bookKey: string, progress: number) => void;
   setSearchError: (bookKey: string, error: string | null) => void;
+  setSearchNavActivated: (bookKey: string, activated: boolean) => void;
   clearSearch: (bookKey: string) => void;
   // Booknotes navigation actions (per bookKey)
   getBooknotesNavState: (bookKey: string) => BooknotesNavState;
@@ -65,6 +72,7 @@ const defaultSearchNavState: SearchNavState = {
   searchResultIndex: 0,
   searchProgress: 1,
   searchError: null,
+  searchNavActivated: false,
 };
 
 const defaultBooknotesNavState: BooknotesNavState = {
@@ -106,6 +114,9 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
         [bookKey]: {
           ...(state.searchNavStates[bookKey] || defaultSearchNavState),
           searchTerm: term,
+          // A new search invalidates the previous click-activation: the nav
+          // bar hides until the user enters it from the results list again.
+          searchNavActivated: false,
         },
       },
     })),
@@ -146,6 +157,16 @@ export const useSidebarStore = create<SidebarState>((set, get) => ({
         [bookKey]: {
           ...(state.searchNavStates[bookKey] || defaultSearchNavState),
           searchError: error,
+        },
+      },
+    })),
+  setSearchNavActivated: (bookKey: string, activated: boolean) =>
+    set((state) => ({
+      searchNavStates: {
+        ...state.searchNavStates,
+        [bookKey]: {
+          ...(state.searchNavStates[bookKey] || defaultSearchNavState),
+          searchNavActivated: activated,
         },
       },
     })),

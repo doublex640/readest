@@ -31,8 +31,16 @@ const SideBar = ({}) => {
   const { settings } = useSettingsStore();
   const { updateAppTheme, safeAreaInsets, systemUIVisible, statusBarHeight, isIPhoneDuo } =
     useThemeStore();
-  const { sideBarBookKey, setSideBarBookKey, getSearchNavState, setSearchTerm, clearSearch } =
-    useSidebarStore();
+  const {
+    sideBarBookKey,
+    setSideBarBookKey,
+    getSearchNavState,
+    setSearchTerm,
+    setSearchNavActivated,
+    getBooknotesNavState,
+    clearBooknotesNav,
+    clearSearch,
+  } = useSidebarStore();
   const { isSearchBarVisible, setSearchBarVisible } = useSidebarStore();
   const searchNavState = sideBarBookKey ? getSearchNavState(sideBarBookKey) : null;
   const { searchResults = null, searchTerm = '' } = searchNavState || {};
@@ -160,6 +168,19 @@ const SideBar = ({}) => {
   }, [isSideBarVisible]);
 
   const handleHideSideBar = useCallback(() => {
+    // The notes nav bar has no other keyboard path: a click on a note item
+    // auto-closes the sidebar, so the search-bar branch below misses it and,
+    // with the sidebar gone, so does the visibility branch — Escape would
+    // leave the bar stuck. It is the top-most layer, so peel it first; a
+    // search bar still showing (only possible after a tab switch) is left
+    // for the next press, matching the desktop search one-Esc semantics.
+    if (sideBarBookKey) {
+      const { activeBooknoteType } = getBooknotesNavState(sideBarBookKey);
+      if (activeBooknoteType) {
+        clearBooknotesNav(sideBarBookKey);
+        return true;
+      }
+    }
     if (isSearchBarVisible) {
       handleHideSearchBar();
       return true;
@@ -177,6 +198,10 @@ const SideBar = ({}) => {
 
   const handleSearchResultClick = (cfi: string) => {
     onNavigateEvent();
+    // Click-gate for the bottom search nav bar: only a result entered from
+    // the list may raise it (the notes bar is gated the same way through
+    // activeBooknoteType). Typing a new term resets this in the store.
+    if (sideBarBookKey) setSearchNavActivated(sideBarBookKey, true);
     getView(sideBarBookKey)?.goTo(cfi, { focus: true });
   };
 

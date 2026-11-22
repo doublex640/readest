@@ -111,6 +111,37 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
     // button. A pinned panel is docked rather than floating over the page, so
     // it is not an overlay to dismiss — Back leaves with it open.
     const sidebar = useSidebarStore.getState();
+    // The search/notes nav bar is the top-most transient layer once active.
+    // It only exists after a list item was clicked, and that click auto-closes
+    // the sidebar on a phone (portrait), so Back first restores the list the
+    // app took away and only the next press clears the bar together with the
+    // reopened list. On a wide screen the bar is dismissed directly — the
+    // list there is a side panel the user manages themselves. Portrait is the
+    // codebase's isMobile breakpoint, read at press time so rotation is
+    // picked up (tablets in portrait classify as wide, as everywhere else).
+    const { sideBarBookKey } = sidebar;
+    if (sideBarBookKey) {
+      const searchNav = sidebar.getSearchNavState(sideBarBookKey);
+      const searchNavActive = !!searchNav.searchResults?.length && searchNav.searchNavActivated;
+      const notesNavActive =
+        sidebar.getBooknotesNavState(sideBarBookKey).activeBooknoteType !== null;
+      if (searchNavActive || notesNavActive) {
+        const portrait = window.innerWidth < 640;
+        if (portrait && !sidebar.isSideBarVisible) {
+          sidebar.setSideBarVisible(true);
+          return true;
+        }
+        if (searchNavActive) sidebar.clearSearch(sideBarBookKey);
+        if (notesNavActive) sidebar.clearBooknotesNav(sideBarBookKey);
+        if (portrait) {
+          // The list reopened by the previous press goes away together with
+          // the bar, landing on the bare reading page. Portrait sidebars are
+          // never pinned (useSidebar forces it off on mobile).
+          sidebar.setSideBarVisible(false);
+        }
+        return true;
+      }
+    }
     if (sidebar.getIsSideBarVisible() && !sidebar.isSideBarPinned) {
       sidebar.setSideBarVisible(false);
       return true;
