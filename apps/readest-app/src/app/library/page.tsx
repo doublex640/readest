@@ -75,7 +75,6 @@ import { useOpenShareLink } from '@/hooks/useOpenShareLink';
 import { useOpenDeviceLink } from '@/hooks/useOpenDeviceLink';
 import { useClipUrlIngress } from '@/hooks/useClipUrlIngress';
 import { useWebBrowserDownloads } from '@/hooks/useWebBrowserDownloads';
-import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useEscapeToGoBack } from '@/hooks/useEscapeToGoBack';
 import { SelectedFile, resolveTauriFileName, useFileSelector } from '@/hooks/useFileSelector';
 import { lockScreenOrientation, selectDirectory, showFilePicker } from '@/utils/bridge';
@@ -515,15 +514,12 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
   const isInGroupView = !!currentGroupPath || !!currentVirtualGroup;
 
-  // Android: intercept the system Back key while a group view is open.
-  useKeyDownActions({
-    onCancel: triggerBackFromGroupView,
-    enabled: !!appService?.isAndroidApp && isInGroupView,
-  });
-
-  // Desktop and web: Escape leaves the group view. Kept separate from
-  // `useKeyDownActions` because that hook has no keyboard-only guard — a dialog,
-  // menu, select or the search box must get Escape first.
+  // Android system Back is handled upstream: folder groups step up the
+  // breadcrumb and virtual groups via the GroupHeader's useKeyDownActions
+  // (#7773), so only the desktop Escape path is registered here. Kept in
+  // `useEscapeToGoBack` rather than `useKeyDownActions` because that hook has
+  // no keyboard-only guard — a dialog, menu, select or the search box must
+  // get Escape first.
   useEscapeToGoBack(triggerBackFromGroupView, {
     enabled: !appService?.isAndroidApp && isInGroupView,
     ignoreTextInputs: true,
