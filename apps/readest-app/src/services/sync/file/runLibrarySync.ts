@@ -23,7 +23,6 @@ import {
   isFileAssetSyncEnabled,
   settingsKeyForBackend,
 } from '@/services/sync/cloudSyncProvider';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import {
   createFileSyncProvider,
   type FileSyncBackendKind,
@@ -175,12 +174,9 @@ const syncOneBackend = async (
 
   recordLibraryPass(kind, result);
   // Custom fonts ride the same pass (#7793); a font failure is not a library one.
-  // The account-level font category and this backend's own font switch still
-  // gate it, the same pair the other asset kinds answer to.
-  if (
-    isSyncCategoryEnabled('font') &&
-    isFileAssetSyncEnabled(useSettingsStore.getState().settings, kind, 'font')
-  ) {
+  // This backend's own font switch still gates it, the same toggle the other
+  // asset kinds answer to.
+  if (isFileAssetSyncEnabled(useSettingsStore.getState().settings, kind, 'font')) {
     try {
       await syncFonts(envConfig, built.provider, strategy);
     } catch (e) {

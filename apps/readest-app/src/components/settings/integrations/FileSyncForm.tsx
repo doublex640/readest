@@ -23,7 +23,6 @@ import {
   cloudProviderDisplayName,
   isFileAssetSyncEnabled,
 } from '@/services/sync/cloudSyncProvider';
-import { isSyncCategoryEnabled } from '@/services/sync/syncCategories';
 import {
   createFileSyncProvider,
   type FileSyncBackendKind,
@@ -257,9 +256,9 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
 
       recordLibraryPass(kind, result);
       // Custom fonts ride the same pass (#7793); a font failure is not a library one.
-      // The account-level font category and this backend's own font switch still
-      // gate it, the same pair the other asset kinds answer to.
-      if (isSyncCategoryEnabled('font') && isFileAssetSyncEnabled(settings, kind, 'font')) {
+      // This backend's own font switch still gates it, the same toggle the other
+      // asset kinds answer to.
+      if (isFileAssetSyncEnabled(settings, kind, 'font')) {
         await syncFonts(envConfig, provider, strategy).catch((e) =>
           console.warn('[cloudSync] font sync failed', kind, e),
         );
