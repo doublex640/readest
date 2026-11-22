@@ -57,13 +57,26 @@ const ContentNavBar: React.FC<ContentNavBarProps> = ({
 
   const showSection = appService?.isMobile || !viewSettings?.showHeader;
 
+  // LOCAL CUSTOMIZATION (not upstream): Android paints the WebView edge-to-edge
+  // underneath a visible navigation bar ("always show system navigation bar")
+  // and reports the bar's full height as the bottom safe-area inset. Upstream's
+  // /4 fraction is the iOS home-indicator heuristic and leaves most of this
+  // bar behind the system keys, so Android reserves the whole inset plus a
+  // small gap. A hidden bar reports no inset at all — keep upstream's exact
+  // placement then, so immersive layouts are unchanged.
+  const bottomOffset = appService?.isAndroidApp
+    ? gridInsets.bottom > 0
+      ? gridInsets.bottom + 8
+      : 0
+    : gridInsets.bottom / 4;
+
   return (
     <div
       className='results-nav-bar pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-end'
       style={{
         top: gridInsets.top,
         right: gridInsets.right,
-        bottom: gridInsets.bottom / 4,
+        bottom: bottomOffset,
         left: gridInsets.left,
       }}
     >
