@@ -1,4 +1,4 @@
-import { useCallback, useMemo } from 'react';
+import { useCallback, useMemo, useRef } from 'react';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useReaderStore } from '@/store/readerStore';
@@ -7,6 +7,7 @@ import { findTocItemBS } from '@/services/nav';
 import { BookNote, BookNoteType } from '@/types/book';
 import { TOCItem } from '@/libs/document';
 import { eventDispatcher } from '@/utils/event';
+import { showTransientHighlight } from '../utils/transientHighlight';
 
 /** Announced by the bottom notes bar so the sidebar list can follow the cursor. */
 export interface BooknoteNavEvent {
@@ -30,6 +31,34 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
 
   const booknotesNavState = getBooknotesNavState(bookKey);
   const { activeBooknoteType, booknoteResults, booknoteIndex } = booknotesNavState;
+
+  // Bumped on every jump so a slow cross-chapter goTo() cannot flash its target
+  // after a later prev/next tap has already moved the reader elsewhere.
+  const navTokenRef = useRef(0);
+
+  // LOCAL CUSTOMIZATION: flash the passage instead of selecting it. select()
+  // marks the target range as the live DOM selection, so Annotator treats every
+  // prev/next tap as a fresh highlight and pops the annotation toolbar (with the
+  // platform selection handles on touch). A transient overlay gives the same
+  // "this is the passage" cue and clears itself, the way a footnote jump or a
+  // search hit does. goTo() without `focus` keeps focus on the nav buttons, so
+  // tapping Next repeatedly stays responsive.
+  const flashBooknote = useCallback(
+    (cfi: string) => {
+      const view = getView(bookKey);
+      if (!view) return;
+      const token = ++navTokenRef.current;
+      void (async () => {
+        // FoliateView types goTo() as returning void; the wrapper in
+        // types/view.ts returns the underlying promise, and the flash has to
+        // wait for the target section to be laid out before it can be drawn.
+        await view.goTo(cfi);
+        if (navTokenRef.current !== token) return;
+        await showTransientHighlight(view, cfi, { expandToSentence: false });
+      })().catch(() => {});
+    },
+    [bookKey, getView],
+  );
 
   // Get booknotes from config and filter by type
   const allBooknotes = useMemo(() => {
@@ -62,10 +91,8 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
     return tocItem?.label || '';
   }, [sortedBooknotes, booknoteIndex, toc]);
 
-  // Navigate to a specific booknote. `select` both scrolls to the note's CFI
-  // and marks the corresponding text as the current selection, so the reader
-  // can see which passage the active note belongs to. A new selection replaces
-  // the previous one (the paginator clears its ranges before adding).
+  // Navigate to a specific booknote. The jump flashes the note's own range
+  // instead of selecting it — see flashBooknote above.
   const navigateToBooknote = useCallback(
     (index: number) => {
       if (!sortedBooknotes.length) return;
@@ -75,7 +102,7 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
       if (note) {
         const direction = index > booknoteIndex ? 'next' : 'previous';
         setBooknoteIndex(bookKey, index);
-        getView(bookKey)?.select(note.cfi);
+        flashBooknote(note.cfi);
         // The sidebar is a separate subtree: a card tap also writes the cursor,
         // so distinguish nav-bar moves explicitly instead of reacting to the
         // cursor in the list (which would move it when the reader taps a card).
@@ -87,7 +114,7 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
         } satisfies BooknoteNavEvent);
       }
     },
-    [bookKey, booknoteIndex, activeBooknoteType, sortedBooknotes, setBooknoteIndex, getView],
+    [bookKey, booknoteIndex, activeBooknoteType, sortedBooknotes, setBooknoteIndex, flashBooknote],
   );
 
   // Start navigation for a specific booknote type
@@ -101,12 +128,19 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
       setBooknoteResults(bookKey, sorted);
       setBooknoteIndex(bookKey, 0);
 
-      // Navigate to and select the first booknote
+      // Navigate to and flash the first booknote
       if (sorted.length > 0) {
-        getView(bookKey)?.select(sorted[0]!.cfi);
+        flashBooknote(sorted[0]!.cfi);
       }
     },
-    [allBooknotes, bookKey, setActiveBooknoteType, setBooknoteResults, setBooknoteIndex, getView],
+    [
+      allBooknotes,
+      bookKey,
+      setActiveBooknoteType,
+      setBooknoteResults,
+      setBooknoteIndex,
+      flashBooknote,
+    ],
   );
 
   const handleShowResults = useCallback(() => {

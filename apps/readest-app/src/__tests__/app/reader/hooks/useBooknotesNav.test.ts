@@ -13,7 +13,8 @@ const mocks = vi.hoisted(() => {
     state,
     select: vi.fn(),
     deselect: vi.fn(),
-    goTo: vi.fn(),
+    goTo: vi.fn(async () => {}),
+    showTransientHighlight: vi.fn(async () => null),
     setBooknoteIndex: vi.fn((_key: string, index: number) => {
       state.index = index;
     }),
@@ -72,6 +73,10 @@ vi.mock('@/utils/event', () => ({
   eventDispatcher: { dispatch: mocks.dispatch },
 }));
 
+vi.mock('@/app/reader/utils/transientHighlight', () => ({
+  showTransientHighlight: mocks.showTransientHighlight,
+}));
+
 // eslint-disable-next-line import/first
 import { useBooknotesNav } from '@/app/reader/hooks/useBooknotesNav';
 
@@ -101,20 +106,29 @@ describe('useBooknotesNav', () => {
     expect(renderNav().result.current.hasPreviousPage).toBe(true);
   });
 
-  it('advances one note per click and selects its text in the book', () => {
+  // Tapping Next used to select the passage, which popped the annotation
+  // toolbar on every step; it now jumps and flashes the note's own range.
+  it('advances one note per click and flashes its text instead of selecting it', async () => {
     const { result } = renderNav();
-    act(() => result.current.handleNext());
+    await act(async () => result.current.handleNext());
     expect(mocks.setBooknoteIndex).toHaveBeenCalledWith('book1', 1);
-    expect(mocks.select).toHaveBeenCalledWith(NOTES[1]);
-    expect(mocks.goTo).not.toHaveBeenCalled();
+    expect(mocks.goTo).toHaveBeenCalledWith(NOTES[1]);
+    expect(mocks.showTransientHighlight).toHaveBeenCalledWith(expect.anything(), NOTES[1], {
+      expandToSentence: false,
+    });
+    expect(mocks.select).not.toHaveBeenCalled();
   });
 
-  it('goes back one note per click', () => {
+  it('goes back one note per click', async () => {
     mocks.state.index = 2;
     const { result } = renderNav();
-    act(() => result.current.handlePrevious());
+    await act(async () => result.current.handlePrevious());
     expect(mocks.setBooknoteIndex).toHaveBeenCalledWith('book1', 1);
-    expect(mocks.select).toHaveBeenCalledWith(NOTES[1]);
+    expect(mocks.goTo).toHaveBeenCalledWith(NOTES[1]);
+    expect(mocks.showTransientHighlight).toHaveBeenCalledWith(expect.anything(), NOTES[1], {
+      expandToSentence: false,
+    });
+    expect(mocks.select).not.toHaveBeenCalled();
   });
 
   it('announces nav-bar moves with a direction so the sidebar can follow', () => {
