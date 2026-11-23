@@ -51,6 +51,8 @@ vi.mock('@/store/bookDataStore', () => ({
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({
     settings: { globalViewSettings: { isEink: view.globalEink }, ...sysSettings },
+    requestedSubPage: null,
+    setRequestedSubPage: vi.fn(),
   }),
 }));
 

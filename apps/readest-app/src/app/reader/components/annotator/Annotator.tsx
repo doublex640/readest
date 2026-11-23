@@ -1,5 +1,6 @@
 import React, { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { RiDeleteBinLine } from 'react-icons/ri';
+import { ToolbarSettingsIcon } from '@/components/ToolbarSettingsIcon';
 
 import * as CFI from 'foliate-js/epubcfi.js';
 import { useEnv } from '@/context/EnvContext';
@@ -222,8 +223,14 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
   const { token } = useAuth();
-  const { settings, setSettingsDialogBookKey, setSettingsDialogOpen, setActiveSettingsItemId } =
-    useSettingsStore();
+  const {
+    settings,
+    setSettingsDialogBookKey,
+    setSettingsDialogOpen,
+    setActiveSettingsItemId,
+    setRequestedPanel,
+    setRequestedSubPage,
+  } = useSettingsStore();
   const { isDarkMode, themeCode } = useThemeStore();
   // Per-field selectors — see store/readerProgressStore.ts header for the
   // "destructure-subscribes-the-whole-store" rationale.
@@ -2881,9 +2888,26 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     }
   };
 
+  // Anchor the toolbar customizer to the popup itself so a customizer change
+  // is one tap away from a selection. Fixed entry: not an AnnotationToolType,
+  // so it never enters the persisted/reorderable toolbar list and is always
+  // reachable even when the toolbar has been cleared.
+  const handleOpenToolbarSettings = () => {
+    handleDismissPopupAndSelection();
+    setSettingsDialogBookKey(bookKey);
+    setRequestedPanel('Control');
+    setRequestedSubPage('toolbarSettings');
+    setSettingsDialogOpen(true);
+  };
+
   const toolButtons = toolbarToolTypes
     .map(buildToolButton)
     .filter((button): button is NonNullable<typeof button> => button !== null);
+  toolButtons.push({
+    tooltipText: _('Toolbar Settings'),
+    Icon: ToolbarSettingsIcon,
+    onClick: handleOpenToolbarSettings,
+  });
 
   // The lookup popups never deselect (handleDictionary / handleTranslation /
   // handleProofread only flip popup flags), so a genuine selection is still

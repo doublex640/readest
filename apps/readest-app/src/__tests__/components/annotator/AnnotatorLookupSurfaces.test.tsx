@@ -78,6 +78,13 @@ const h = vi.hoisted(() => ({
     | ((update: (prev: TextSelection | null) => TextSelection | null) => void),
   // On for a test that lays the book cell and the selection out itself.
   realPopupGeometry: false,
+  // Captured settings-dialog calls for the toolbar-settings entry test.
+  openToolbarSettings: {
+    setSettingsDialogBookKey: vi.fn(),
+    setRequestedPanel: vi.fn(),
+    setRequestedSubPage: vi.fn(),
+    setSettingsDialogOpen: vi.fn(),
+  },
 }));
 
 const settings = {
@@ -109,9 +116,11 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: Object.assign(
     () => ({
       settings,
-      setSettingsDialogBookKey: vi.fn(),
-      setSettingsDialogOpen: vi.fn(),
       setActiveSettingsItemId: vi.fn(),
+      setSettingsDialogBookKey: h.openToolbarSettings.setSettingsDialogBookKey,
+      setSettingsDialogOpen: h.openToolbarSettings.setSettingsDialogOpen,
+      setRequestedPanel: h.openToolbarSettings.setRequestedPanel,
+      setRequestedSubPage: h.openToolbarSettings.setRequestedSubPage,
     }),
     { getState: () => ({ settings }) },
   ),
@@ -456,6 +465,32 @@ beforeEach(() => {
 });
 
 afterEach(cleanup);
+
+describe('the toolbar-settings entry', () => {
+  test('is always present, even when the toolbar has been cleared', async () => {
+    h.viewSettings.annotationToolbarItems = [];
+    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+    await selectText('selected text');
+
+    expect(screen.getByRole('button', { name: 'Toolbar Settings' })).toBeTruthy();
+    expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
+  });
+
+  test('opens the customizer deep-link and dismisses the selection', async () => {
+    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+    await selectText('selected text');
+
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Toolbar Settings' }));
+    });
+
+    expect(h.openToolbarSettings.setSettingsDialogBookKey).toHaveBeenCalledWith('book-1');
+    expect(h.openToolbarSettings.setRequestedPanel).toHaveBeenCalledWith('Control');
+    expect(h.openToolbarSettings.setRequestedSubPage).toHaveBeenCalledWith('toolbarSettings');
+    expect(h.openToolbarSettings.setSettingsDialogOpen).toHaveBeenCalledWith(true);
+    expect(h.deselect).toHaveBeenCalled();
+  });
+});
 
 // A marked word keeps its sentences with saving off (#7691).
 test.each([

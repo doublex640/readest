@@ -38,7 +38,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   const { envConfig, appService } = useEnv();
   const { getView, getViews, getViewSettings, recreateViewer } = useReaderStore();
   const { getBookData } = useBookDataStore();
-  const { settings } = useSettingsStore();
+  const { settings, requestedSubPage, setRequestedSubPage } = useSettingsStore();
   const { applyEinkMode } = useEinkMode();
   const bookData = getBookData(bookKey);
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
@@ -101,6 +101,16 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   const [explorerThumbnails, setExplorerThumbnails] = useState(false);
   const [explorerThumbnailsBusy, setExplorerThumbnailsBusy] = useState(true);
   const [explorerThumbnailsError, setExplorerThumbnailsError] = useState(false);
+
+  // Deep-link from the reader's selection toolbar: the toolbar-settings button
+  // opens this dialog with requestedSubPage='toolbarSettings', so land straight
+  // on the customizer instead of the Behavior top level. Clear the request so
+  // it doesn't stick to the next dialog open.
+  useEffect(() => {
+    if (requestedSubPage !== 'toolbarSettings') return;
+    setShowToolbarCustomizer(true);
+    setRequestedSubPage(null);
+  }, [requestedSubPage, setRequestedSubPage]);
 
   useEffect(() => {
     if (!appService?.isWindowsApp) return;

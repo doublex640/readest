@@ -46,7 +46,11 @@ vi.mock('@/store/bookDataStore', () => ({
 }));
 
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: { globalViewSettings: {} } }),
+  useSettingsStore: () => ({
+    settings: { globalViewSettings: {} },
+    requestedSubPage: null,
+    setRequestedSubPage: vi.fn(),
+  }),
 }));
 
 vi.mock('@/hooks/useResetSettings', () => ({
