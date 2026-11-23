@@ -184,7 +184,7 @@ describe('BooknoteItem', () => {
     expect(card.querySelector('.flex.items-start.gap-2')!.children).toHaveLength(2);
   });
 
-  it('renders chapter and section titles on one truncated line with the default text colour', () => {
+  it('renders chapter and section titles on one truncated line in the muted tone', () => {
     renderItem(makeItem(), undefined, {
       parentLabel: 'Chapter 3',
       sectionLabel: '3.2 Price elasticity',
@@ -194,7 +194,9 @@ describe('BooknoteItem', () => {
     expect(titles.className).toContain('truncate');
     expect(titles.className).not.toContain('line-clamp');
     expect(titles.className).toContain('font-size-xs');
-    expect(titles.className).not.toContain('text-base-content/60');
+    // Same muted tone as the leading icon badge, and theme-aware: the titles
+    // must not compete with the highlighted passage below them.
+    expect(titles.className).toContain('text-base-content/60');
   });
 
   it('keeps the card free of vertical margins Virtuoso cannot measure', () => {
@@ -566,6 +568,9 @@ describe('BooknoteItem', () => {
       expect(anchor.className).toContain('pointer-events-none');
       expect(anchor.className).toContain('absolute inset-x-0 bottom-0');
       expect(anchor.className).toContain('justify-end');
+      // pointer-events inherit from the none wrapper: without this override the
+      // tap fell through to the card and navigated the book (mobile only).
+      expect(button.className).toContain('pointer-events-auto');
       expect(button.className).toContain('btn-ghost btn-xs');
       expect(button.className).toContain('px-1');
       expect(button.className).not.toContain('absolute');

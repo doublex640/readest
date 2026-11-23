@@ -98,6 +98,48 @@ const alignRowToEdge = (
 };
 
 /**
+ * Put the row's middle on the list viewport's middle. Virtuoso's own
+ * `align: 'center'` places a row it has not measured yet from its size
+ * estimates and lands short, so the residual is corrected from the row's own
+ * rect — the same reason alignRowToEdge() re-issues scrollTop arithmetic.
+ * A card taller than the viewport cannot be centred without cropping both of
+ * its ends, so it is parked at the top instead.
+ */
+const alignRowToCenter = (
+  scroller: HTMLElement | null,
+  virtuoso: VirtuosoHandle | null,
+  index: number,
+  tries = 5,
+) => {
+  virtuoso?.scrollToIndex({ index, align: 'center', behavior: 'auto' });
+  if (!scroller || tries <= 0) return;
+  requestAnimationFrame(() => {
+    const row = rowElement(scroller, index);
+    if (!row) {
+      // Not mounted yet: let Virtuoso render it, then correct.
+      alignRowToCenter(scroller, virtuoso, index, tries - 1);
+      return;
+    }
+    const rowRect = row.getBoundingClientRect();
+    const viewRect = scroller.getBoundingClientRect();
+    if (rowRect.height > viewRect.height) {
+      alignRowToEdge(scroller, virtuoso, index, 'start', tries);
+      return;
+    }
+    const drift = (rowRect.top + rowRect.bottom - viewRect.top - viewRect.bottom) / 2;
+    if (Math.abs(drift) <= EDGE_SLOP) return;
+    // Clamped at either end of the list the card can only sit on the edge, not
+    // in the middle; the second pass then reads zero drift-vs-scrollTop and
+    // stops instead of spinning.
+    const maxTop = Math.max(scroller.scrollHeight - scroller.clientHeight, 0);
+    const nextTop = Math.min(Math.max(scroller.scrollTop + drift, 0), maxTop);
+    if (Math.abs(nextTop - scroller.scrollTop) <= EDGE_SLOP) return;
+    scroller.scrollTop = nextTop;
+    alignRowToCenter(scroller, virtuoso, index, tries - 1);
+  });
+};
+
+/**
  * The bottom notes bar pins the newly highlighted card to an edge of the list
  * viewport: going forward (next) pins its lower edge to the bottom, where the
  * sidebar's tab bar starts; going backward pins its upper edge to the top.
@@ -161,6 +203,15 @@ const BooknoteView: React.FC<{
   const progress = getProgress(bookKey);
   const allNotes = config.booknotes ?? [];
 
+  // The bottom notes bar's cursor is read before the highlight state so the
+  // very first render already knows which card is highlighted: the mount-time
+  // centring below picks its target from it. (On mobile the whole sidebar is
+  // unmounted while hidden, so reopening it is a fresh mount.)
+  const navState = getBooknotesNavState(bookKey);
+  const booknoteIndex = navState.booknoteIndex;
+  const navResultsRef = useRef(navState.booknoteResults);
+  navResultsRef.current = navState.booknoteResults;
+
   const [filterKind, setFilterKind] = useState<AnnotationFilterKind>('all');
   const [searchInput, setSearchInput] = useState('');
   const [query, setQuery] = useState('');
@@ -179,11 +230,10 @@ const BooknoteView: React.FC<{
   // Exactly one card may be highlighted. It follows either a card tap or the
   // bottom prev/next nav cursor; deriving it from the reading location instead
   // made every note on the current page look selected at once.
-  const [activeNoteKey, setActiveNoteKey] = useState<string | null>(null);
-  const navState = getBooknotesNavState(bookKey);
-  const booknoteIndex = navState.booknoteIndex;
-  const navResultsRef = useRef(navState.booknoteResults);
-  navResultsRef.current = navState.booknoteResults;
+  const [activeNoteKey, setActiveNoteKey] = useState<string | null>(() => {
+    const note = navState.booknoteResults?.[navState.booknoteIndex];
+    return note ? note.id || note.cfi : null;
+  });
 
   // Mirror the nav cursor into the single highlighted card. Only the cursor is
   // a dependency: tapping a card rewrites booknoteResults, and reacting to that
@@ -402,6 +452,33 @@ const BooknoteView: React.FC<{
     [nearestCfi, flatItems],
   );
 
+  // Flat-row index of the highlighted card (-1 when a filter hides it).
+  const activeIndex = useMemo(
+    () =>
+      activeNoteKey
+        ? flatItems.findIndex((row) => (row.item.id || row.item.cfi) === activeNoteKey)
+        : -1,
+    [activeNoteKey, flatItems],
+  );
+
+  // The card to centre when the panel opens. Normally that is the note nearest
+  // to the reading position, but after a prev/next press *while the panel was
+  // closed* the bar has already moved both its cursor and the reader onto one
+  // note, while `progress.location` is still that page's *start* — so the note
+  // nearest to it can be an earlier card on the same page. Centring that one
+  // left the highlighted card sitting below the middle of the list. Prefer the
+  // highlighted card whenever it is in the same neighbourhood as the reading
+  // position; a cursor left over from before the reader scrolled far away
+  // keeps the plain nearest-note behaviour.
+  const mountTargetIndex = useMemo(
+    () =>
+      activeIndex >= 0 &&
+      (nearestIndex < 0 || Math.abs(activeIndex - nearestIndex) <= NAV_PIN_NEIGHBOURHOOD)
+        ? activeIndex
+        : nearestIndex,
+    [activeIndex, nearestIndex],
+  );
+
   const handleBrowseBookNotes = useCallback(() => {
     if (filteredNotes.length === 0) return;
     const sorted = [...filteredNotes].sort((a, b) => CFI.compare(a.cfi, b.cfi));
@@ -417,11 +494,13 @@ const BooknoteView: React.FC<{
   const [containerHeight, setContainerHeight] = useState(400);
   const lastScrolledCfiRef = useRef<string | null>(null);
 
-  // Mirror the nearest index so the OverlayScrollbars `initialized` callback —
-  // created at mount but fired after a deferred, timing-dependent init — reads
-  // the current target instead of its stale mount-time closure.
-  const nearestIndexRef = useRef(nearestIndex);
-  nearestIndexRef.current = nearestIndex;
+  // The mount-time centring target (highlighted card first, see above). Read
+  // through a ref because the OverlayScrollbars callback below — created at
+  // mount but fired after a deferred, timing-dependent init — would otherwise
+  // close over the mount-time value and miss a reading position that arrived
+  // in between.
+  const mountTargetIndexRef = useRef(mountTargetIndex);
+  mountTargetIndexRef.current = mountTargetIndex;
 
   // Center index of the currently visible window, kept fresh by Virtuoso's
   // rangeChanged. Lets the scroll effect jump instantly for far moves and
@@ -430,13 +509,14 @@ const BooknoteView: React.FC<{
 
   // When the reading position is already known at open time (the common case of
   // switching to the panel while reading), mount Virtuoso *natively* centered on
-  // the nearest note via initialTopMostItemIndex. A scrollToIndex against a
-  // freshly mounted, unmeasured list no-ops (smooth) or wedges it, so the scroll
-  // effect skips that first jump and lets initialTopMostItemIndex handle it; the
-  // OverlayScrollbars `initialized` re-apply restores it after the deferred init
-  // resets scrollTop (mirrors TOCView).
-  const [initialTopIndex] = useState(() => nearestIndex);
-  const initialScrollHandledRef = useRef(initialTopIndex > 0);
+  // the highlighted card (or the nearest note) via initialTopMostItemIndex. A
+  // scrollToIndex against a freshly mounted, unmeasured list no-ops (smooth) or
+  // wedges it, so the scroll effect skips that first jump and lets
+  // initialTopMostItemIndex handle it; the OverlayScrollbars `initialized`
+  // re-apply restores it after the deferred init resets scrollTop (mirrors
+  // TOCView).
+  const [initialTopIndex] = useState(() => mountTargetIndex);
+  const initialScrollHandledRef = useRef(initialTopIndex >= 0);
 
   const [initialize, osInstance] = useOverlayScrollbars({
     defer: true,
@@ -448,15 +528,15 @@ const BooknoteView: React.FC<{
         viewport.style.overflowY = 'var(--os-viewport-overflow-y)';
         // OverlayScrollbars resets the wrapped viewport's scrollTop to 0 as it
         // initializes (deferred), clobbering the mount-time auto-scroll and
-        // stranding the list at the top. Re-apply it to the *current* nearest
-        // note — read via ref since this is the mount-time closure. The first
-        // rAF lets the reset settle; the second re-asserts once the freshly
-        // mounted rows are measured (a lone scrollToIndex to a far, unmeasured
-        // row otherwise lands short).
+        // stranding the list at the top. Re-apply it to the *current* target —
+        // read via ref since this is the mount-time closure. The first rAF lets
+        // the reset settle; the second re-asserts once the freshly mounted rows
+        // are measured (a lone scrollToIndex to a far, unmeasured row otherwise
+        // lands short, which is exactly the half-centred card this fixes).
         const reapply = () => {
-          const index = nearestIndexRef.current;
+          const index = mountTargetIndexRef.current;
           if (index < 0) return;
-          virtuosoRef.current?.scrollToIndex({ index, align: 'center', behavior: 'auto' });
+          alignRowToCenter(instance.elements().viewport, virtuosoRef.current, index);
         };
         requestAnimationFrame(() => {
           reapply();

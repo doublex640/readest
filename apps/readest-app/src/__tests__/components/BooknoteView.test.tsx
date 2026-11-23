@@ -188,9 +188,11 @@ const makeNote = (cfi: string): BookNote =>
     updatedAt: 0,
   }) as BookNote;
 
-const fireOverlayScrollbarsInitialized = () => {
+const fireOverlayScrollbarsInitialized = (viewport?: HTMLElement) => {
   act(() => {
-    capturedInitialized?.({ elements: () => ({ viewport: document.createElement('div') }) });
+    capturedInitialized?.({
+      elements: () => ({ viewport: viewport ?? document.createElement('div') }),
+    });
   });
 };
 
@@ -402,6 +404,76 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
       rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
     });
     expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 3 }));
+  });
+});
+
+describe('BooknoteView — reopening centres the highlighted card', () => {
+  // The panel is unmounted while hidden, so reopening it is a fresh mount and
+  // the bar's cursor is the only record of the card the reader was moved to.
+  it('mounts centred on the highlighted card, not an earlier card on the same page', () => {
+    // The cursor (and the reader) sit on the 4th note, but the page it belongs
+    // to starts before it, so the note nearest to progress.location is the 3rd.
+    // Centring that one left the highlighted card below the middle.
+    mockNavResults = mockBooknotes;
+    mockNavIndex = 3;
+    mockProgress = { location: 'epubcfi(/6/10!/4/2:0)' };
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    expect(capturedVirtuosoProps?.['initialTopMostItemIndex']).toEqual({
+      index: 3,
+      align: 'center',
+    });
+    expect(scrollToIndexSpy).not.toHaveBeenCalled();
+  });
+
+  it('keeps centring the reading position when the cursor was left far away', () => {
+    // Ten notes; the cursor still points at the last one from long ago while
+    // the reader has since moved to the first chapter. The highlight is stale,
+    // so the list must follow the reading position as before.
+    mockBooknotes = Array.from({ length: 10 }, (_, i) =>
+      makeNote(`epubcfi(/6/${4 + i * 2}!/4/2:0)`),
+    );
+    mockNavResults = mockBooknotes;
+    mockNavIndex = 9;
+    mockProgress = { location: 'epubcfi(/6/4!/4/2:0)' };
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    expect(capturedVirtuosoProps?.['initialTopMostItemIndex']).toBe(0);
+  });
+
+  it('corrects a short centre landing with scrollTop arithmetic', () => {
+    // Virtuoso places an unmeasured row from its size estimates, which lands the
+    // card part-way into the viewport instead of in its middle.
+    mockNavResults = mockBooknotes;
+    mockNavIndex = 3;
+    mockProgress = { location: 'epubcfi(/6/10!/4/2:0)' };
+    render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+
+    mockScroller.getBoundingClientRect = () => rect(0, 400);
+    let scrollTop = 300;
+    Object.defineProperty(mockScroller, 'clientHeight', { value: 400, configurable: true });
+    Object.defineProperty(mockScroller, 'scrollHeight', { value: 2000, configurable: true });
+    Object.defineProperty(mockScroller, 'scrollTop', {
+      configurable: true,
+      get: () => scrollTop,
+      set: (value: number) => {
+        scrollTop = value;
+      },
+    });
+    const row = document.createElement('div');
+    row.dataset['index'] = '3';
+    // The card sits 100px below the middle (centre 300 vs viewport centre 200)
+    // and follows the scroll position once it starts moving.
+    row.getBoundingClientRect = () => {
+      const shift = 300 - scrollTop;
+      return rect(250 + shift, 350 + shift);
+    };
+    mockScroller.appendChild(row);
+
+    fireOverlayScrollbarsInitialized(mockScroller);
+
+    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 3 }));
+    expect(scrollTop).toBe(400);
   });
 });
 

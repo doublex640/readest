@@ -319,12 +319,17 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
 
   // Text-only ghost button (no chevron), background padded just enough to
   // hug the label. Floats at the bottom-right of the note body in both states.
+  // `pointer-events-auto` is required: its absolute wrapper is
+  // `pointer-events-none` (so the faded text under it stays tappable), and
+  // pointer-events inherit — without the override every tap fell through to
+  // the card and navigated the book instead of expanding (mobile only, since
+  // the desktop sidebar stays pinned and its navigation does not close it).
   const toggleButton = (
     <button
       type='button'
       aria-expanded={isExpanded}
       className={clsx(
-        'btn btn-ghost btn-xs h-5 min-h-0 px-1 font-normal',
+        'btn btn-ghost btn-xs pointer-events-auto h-5 min-h-0 px-1 font-normal',
         isCurrent ? 'bg-base-300/90' : 'bg-base-100/90',
         'hover:bg-base-200',
       )}
@@ -340,11 +345,11 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   );
 
   // Chapter (level 1) and section (level 2) share one real single line:
-  // "[chapter] [section]", theme-default colour, trailing ellipsis via
-  // truncate (nowrap). line-clamp leaked a clipped second row because the
-  // min-height exceeded the xs line box; truncate avoids that entirely.
+  // "[chapter] [section]" in the muted tone of the leading icon badge, with a
+  // trailing ellipsis via truncate (nowrap). line-clamp leaked a clipped second
+  // row because the min-height exceeded the xs line box; truncate avoids that.
   const sectionTitles = (
-    <div className='content font-size-xs mb-0.5 min-h-4 truncate font-normal'>
+    <div className='content text-base-content/60 font-size-xs mb-0.5 min-h-4 truncate font-normal'>
       {[parentLabel, sectionLabel].filter(Boolean).join(' ')}
     </div>
   );
