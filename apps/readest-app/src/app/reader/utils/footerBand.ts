@@ -23,6 +23,21 @@ export const footerInfoVisible = (viewSettings: ViewSettings): boolean =>
   );
 
 /**
+ * Whether the footer info rides along the bottom edge of the book cell, so
+ * floating chrome anchored there has to step over its band. Vertical mode
+ * keeps its info in a side column and a footer with nothing to render has no
+ * band at all, so neither counts.
+ *
+ * Unlike `footerReservesBand` this is about the info's *position*, not the
+ * space the book text keeps free: scrolled mode without Solid Footer reserves
+ * no band yet still draws the readout in floating pills along the bottom edge.
+ */
+export const footerInfoAtBottom = (viewSettings: ViewSettings): boolean =>
+  !!viewSettings.showFooter &&
+  !viewSettings.vertical &&
+  (footerInfoVisible(viewSettings) || !!viewSettings.showStickyProgressBar);
+
+/**
  * Inline padding (px) the footer needs so its text keeps clear of a rounded
  * screen corner of `radius` px, given the height (px above the screen bottom)
  * of the text's lowest point. At height h the corner arc reaches

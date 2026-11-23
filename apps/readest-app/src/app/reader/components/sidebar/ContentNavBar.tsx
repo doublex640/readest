@@ -8,6 +8,13 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useReaderStore } from '@/store/readerStore';
+import { footerInfoAtBottom } from '../../utils/footerBand';
+
+// A footer band narrower than this (margin set to 0, or barely so) still has
+// its readout sitting on the bottom edge, so the lift never bottoms out at 0.
+const MIN_FOOTER_LIFT = 16;
+// Breathing room between the footer band's top edge and the bar above it.
+const FOOTER_LIFT_GAP = 4;
 
 interface ContentNavBarProps {
   bookKey: string;
@@ -70,13 +77,25 @@ const ContentNavBar: React.FC<ContentNavBarProps> = ({
       : 0
     : gridInsets.bottom / 4;
 
+  // The in-page footer info sits on this same bottom edge, marginBottomPx tall
+  // (ProgressBar), and a 52px bar drawn at the edge lands straight on top of it
+  // — this bar is z-20, the footer z-10. Step over the whole band while the
+  // footer has something to show; with Show Footer off (or a vertical book,
+  // whose info lives in a side column) nothing changes. The band is the floor
+  // of the lift: the readout is centred inside it, so half a band would still
+  // cover the text.
+  const footerLift =
+    viewSettings && footerInfoAtBottom(viewSettings)
+      ? Math.max(viewSettings.marginBottomPx, MIN_FOOTER_LIFT) + FOOTER_LIFT_GAP
+      : 0;
+
   return (
     <div
       className='results-nav-bar pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-end'
       style={{
         top: gridInsets.top,
         right: gridInsets.right,
-        bottom: bottomOffset,
+        bottom: bottomOffset + footerLift,
         left: gridInsets.left,
       }}
     >
