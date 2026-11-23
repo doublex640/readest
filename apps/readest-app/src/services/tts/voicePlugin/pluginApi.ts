@@ -149,9 +149,11 @@ const connectWebSocket = async (
       onText: (cb) => {
         ws.addListener((msg) => {
           if (typeof msg === 'string') cb(msg);
-          else if (typeof msg === 'object' && msg.type === 'Text' && msg.data) {
-            cb(new TextDecoder().decode(msg.data as unknown as Uint8Array));
-          }
+          // The Rust side hands a text frame over as a JSON string, not bytes:
+          // decoding it as a BufferSource threw, and the throw was swallowed by
+          // the channel, so plugins never saw a single text frame (an engine
+          // whose handshake is text timed out instead of failing loudly).
+          else if (typeof msg === 'object' && msg.type === 'Text') cb(msg.data);
         });
       },
       onClose: (cb) => {
