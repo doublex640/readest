@@ -339,17 +339,12 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     </button>
   );
 
-  // The two section labels lead the card in a single fixed-height row so the
-  // height never jumps between cards that have a chapter name and those that
-  // don't. Both use the level-1 title style: same size, theme-default colour.
+  // Chapter (level 1) and section (level 2) share one fixed-height line:
+  // "[chapter] [section]", theme-default colour, trailing ellipsis when it
+  // does not fit. Fixed height keeps cards with/without a chapter aligned.
   const sectionTitles = (
-    <div className='mb-0.5 min-h-4'>
-      {parentLabel && (
-        <div className='content font-size-sm line-clamp-1 font-normal'>{parentLabel}</div>
-      )}
-      {sectionLabel && (
-        <div className='content font-size-sm line-clamp-1 font-normal'>{sectionLabel}</div>
-      )}
+    <div className='content font-size-xs line-clamp-1 mb-0.5 min-h-4 font-normal'>
+      {[parentLabel, sectionLabel].filter(Boolean).join(' ')}
     </div>
   );
 
@@ -359,7 +354,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
       role='button'
       aria-current={isCurrent ? 'page' : undefined}
       className={clsx(
-        'booknote-item border-base-300 content group relative cursor-pointer rounded-lg p-1.5',
+        'booknote-item border-base-300 content group relative cursor-pointer rounded-lg pt-1.5 pe-1.5 pb-0.5 ps-1.5',
         isCurrent
           ? 'bg-base-300/85 hover:bg-base-300 focus:bg-base-300'
           : 'hover:bg-base-300/55 focus:bg-base-300/55 bg-base-100',
@@ -469,7 +464,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
           Edit / Copy / Delete; keep the click and key guards so neither the
           trigger nor a menu item navigates the reader. */}
       <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <div className='flex cursor-default items-center justify-between gap-2 py-1'>
+        <div className='flex cursor-default items-center justify-between gap-2 py-0.5'>
           <span className='truncate text-sm text-gray-500 sm:text-xs'>
             {dayjs(item.updatedAt).format('YYYY/MM/DD HH:mm')}
           </span>
@@ -479,7 +474,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             containerClassName='shrink-0'
             buttonClassName={clsx(
               'text-base-content/70 hover:bg-base-300 hover:text-base-content',
-              'flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-150',
+              'flex h-6 w-6 items-center justify-center rounded-md transition-colors duration-150',
             )}
             toggleButton={<MdMoreHoriz size={size18} aria-hidden='true' />}
           >

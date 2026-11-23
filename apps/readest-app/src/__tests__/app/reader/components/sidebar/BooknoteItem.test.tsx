@@ -183,16 +183,16 @@ describe('BooknoteItem', () => {
     expect(card.querySelector('.flex.items-start.gap-2')!.children).toHaveLength(2);
   });
 
-  it('renders chapter and section titles in the card header with the default text colour', () => {
+  it('renders chapter and section titles on one clamped line with the default text colour', () => {
     renderItem(makeItem(), undefined, {
       parentLabel: 'Chapter 3',
       sectionLabel: '3.2 Price elasticity',
     });
-    const titles = screen.getByText('Chapter 3').parentElement!;
+    const titles = screen.getByText('Chapter 3 3.2 Price elasticity');
     expect(titles.className).toContain('min-h-4');
-    expect(screen.getByText('Chapter 3').className).toContain('font-size-sm');
-    expect(screen.getByText('Chapter 3').className).not.toContain('text-base-content/60');
-    expect(screen.getByText('3.2 Price elasticity').className).toContain('font-size-sm');
+    expect(titles.className).toContain('line-clamp-1');
+    expect(titles.className).toContain('font-size-xs');
+    expect(titles.className).not.toContain('text-base-content/60');
   });
 
   it('keeps the card free of vertical margins Virtuoso cannot measure', () => {
