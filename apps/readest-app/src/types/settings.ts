@@ -621,6 +621,13 @@ export interface SystemSettings {
   alwaysShowStatusBar: boolean;
   /** Android only: keep the system navigation bar on screen while reading. */
   alwaysShowNavigationBar: boolean;
+  /**
+   * Global UI motion. On, the sidebar's tab panels cross-fade the way upstream
+   * does (300ms out, swap, 300ms in); off, the list swaps in the same commit as
+   * the tab and the panel never blanks. Device-local: it is about how this
+   * screen feels, not about how a book is laid out.
+   */
+  systemAnimation: boolean;
   openLastBooks: boolean;
   lastOpenBooks: string[];
   autoImportBooksOnOpen: boolean;

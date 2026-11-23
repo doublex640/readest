@@ -78,6 +78,7 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   const [showKeyboardShortcuts, setShowKeyboardShortcuts] = useState(false);
   const [animated, setAnimated] = useState(viewSettings.animated);
   const [pageTurnStyle, setPageTurnStyle] = useState(viewSettings.pageTurnStyle || 'push');
+  const [systemAnimation, setSystemAnimation] = useState(settings.systemAnimation ?? false);
   const [isEink, setIsEink] = useState(viewSettings.isEink);
   const [isColorEink, setIsColorEink] = useState(viewSettings.isColorEink);
   const [einkAutoRefreshInterval, setEinkAutoRefreshInterval] = useState(
@@ -449,6 +450,12 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
   }, [gamepadEnabled]);
 
   useEffect(() => {
+    if (systemAnimation === (settings.systemAnimation ?? false)) return;
+    saveSysSettings(envConfig, 'systemAnimation', systemAnimation);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [systemAnimation]);
+
+  useEffect(() => {
     if (reverseWheelPaging === settings.reverseWheelPaging) return;
     saveSysSettings(envConfig, 'reverseWheelPaging', reverseWheelPaging);
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -741,6 +748,14 @@ const ControlPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRes
             disabled={!animated || isEink}
           />
         </SettingsRow>
+        <SettingsSwitchRow
+          label={_('System Animation')}
+          description={_('Fade the panel when switching between tabs')}
+          checked={systemAnimation && !isEink}
+          onChange={() => setSystemAnimation(!systemAnimation)}
+          disabled={isEink}
+          data-setting-id='settings.control.systemAnimation'
+        />
       </BoxedList>
 
       <BoxedList title={_('Device')} data-setting-id='settings.control.device'>

@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import type { ReactNode } from 'react';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -12,10 +12,15 @@ const h = vi.hoisted(() => ({
   setSideBarVisible: vi.fn(),
   appService: { isAndroidApp: false },
   safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+  settings: { aiSettings: { enabled: false }, systemAnimation: false },
+  viewSettings: { isEink: false },
 }));
 
 vi.mock('@/store/readerStore', () => ({
-  useReaderStore: () => ({ setHoveredBookKey: h.setHoveredBookKey }),
+  useReaderStore: () => ({
+    setHoveredBookKey: h.setHoveredBookKey,
+    getViewSettings: () => h.viewSettings,
+  }),
 }));
 
 vi.mock('@/store/sidebarStore', () => ({
@@ -33,7 +38,7 @@ vi.mock('@/store/bookDataStore', () => ({
 }));
 
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: { aiSettings: { enabled: false } } }),
+  useSettingsStore: () => ({ settings: h.settings }),
 }));
 
 vi.mock('@/context/EnvContext', () => ({
@@ -89,6 +94,8 @@ describe('SidebarContent tab switching', () => {
     h.config.viewSettings.sideBarTab = 'toc';
     h.appService = { isAndroidApp: false };
     h.safeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
+    h.settings = { aiSettings: { enabled: false }, systemAnimation: false };
+    h.viewSettings = { isEink: false };
     vi.clearAllMocks();
   });
 
@@ -141,6 +148,58 @@ describe('SidebarContent tab switching', () => {
     expect(screen.getByText('bookmark content')).toBeTruthy();
     // Adopting an external choice must not write it back to the config.
     expect(h.setConfig).not.toHaveBeenCalled();
+  });
+
+  test('cross-fades the panel when system animation is on', () => {
+    h.settings.systemAnimation = true;
+    const { container } = render(
+      <SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+
+    // Upstream behaviour: the old list stays put, faded, until the swap lands.
+    expect(screen.getByText('toc content')).toBeTruthy();
+    expect(container.querySelector('.scroll-container')?.className).toContain('opacity-0');
+    expect(h.setConfig).not.toHaveBeenCalled();
+
+    act(() => vi.advanceTimersByTime(300));
+
+    expect(screen.getByText('annotation content')).toBeTruthy();
+    expect(container.querySelector('.scroll-container')?.className).toContain('opacity-100');
+    expect(h.setConfig).toHaveBeenCalledOnce();
+  });
+
+  test('collapses a pending fade when system animation is turned off', () => {
+    h.settings.systemAnimation = true;
+    const props = { bookDoc: { toc: [] } as never, sideBarBookKey: 'book-1' };
+    const { container, rerender } = render(<SidebarContent {...props} />);
+
+    fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+    expect(container.querySelector('.scroll-container')?.className).toContain('opacity-0');
+
+    h.settings.systemAnimation = false;
+    act(() => {
+      rerender(<SidebarContent {...props} />);
+    });
+
+    // The timer that would have swapped targetTab is gone; the panel must not
+    // be left on the old list at opacity 0.
+    expect(screen.getByText('annotation content')).toBeTruthy();
+    expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
+  });
+
+  test('never fades on an e-ink screen, even with system animation on', () => {
+    h.settings.systemAnimation = true;
+    h.viewSettings = { isEink: true };
+    const { container } = render(
+      <SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />,
+    );
+
+    fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+
+    expect(screen.getByText('annotation content')).toBeTruthy();
+    expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
   });
 });
 

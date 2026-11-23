@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 
 import { BookDoc } from '@/libs/document';
 import { useReaderStore } from '@/store/readerStore';
@@ -21,7 +21,7 @@ const SidebarContent: React.FC<{
   bookDoc: BookDoc;
   sideBarBookKey: string;
 }> = ({ bookDoc, sideBarBookKey }) => {
-  const { setHoveredBookKey } = useReaderStore();
+  const { setHoveredBookKey, getViewSettings } = useReaderStore();
   const { setSideBarVisible, setSearchBarVisible } = useSidebarStore();
   const { getConfig, setConfig } = useBookDataStore();
   const { settings } = useSettingsStore();
@@ -29,20 +29,54 @@ const SidebarContent: React.FC<{
   const safeAreaInsets = useThemeStore((s) => s.safeAreaInsets);
   const config = getConfig(sideBarBookKey);
   const [activeTab, setActiveTab] = useState(config?.viewSettings?.sideBarTab || 'toc');
+  const [fade, setFade] = useState(false);
+  const [targetTab, setTargetTab] = useState(activeTab);
+  const transitionTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const isMobile = window.innerWidth < 640 || window.innerHeight < 640;
   const aiEnabled = settings?.aiSettings?.enabled ?? false;
+  // Settings ▸ Behavior ▸ Animation ▸ System Animation. On, the panel keeps
+  // upstream's cross-fade; off, the list swaps in the same commit as the tab.
+  // E-ink is exempt: `body.no-transitions` kills the transition but not the
+  // timer, which would leave the panel blank for a frame mid-swap.
+  const isEink = getViewSettings(sideBarBookKey)?.isEink ?? false;
+  const systemAnimation = (settings?.systemAnimation ?? false) && !isEink;
 
   const configuredTab = config?.viewSettings?.sideBarTab || 'toc';
   useEffect(() => {
+    if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
+    transitionTimeoutRef.current = null;
     setActiveTab(configuredTab);
+    setTargetTab(configuredTab);
+    setFade(false);
+    return () => {
+      if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
+    };
   }, [sideBarBookKey, configuredTab]);
 
   // reset to toc if history tab was active but AI is now disabled
   useEffect(() => {
-    if (activeTab === 'history' && !aiEnabled) {
+    if ((activeTab === 'history' || targetTab === 'history') && !aiEnabled) {
+      if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
+      transitionTimeoutRef.current = null;
       setActiveTab('toc');
+      setTargetTab('toc');
+      setFade(false);
     }
-  }, [aiEnabled, activeTab]);
+  }, [aiEnabled, activeTab, targetTab]);
+
+  // Turning the fade off mid-swap would strand the panel on the old list at
+  // opacity 0: the timer that swaps `targetTab` is gone with it. Collapse the
+  // swap on the spot instead.
+  useEffect(() => {
+    if (systemAnimation) return;
+    if (transitionTimeoutRef.current) {
+      clearTimeout(transitionTimeoutRef.current);
+      transitionTimeoutRef.current = null;
+    }
+    setFade(false);
+    setTargetTab(activeTab);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [systemAnimation]);
 
   const handleTabChange = (tab: string) => {
     if (activeTab === tab) {
@@ -56,13 +90,35 @@ const SidebarContent: React.FC<{
     // The header search icon is contextual (annotation search vs in-book
     // search), so an open search bar never survives a tab switch.
     setSearchBarVisible(false);
-    setActiveTab(tab);
-    const latestConfig = getConfig(sideBarBookKey);
-    if (latestConfig) {
-      setConfig(sideBarBookKey, {
-        viewSettings: { ...latestConfig.viewSettings, sideBarTab: tab },
-      });
+
+    const persistTab = () => {
+      const latestConfig = getConfig(sideBarBookKey);
+      if (latestConfig) {
+        setConfig(sideBarBookKey, {
+          viewSettings: { ...latestConfig.viewSettings, sideBarTab: tab },
+        });
+      }
+    };
+
+    if (!systemAnimation) {
+      if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
+      transitionTimeoutRef.current = null;
+      setActiveTab(tab);
+      setTargetTab(tab);
+      setFade(false);
+      persistTab();
+      return;
     }
+
+    if (transitionTimeoutRef.current) clearTimeout(transitionTimeoutRef.current);
+    setFade(true);
+    setActiveTab(tab);
+    transitionTimeoutRef.current = setTimeout(() => {
+      transitionTimeoutRef.current = null;
+      setTargetTab(tab);
+      setFade(false);
+      persistTab();
+    }, 300);
   };
 
   return (
@@ -73,7 +129,7 @@ const SidebarContent: React.FC<{
           'font-sans text-base font-normal sm:text-sm',
         )}
       >
-        {activeTab === 'history' ? (
+        {targetTab === 'history' ? (
           <ChatHistoryView bookKey={sideBarBookKey} />
         ) : (
           <OverlayScrollbarsComponent
@@ -88,14 +144,20 @@ const SidebarContent: React.FC<{
             }}
             defer
           >
-            <div className='scroll-container h-full'>
-              {activeTab === 'toc' && (bookDoc.toc || bookDoc.getPageThumbnail) && (
+            <div
+              className={clsx('scroll-container h-full', {
+                'transition-opacity duration-300 ease-in-out': systemAnimation,
+                'opacity-0': systemAnimation && fade,
+                'opacity-100': systemAnimation && !fade,
+              })}
+            >
+              {targetTab === 'toc' && (bookDoc.toc || bookDoc.getPageThumbnail) && (
                 <TOCView toc={bookDoc.toc ?? []} bookDoc={bookDoc} bookKey={sideBarBookKey} />
               )}
-              {activeTab === 'annotations' && (
+              {targetTab === 'annotations' && (
                 <BooknoteView type='annotation' toc={bookDoc.toc ?? []} bookKey={sideBarBookKey} />
               )}
-              {activeTab === 'bookmarks' && (
+              {targetTab === 'bookmarks' && (
                 <BooknoteView type='bookmark' toc={bookDoc.toc ?? []} bookKey={sideBarBookKey} />
               )}
             </div>

@@ -1723,6 +1723,8 @@
   "Slide": "覆蓋",
   "Page Curl": "擬真",
   "Animation Style": "動畫樣式",
+  "System Animation": "系統動畫",
+  "Fade the panel when switching between tabs": "切換標籤頁時淡入淡出",
   "Appearance": "外觀",
   "Sets the text size of dictionary results, independent of the reading view.": "設定詞典結果的文字大小，與閱讀介面相互獨立。",
   "Authentication failed. Reconnect in Settings.": "驗證失敗。請在設定中重新連線。",

@@ -263,6 +263,9 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   openBookInNewWindow: true,
   alwaysShowStatusBar: false,
   alwaysShowNavigationBar: false,
+  // Off by default: the sidebar tab panel swaps instantly rather than
+  // cross-fading, which is what the panel's own timing was tuned for.
+  systemAnimation: false,
   autoCheckUpdates: true,
   updateChannel: 'stable',
   screenWakeLock: false,

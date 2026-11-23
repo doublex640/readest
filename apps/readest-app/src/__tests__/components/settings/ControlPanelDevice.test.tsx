@@ -18,7 +18,7 @@ const platform = vi.hoisted(() => ({ isWindowsApp: false }));
  * twice. There was no way to turn the built-in support off.
  */
 
-const sysSettings: Record<string, unknown> = { gamepadEnabled: true };
+const sysSettings: Record<string, unknown> = { gamepadEnabled: true, systemAnimation: false };
 const view = { bookEink: false, globalEink: false };
 
 vi.mock('@/context/EnvContext', () => ({
@@ -110,6 +110,7 @@ afterEach(() => {
   cleanup();
   saveSysSettings.mockClear();
   sysSettings['gamepadEnabled'] = true;
+  sysSettings['systemAnimation'] = false;
   view.bookEink = false;
   view.globalEink = false;
   platform.isWindowsApp = false;
@@ -233,5 +234,32 @@ describe('Settings > Behavior > Device > Hide Bookshelf Buttons', () => {
     render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
 
     expect(hideButtonsSwitch()?.disabled).toBe(true);
+  });
+});
+
+const systemAnimationSwitch = () =>
+  document.querySelector<HTMLInputElement>(
+    '[data-setting-id="settings.control.systemAnimation"] input',
+  )!;
+
+describe('Settings > Behavior > Animation > System Animation', () => {
+  it('is off by default, so the sidebar tab panel swaps instantly', () => {
+    expect(DEFAULT_SYSTEM_SETTINGS.systemAnimation).toBe(false);
+  });
+
+  it('reflects the saved preference and persists a toggle', () => {
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+    expect(systemAnimationSwitch().checked).toBe(false);
+
+    fireEvent.click(systemAnimationSwitch());
+
+    expect(saveSysSettings).toHaveBeenCalledWith({}, 'systemAnimation', true);
+  });
+
+  it('is disabled in e-ink mode, where transitions are already off', () => {
+    view.bookEink = true;
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+
+    expect(systemAnimationSwitch().disabled).toBe(true);
   });
 });
