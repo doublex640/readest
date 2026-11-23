@@ -8,13 +8,8 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useReaderStore } from '@/store/readerStore';
-import { footerInfoAtBottom } from '../../utils/footerBand';
-
-// A footer band narrower than this (margin set to 0, or barely so) still has
-// its readout sitting on the bottom edge, so the lift never bottoms out at 0.
-const MIN_FOOTER_LIFT = 16;
-// Breathing room between the footer band's top edge and the bar above it.
-const FOOTER_LIFT_GAP = 4;
+import { footerAtBottom } from '../../utils/footerBand';
+import { getTTSMiniPlayerClearance } from '../../utils/ttsMiniPlayerPosition';
 
 interface ContentNavBarProps {
   bookKey: string;
@@ -57,12 +52,21 @@ const ContentNavBar: React.FC<ContentNavBarProps> = ({
 }) => {
   const { appService } = useEnv();
   const _ = useTranslation();
-  const { getViewSettings } = useReaderStore();
+  const { getViewSettings, getViewState } = useReaderStore();
   const viewSettings = getViewSettings(bookKey);
+  const ttsEnabled = getViewState(bookKey)?.ttsEnabled;
   const iconSize16 = useResponsiveSize(16);
   const iconSize20 = useResponsiveSize(20);
 
   const showSection = appService?.isMobile || !viewSettings?.showHeader;
+  // Clear what sits on the bottom edge (#7841): the footer line, or the
+  // minimal Read Aloud card, which already rides above it.
+  const bottomClearance = viewSettings
+    ? Math.max(
+        footerAtBottom(viewSettings) ? viewSettings.marginBottomPx : 0,
+        ttsEnabled ? getTTSMiniPlayerClearance(viewSettings, 0) : 0,
+      )
+    : 0;
 
   // LOCAL CUSTOMIZATION (not upstream): Android paints the WebView edge-to-edge
   // underneath a visible navigation bar ("always show system navigation bar")
@@ -77,25 +81,13 @@ const ContentNavBar: React.FC<ContentNavBarProps> = ({
       : 0
     : gridInsets.bottom / 4;
 
-  // The in-page footer info sits on this same bottom edge, marginBottomPx tall
-  // (ProgressBar), and a 52px bar drawn at the edge lands straight on top of it
-  // — this bar is z-20, the footer z-10. Step over the whole band while the
-  // footer has something to show; with Show Footer off (or a vertical book,
-  // whose info lives in a side column) nothing changes. The band is the floor
-  // of the lift: the readout is centred inside it, so half a band would still
-  // cover the text.
-  const footerLift =
-    viewSettings && footerInfoAtBottom(viewSettings)
-      ? Math.max(viewSettings.marginBottomPx, MIN_FOOTER_LIFT) + FOOTER_LIFT_GAP
-      : 0;
-
   return (
     <div
       className='results-nav-bar pointer-events-none absolute inset-0 z-20 flex flex-col items-center justify-end'
       style={{
         top: gridInsets.top,
         right: gridInsets.right,
-        bottom: bottomOffset + footerLift,
+        bottom: bottomOffset + bottomClearance,
         left: gridInsets.left,
       }}
     >

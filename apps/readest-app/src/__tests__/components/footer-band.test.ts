@@ -1,11 +1,7 @@
 // @vitest-environment node
 import { describe, expect, it } from 'vitest';
 
-import {
-  footerInfoAtBottom,
-  footerInfoVisible,
-  footerReservesBand,
-} from '@/app/reader/utils/footerBand';
+import { footerInfoVisible, footerReservesBand } from '@/app/reader/utils/footerBand';
 import { DEFAULT_VIEW_CONFIG } from '@/services/constants';
 import type { ViewSettings } from '@/types/book';
 
@@ -53,43 +49,6 @@ describe('footerInfoVisible', () => {
         }),
       ),
     ).toBe(true);
-  });
-});
-
-describe('footerInfoAtBottom', () => {
-  const noWidgets: Partial<ViewSettings> = {
-    showRemainingTime: false,
-    showRemainingPages: false,
-    showProgressInfo: false,
-    showCurrentTime: false,
-    showCurrentBatteryStatus: false,
-  };
-
-  it('is true with default settings (progress info shown)', () => {
-    expect(footerInfoAtBottom(settings({}))).toBe(true);
-  });
-
-  it('is false when Show Footer is off', () => {
-    expect(footerInfoAtBottom(settings({ showFooter: false }))).toBe(false);
-  });
-
-  it('is false for a vertical book, whose info lives in a side column', () => {
-    expect(footerInfoAtBottom(settings({ vertical: true }))).toBe(false);
-  });
-
-  it('is false when the footer has nothing to show', () => {
-    expect(footerInfoAtBottom(settings({ ...noWidgets }))).toBe(false);
-  });
-
-  it('follows the sticky progress bar alone', () => {
-    expect(footerInfoAtBottom(settings({ ...noWidgets, showStickyProgressBar: true }))).toBe(true);
-  });
-
-  // The point of the separate predicate: scrolled mode without Solid Footer
-  // reserves no band, yet still draws the readout along the bottom edge, so
-  // floating chrome must step over it there too.
-  it('stays true in scrolled mode without Solid Footer', () => {
-    expect(footerInfoAtBottom(settings({ scrolled: true, solidScrolledFooter: false }))).toBe(true);
   });
 });
 
