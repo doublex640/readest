@@ -80,6 +80,7 @@ const h = vi.hoisted(() => ({
   realPopupGeometry: false,
   // Captured settings-dialog calls for the toolbar-settings entry test.
   openToolbarSettings: {
+    isSettingsDialogOpen: false,
     setSettingsDialogBookKey: vi.fn(),
     setRequestedPanel: vi.fn(),
     setRequestedSubPage: vi.fn(),
@@ -116,6 +117,7 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: Object.assign(
     () => ({
       settings,
+      isSettingsDialogOpen: h.openToolbarSettings.isSettingsDialogOpen,
       setActiveSettingsItemId: vi.fn(),
       setSettingsDialogBookKey: h.openToolbarSettings.setSettingsDialogBookKey,
       setSettingsDialogOpen: h.openToolbarSettings.setSettingsDialogOpen,
@@ -316,8 +318,10 @@ vi.mock('@/app/reader/components/annotator/ImportAnnotationsDialog', () => ({
 vi.mock('@/app/reader/components/annotator/AnnotationPopup', () => ({
   default: ({
     buttons,
+    onDismiss,
   }: {
     buttons: { tooltipText: string; onClick: () => void; disabled?: boolean }[];
+    onDismiss: () => void;
   }) => (
     <div data-testid='annotation-toolbar'>
       {buttons.map((b) => (
@@ -325,6 +329,7 @@ vi.mock('@/app/reader/components/annotator/AnnotationPopup', () => ({
           {b.tooltipText}
         </button>
       ))}
+      <button data-testid='popup-dismiss' type='button' onClick={onDismiss} />
     </div>
   ),
 }));
@@ -460,6 +465,7 @@ beforeEach(() => {
   h.updateBooknotes.mockImplementation(() => h.config);
   h.sidebar.isSideBarPinned = false;
   h.viewSettings.keepSelectionAfterLookup = false;
+  h.openToolbarSettings.isSettingsDialogOpen = false;
   useDictionaryDockStore.setState({ lookup: null, isDocked: false });
   vi.clearAllMocks();
 });
@@ -476,7 +482,7 @@ describe('the toolbar-settings entry', () => {
     expect(screen.queryByRole('button', { name: 'Copy' })).toBeNull();
   });
 
-  test('opens the customizer deep-link and dismisses the selection', async () => {
+  test('opens the customizer deep-link and keeps the selection', async () => {
     render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
     await selectText('selected text');
 
@@ -488,7 +494,43 @@ describe('the toolbar-settings entry', () => {
     expect(h.openToolbarSettings.setRequestedPanel).toHaveBeenCalledWith('Control');
     expect(h.openToolbarSettings.setRequestedSubPage).toHaveBeenCalledWith('toolbarSettings');
     expect(h.openToolbarSettings.setSettingsDialogOpen).toHaveBeenCalledWith(true);
+    expect(h.deselect).not.toHaveBeenCalled();
+    expect(screen.getByRole('button', { name: 'Toolbar Settings' })).toBeTruthy();
+  });
+
+  test('dismiss still works when the settings dialog is closed', async () => {
+    render(<Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />);
+    await selectText('selected text');
+
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('popup-dismiss'));
+    });
+
     expect(h.deselect).toHaveBeenCalled();
+    expect(screen.queryByTestId('annotation-toolbar')).toBeNull();
+  });
+
+  test('leaves dismissal to the settings dialog while it is open', async () => {
+    const view = render(
+      <Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />,
+    );
+    await selectText('selected text');
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Toolbar Settings' }));
+    });
+
+    // The dialog mounts after the click; Escape/Back now belongs to its stack.
+    h.openToolbarSettings.isSettingsDialogOpen = true;
+    view.rerender(
+      <Annotator bookKey='book-1' contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }} />,
+    );
+    await act(async () => {
+      fireEvent.click(screen.getByTestId('popup-dismiss'));
+    });
+
+    expect(h.deselect).not.toHaveBeenCalled();
+    expect(h.setSelection).toBeTruthy();
+    expect(screen.getByRole('button', { name: 'Toolbar Settings' })).toBeTruthy();
   });
 });
 

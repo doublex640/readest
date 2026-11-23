@@ -225,6 +225,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const { token } = useAuth();
   const {
     settings,
+    isSettingsDialogOpen,
     setSettingsDialogBookKey,
     setSettingsDialogOpen,
     setActiveSettingsItemId,
@@ -2891,13 +2892,22 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   // Anchor the toolbar customizer to the popup itself so a customizer change
   // is one tap away from a selection. Fixed entry: not an AnnotationToolType,
   // so it never enters the persisted/reorderable toolbar list and is always
-  // reachable even when the toolbar has been cleared.
+  // reachable even when the toolbar has been cleared. Keep the selection and
+  // the popup alive: coming back from Settings should land on the same text.
   const handleOpenToolbarSettings = () => {
-    handleDismissPopupAndSelection();
     setSettingsDialogBookKey(bookKey);
     setRequestedPanel('Control');
     setRequestedSubPage('toolbarSettings');
     setSettingsDialogOpen(true);
+  };
+
+  // Escape / Android Back reach both the popup and the Settings dialog, which
+  // owns its own sub-page back stack. While the dialog is open, leave the key
+  // to it; dismissing here as well would throw away the selection we kept.
+  const handlePopupDismiss = () => {
+    if (isSettingsDialogOpen) return;
+    if (noteEditorTarget) handleCancelNote();
+    else handleDismissPopupAndSelection();
   };
 
   const toolButtons = toolbarToolTypes
@@ -3065,7 +3075,7 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
             globalToggleActive={globalToggleActive}
             onToggleGlobal={handleToggleGlobal}
             onHighlight={handleHighlight}
-            onDismiss={noteEditorTarget ? handleCancelNote : handleDismissPopupAndSelection}
+            onDismiss={handlePopupDismiss}
           />
         )}
       {showProofreadPopup && trianglePosition && proofreadPopupPosition && selection && (
