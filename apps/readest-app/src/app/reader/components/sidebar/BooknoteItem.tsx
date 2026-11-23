@@ -66,9 +66,9 @@ interface BooknoteItemProps {
 // A markdown note can contain headings, tables and images, so a pure
 // -webkit-line-clamp (which only counts inline line boxes) clips those badly.
 // Clamp the preview by height instead. Expressed in em so the preview keeps
-// roughly five rendered lines at any reader font size (prose line-height ~1em
-// at font-size-xs, plus room for paragraph spacing).
-const NOTE_PREVIEW_HEIGHT_EM = 5.5;
+// roughly five rendered lines at any reader font size (line-height ~1.5em
+// after the leading override, plus room for paragraph spacing).
+const NOTE_PREVIEW_HEIGHT_EM = 8;
 const NOTE_PREVIEW_MAX_HEIGHT = `${NOTE_PREVIEW_HEIGHT_EM}em`;
 
 const BooknoteItem: React.FC<BooknoteItemProps> = ({
@@ -115,9 +115,9 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
       if (isBookmark) return saveBookmarkText(draftText);
       else return saveBooknoteNoteText(item.id, draftText);
     });
-  const separatorWidth = useResponsiveSize(3);
+  const separatorWidth = useResponsiveSize(2);
   const size18 = useResponsiveSize(18);
-  const kindIconSize = useResponsiveSize(12);
+  const kindIconSize = useResponsiveSize(10);
   const kind = kindOf(item);
 
   // Only the card the reader explicitly clicked is highlighted. The old
@@ -339,11 +339,12 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     </button>
   );
 
-  // Chapter (level 1) and section (level 2) share one fixed-height line:
-  // "[chapter] [section]", theme-default colour, trailing ellipsis when it
-  // does not fit. Fixed height keeps cards with/without a chapter aligned.
+  // Chapter (level 1) and section (level 2) share one real single line:
+  // "[chapter] [section]", theme-default colour, trailing ellipsis via
+  // truncate (nowrap). line-clamp leaked a clipped second row because the
+  // min-height exceeded the xs line box; truncate avoids that entirely.
   const sectionTitles = (
-    <div className='content font-size-xs line-clamp-1 mb-0.5 min-h-4 font-normal'>
+    <div className='content font-size-xs mb-0.5 min-h-4 truncate font-normal'>
       {[parentLabel, sectionLabel].filter(Boolean).join(' ')}
     </div>
   );
@@ -385,7 +386,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         <span
           role='img'
           aria-label={_(kind.label)}
-          className='bg-base-content/10 text-base-content/60 flex h-5 w-5 shrink-0 items-center justify-center rounded-full'
+          className='bg-base-content/10 text-base-content/60 flex h-4 w-4 shrink-0 items-center justify-center rounded-full'
         >
           <kind.Icon size={kindIconSize} aria-hidden='true' />
         </span>
@@ -442,7 +443,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
                 <div
                   ref={noteWrapRef}
                   className={clsx(
-                    'content prose prose-sm font-size-xs',
+                    'content prose prose-sm font-size-xs leading-[1.5]!',
                     !isExpanded && 'overflow-hidden',
                   )}
                   style={isExpanded ? undefined : { maxHeight: NOTE_PREVIEW_MAX_HEIGHT }}

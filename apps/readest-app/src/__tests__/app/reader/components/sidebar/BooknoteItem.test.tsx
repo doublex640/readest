@@ -146,8 +146,9 @@ const renderItem = (
   );
 
 // jsdom has no layout engine. Drive the note-overflow measurement by faking
-// scrollHeight on every element; the component compares it against 5.5em (~5
-// lines) of its own computed font size, which jsdom reports as the 14px fallback.
+// scrollHeight on every element; the component compares it against 8em (~5
+// lines at 1.5 line-height) of its own computed font size, which jsdom reports
+// as the 14px fallback.
 const stubNoteScrollHeight = (height: number) => {
   Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
     configurable: true,
@@ -183,14 +184,15 @@ describe('BooknoteItem', () => {
     expect(card.querySelector('.flex.items-start.gap-2')!.children).toHaveLength(2);
   });
 
-  it('renders chapter and section titles on one clamped line with the default text colour', () => {
+  it('renders chapter and section titles on one truncated line with the default text colour', () => {
     renderItem(makeItem(), undefined, {
       parentLabel: 'Chapter 3',
       sectionLabel: '3.2 Price elasticity',
     });
     const titles = screen.getByText('Chapter 3 3.2 Price elasticity');
     expect(titles.className).toContain('min-h-4');
-    expect(titles.className).toContain('line-clamp-1');
+    expect(titles.className).toContain('truncate');
+    expect(titles.className).not.toContain('line-clamp');
     expect(titles.className).toContain('font-size-xs');
     expect(titles.className).not.toContain('text-base-content/60');
   });
@@ -452,7 +454,7 @@ describe('BooknoteItem', () => {
 
       const body = document.querySelector('.prose') as HTMLElement;
       expect(body.className).toContain('overflow-hidden');
-      expect(body.style.maxHeight).toBe('5.5em');
+      expect(body.style.maxHeight).toBe('8em');
       expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull();
     });
