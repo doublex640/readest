@@ -1,6 +1,8 @@
 import clsx from 'clsx';
+import dayjs from 'dayjs';
 import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MdContentCopy, MdDelete, MdEdit, MdMoreHoriz } from 'react-icons/md';
+import { PiBookmarkSimple, PiHighlighter, PiNotePencil, PiScribbleLoop } from 'react-icons/pi';
 
 import { useEnv } from '@/context/EnvContext';
 import { BookNote, HighlightColor } from '@/types/book';
@@ -27,7 +29,14 @@ import Menu from '@/components/Menu';
 import MenuItem from '@/components/MenuItem';
 import TextButton from '@/components/TextButton';
 import TextEditor from '@/components/TextEditor';
-import { BooknoteTimeLabel } from './BooknoteTime';
+
+/** The icon and name that lead an item, by what it is (restored from upstream). */
+const kindOf = (item: BookNote) => {
+  if (item.type === 'bookmark') return { label: 'Bookmark', Icon: PiBookmarkSimple };
+  if (item.type === 'ink') return { label: 'Drawing', Icon: PiScribbleLoop };
+  if (item.note) return { label: 'Note', Icon: PiNotePencil };
+  return { label: 'Highlight', Icon: PiHighlighter };
+};
 
 interface BooknoteItemProps {
   bookKey: string;
@@ -48,13 +57,18 @@ interface BooknoteItemProps {
   onActivate?: (noteKey: string) => void;
   // Fired by the corner Expand/Collapse button (never triggers navigation).
   onToggleExpand?: (noteKey: string) => void;
+  // Chapter (level-1) and section (level-2) labels moved out of the list's
+  // standalone group headers into each card's first row.
+  parentLabel?: string;
+  sectionLabel?: string;
 }
 
 // A markdown note can contain headings, tables and images, so a pure
 // -webkit-line-clamp (which only counts inline line boxes) clips those badly.
 // Clamp the preview by height instead. Expressed in em so the preview keeps
-// roughly five rendered lines at any reader font size (~1.6em per prose line).
-const NOTE_PREVIEW_HEIGHT_EM = 8;
+// roughly five rendered lines at any reader font size (prose line-height ~1em
+// at font-size-xs, plus room for paragraph spacing).
+const NOTE_PREVIEW_HEIGHT_EM = 5.5;
 const NOTE_PREVIEW_MAX_HEIGHT = `${NOTE_PREVIEW_HEIGHT_EM}em`;
 
 const BooknoteItem: React.FC<BooknoteItemProps> = ({
@@ -67,6 +81,8 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   onSelect,
   onActivate,
   onToggleExpand,
+  parentLabel = '',
+  sectionLabel = '',
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -101,6 +117,8 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     });
   const separatorWidth = useResponsiveSize(3);
   const size18 = useResponsiveSize(18);
+  const kindIconSize = useResponsiveSize(12);
+  const kind = kindOf(item);
 
   // Only the card the reader explicitly clicked is highlighted. The old
   // isCfiInLocation(cfi, progress.location) test lit up every note on the
@@ -299,15 +317,16 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   const isEditable =
     !!item.note || isBookmark || (!!inlineNoteEditing && item.type === 'annotation');
 
+  // Text-only ghost button (no chevron), background padded just enough to
+  // hug the label. Floats at the bottom-right of the note body in both states.
   const toggleButton = (
     <button
       type='button'
       aria-expanded={isExpanded}
       className={clsx(
-        'btn btn-ghost btn-xs h-6 min-h-0 px-2 font-normal backdrop-blur-sm',
+        'btn btn-ghost btn-xs h-5 min-h-0 px-1 font-normal',
         isCurrent ? 'bg-base-300/90' : 'bg-base-100/90',
         'hover:bg-base-200',
-        !isExpanded && 'pointer-events-auto absolute end-0 bottom-0 z-10',
       )}
       onClick={(e) => {
         e.preventDefault();
@@ -320,13 +339,27 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
     </button>
   );
 
+  // The two section labels lead the card in a single fixed-height row so the
+  // height never jumps between cards that have a chapter name and those that
+  // don't. Both use the level-1 title style: same size, theme-default colour.
+  const sectionTitles = (
+    <div className='mb-0.5 min-h-4'>
+      {parentLabel && (
+        <div className='content font-size-sm line-clamp-1 font-normal'>{parentLabel}</div>
+      )}
+      {sectionLabel && (
+        <div className='content font-size-sm line-clamp-1 font-normal'>{sectionLabel}</div>
+      )}
+    </div>
+  );
+
   return (
     <li
       // eslint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role
       role='button'
       aria-current={isCurrent ? 'page' : undefined}
       className={clsx(
-        'booknote-item border-base-300 content group relative cursor-pointer rounded-lg p-2',
+        'booknote-item border-base-300 content group relative cursor-pointer rounded-lg p-1.5',
         isCurrent
           ? 'bg-base-300/85 hover:bg-base-300 focus:bg-base-300'
           : 'hover:bg-base-300/55 focus:bg-base-300/55 bg-base-100',
@@ -353,7 +386,14 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         }
       }}
     >
-      <div className='flex items-start'>
+      <div className='flex items-start gap-2'>
+        <span
+          role='img'
+          aria-label={_(kind.label)}
+          className='bg-base-content/10 text-base-content/60 flex h-5 w-5 shrink-0 items-center justify-center rounded-full'
+        >
+          <kind.Icon size={kindIconSize} aria-hidden='true' />
+        </span>
         <div
           className={clsx('min-h-4 min-w-0 flex-1 p-0 transition-colors duration-300 ease-in-out')}
           style={
@@ -363,88 +403,76 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             } as React.CSSProperties
           }
         >
+          {(parentLabel || sectionLabel) && sectionTitles}
+          {/* Quoted passage first: no vertical rule, 3-line clamp, and the
+              note's previous default size (font-size-sm). The highlight /
+              underline colours stay on the inline span, text-width only. */}
+          <div className='content font-size-sm line-clamp-3'>
+            <span
+              className={clsx(
+                'booknote-text inline leading-normal',
+                (item.style === 'underline' || item.style === 'squiggly') &&
+                  'underline decoration-2',
+                item.style === 'highlight' && 'rounded-[4px] px-[2px] py-[1px]',
+                item.style === 'squiggly' && 'decoration-wavy',
+              )}
+              style={
+                {
+                  ...(item.style === 'highlight'
+                    ? {
+                        backgroundColor: `color-mix(in srgb, ${customColors[item.color as HighlightColor] || item.color} calc(var(--overlayer-highlight-opacity, 0.3) * 100%), transparent)`,
+                      }
+                    : {}),
+                  ...(item.style === 'underline' || item.style === 'squiggly'
+                    ? {
+                        textDecorationColor: `color-mix(in srgb, ${customColors[item.color as HighlightColor] || item.color} 80%, transparent)`,
+                      }
+                    : {}),
+                } as React.CSSProperties
+              }
+            >
+              {text || (item.type === 'ink' ? _('Drawing') : '')}
+            </span>
+          </div>
+          {/* User note below: vertical rule restored, 5-line preview, smaller
+              font-size-xs. The button floats at the note body's bottom-right
+              in both states and its bottom edge lines up with the rule's end. */}
           {item.note && (
-            <div className='relative'>
+            <div className='mt-1 flex items-start'>
               <div
-                ref={noteWrapRef}
-                className={clsx(
-                  'content prose prose-sm font-size-sm',
-                  !isExpanded && 'overflow-hidden',
-                )}
-                style={isExpanded ? undefined : { maxHeight: NOTE_PREVIEW_MAX_HEIGHT }}
-                dir='auto'
-                dangerouslySetInnerHTML={{ __html: noteHtml }}
-              />
-              {/* Collapsed: pin the button to the preview corner. Expanded:
-                  flow it after the note so it lands at the bottom-right of the
-                  full text instead of floating over the old preview corner.
-                  An expanded card also collapses on the next card tap, so a
-                  long note never strands the reader far from the button. */}
-              {isNoteOverflowing &&
-                (isExpanded ? (
-                  <div className='mt-1 flex justify-end'>{toggleButton}</div>
-                ) : (
-                  <div
-                    className='content font-size-sm pointer-events-none absolute inset-x-0 top-0'
-                    style={{ height: NOTE_PREVIEW_MAX_HEIGHT }}
-                  >
+                className='me-2 mt-0.5 min-h-full self-stretch rounded-xl bg-gray-300'
+                style={{ minWidth: `${separatorWidth}px` }}
+              ></div>
+              <div className='relative min-w-0 flex-1'>
+                <div
+                  ref={noteWrapRef}
+                  className={clsx(
+                    'content prose prose-sm font-size-xs',
+                    !isExpanded && 'overflow-hidden',
+                  )}
+                  style={isExpanded ? undefined : { maxHeight: NOTE_PREVIEW_MAX_HEIGHT }}
+                  dir='auto'
+                  dangerouslySetInnerHTML={{ __html: noteHtml }}
+                />
+                {isNoteOverflowing && (
+                  <div className='pointer-events-none absolute inset-x-0 bottom-0 z-10 flex justify-end'>
                     {toggleButton}
                   </div>
-                ))}
+                )}
+              </div>
             </div>
           )}
-          <div className='flex items-start'>
-            {item.note && (
-              <div
-                className='me-2 mt-2.5 min-h-full self-stretch rounded-xl bg-gray-300'
-                style={{
-                  minWidth: `${separatorWidth}px`,
-                }}
-              ></div>
-            )}
-            <div className={clsx('content font-size-sm line-clamp-3', item.note && 'mt-2')}>
-              <span
-                className={clsx(
-                  'booknote-text inline leading-normal',
-                  item.note && 'content font-size-xs text-base-content',
-                  (item.style === 'underline' || item.style === 'squiggly') &&
-                    'underline decoration-2',
-                  item.style === 'highlight' && 'rounded-[4px] px-[2px] py-[1px]',
-                  item.style === 'squiggly' && 'decoration-wavy',
-                )}
-                style={
-                  {
-                    ...(item.style === 'highlight'
-                      ? {
-                          backgroundColor: `color-mix(in srgb, ${customColors[item.color as HighlightColor] || item.color} calc(var(--overlayer-highlight-opacity, 0.3) * 100%), transparent)`,
-                        }
-                      : {}),
-                    ...(item.style === 'underline' || item.style === 'squiggly'
-                      ? {
-                          textDecorationColor: `color-mix(in srgb, ${customColors[item.color as HighlightColor] || item.color} 80%, transparent)`,
-                        }
-                      : {}),
-                  } as React.CSSProperties
-                }
-              >
-                {text || (item.type === 'ink' ? _('Drawing') : '')}
-              </span>
-            </div>
-          </div>
         </div>
       </div>
-      {/* Page, relative time and the overflow trigger share one row. The
-          three-dot button is right-aligned and opens Edit / Copy / Delete;
-          keep the click and key guards so neither the trigger nor a menu item
-          navigates the reader. */}
+      {/* Creation time (absolute, YYYY/MM/DD HH:mm) and the three-dot trigger
+          share one compact row. The three-dot button is right-aligned and opens
+          Edit / Copy / Delete; keep the click and key guards so neither the
+          trigger nor a menu item navigates the reader. */}
       <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
-        <div className='flex cursor-default items-center justify-between gap-2 py-2'>
-          <div className='flex min-w-0 flex-1 items-center gap-1 truncate'>
-            <span className='truncate text-sm text-gray-500 sm:text-xs'>
-              {item.page ? _('p {{page}}' + ' · ', { page: item.page }) : ''}
-            </span>
-            <BooknoteTimeLabel createdAt={item.createdAt} />
-          </div>
+        <div className='flex cursor-default items-center justify-between gap-2 py-1'>
+          <span className='truncate text-sm text-gray-500 sm:text-xs'>
+            {dayjs(item.updatedAt).format('YYYY/MM/DD HH:mm')}
+          </span>
           <Dropdown
             label={_('More actions')}
             className='dropdown-bottom dropdown-end'

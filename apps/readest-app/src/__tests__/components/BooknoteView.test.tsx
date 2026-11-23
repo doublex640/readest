@@ -65,7 +65,8 @@ vi.mock('@/store/sidebarStore', () => ({
 }));
 
 // Derive a per-chapter TOC group from the spine step of each note's CFI so the
-// flattened list is [header, note, header, note, ...] sorted by chapter.
+// flattened list is [note, note, ...] sorted by chapter. Section titles now
+// live inside each note card, so there are no standalone header rows.
 vi.mock('@/services/nav', () => ({
   findTocItemBS: (_toc: unknown, cfi: string) => {
     const match = cfi.match(/\/6\/(\d+)!/);
@@ -101,12 +102,16 @@ vi.mock('@/app/reader/components/sidebar/BooknoteItem', async () => {
       onSelect?: (key: string) => void;
       onActivate?: (key: string) => void;
       onToggleExpand?: (key: string) => void;
+      parentLabel?: string;
+      sectionLabel?: string;
     }) =>
       ReactMod.createElement(
         'div',
         {
           'data-testid': `note-${props.item.id}`,
           'data-active': String(!!props.isActive),
+          'data-parent-label': props.parentLabel ?? '',
+          'data-section-label': props.sectionLabel ?? '',
         },
         ReactMod.createElement(
           'button',
@@ -202,8 +207,8 @@ const rect = (top: number, bottom: number): DOMRect =>
     toJSON: () => ({}),
   }) as DOMRect;
 
-// Simulate the bottom notes bar announcing a cursor move. flatItems is
-// [header, note, header, note, ...], so note N lives at flat row 2*N+1.
+// Simulate the bottom notes bar announcing a cursor move. With section titles
+// in the cards, flatItems is [note, note, ...], so note N lives at flat row N.
 const fireBooknoteNav = (
   direction: 'next' | 'previous',
   noteIndex: number,
@@ -259,10 +264,10 @@ describe('BooknoteView — row height measurement', () => {
       | ((index: number) => ReactNode)
       | undefined;
     expect(typeof itemContent).toBe('function');
-    // flatItems is [header, note, header, note, ...], so index 1 is a note row.
-    // A margin on the card would collapse out of this box and be invisible to
-    // Virtuoso's getBoundingClientRect().height measurement.
-    const { container } = render(<div>{itemContent?.(1)}</div>);
+    // flatItems is now all note rows (titles live inside the card), so index 0
+    // is a note. A margin on this wrapper would collapse out of the measured
+    // box and be invisible to Virtuoso's getBoundingClientRect().height.
+    const { container } = render(<div>{itemContent?.(0)}</div>);
     const row = container.querySelector('ul');
     expect(row?.className).toContain('py-1');
     expect(row?.className).toContain('px-2');
@@ -277,8 +282,8 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
     const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
     // The relocate arrives → the normal auto-scroll effect centers the nearest
-    // note. The list is [h4, n4, h6, n6, h8, n8, h10, n10, h26, n26]; the
-    // reading position is in the last chapter, so the nearest note is index 9.
+    // note. The list is [n4, n6, n8, n10, n26]; the reading position is in the
+    // last chapter, so the nearest note is index 4.
     mockProgress = { location: 'epubcfi(/6/26!/4/10:0)' };
     act(() => {
       rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
@@ -290,7 +295,7 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
 
     fireOverlayScrollbarsInitialized();
 
-    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 9 }));
+    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 4 }));
   });
 
   it('does not force a scroll on OverlayScrollbars init when there is no reading position', () => {
@@ -315,7 +320,7 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
     });
 
     expect(capturedVirtuosoProps?.['initialTopMostItemIndex']).toEqual({
-      index: 9,
+      index: 4,
       align: 'center',
     });
     expect(scrollToIndexSpy).not.toHaveBeenCalled();
@@ -323,13 +328,13 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
     // The deferred OverlayScrollbars init resets scrollTop; the re-apply then
     // restores the centered position (now that the rows have been measured).
     fireOverlayScrollbarsInitialized();
-    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 9 }));
+    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 4 }));
   });
 
   it('jumps instantly (behavior auto) for a far scroll instead of animating it, like TOCView', () => {
-    // 12 notes in distinct chapters → flat list [h, n, h, n, ...] of 24 rows;
-    // the nearest note (last chapter) sits at index 23, far from the top.
-    mockBooknotes = Array.from({ length: 12 }, (_, i) =>
+    // 20 notes in distinct chapters → flat list of 20 note rows;
+    // the nearest note (last chapter) sits at index 19, far from the top.
+    mockBooknotes = Array.from({ length: 20 }, (_, i) =>
       makeNote(`epubcfi(/6/${4 + i * 2}!/4/2:0)`),
     );
 
@@ -338,14 +343,14 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
     mockProgress = null;
     const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-    mockProgress = { location: 'epubcfi(/6/26!/4/10:0)' };
+    mockProgress = { location: 'epubcfi(/6/42!/4/10:0)' };
     act(() => {
       rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
     });
 
-    // distance (23 - 0) > 16 → instant jump, not a smooth animation.
+    // distance (19 - 0) > 16 → instant jump, not a smooth animation.
     expect(scrollToIndexSpy).toHaveBeenCalledWith(
-      expect.objectContaining({ index: 23, behavior: 'auto' }),
+      expect.objectContaining({ index: 19, behavior: 'auto' }),
     );
     expect(scrollToIndexSpy).not.toHaveBeenCalledWith(
       expect.objectContaining({ behavior: 'smooth' }),
@@ -353,15 +358,15 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
   });
 
   it('does not scroll when the nearest note is already fully visible (#6423)', () => {
-    // Open while reading chapter 6 → mounted centered on its note (index 3).
+    // Open while reading chapter 6 → mounted centered on its note (index 1).
     mockProgress = { location: 'epubcfi(/6/6!/4/4:0)' };
     const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-    // The note at index 7 (chapter 10) is rendered well inside the viewport.
+    // The note at index 3 (chapter 10) is rendered well inside the viewport.
     const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
     mockScroller.getBoundingClientRect = () => rect(0, 400);
     const row = document.createElement('div');
-    row.setAttribute('data-index', '7');
+    row.setAttribute('data-index', '3');
     row.getBoundingClientRect = () => rect(200, 260);
     mockScroller.appendChild(row);
 
@@ -377,18 +382,18 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
     act(() => {
       rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
     });
-    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 9 }));
+    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 4 }));
   });
 
   it('still scrolls to a nearest note that is only partly visible', () => {
     mockProgress = { location: 'epubcfi(/6/6!/4/4:0)' };
     const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-    // The note at index 7 straddles the bottom edge of the viewport.
+    // The note at index 3 (chapter 10) straddles the bottom edge of the viewport.
     const rect = (top: number, bottom: number) => ({ top, bottom }) as DOMRect;
     mockScroller.getBoundingClientRect = () => rect(0, 400);
     const row = document.createElement('div');
-    row.setAttribute('data-index', '7');
+    row.setAttribute('data-index', '3');
     row.getBoundingClientRect = () => rect(380, 440);
     mockScroller.appendChild(row);
 
@@ -396,7 +401,7 @@ describe('BooknoteView — OverlayScrollbars init does not rewind the list to th
     act(() => {
       rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
     });
-    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 7 }));
+    expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 3 }));
   });
 });
 
@@ -448,47 +453,47 @@ describe('BooknoteView — note expansion and selection', () => {
     mockProgress = null;
     render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-    // Flat rows are [header, note, header, note, ...]: 1 = first note, 3 = second.
-    expect(expansionAt(1)).toBe('false');
-    activate(1); // first click only navigates
-    expect(expansionAt(1)).toBe('false');
+    // Flat rows are all notes now: 0 = first note, 1 = second.
+    expect(expansionAt(0)).toBe('false');
+    activate(0); // first click only navigates
+    expect(expansionAt(0)).toBe('false');
 
-    activate(3); // a different card breaks the consecutive run
-    expect(expansionAt(3)).toBe('false');
-    activate(1); // back to the first card counts as a first click again
+    activate(1); // a different card breaks the consecutive run
     expect(expansionAt(1)).toBe('false');
+    activate(0); // back to the first card counts as a first click again
+    expect(expansionAt(0)).toBe('false');
 
-    activate(1); // second consecutive click → expanded
-    expect(expansionAt(1)).toBe('true');
+    activate(0); // second consecutive click → expanded
+    expect(expansionAt(0)).toBe('true');
   });
 
   it('expands immediately from the corner button and can collapse again', () => {
     mockProgress = null;
     render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-    expect(expansionAt(1)).toBe('false');
-    toggle(1);
-    expect(expansionAt(1)).toBe('true');
-    toggle(1);
-    expect(expansionAt(1)).toBe('false');
+    expect(expansionAt(0)).toBe('false');
+    toggle(0);
+    expect(expansionAt(0)).toBe('true');
+    toggle(0);
+    expect(expansionAt(0)).toBe('false');
   });
 
   it('collapses on the next card click and restarts the two-click run afterwards', () => {
     mockProgress = null;
     render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-    toggle(1); // expand straight from the corner button
-    expect(expansionAt(1)).toBe('true');
+    toggle(0); // expand straight from the corner button
+    expect(expansionAt(0)).toBe('true');
 
-    activate(1); // expanded card: one click collapses it
-    expect(expansionAt(1)).toBe('false');
+    activate(0); // expanded card: one click collapses it
+    expect(expansionAt(0)).toBe('false');
 
     // Collapsing reset the consecutive-click memory, so a single click must
     // not expand it again.
-    activate(1);
-    expect(expansionAt(1)).toBe('false');
-    activate(1);
-    expect(expansionAt(1)).toBe('true');
+    activate(0);
+    expect(expansionAt(0)).toBe('false');
+    activate(0);
+    expect(expansionAt(0)).toBe('true');
   });
 
   it('highlights only the last clicked note; none are highlighted on open', () => {
@@ -497,42 +502,42 @@ describe('BooknoteView — note expansion and selection', () => {
     mockProgress = { location: 'epubcfi(/6/4!/4/2,/1:0,/1:99)' };
     render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
+    expect(activeAt(0)).toBe('false');
     expect(activeAt(1)).toBe('false');
-    expect(activeAt(3)).toBe('false');
-    expect(activeAt(5)).toBe('false');
+    expect(activeAt(2)).toBe('false');
 
-    activate(1);
-    expect(activeAt(1)).toBe('true');
-    expect(activeAt(3)).toBe('false');
-    expect(activeAt(5)).toBe('false');
-
-    activate(5);
+    activate(0);
+    expect(activeAt(0)).toBe('true');
     expect(activeAt(1)).toBe('false');
-    expect(activeAt(3)).toBe('false');
-    expect(activeAt(5)).toBe('true');
+    expect(activeAt(2)).toBe('false');
+
+    activate(2);
+    expect(activeAt(0)).toBe('false');
+    expect(activeAt(1)).toBe('false');
+    expect(activeAt(2)).toBe('true');
   });
 
   it('selects the note when its corner button is used', () => {
     render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
+    expect(activeAt(0)).toBe('false');
+    toggle(0);
+    expect(activeAt(0)).toBe('true');
     expect(activeAt(1)).toBe('false');
-    toggle(1);
-    expect(activeAt(1)).toBe('true');
-    expect(activeAt(3)).toBe('false');
   });
 
   it('mirrors the bottom prev/next nav cursor into the highlighted card', () => {
     mockProgress = null;
     mockNavResults = mockBooknotes;
-    mockNavIndex = 3; // 4th note → flat row 7
+    mockNavIndex = 3; // 4th note → flat row 3
     const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
-    expect(activeAt(7)).toBe('true');
-    expect(activeAt(1)).toBe('false');
+    expect(activeAt(3)).toBe('true');
+    expect(activeAt(0)).toBe('false');
 
     // Moving the nav cursor moves the highlight (no card tap involved).
-    mockNavIndex = 1; // 2nd note → flat row 3
+    mockNavIndex = 1; // 2nd note → flat row 1
     rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
-    expect(activeAt(3)).toBe('true');
-    expect(activeAt(7)).toBe('false');
+    expect(activeAt(1)).toBe('true');
+    expect(activeAt(3)).toBe('false');
   });
 });
 
@@ -544,14 +549,14 @@ describe('BooknoteView — bottom nav bar scroll alignment', () => {
 
   it('pins the next note to the bottom edge of the list viewport', () => {
     renderList();
-    fireBooknoteNav('next', 1); // 2nd note → flat row 3
-    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 3, align: 'end', behavior: 'auto' });
+    fireBooknoteNav('next', 1); // 2nd note → flat row 1
+    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 1, align: 'end', behavior: 'auto' });
   });
 
   it('pins the previous note to the top edge of the list viewport', () => {
     renderList();
     fireBooknoteNav('previous', 1);
-    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 3, align: 'start', behavior: 'auto' });
+    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 1, align: 'start', behavior: 'auto' });
   });
 
   it('keeps the pinned card on the edge when its relocate lands after the suppression window', () => {
@@ -561,9 +566,9 @@ describe('BooknoteView — bottom nav bar scroll alignment', () => {
     const base = 1_700_000_000_000;
     const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(base);
     try {
-      fireBooknoteNav('previous', 1); // 2nd note → flat row 3
+      fireBooknoteNav('previous', 1); // 2nd note → flat row 1
       expect(scrollToIndexSpy).toHaveBeenCalledWith({
-        index: 3,
+        index: 1,
         align: 'start',
         behavior: 'auto',
       });
@@ -589,20 +594,20 @@ describe('BooknoteView — bottom nav bar scroll alignment', () => {
     renderList();
     mockScroller.getBoundingClientRect = () => rect(0, 100);
     const tallRow = document.createElement('div');
-    tallRow.dataset['index'] = '3';
+    tallRow.dataset['index'] = '1';
     tallRow.dataset['knownSize'] = '200';
     tallRow.getBoundingClientRect = () => rect(0, 200);
     mockScroller.appendChild(tallRow);
 
     fireBooknoteNav('next', 1);
-    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 3, align: 'start', behavior: 'auto' });
+    expect(scrollToIndexSpy).toHaveBeenCalledWith({ index: 1, align: 'start', behavior: 'auto' });
   });
 
   it('leaves the list still when the target note is already fully visible', () => {
     renderList();
     mockScroller.getBoundingClientRect = () => rect(0, 400);
     const visibleRow = document.createElement('div');
-    visibleRow.dataset['index'] = '3';
+    visibleRow.dataset['index'] = '1';
     visibleRow.getBoundingClientRect = () => rect(10, 50);
     mockScroller.appendChild(visibleRow);
 
@@ -621,11 +626,11 @@ describe('BooknoteView — bottom nav bar scroll alignment', () => {
       // card sits right above the pinned one), so the list must not move.
       mockScroller.getBoundingClientRect = () => rect(0, 400);
       const card = document.createElement('div');
-      card.dataset['index'] = '3';
+      card.dataset['index'] = '1';
       card.getBoundingClientRect = () => rect(120, 300);
       mockScroller.appendChild(card);
 
-      fireBooknoteNav('previous', 1); // 2nd note → flat row 3
+      fireBooknoteNav('previous', 1); // 2nd note → flat row 1
       expect(scrollToIndexSpy).not.toHaveBeenCalled();
 
       // On device the relocate lands after the chapter has loaded, and the note
@@ -653,7 +658,7 @@ describe('BooknoteView — bottom nav bar scroll alignment', () => {
     try {
       mockScroller.getBoundingClientRect = () => rect(0, 400);
       const card = document.createElement('div');
-      card.dataset['index'] = '3';
+      card.dataset['index'] = '1';
       card.getBoundingClientRect = () => rect(120, 300);
       mockScroller.appendChild(card);
       fireBooknoteNav('previous', 1);
@@ -674,7 +679,7 @@ describe('BooknoteView — bottom nav bar scroll alignment', () => {
       act(() => {
         rerender(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
       });
-      expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 9 }));
+      expect(scrollToIndexSpy).toHaveBeenCalledWith(expect.objectContaining({ index: 4 }));
     } finally {
       nowSpy.mockRestore();
     }
@@ -688,7 +693,7 @@ describe('BooknoteView — bottom nav bar scroll alignment', () => {
   });
 });
 
-describe('BooknoteView — group header titles', () => {
+describe('BooknoteView — section titles live inside each note card', () => {
   // findTocItemBS is mocked to return href `ch<N>.html`, so place those hrefs
   // under top-level TOC entries to emulate a 章 → 节 hierarchy.
   const toc: TOCItem[] = [
@@ -711,7 +716,7 @@ describe('BooknoteView — group header titles', () => {
     },
   ];
 
-  const headerAt = (index: number) => {
+  const cardAt = (index: number) => {
     const itemContent = capturedVirtuosoProps?.['itemContent'] as
       | ((i: number) => ReactNode)
       | undefined;
@@ -719,24 +724,29 @@ describe('BooknoteView — group header titles', () => {
     return render(itemContent(index));
   };
 
-  it('renders level-1 and level-2 titles on separate lines', () => {
+  it('passes level-1 and level-2 titles into each note card', () => {
     mockProgress = null;
     render(<BooknoteView type='annotation' bookKey='book1' toc={toc} />);
 
-    const header = headerAt(0); // ch4 group header
-    expect(header.container.querySelector('h2')?.textContent).toBe('第一章：科学说需求');
-    expect(header.container.querySelector('h3')?.textContent).toBe('Chapter 4');
-    header.unmount();
+    const card = cardAt(0); // first note, in ch4
+    const note = card.container.querySelector('[data-testid^="note-"]')!;
+    expect(note.getAttribute('data-parent-label')).toBe('第一章：科学说需求');
+    expect(note.getAttribute('data-section-label')).toBe('Chapter 4');
+    card.unmount();
   });
 
-  it('labels consecutive groups from different chapters differently', () => {
+  it('labels consecutive cards from different chapters differently', () => {
     mockProgress = null;
     render(<BooknoteView type='annotation' bookKey='book1' toc={toc} />);
 
-    const first = headerAt(0); // ch4 → 第一章
-    const third = headerAt(4); // ch8 → 第二章
-    expect(first.container.querySelector('h2')?.textContent).toBe('第一章：科学说需求');
-    expect(third.container.querySelector('h2')?.textContent).toBe('第二章：需求定律');
+    const first = cardAt(0); // ch4 → 第一章
+    const third = cardAt(2); // ch8 → 第二章
+    expect(
+      first.container.querySelector('[data-testid^="note-"]')!.getAttribute('data-parent-label'),
+    ).toBe('第一章：科学说需求');
+    expect(
+      third.container.querySelector('[data-testid^="note-"]')!.getAttribute('data-parent-label'),
+    ).toBe('第二章：需求定律');
     first.unmount();
     third.unmount();
   });
@@ -745,10 +755,11 @@ describe('BooknoteView — group header titles', () => {
     mockProgress = null;
     render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-    const header = headerAt(0);
-    expect(header.container.querySelector('h2')).toBeNull();
-    expect(header.container.querySelector('h3')?.textContent).toBeTruthy();
-    header.unmount();
+    const card = cardAt(0);
+    const note = card.container.querySelector('[data-testid^="note-"]')!;
+    expect(note.getAttribute('data-parent-label')).toBe('');
+    expect(note.getAttribute('data-section-label')).toBeTruthy();
+    card.unmount();
   });
 });
 
@@ -773,7 +784,7 @@ describe('BooknoteView — list stays put after a card tap', () => {
       mockProgress = { location: 'epubcfi(/6/6!/4/4:0)' };
       const { rerender } = render(<BooknoteView type='annotation' bookKey='book1' toc={[]} />);
 
-      tapCard(1);
+      tapCard(0);
       scrollToIndexSpy.mockClear();
 
       // goTo(cfi) relocates the book; the tapped card must stay where it is.

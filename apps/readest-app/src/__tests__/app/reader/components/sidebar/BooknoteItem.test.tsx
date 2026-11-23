@@ -2,7 +2,6 @@ import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import { act, cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { ComponentProps, ReactNode } from 'react';
 import dayjs from 'dayjs';
-import relativeTime from 'dayjs/plugin/relativeTime';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 import BooknoteItem from '@/app/reader/components/sidebar/BooknoteItem';
@@ -96,8 +95,6 @@ vi.mock('@/app/reader/utils/transientHighlight', () => ({
   showTransientHighlight: mocks.showTransientHighlight,
 }));
 
-dayjs.extend(relativeTime);
-
 const makeItem = (overrides: Partial<BookNote> = {}): BookNote => ({
   id: 'note-1',
   type: 'annotation',
@@ -149,7 +146,7 @@ const renderItem = (
   );
 
 // jsdom has no layout engine. Drive the note-overflow measurement by faking
-// scrollHeight on every element; the component compares it against 8em (~5
+// scrollHeight on every element; the component compares it against 5.5em (~5
 // lines) of its own computed font size, which jsdom reports as the 14px fallback.
 const stubNoteScrollHeight = (height: number) => {
   Object.defineProperty(HTMLElement.prototype, 'scrollHeight', {
@@ -177,14 +174,25 @@ describe('BooknoteItem', () => {
     ['Highlight', { style: 'underline' as const }],
     ['Note', { note: 'my thought' }],
     ['Drawing', { type: 'ink' as const, style: undefined, color: undefined, text: '' }],
-  ])('starts the %s card with its text, with no leading type icon', (kind, overrides) => {
+  ])('starts the %s card with its restored type icon', (kind, overrides) => {
     renderItem(makeItem(overrides));
-    expect(screen.queryByRole('img', { name: kind })).toBeNull();
+    expect(screen.getByRole('img', { name: kind })).toBeTruthy();
     const card = document.querySelector('li')!;
     expect(card.querySelector('.prose, .booknote-text')).toBeTruthy();
-    // The old 20px badge column is gone: the content column now owns the full
-    // width, so the note and the quoted text sit flush with the card padding.
-    expect(card.querySelector('.flex.items-start')!.children).toHaveLength(1);
+    // The icon badge leads the row, followed by the single content column.
+    expect(card.querySelector('.flex.items-start.gap-2')!.children).toHaveLength(2);
+  });
+
+  it('renders chapter and section titles in the card header with the default text colour', () => {
+    renderItem(makeItem(), undefined, {
+      parentLabel: 'Chapter 3',
+      sectionLabel: '3.2 Price elasticity',
+    });
+    const titles = screen.getByText('Chapter 3').parentElement!;
+    expect(titles.className).toContain('min-h-4');
+    expect(screen.getByText('Chapter 3').className).toContain('font-size-sm');
+    expect(screen.getByText('Chapter 3').className).not.toContain('text-base-content/60');
+    expect(screen.getByText('3.2 Price elasticity').className).toContain('font-size-sm');
   });
 
   it('keeps the card free of vertical margins Virtuoso cannot measure', () => {
@@ -202,44 +210,32 @@ describe('BooknoteItem', () => {
     expect(screen.getByTestId('booknote-note-editor').className).not.toContain('my-2');
   });
 
-  it('refreshes the relative time every minute without remounting the item', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-20T10:00:00Z'));
-    renderItem(makeItem({ type: 'bookmark', createdAt: Date.now() }));
+  it('shows the absolute updatedAt time in YYYY/MM/DD HH:mm format', () => {
+    // 2026-09-20 18:05:00 in the test's local timezone.
+    const updatedAt = new Date('2026-09-20T18:05:00').getTime();
+    renderItem(makeItem({ type: 'bookmark', createdAt: 1000, updatedAt }));
 
-    expect(screen.getByText('a few seconds ago')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(59_999));
-    expect(screen.getByText('a few seconds ago')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1));
-    expect(screen.getByText('a minute ago')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByText('2 minutes ago')).toBeTruthy();
+    expect(screen.getByText(dayjs(updatedAt).format('YYYY/MM/DD HH:mm'))).toBeTruthy();
+    expect(screen.queryByText(/ago$/)).toBeNull();
   });
 
-  it('shares one timer across items, cleans it up, and recalculates on reopening', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-20T10:00:00Z'));
-    const item = makeItem({ type: 'bookmark', createdAt: Date.now() });
-    const secondItem = makeItem({ id: 'note-2', createdAt: Date.now() });
-    const { unmount } = render(
+  it('renders one absolute updatedAt time per card', () => {
+    const first = makeItem({ type: 'bookmark', updatedAt: Date.UTC(2026, 8, 20, 10, 0) });
+    const second = makeItem({
+      id: 'note-2',
+      updatedAt: Date.UTC(2026, 8, 21, 11, 30),
+    });
+    render(
       <Providers>
         <ul>
-          <BooknoteItem bookKey='hash1-primary' item={item} />
-          <BooknoteItem bookKey='hash1-primary' item={secondItem} />
+          <BooknoteItem bookKey='hash1-primary' item={first} />
+          <BooknoteItem bookKey='hash1-primary' item={second} />
         </ul>
       </Providers>,
     );
 
-    expect(vi.getTimerCount()).toBe(1);
-    act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getAllByText('a minute ago')).toHaveLength(2);
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
-
-    act(() => vi.advanceTimersByTime(4 * 60_000));
-    renderItem(item);
-    expect(screen.getByText('5 minutes ago')).toBeTruthy();
-    expect(vi.getTimerCount()).toBe(1);
+    expect(screen.getByText(dayjs(first.updatedAt).format('YYYY/MM/DD HH:mm'))).toBeTruthy();
+    expect(screen.getByText(dayjs(second.updatedAt).format('YYYY/MM/DD HH:mm'))).toBeTruthy();
   });
 
   it('never opens the notebook when a noted item is clicked', () => {
@@ -361,15 +357,17 @@ describe('BooknoteItem', () => {
     expect(screen.getByRole('menuitem', { name: 'Delete' })).toBeTruthy();
   });
 
-  it('keeps one right-aligned three-dot trigger on the page/time row', () => {
-    renderItem(makeItem());
+  it('keeps one right-aligned three-dot trigger on the time row', () => {
+    renderItem(makeItem({ page: 42 }));
     const trigger = screen.getByRole('button', { name: 'More actions' });
     expect(trigger.className).not.toContain('opacity-0');
     expect(trigger.className).not.toContain('group-hover');
     expect(trigger.closest('.max-h-0')).toBeNull();
-    // Page + relative time and the trigger are siblings on the same flex row.
+    // Only the date/time and the trigger share this flex row; no page number.
     const row = trigger.closest('.justify-between')!;
     expect(row.querySelector('.truncate')).toBeTruthy();
+    expect(row.textContent).not.toContain('p 42');
+    expect(row.textContent).toMatch(/\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}/);
     cleanup();
 
     mocks.appService.isIOSApp = true;
@@ -454,7 +452,7 @@ describe('BooknoteItem', () => {
 
       const body = document.querySelector('.prose') as HTMLElement;
       expect(body.className).toContain('overflow-hidden');
-      expect(body.style.maxHeight).toBe('8em');
+      expect(body.style.maxHeight).toBe('5.5em');
       expect(screen.getByRole('button', { name: 'Expand' })).toBeTruthy();
       expect(screen.queryByRole('button', { name: 'Collapse' })).toBeNull();
     });
@@ -557,32 +555,36 @@ describe('BooknoteItem', () => {
       });
     });
 
-    it('keeps the Expand button pinned to the preview corner when collapsed', () => {
+    it('floats the Expand button at the note body bottom-right when collapsed', () => {
       stubNoteScrollHeight(400);
       renderItem(makeItem({ note: longNote }));
 
       const button = screen.getByRole('button', { name: 'Expand' });
       const anchor = button.parentElement!;
       expect(anchor.className).toContain('pointer-events-none');
-      expect(anchor.style.height).toBe('8em');
-      expect(button.className).toContain('absolute end-0 bottom-0');
+      expect(anchor.className).toContain('absolute inset-x-0 bottom-0');
+      expect(anchor.className).toContain('justify-end');
+      expect(button.className).toContain('btn-ghost btn-xs');
+      expect(button.className).toContain('px-1');
+      expect(button.className).not.toContain('absolute');
+      expect(button.textContent).toBe('Expand');
     });
 
-    it('moves the Collapse button to the end of the note when expanded', () => {
+    it('keeps the Collapse button at the same bottom-right spot when expanded', () => {
       stubNoteScrollHeight(400);
       renderItem(makeItem({ note: longNote }), undefined, { expanded: true });
 
       const button = screen.getByRole('button', { name: 'Collapse' });
       const row = button.parentElement!;
       expect(row.className).toContain('justify-end');
-      expect(row.className).not.toContain('pointer-events-none');
-      expect(row.style.height).toBe('');
+      expect(row.className).toContain('absolute inset-x-0 bottom-0');
       expect(button.className).not.toContain('absolute');
+      expect(button.textContent).toBe('Collapse');
 
-      // The button is a sibling *after* the note body, i.e. at the bottom of
-      // the full text rather than floating over the old preview corner.
+      // The note body and the button share one relative container; the button
+      // floats at its bottom edge, level with the vertical rule's lower end.
       const body = row.parentElement!.querySelector('.prose')!;
-      expect(body.compareDocumentPosition(row) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+      expect(body.parentElement).toBe(row.parentElement);
     });
   });
 });

@@ -128,15 +128,18 @@ const resolveNavAlign = (
   return cardHeight > viewportHeight ? 'start' : 'end';
 };
 
-type FlatBooknoteRow =
-  | { kind: 'group-header'; key: string; group: BooknoteGroup; parentLabel: string }
-  | {
-      kind: 'note';
-      key: string;
-      group: BooknoteGroup;
-      item: BookNote;
-      indexInGroup: number;
-    };
+// Section titles moved into each note card, so the flat list no longer has
+// standalone group-header rows. Every row is a note carrying its own chapter
+// (level-1) and section (level-2) label.
+type FlatBooknoteRow = {
+  kind: 'note';
+  key: string;
+  group: BooknoteGroup;
+  item: BookNote;
+  indexInGroup: number;
+  parentLabel: string;
+  sectionLabel: string;
+};
 
 const BooknoteView: React.FC<{
   type: BookNoteType;
@@ -355,17 +358,13 @@ const BooknoteView: React.FC<{
     return Object.values(groups).sort((a, b) => a.id - b.id);
   }, [filteredNotes, toc]);
 
-  // Flatten group/item tree into a single virtualizable list.
+  // Flatten group/item tree into a single virtualizable list. Each note row
+  // carries the two section labels so the card can render them inline.
   const flatItems = useMemo<FlatBooknoteRow[]>(() => {
     const rows: FlatBooknoteRow[] = [];
     for (const group of sortedGroups) {
       const chapterLabel = chapterLabelByHref.get(group.href) || '';
-      rows.push({
-        kind: 'group-header',
-        key: `h-${group.href}`,
-        group,
-        parentLabel: chapterLabel === group.label ? '' : chapterLabel,
-      });
+      const parentLabel = chapterLabel === group.label ? '' : chapterLabel;
       group.booknotes.forEach((item, indexInGroup) => {
         rows.push({
           kind: 'note',
@@ -373,6 +372,8 @@ const BooknoteView: React.FC<{
           group,
           item,
           indexInGroup,
+          parentLabel,
+          sectionLabel: group.label,
         });
       });
     }
@@ -633,22 +634,6 @@ const BooknoteView: React.FC<{
     (index: number) => {
       const row = flatItems[index];
       if (!row) return null;
-      if (row.kind === 'group-header') {
-        return (
-          <div className='px-2 pt-2'>
-            {/* Level-1 (chapter) above level-2 (section): without the chapter,
-                "§8" followed by "§4" reads as a numbering mistake. */}
-            {row.parentLabel && (
-              <h2 className='content font-size-sm line-clamp-1 px-2 font-normal text-base-content/60'>
-                {row.parentLabel}
-              </h2>
-            )}
-            <h3 className='content font-size-base line-clamp-1 px-2 font-normal'>
-              {row.group.label}
-            </h3>
-          </div>
-        );
-      }
       const noteKey = row.item.id || row.item.cfi;
       return (
         // Virtuoso measures each row with getBoundingClientRect().height, which
@@ -667,6 +652,8 @@ const BooknoteView: React.FC<{
             onSelect={handleSelectNote}
             onActivate={handleNoteActivate}
             onToggleExpand={handleToggleExpand}
+            parentLabel={row.parentLabel}
+            sectionLabel={row.sectionLabel}
           />
         </ul>
       );
