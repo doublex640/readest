@@ -23,6 +23,7 @@ export const ALL_ANNOTATION_TOOL_TYPES: AnnotationToolType[] = [
   'vocabulary',
   'translate',
   'tts',
+  'ttsfromhere',
   'proofread',
   'share',
   'quotecard',

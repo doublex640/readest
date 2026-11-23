@@ -111,6 +111,12 @@ export const annotationToolButtons = createAnnotationToolButtons([
     quickAction: true,
   },
   {
+    type: 'ttsfromhere',
+    label: _('Read from Here'),
+    tooltip: _('Read from the selected text to the end of the book'),
+    Icon: FaHeadphones,
+  },
+  {
     type: 'proofread',
     label: _('Proofread'),
     tooltip: _('Proofread text after selection'),

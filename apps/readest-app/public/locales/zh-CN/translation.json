@@ -752,6 +752,8 @@
   "Look up text in dictionary after selection": "在字典中查找选中文本",
   "Translate text after selection": "翻译选中文本",
   "Read text aloud after selection": "朗读选中文本",
+  "Read from Here": "从此听",
+  "Read from the selected text to the end of the book": "从选中文本开始连续朗读到书尾",
   "Proofread text after selection": "文字校对选中文本",
   "{{activeCount}} active, {{pendingCount}} pending": "{{activeCount}} 进行中，{{pendingCount}} 等待中",
   "{{failedCount}} failed": "{{failedCount}} 失败",

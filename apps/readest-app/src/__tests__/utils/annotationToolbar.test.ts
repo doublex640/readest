@@ -32,6 +32,16 @@ describe('annotationToolbar helpers', () => {
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('share');
   });
 
+  test('ttsfromhere is opt-in and ordered between tts and proofread', () => {
+    expect(ALL_ANNOTATION_TOOL_TYPES).toContain('ttsfromhere');
+    expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('ttsfromhere');
+    expect(getToolbarToolTypes(undefined, true)).not.toContain('ttsfromhere');
+    const available = getAvailableToolTypes(['copy'], true);
+    expect(available).toContain('ttsfromhere');
+    expect(available.indexOf('ttsfromhere')).toBe(available.indexOf('tts') + 1);
+    expect(available.indexOf('proofread')).toBe(available.indexOf('ttsfromhere') + 1);
+  });
+
   test('copylink is opt-in: off the default toolbar, offered in the available tray', () => {
     expect(ALL_ANNOTATION_TOOL_TYPES).toContain('copylink');
     expect(DEFAULT_ANNOTATION_TOOLBAR_ITEMS).not.toContain('copylink');
@@ -67,6 +77,7 @@ describe('annotationToolbar helpers', () => {
       'vocabulary',
       'translate',
       'tts',
+      'ttsfromhere',
       'proofread',
       'share',
       'quotecard',

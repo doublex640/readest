@@ -10,6 +10,7 @@ export type AnnotationToolType =
   | 'vocabulary'
   | 'translate'
   | 'tts'
+  | 'ttsfromhere'
   | 'proofread'
   | 'share'
   | 'quotecard';

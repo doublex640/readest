@@ -2873,6 +2873,13 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           onClick: () => handleSpeakText(true),
           disabled: !!selection?.popup,
         };
+      case 'ttsfromhere':
+        return {
+          tooltipText: _(label),
+          Icon,
+          onClick: () => handleSpeakText(false),
+          disabled: !!selection?.popup,
+        };
       case 'proofread':
         return {
           tooltipText: _(label),
