@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import { bookDataStoreHooks } from '@/__tests__/helpers/book-data-store-mock';
 import type { ReactNode } from 'react';
-import { act, cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -83,7 +83,7 @@ vi.mock('@/app/reader/components/sidebar/TabNavigation', () => ({
 
 import SidebarContent from '@/app/reader/components/sidebar/Content';
 
-describe('SidebarContent tab transitions', () => {
+describe('SidebarContent tab switching', () => {
   beforeEach(() => {
     vi.useFakeTimers();
     h.config.viewSettings.sideBarTab = 'toc';
@@ -97,62 +97,50 @@ describe('SidebarContent tab transitions', () => {
     vi.useRealTimers();
   });
 
-  test('keeps the old tab faded until the delayed swap is persisted', () => {
+  test('swaps the tab content immediately and persists the choice', () => {
     const { container } = render(
       <SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />,
     );
 
+    expect(screen.getByText('toc content')).toBeTruthy();
+    expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
+
     fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
 
-    expect(screen.getByText('toc content')).toBeTruthy();
-    expect(container.querySelector('.scroll-container')?.className).toContain('opacity-0');
-    expect(h.config.viewSettings.sideBarTab).toBe('toc');
-    expect(h.setConfig).not.toHaveBeenCalled();
-
-    act(() => vi.advanceTimersByTime(299));
-    expect(screen.getByText('toc content')).toBeTruthy();
-    expect(h.setConfig).not.toHaveBeenCalled();
-
-    act(() => vi.advanceTimersByTime(1));
+    // No fade-out, no delayed swap: the new list is on screen in the same commit.
     expect(screen.getByText('annotation content')).toBeTruthy();
-    expect(container.querySelector('.scroll-container')?.className).toContain('opacity-100');
+    expect(screen.queryByText('toc content')).toBeNull();
+    expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
     expect(h.setConfig).toHaveBeenCalledOnce();
     expect(h.setConfig).toHaveBeenCalledWith('book-1', {
       viewSettings: { sideBarTab: 'annotations' },
     });
   });
 
-  test('lets the latest tab choice replace a pending transition', () => {
+  test('keeps the latest tab when two are chosen in a row', () => {
     render(<SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />);
 
     fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
-    act(() => vi.advanceTimersByTime(100));
     fireEvent.click(screen.getByRole('button', { name: 'bookmarks tab' }));
-    act(() => vi.advanceTimersByTime(200));
 
-    expect(screen.getByText('toc content')).toBeTruthy();
-    expect(h.setConfig).not.toHaveBeenCalled();
-
-    act(() => vi.advanceTimersByTime(100));
     expect(screen.getByText('bookmark content')).toBeTruthy();
-    expect(h.setConfig).toHaveBeenCalledOnce();
-    expect(h.setConfig).toHaveBeenCalledWith('book-1', {
+    expect(h.setConfig).toHaveBeenLastCalledWith('book-1', {
       viewSettings: { sideBarTab: 'bookmarks' },
     });
   });
 
-  test('cancels a pending transition when the configured tab changes externally', () => {
+  test('follows a tab chosen externally', () => {
     const props = { bookDoc: { toc: [] } as never, sideBarBookKey: 'book-1' };
     const { rerender } = render(<SidebarContent {...props} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+    h.setConfig.mockClear();
     h.config.viewSettings.sideBarTab = 'bookmarks';
     rerender(<SidebarContent {...props} />);
 
     expect(screen.getByText('bookmark content')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(300));
+    // Adopting an external choice must not write it back to the config.
     expect(h.setConfig).not.toHaveBeenCalled();
-    expect(screen.getByText('bookmark content')).toBeTruthy();
   });
 });
 
