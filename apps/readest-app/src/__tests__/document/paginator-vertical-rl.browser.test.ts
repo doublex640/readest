@@ -110,6 +110,33 @@ describe('Vertical-rl pagination (browser)', () => {
     expect(getDirection(doc)).toEqual({ vertical: true, rtl: true });
   });
 
+  // foliate#166, kept as a local pin: Readest's scrolled container spans the
+  // whole grid (its scrollbar reaches the window edge), so no outer
+  // `--_margin-*` track carries a vertical section's side margins any more.
+  // The document has to pad them in itself. Losing this line puts a vertical
+  // section head flush against the right edge in scrolled flow and makes the
+  // Margin sliders do nothing there.
+  it('keeps a vertical scrolled section’s side margins in the document padding', async () => {
+    paginator = createPaginator();
+    paginator.setAttribute('flow', 'scrolled');
+    paginator.setAttribute('margin-top', '16px');
+    paginator.setAttribute('margin-bottom', '16px');
+    paginator.setAttribute('margin-left', '60px');
+    paginator.setAttribute('margin-right', '100px');
+    paginator.open(verticalBook);
+    const stabilized = waitForStabilized(paginator);
+    await paginator.goTo({ index: 0 });
+    await stabilized;
+
+    const doc = paginator.getContents()[0]!.doc;
+    const style = getComputedStyle(doc.documentElement);
+    expect(style.paddingRight).toBe('100px');
+    expect(style.paddingLeft).toBe('60px');
+    // Vertical text keeps its page margins on the block axis, 1.5x.
+    expect(style.paddingTop).toBe('24px');
+    expect(style.paddingBottom).toBe('24px');
+  });
+
   // readest#7372: EBPAJ matter pages (title, credits, notices) put a vertical
   // `.main.height-100per` box inside a horizontal root. That box is orthogonal
   // to the root, so `height: 100%` resolves against the whole viewport, not the
