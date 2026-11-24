@@ -1,5 +1,6 @@
 import type { ViewSettings } from '@/types/book';
 import { getInsetEdges } from '@/utils/grid';
+import { usesVerticalChrome } from '@/utils/insets';
 
 /** Radii (px) of the rounded bottom screen corners a book cell meets. */
 export interface BottomCornerRadii {
@@ -25,11 +26,11 @@ export const footerInfoVisible = (viewSettings: ViewSettings): boolean =>
 /**
  * Whether the footer occupies the bottom edge of the page (its marginBottomPx
  * strip), so overlays anchored there must sit above it. In vertical books the
- * footer is a side column instead.
+ * footer is a side column instead — unless it was asked to stay horizontal.
  */
 export const footerAtBottom = (viewSettings: ViewSettings): boolean =>
   viewSettings.showFooter &&
-  !viewSettings.vertical &&
+  !usesVerticalChrome(viewSettings) &&
   (footerInfoVisible(viewSettings) || viewSettings.showStickyProgressBar);
 
 /**

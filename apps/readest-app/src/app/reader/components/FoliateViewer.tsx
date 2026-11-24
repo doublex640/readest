@@ -113,9 +113,16 @@ import { useBookCoverAutoSave } from '../hooks/useAutoSaveBookCover';
 import { useDiscordPresence } from '@/hooks/useDiscordPresence';
 import { manageSyntaxHighlighting } from '@/utils/highlightjs';
 import { isDialogueHighlightActive, manageDialogueHighlight } from '@/utils/dialogueHighlight';
-import { getBottomBarClearance, getScrolledBottomReserve, getViewInsets } from '@/utils/insets';
+import {
+  getBottomBarClearance,
+  getScrolledBottomReserve,
+  getVerticalMargins,
+  getViewInsets,
+  usesVerticalChrome,
+} from '@/utils/insets';
 import { collectDocumentImages, DocumentImage } from '../utils/documentImages';
 import { footerReservesBand } from '../utils/footerBand';
+import { getVerticalChromeReserve } from '../utils/verticalChrome';
 import { showTransientHighlight } from '../utils/transientHighlight';
 import { handleA11yNavigation } from '@/utils/a11y';
 import { isCJKLang } from '@/utils/lang';
@@ -1244,18 +1251,25 @@ const FoliateViewer: React.FC<{
     const viewState = getViewState(bookKey);
     const bookData = getBookData(bookKey);
     const viewInsets = getViewInsets(viewSettings);
+    // LOCAL CUSTOMIZATION (not upstream): a vertical book can keep its header
+    // and footer horizontal, and then reserves a band at the top and bottom of
+    // the page. Its margins stay the compact vertical ones — the paginator
+    // derives the vertical column gap from their sum — and the band's shortfall
+    // rides on chrome-top/chrome-bottom instead (getVerticalChromeReserve).
+    const verticalMargins = getVerticalMargins(viewSettings);
+    const chrome = getVerticalChromeReserve(viewSettings);
     const showDoubleBorder = viewSettings.vertical && viewSettings.doubleBorder;
     const showDoubleBorderHeader = showDoubleBorder && viewSettings.showHeader;
     const showDoubleBorderFooter = showDoubleBorder && viewSettings.showFooter;
-    const showTopHeader = viewSettings.showHeader && !viewSettings.vertical;
-    const showRightHeader = viewSettings.showHeader && viewSettings.vertical;
+    const showTopHeader = viewSettings.showHeader && !usesVerticalChrome(viewSettings);
+    const showRightHeader = viewSettings.showHeader && usesVerticalChrome(viewSettings);
     // The bottom band is reserved only while the footer displays something
     // there (and in scrolled mode only with Solid Footer on; otherwise the
     // info floats in pills) — see footerReservesBand. Otherwise the empty
     // reservation shows as a full-width blank bar that steals space from the
     // book text.
-    const showBottomFooter = footerReservesBand(viewSettings) && !viewSettings.vertical;
-    const showLeftFooter = footerReservesBand(viewSettings) && viewSettings.vertical;
+    const showBottomFooter = footerReservesBand(viewSettings) && !usesVerticalChrome(viewSettings);
+    const showLeftFooter = footerReservesBand(viewSettings) && usesVerticalChrome(viewSettings);
     const moreTopInset = showTopHeader ? Math.max(0, 16 - insets.top) : 0;
     // Only the persistent 'minimal' card reserves a band; the 'full' one
     // auto-hides with the toolbar and overlaps instead (#5310).
@@ -1295,8 +1309,11 @@ const FoliateViewer: React.FC<{
     // Preserve gridInsets.top and gridInsets.bottom while dividing out
     // foliate-js's 1.5x vertical margin multiplier so effective padding is
     // gridInsets + viewInsets * 1.5, leaving horizontal mode unchanged.
+    // A vertical page always takes the compact margins here, even when its
+    // chrome stays horizontal: those fields feed the column gap, and the band
+    // it reserves rides on chrome-top/chrome-bottom instead.
     const topMargin = viewSettings.vertical
-      ? gridInsets.top / 1.5 + viewInsets.top
+      ? gridInsets.top / 1.5 + verticalMargins.top
       : (showTopHeader ? insets.top : viewInsets.top) + moreTopInset;
     // On iPhone Duo the horizontal safe-area insets are applied to the viewer
     // container itself (see the render below), not folded into these margins:
@@ -1306,7 +1323,7 @@ const FoliateViewer: React.FC<{
     const rightMargin = baseRightInset + moreRightInset;
     const bottomMargin = Math.max(
       (viewSettings.vertical
-        ? gridInsets.bottom / 1.5 + viewInsets.bottom
+        ? gridInsets.bottom / 1.5 + verticalMargins.bottom
         : showBottomFooter
           ? insets.bottom
           : viewInsets.bottom) + moreBottomInset,
@@ -1324,6 +1341,19 @@ const FoliateViewer: React.FC<{
     viewRef.current?.renderer.setAttribute('margin-right', `${rightMargin}px`);
     viewRef.current?.renderer.setAttribute('margin-bottom', `${bottomMargin}px`);
     viewRef.current?.renderer.setAttribute('margin-left', `${leftMargin}px`);
+    // LOCAL CUSTOMIZATION (not upstream): room for a horizontal header/footer
+    // band over a vertical page, as extra padding the paginator keeps out of
+    // its column gap (foliate-js `chrome-top`/`chrome-bottom`).
+    if (chrome.top > 0) {
+      viewRef.current?.renderer.setAttribute('chrome-top', `${chrome.top}px`);
+    } else {
+      viewRef.current?.renderer.removeAttribute('chrome-top');
+    }
+    if (chrome.bottom > 0) {
+      viewRef.current?.renderer.setAttribute('chrome-bottom', `${chrome.bottom}px`);
+    } else {
+      viewRef.current?.renderer.removeAttribute('chrome-bottom');
+    }
     // These attributes re-render every loaded view, so a change invalidates
     // the measured screen counts. Margin changes can come from state outside
     // viewSettings (the TTS mini player's and drawing dock's bottom clearance
@@ -1332,15 +1362,18 @@ const FoliateViewer: React.FC<{
     // Keyed on the applied signature so re-applying the same values (this
     // runs on many triggers) keeps the current snapshot intact.
     const { columnGapPx } = getCurrentRendererLayout(viewSettings);
-    const layoutSignature = `${topMargin}|${rightMargin}|${bottomMargin}|${leftMargin}|${viewSettings.gapPercent}|${columnGapPx}`;
+    const layoutSignature = `${topMargin}|${rightMargin}|${bottomMargin}|${leftMargin}|${chrome.top}|${chrome.bottom}|${viewSettings.gapPercent}|${columnGapPx}`;
     if (layoutSignature !== appliedLayoutSignatureRef.current) {
       appliedLayoutSignatureRef.current = layoutSignature;
       invalidateChapterScreens();
     }
 
     if (viewSettings.scrolled) {
-      const headerVisible = showTopHeader;
-      const footerVisible = showBottomFooter;
+      // A vertical strip scrolls sideways and carries the header and footer
+      // bands in its own padding already (chrome-top/chrome-bottom), so the
+      // viewport must not pad for them a second time.
+      const headerVisible = showTopHeader && !viewSettings.vertical;
+      const footerVisible = showBottomFooter && !viewSettings.vertical;
       // topMargin, not the raw margin sum: it carries the 16px moreTopInset
       // floor, so a negative top margin keeps the scroll viewport glued to the
       // lifted header band instead of running under it (#5303).
@@ -1665,6 +1698,11 @@ const FoliateViewer: React.FC<{
     viewSettings?.doubleBorder,
     viewSettings?.showHeader,
     viewSettings?.showFooter,
+    // The horizontal header/footer of a vertical book reserves its bands from
+    // these (getVerticalChromeReserve), so a change has to re-apply them.
+    viewSettings?.keepHorizontalHeaderFooter,
+    viewSettings?.marginTopPx,
+    viewSettings?.marginBottomPx,
     viewSettings?.scrolled,
     viewSettings?.noContinuousScroll,
     viewState?.ttsEnabled,

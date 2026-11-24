@@ -33,7 +33,7 @@ import StatusInfo from './StatusInfo.tsx';
 import StickyProgressBar from './StickyProgressBar.tsx';
 import { convertPagesToTimeRemainingMinutes } from '@/app/library/utils/libraryUtils.ts';
 import { formatDuration } from '@/utils/duration';
-import { getMarginalInlinePadding } from '@/utils/insets';
+import { getMarginalInlinePadding, usesVerticalChrome } from '@/utils/insets';
 import { SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { getChapterScreensVersion, subscribeChapterScreens } from '@/utils/chapterScreens';
 import { getScreenPageInfo, usesScreenPages } from '../utils/screenPages';
@@ -111,7 +111,11 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   const { section, pageinfo } = progress || {};
 
   const showDoubleBorder = viewSettings.vertical && viewSettings.doubleBorder;
-  const isVertical = viewSettings.vertical;
+  // LOCAL CUSTOMIZATION (not upstream): a vertical book can keep its footer
+  // horizontal, and then everything below — the sideways readout, the sticky
+  // bar's orientation, the Chinese numerals, the pill backdrop — lays out as
+  // it does in a horizontal book instead.
+  const isVertical = usesVerticalChrome(viewSettings);
   const isEink = viewSettings.isEink;
   const { progressStyle: readingProgressStyle } = viewSettings;
 

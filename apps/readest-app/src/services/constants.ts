@@ -549,6 +549,7 @@ export const DEFAULT_VIEW_CONFIG: ViewConfig = {
 
   showHeader: true,
   showFooter: true,
+  keepHorizontalHeaderFooter: false,
   showRemainingTime: false,
   showRemainingPages: false,
   showProgressInfo: true,

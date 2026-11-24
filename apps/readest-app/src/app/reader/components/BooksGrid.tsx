@@ -19,6 +19,7 @@ import {
   getReadingScreenInsets,
   getRecordedScreenInsets,
   getSpreadColumnGap,
+  usesVerticalChrome,
 } from '@/utils/insets';
 import { tauriSetWindowTitle } from '@/utils/window';
 import { useContentInsets } from '../hooks/useContentInsets';
@@ -210,6 +211,11 @@ const BookCellInner: React.FC<BookCellProps> = ({
   );
   const showHeader = viewSettings.showHeader;
   const showFooter = viewSettings.showFooter;
+  // LOCAL CUSTOMIZATION (not upstream): a vertical book whose header and
+  // footer stay horizontal lays them out as top and bottom bands, exactly like
+  // a horizontal book — so the chrome components follow this, not the writing
+  // direction. Only the chrome switches: text, borders and masks keep theirs.
+  const verticalChrome = usesVerticalChrome(viewSettings);
 
   return (
     <div
@@ -291,7 +297,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
             bookKey={bookKey}
             showDoubleBorder={viewSettings.vertical && viewSettings.doubleBorder}
             isScrolled={viewSettings.scrolled}
-            isVertical={viewSettings.vertical}
+            isVertical={verticalChrome}
             isEink={viewSettings.isEink}
             horizontalGap={horizontalGapPercent}
             contentInsets={contentInsets}
@@ -304,7 +310,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
           bookKey={bookKey}
           showDoubleBorder={viewSettings.vertical && viewSettings.doubleBorder}
           isScrolled={viewSettings.scrolled}
-          isVertical={viewSettings.vertical}
+          isVertical={verticalChrome}
           isEink={viewSettings.isEink}
           horizontalGap={horizontalGapPercent}
           contentInsets={contentInsets}

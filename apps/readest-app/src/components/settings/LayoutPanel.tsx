@@ -17,6 +17,7 @@ import { lockScreenOrientation } from '@/utils/bridge';
 import { saveViewSettings } from '@/helpers/settings';
 import { getBookDirFromWritingMode, getBookLangCode } from '@/utils/book';
 import { MIGHT_BE_RTL_LANGS } from '@/services/constants';
+import { usesVerticalChrome } from '@/utils/insets';
 import { isHexColor } from '@/app/reader/utils/headerFooterStyle';
 import { SettingsPanelPanelProp } from './SettingsDialog';
 import {
@@ -76,6 +77,11 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   const [borderColor, setBorderColor] = useState(viewSettings.borderColor);
   const [showHeader, setShowHeader] = useState(viewSettings.showHeader);
   const [showFooter, setShowFooter] = useState(viewSettings.showFooter);
+  // LOCAL CUSTOMIZATION (not upstream): keep the page header and footer in
+  // their horizontal layout in vertical writing mode.
+  const [keepHorizontalHeaderFooter, setKeepHorizontalHeaderFooter] = useState(
+    viewSettings.keepHorizontalHeaderFooter,
+  );
   const [showRemainingTime, setShowRemainingTime] = useState(viewSettings.showRemainingTime);
   const [showRemainingPages, setShowRemainingPages] = useState(viewSettings.showRemainingPages);
   const [showProgressInfo, setShowProgressInfo] = useState(viewSettings.showProgressInfo);
@@ -148,6 +154,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       borderColor: setBorderColor,
       showHeader: setShowHeader,
       showFooter: setShowFooter,
+      keepHorizontalHeaderFooter: setKeepHorizontalHeaderFooter,
       showRemainingTime: setShowRemainingTime,
       showRemainingPages: setShowRemainingPages,
       showProgressInfo: setShowProgressInfo,
@@ -509,8 +516,21 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   }, [headerFooterBgOpacity]);
 
   useEffect(() => {
+    saveViewSettings(
+      envConfig,
+      bookKey,
+      'keepHorizontalHeaderFooter',
+      keepHorizontalHeaderFooter,
+      false,
+      false,
+    );
+    // Margin and gap settings will be applied in FoliateViewer
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keepHorizontalHeaderFooter]);
+
+  useEffect(() => {
     if (showHeader === viewSettings.showHeader) return;
-    if (showHeader && !viewSettings.vertical) {
+    if (showHeader && !usesVerticalChrome(viewSettings)) {
       const minMarginTop = Math.max(0, Math.round((44 - gridInsets.top) / 4) * 4);
       viewSettings.marginTopPx = Math.max(viewSettings.marginTopPx, minMarginTop);
       setMarginTopPx(viewSettings.marginTopPx);
@@ -523,7 +543,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
 
   useEffect(() => {
     if (showFooter === viewSettings.showFooter) return;
-    if (showFooter && !viewSettings.vertical) {
+    if (showFooter && !usesVerticalChrome(viewSettings)) {
       const minMarginBottom = Math.max(0, Math.round((44 - gridInsets.bottom) / 4) * 4);
       viewSettings.marginBottomPx = Math.max(viewSettings.marginBottomPx, minMarginBottom);
       setMarginBottomPx(viewSettings.marginBottomPx);
@@ -545,6 +565,11 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   const langCode = getBookLangCode(bookData?.bookDoc?.metadata?.language);
   const mightBeRTLBook = MIGHT_BE_RTL_LANGS.includes(langCode) || isCJKEnv();
   const isVertical = viewSettings.vertical || writingMode.includes('vertical');
+  // The header and footer are laid out sideways only while the book writes
+  // vertically *and* they were not asked to stay horizontal. Their bands then
+  // take the compact margins; otherwise they take the regular ones, which the
+  // top and bottom margin inputs are bound to.
+  const verticalChrome = isVertical && !keepHorizontalHeaderFooter;
 
   return (
     <div className='my-4 w-full space-y-6'>
@@ -594,6 +619,19 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
               <TbTextDirectionRtl />
             </button>
           </div>
+        </div>
+      )}
+
+      {isVertical && (
+        <div
+          data-setting-id='settings.layout.keepHorizontalHeaderFooter'
+          className='flex items-center justify-between px-4'
+        >
+          <SettingLabel>{_('Keep Header and Footer Horizontal')}</SettingLabel>
+          <Toggle
+            checked={keepHorizontalHeaderFooter}
+            onChange={() => setKeepHorizontalHeaderFooter(!keepHorizontalHeaderFooter)}
+          />
         </div>
       )}
 
@@ -697,10 +735,10 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       <BoxedList title={_('Page')} data-setting-id='settings.layout.pageMargins'>
         <NumberInput
           label={_('Top Margin (px)')}
-          value={showHeader && !isVertical ? marginTopPx : compactMarginTopPx}
-          onChange={showHeader && !isVertical ? setMarginTopPx : setCompactMarginTopPx}
+          value={showHeader && !verticalChrome ? marginTopPx : compactMarginTopPx}
+          onChange={showHeader && !verticalChrome ? setMarginTopPx : setCompactMarginTopPx}
           min={
-            showHeader && !isVertical
+            showHeader && !verticalChrome
               ? Math.max(0, Math.round((16 - gridInsets.top) / 4) * 4) - gridInsets.top
               : 0
           }
@@ -709,10 +747,10 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
         />
         <NumberInput
           label={_('Bottom Margin (px)')}
-          value={showFooter && !isVertical ? marginBottomPx : compactMarginBottomPx}
-          onChange={showFooter && !isVertical ? setMarginBottomPx : setCompactMarginBottomPx}
+          value={showFooter && !verticalChrome ? marginBottomPx : compactMarginBottomPx}
+          onChange={showFooter && !verticalChrome ? setMarginBottomPx : setCompactMarginBottomPx}
           min={
-            showFooter && !isVertical
+            showFooter && !verticalChrome
               ? Math.max(0, Math.round((16 - gridInsets.bottom) / 4) * 4) - gridInsets.bottom
               : 0
           }

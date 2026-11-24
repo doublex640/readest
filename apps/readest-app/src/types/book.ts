@@ -404,6 +404,17 @@ export interface ViewConfig {
 
   showHeader: boolean;
   showFooter: boolean;
+  /**
+   * Keeps the page header and footer in their horizontal layout (title band
+   * across the top, progress readout across the bottom) even in vertical
+   * writing mode, where they otherwise turn into sideways side columns.
+   *
+   * LOCAL CUSTOMIZATION (not upstream). The bands then reserve their own
+   * room at the top and bottom of the page, which the paginator takes as
+   * separate `chrome-top`/`chrome-bottom` padding — never as page margins,
+   * whose sum sets the vertical column gap.
+   */
+  keepHorizontalHeaderFooter: boolean;
   showRemainingTime: boolean;
   showRemainingPages: boolean;
   showProgressInfo: boolean;

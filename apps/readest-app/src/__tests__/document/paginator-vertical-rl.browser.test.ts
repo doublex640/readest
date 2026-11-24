@@ -137,6 +137,54 @@ describe('Vertical-rl pagination (browser)', () => {
     expect(style.paddingBottom).toBe('24px');
   });
 
+  // LOCAL CUSTOMIZATION (not upstream): a vertical book can keep its page
+  // header and footer horizontal, and then reserves a band at the top and
+  // bottom of the page. That room must ride on `chrome-top`/`chrome-bottom`,
+  // never on the page margins: a vertical page derives its column gap from
+  // the sum of its top and bottom margins, so widening them for the bands
+  // would spread every column apart (48px → 132px at 44px margins).
+  it('reserves chrome bands without widening the vertical column gap', async () => {
+    paginator = createPaginator();
+    paginator.setAttribute('margin-top', '16px');
+    paginator.setAttribute('margin-bottom', '16px');
+    paginator.setAttribute('chrome-top', '20px');
+    paginator.setAttribute('chrome-bottom', '10px');
+    paginator.open(verticalBook);
+    const stabilized = waitForStabilized(paginator);
+    await paginator.goTo({ index: 0 });
+    await stabilized;
+
+    const doc = paginator.getContents()[0]!.doc;
+    const style = getComputedStyle(doc.documentElement);
+    // Vertical padding is the 1.5x margin plus the band.
+    expect(style.paddingTop).toBe('44px');
+    expect(style.paddingBottom).toBe('34px');
+    // The band is real reserved space: the page margin variables report it,
+    // so side notes and the like measure against the text block.
+    expect(style.getPropertyValue('--page-margin-top').trim()).toBe('44px');
+    expect(style.getPropertyValue('--page-margin-bottom').trim()).toBe('34px');
+    // Untouched: the gap still derives from the two margins alone.
+    expect(style.columnGap).toBe('48px');
+  });
+
+  it('pads a vertical scrolled strip for the chrome bands too', async () => {
+    paginator = createPaginator();
+    paginator.setAttribute('flow', 'scrolled');
+    paginator.setAttribute('margin-top', '16px');
+    paginator.setAttribute('margin-bottom', '16px');
+    paginator.setAttribute('chrome-top', '20px');
+    paginator.setAttribute('chrome-bottom', '10px');
+    paginator.open(verticalBook);
+    const stabilized = waitForStabilized(paginator);
+    await paginator.goTo({ index: 0 });
+    await stabilized;
+
+    const doc = paginator.getContents()[0]!.doc;
+    const style = getComputedStyle(doc.documentElement);
+    expect(style.paddingTop).toBe('44px');
+    expect(style.paddingBottom).toBe('34px');
+  });
+
   // readest#7372: EBPAJ matter pages (title, credits, notices) put a vertical
   // `.main.height-100per` box inside a horizontal root. That box is orthogonal
   // to the root, so `height: 100%` resolves against the whole viewport, not the

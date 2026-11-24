@@ -2,10 +2,41 @@ import { Insets } from '@/types/misc';
 import { ViewSettings } from '@/types/book';
 import type { Point, Position, Rect } from '@/utils/sel';
 
+/** Whether the book's text runs vertically, whatever set it (mode or CSS). */
+export const isVerticalWriting = (
+  viewSettings: Pick<ViewSettings, 'vertical' | 'writingMode'>,
+): boolean => !!(viewSettings.vertical || viewSettings.writingMode?.includes('vertical'));
+
+/**
+ * Whether the page header and footer keep their sideways layout — the title
+ * as a column on the right edge, the progress readout as one on the left.
+ *
+ * False for a vertical book that asked for a horizontal header and footer
+ * (Keep Header and Footer Horizontal): its chrome then lays out exactly like a
+ * horizontal book's, across the top and bottom of the page, and reserves that
+ * room there. Writing direction itself is untouched — only the chrome's.
+ */
+export const usesVerticalChrome = (
+  viewSettings: Pick<ViewSettings, 'vertical' | 'writingMode'> & {
+    keepHorizontalHeaderFooter?: boolean;
+  },
+): boolean => isVerticalWriting(viewSettings) && !viewSettings.keepHorizontalHeaderFooter;
+
+/** The page margins the vertical writing mode uses as its own padding. */
+export const getVerticalMargins = (
+  viewSettings: Pick<
+    ViewSettings,
+    'compactMarginPx' | 'compactMarginTopPx' | 'compactMarginBottomPx'
+  >,
+): { top: number; bottom: number } => ({
+  top: viewSettings.compactMarginPx || viewSettings.compactMarginTopPx,
+  bottom: viewSettings.compactMarginBottomPx,
+});
+
 export const getViewInsets = (viewSettings: ViewSettings) => {
   const showHeader = viewSettings.showHeader!;
   const showFooter = viewSettings.showFooter!;
-  const isVertical = viewSettings.vertical || viewSettings.writingMode.includes('vertical');
+  const isVertical = isVerticalWriting(viewSettings);
   const fullMarginTopPx = viewSettings.marginPx || viewSettings.marginTopPx;
   const compactMarginTopPx = viewSettings.compactMarginPx || viewSettings.compactMarginTopPx;
   const fullMarginBottomPx = viewSettings.marginBottomPx;
@@ -14,11 +45,17 @@ export const getViewInsets = (viewSettings: ViewSettings) => {
   const fullMarginRightPx = viewSettings.marginRightPx;
   const compactMarginLeftPx = viewSettings.compactMarginLeftPx;
   const compactMarginRightPx = viewSettings.compactMarginRightPx;
+  // LOCAL CUSTOMIZATION (not upstream): a vertical book whose header and
+  // footer stay horizontal takes the full top/bottom margins as before —
+  // they are the header and footer band heights there too. Its side margins
+  // are already the full ones.
+  const horizontalChrome = isVertical && !usesVerticalChrome(viewSettings);
 
   return {
-    top: showHeader && !isVertical ? fullMarginTopPx : compactMarginTopPx,
+    top: showHeader && (!isVertical || horizontalChrome) ? fullMarginTopPx : compactMarginTopPx,
     right: showHeader && isVertical ? fullMarginRightPx : compactMarginRightPx,
-    bottom: showFooter && !isVertical ? fullMarginBottomPx : compactMarginBottomPx,
+    bottom:
+      showFooter && (!isVertical || horizontalChrome) ? fullMarginBottomPx : compactMarginBottomPx,
     left: showFooter && isVertical ? fullMarginLeftPx : compactMarginLeftPx,
   } as Insets;
 };
@@ -57,10 +94,12 @@ export const getHeaderBandGeometry = (topInset: number, marginTopPx: number) => 
  */
 export const getHeaderTriggerHeight = (topInset: number, viewSettings: ViewSettings) => {
   const maxHeight = 44;
-  const isVertical = viewSettings.vertical || viewSettings.writingMode.includes('vertical');
+  const horizontalChrome = !usesVerticalChrome(viewSettings);
   const marginTopPx = getViewInsets(viewSettings).top;
   const contentTop =
-    viewSettings.showHeader && !isVertical ? Math.max(topInset + marginTopPx, 16) : marginTopPx;
+    viewSettings.showHeader && horizontalChrome
+      ? Math.max(topInset + marginTopPx, 16)
+      : marginTopPx;
   return Math.min(maxHeight, Math.max(0, contentTop));
 };
 
