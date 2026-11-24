@@ -82,6 +82,11 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   const [keepHorizontalHeaderFooter, setKeepHorizontalHeaderFooter] = useState(
     viewSettings.keepHorizontalHeaderFooter,
   );
+  // LOCAL CUSTOMIZATION (not upstream): keep the footer button order of a
+  // vertical-rl RTL book the same as in a horizontal book.
+  const [keepHorizontalButtonLayout, setKeepHorizontalButtonLayout] = useState(
+    viewSettings.keepHorizontalButtonLayout,
+  );
   const [showRemainingTime, setShowRemainingTime] = useState(viewSettings.showRemainingTime);
   const [showRemainingPages, setShowRemainingPages] = useState(viewSettings.showRemainingPages);
   const [showProgressInfo, setShowProgressInfo] = useState(viewSettings.showProgressInfo);
@@ -155,6 +160,7 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
       showHeader: setShowHeader,
       showFooter: setShowFooter,
       keepHorizontalHeaderFooter: setKeepHorizontalHeaderFooter,
+      keepHorizontalButtonLayout: setKeepHorizontalButtonLayout,
       showRemainingTime: setShowRemainingTime,
       showRemainingPages: setShowRemainingPages,
       showProgressInfo: setShowProgressInfo,
@@ -529,6 +535,18 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
   }, [keepHorizontalHeaderFooter]);
 
   useEffect(() => {
+    saveViewSettings(
+      envConfig,
+      bookKey,
+      'keepHorizontalButtonLayout',
+      keepHorizontalButtonLayout,
+      false,
+      false,
+    );
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [keepHorizontalButtonLayout]);
+
+  useEffect(() => {
     if (showHeader === viewSettings.showHeader) return;
     if (showHeader && !usesVerticalChrome(viewSettings)) {
       const minMarginTop = Math.max(0, Math.round((44 - gridInsets.top) / 4) * 4);
@@ -606,7 +624,13 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
             <button
               title={_('Vertical Direction')}
               className={`btn btn-ghost btn-circle btn-sm ${writingMode === 'vertical-rl' ? 'btn-active bg-base-300 eink-bordered' : ''}`}
-              onClick={() => setWritingMode('vertical-rl')}
+              onClick={() => {
+                setWritingMode('vertical-rl');
+                // A book turned vertical should keep the horizontal chrome and
+                // button order by default, even if they were switched off before.
+                setKeepHorizontalHeaderFooter(true);
+                setKeepHorizontalButtonLayout(true);
+              }}
             >
               <MdTextRotateVertical />
             </button>
@@ -622,18 +646,27 @@ const LayoutPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterRese
         </div>
       )}
 
-      {isVertical && (
-        <div
-          data-setting-id='settings.layout.keepHorizontalHeaderFooter'
-          className='flex items-center justify-between px-4'
-        >
-          <SettingLabel>{_('Keep Header and Footer Horizontal')}</SettingLabel>
-          <Toggle
-            checked={keepHorizontalHeaderFooter}
-            onChange={() => setKeepHorizontalHeaderFooter(!keepHorizontalHeaderFooter)}
-          />
-        </div>
-      )}
+      <div
+        data-setting-id='settings.layout.keepHorizontalHeaderFooter'
+        className='flex items-center justify-between px-4'
+      >
+        <SettingLabel>{_('Keep Header and Footer Horizontal')}</SettingLabel>
+        <Toggle
+          checked={keepHorizontalHeaderFooter}
+          onChange={() => setKeepHorizontalHeaderFooter(!keepHorizontalHeaderFooter)}
+        />
+      </div>
+
+      <div
+        data-setting-id='settings.layout.keepHorizontalButtonLayout'
+        className='flex items-center justify-between px-4'
+      >
+        <SettingLabel>{_('Keep Button Layout Horizontal')}</SettingLabel>
+        <Toggle
+          checked={keepHorizontalButtonLayout}
+          onChange={() => setKeepHorizontalButtonLayout(!keepHorizontalButtonLayout)}
+        />
+      </div>
 
       {viewSettings.vertical && (
         <BoxedList title={_('Border Frame')} data-setting-id='settings.layout.borderFrame'>

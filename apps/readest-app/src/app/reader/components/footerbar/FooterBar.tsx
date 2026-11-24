@@ -253,12 +253,21 @@ const FooterBar: React.FC<FooterBarProps> = ({
 
   const isMobile = appService?.isMobile || window.innerWidth < 640;
 
-  // The mobile footer chrome carries no page-progression semantics, so a
-  // vertical-rl book must not mirror it: keep the same button order as the
-  // horizontal layout (NavigationPanel keeps its icons unswapped too). A
-  // horizontal RTL book keeps the usual mirroring.
+  // With "Keep Button Layout Horizontal" on, a vertical-rl book keeps the
+  // horizontal book's button order on both layouts: the mobile chrome is not
+  // mirrored and NavigationPanel keeps its icons unswapped. Turning it off
+  // restores the mainline behaviour, where every RTL book mirrors the bar.
+  // A horizontal RTL book always keeps the usual mirroring.
   const isVerticalRtl = !!viewSettings?.vertical && !!viewSettings?.rtl;
-  const footerDir = viewSettings?.rtl && !(isMobile && isVerticalRtl) ? 'rtl' : 'ltr';
+  const keepHorizontalButtonLayout = !!viewSettings?.keepHorizontalButtonLayout;
+  // `isMobile` or `forceMobileLayout` marks the portrait/mobile footer: the
+  // latter covers tablets and iPhone Duo held in portrait, where the viewport
+  // is wide but the mobile bars are still in use (mobileLayout.ts).
+  const isPortraitFooter = isMobile || forceMobileLayout;
+  const footerDir =
+    viewSettings?.rtl && !(keepHorizontalButtonLayout && isPortraitFooter && isVerticalRtl)
+      ? 'rtl'
+      : 'ltr';
 
   return (
     <>

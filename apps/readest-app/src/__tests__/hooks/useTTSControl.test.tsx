@@ -172,6 +172,7 @@ vi.mock('@/services/tts', () => ({
       resume: vi.fn().mockResolvedValue(undefined),
       start: vi.fn().mockResolvedValue(undefined),
       startFromRange: vi.fn().mockReturnValue('<speak>hello</speak>'),
+      startFromCurrent: vi.fn().mockReturnValue('<speak>hello</speak>'),
       stop: vi.fn().mockResolvedValue(undefined),
       shutdown: vi.fn().mockResolvedValue(undefined),
       unblockSilentAudio: vi.fn(),
@@ -1478,6 +1479,7 @@ describe('useTTSControl background session lifecycle', () => {
     mockSessionManager.release.mockClear();
     mockSessionManager.adopt.mockClear();
     mockSessionManager.stopActive.mockClear();
+    mockSessionManager.stopBook.mockClear();
     mockSessionManager.stopController.mockClear();
     mockSessionManager.addEventListener.mockClear();
     mockSessionManager.removeEventListener.mockClear();
@@ -1549,6 +1551,34 @@ describe('useTTSControl background session lifecycle', () => {
       for (let i = 0; i < 5; i++) await Promise.resolve();
     });
     expect(mockSessionManager.stopController).toHaveBeenCalledWith('book', controller, 'user');
+  });
+
+  it('a close during init suppresses the toast and cleans up a failed headless start', async () => {
+    const toastSpy = vi.fn();
+    eventDispatcher.on('toast', toastSpy);
+    render(<Harness />);
+
+    let start!: Promise<unknown>;
+    await act(async () => {
+      start = eventDispatcher.dispatch('tts-speak', { bookKey: 'book-1' });
+      for (let i = 0; i < 10; i++) await Promise.resolve();
+    });
+    const controller = ttsControllerInstances[0] as ControllerMock & {
+      initViewTTS: ReturnType<typeof vi.fn>;
+    };
+    controller.initViewTTS.mockRejectedValueOnce(new Error('closed view'));
+
+    await act(async () => {
+      await eventDispatcher.dispatch('tts-close-book', { bookKey: 'book-1' });
+      while (pendingInitResolvers.length > 0) pendingInitResolvers.shift()!();
+      await start;
+      for (let i = 0; i < 5; i++) await Promise.resolve();
+    });
+
+    expect(mockSessionManager.detach).toHaveBeenCalledWith('book');
+    expect(mockSessionManager.stopBook).toHaveBeenCalledWith('book', 'user');
+    expect(toastSpy).not.toHaveBeenCalled();
+    eventDispatcher.off('toast', toastSpy);
   });
 
   it('ignores a stopped event for the controller another reader replaced', async () => {

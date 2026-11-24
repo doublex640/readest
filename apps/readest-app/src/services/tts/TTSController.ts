@@ -226,6 +226,20 @@ export class TTSController extends EventTarget {
   #sectionTimeline: SectionTimeline | null = null;
   #timelineSectionIndex: number = -1;
   #currentSentenceIndex: number = -1;
+  // The sentence a re-attached view resumed from (see attachView). foliate's
+  // from() only moves the iterator and leaves getLastRange() empty, so until
+  // the next mark lands this range is the only source for the reading position
+  // — and a paused session never delivers that mark, which left the player's
+  // clock, scrubber and lyric follow blank for the rest of the session.
+  #attachRange: Range | null = null;
+  // Book-level CFI of the same position. A Range is bound to one section
+  // document and cannot outlive view.close(); a CFI can be re-anchored into
+  // any fresh document. This is what carries a re-seed across REPEATED
+  // close/reopen cycles: from() empties every new instance's mark, so after
+  // the first re-attach getLastRange() alone cannot supply the seed until a
+  // new mark lands — exactly the window a long sentence creates.
+  #resumeCfi: string | null = null;
+  #resumeCfiSection: number = -1;
   // Set while an utterance has been handed to the client but no audio has been
   // heard from it yet — synthesis, network, decode, or a recording still
   // loading. The first event the speak() iterator yields IS the first audible
@@ -551,15 +565,43 @@ export class TTSController extends EventTarget {
     this.preprocessCallback = bindings.preprocessCallback;
     this.onSectionChange = bindings.onSectionChange;
     this.#attached = true;
-    const lastRange = oldTts?.getLastRange?.();
-    if (lastRange) {
+    const oldRange = oldTts?.getLastRange?.();
+    // A re-attach's fresh instance has an empty mark (from() clears it), so a
+    // long sentence with no new mark leaves getLastRange() empty on the NEXT
+    // re-attach. Prefer the persistent CFI in that case; it is book-level and
+    // survives view.close(). Without this the anchor chain is lost after a few
+    // close/reopen cycles: no highlight, and forward() falls back to block 0.
+    const useCfi =
+      this.#resumeCfi && this.#resumeCfiSection === sectionIndex && !oldRange
+        ? this.#resumeCfi
+        : null;
+    // No anchor survives a failed re-seed: a range left over from an earlier
+    // attach names a document this view no longer renders.
+    this.#attachRange = null;
+    let seedRange = oldRange;
+    if (useCfi) {
+      try {
+        seedRange = view.resolveCFI(useCfi).anchor(doc) ?? undefined;
+      } catch (err) {
+        console.warn('[TTS] attachView resume CFI failed', err);
+      }
+    }
+    if (seedRange) {
       try {
         // Re-derive the seed NOW: CFIs are valid from the old (content
         // identical) document, and from() needs a range anchored in the new
         // doc (compareBoundaryPoints throws cross-document).
-        const cfi = view.getCFI(sectionIndex, lastRange);
+        const cfi = view.getCFI(sectionIndex, seedRange);
         const anchored = view.resolveCFI(cfi).anchor(doc);
-        if (anchored) newTts.from(anchored); // position the iterator; discard SSML
+        if (anchored) {
+          newTts.from(anchored); // position the iterator; discard SSML
+          // from() leaves the instance's own last-mark empty (foliate-js), so
+          // keep the resume range here: the player reads the position, the
+          // scrubber and the lyric index from it until a real mark arrives.
+          this.#attachRange = anchored.cloneRange();
+          this.#resumeCfi = cfi;
+          this.#resumeCfiSection = sectionIndex;
+        }
       } catch (err) {
         console.warn('[TTS] attachView re-seed failed', err);
       }
@@ -577,6 +619,25 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    // Word-level state belongs to the document that just went away: a stale
+    // word range would make reapplyCurrentHighlight draw nothing (and return
+    // early) while the attach anchor below has the sentence to show.
+    // The offsets are document-independent (they index this chunk's text), so
+    // keep them: the chunk that was sounding keeps sounding across the
+    // close/reopen, and re-arming the base range on the new document lets its
+    // remaining word boundaries repaint the word highlight instead of leaving
+    // only the faint sentence tint until the next chunk.
+    const speakWordOffsets = this.#speakWordOffsets;
+    const rearmWords =
+      this.#state === 'playing' &&
+      this.ttsClient.getCapabilities().wordBoundaries &&
+      this.#highlightGranularity === 'word';
+    this.#resetSpeakWords();
+    if (rearmWords && this.#attachRange && speakWordOffsets.length > 0) {
+      this.#speakWordBaseRange = this.#attachRange.cloneRange();
+      this.#speakWordOffsets = speakWordOffsets;
+      this.#speakWordsArmed = true;
+    }
     this.reapplyCurrentHighlight();
     this.redispatchPosition();
   }
@@ -936,8 +997,24 @@ export class TTSController extends EventTarget {
 
   // Position the text iterator and, for a chapter-only audiobook mapping,
   // carry the current page's proportional offset into the first audio chunk.
-  startFromRange(range: Range): string | undefined {
+  // A range captured while the view was live can name the OUTGOING document:
+  // view.close() destroys the renderer and #initTTSForSection rebuilds a fresh
+  // section doc while the start is still in flight. foliate's from() compares
+  // boundary points cross-document and throws WrongDocumentError, so re-anchor
+  // the CFI into the instance's own document first (same technique as
+  // attachView). CFI conversion is book+range math and needs no live renderer.
+  startFromRange(range: Range, sectionIndex = this.#ttsSectionIndex): string | undefined {
     const tts = this.#getTts();
+    const doc = tts?.doc ?? this.#ttsDoc;
+    if (tts && doc && sectionIndex >= 0 && range.startContainer.ownerDocument !== doc) {
+      try {
+        const cfi = this.view.getCFI(sectionIndex, range);
+        const anchored = this.view.resolveCFI(cfi).anchor(doc);
+        if (anchored) range = anchored;
+      } catch (err) {
+        console.warn('[TTS] startFromRange re-anchor failed', err);
+      }
+    }
     const ssml = tts?.from(range);
     if (
       this.ttsClient.getCapabilities().textHighlight === false &&
@@ -948,6 +1025,13 @@ export class TTSController extends EventTarget {
       if (position !== null) this.ttsClient.setNextChunkPosition?.(position);
     }
     return ssml;
+  }
+
+  // SSML for a headless start that has no explicit range. view.tts?.start()
+  // cannot be used after view.close() nulls it; resume() falls back to the
+  // first sentence on a fresh instance (same as TTSController.start()).
+  startFromCurrent(): string | undefined {
+    return this.#getTts()?.resume();
   }
 
   async #initTTSForSection(sectionIndex: number): Promise<boolean> {
@@ -994,10 +1078,11 @@ export class TTSController extends EventTarget {
     const doc = this.#getLiveSectionDoc(sectionIndex) ?? (await this.#createSectionDoc(section));
 
     // The section changed (or is initializing): any previous timeline maps a
-    // dead document.
+    // dead document, and so does the re-attach anchor.
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#attachRange = null;
     if (this.#ttsDoc !== doc) this.#ttsDocSheet++;
     this.#ttsDoc = doc;
 
@@ -1065,6 +1150,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#attachRange = null;
     if (!(await this.#initTTSForSection(sectionIndex))) return;
     if (!lastRange) return;
     try {
@@ -1321,7 +1407,7 @@ export class TTSController extends EventTarget {
     const timeline = this.#sectionTimeline;
     if (!timeline || this.#timelineSectionIndex !== this.#ttsSectionIndex) return -1;
     if (this.#currentSentenceIndex >= 0) return this.#currentSentenceIndex;
-    const range = this.#getTts()?.getLastRange();
+    const range = this.#getCurrentPlaybackRange();
     return range ? timeline.indexOfRange(range) : -1;
   }
 
@@ -1441,7 +1527,7 @@ export class TTSController extends EventTarget {
     if (!Number.isFinite(duration) || duration <= 0) return null;
     let index = this.#currentSentenceIndex;
     if (index < 0) {
-      const range = this.#getTts()?.getLastRange();
+      const range = this.#getCurrentPlaybackRange();
       index = range ? timeline.indexOfRange(range) : -1;
     }
     if (index < 0) return null;
@@ -2707,7 +2793,9 @@ export class TTSController extends EventTarget {
     if (this.ttsClient.getCapabilities().textHighlight === false && 'getPlaybackRange' in tts) {
       return tts.getPlaybackRange(this.ttsClient.getChunkProgress?.());
     }
-    return tts.getLastRange();
+    // The attach anchor covers the window right after a view re-attach, where
+    // the instance has not set a mark yet (see attachView).
+    return tts.getLastRange() ?? this.#attachRange ?? undefined;
   }
 
   dispatchSpeakMark(mark?: TTSMark): { sectionIndex: number; sentenceIndex: number } | null {
@@ -2727,7 +2815,22 @@ export class TTSController extends EventTarget {
         this.#suppressMarkHighlight = wordMode;
         const range = this.#getTts()?.setMark(mark.name);
         this.#suppressMarkHighlight = false;
-        if (range) this.#lastSetMark = { name: mark.name, range };
+        if (range) {
+          this.#lastSetMark = { name: mark.name, range };
+          // A real mark supersedes the re-attach anchor: from here on the live
+          // instance knows where it is.
+          this.#attachRange = null;
+          // Refresh the persistent anchor too, so a later re-attach during a
+          // long sentence (where getLastRange() is still empty) resumes from
+          // the sentence actually sounding, not the one at the last reopen.
+          try {
+            const markCfi = this.view.getCFI(this.#ttsSectionIndex, range);
+            if (markCfi) {
+              this.#resumeCfi = markCfi;
+              this.#resumeCfiSection = this.#ttsSectionIndex;
+            }
+          } catch {}
+        }
         this.#speakWordsArmed = !!range;
         if (wordMode && range) {
           // The previous sentence's last word is no longer sounding.
@@ -2814,11 +2917,11 @@ export class TTSController extends EventTarget {
       this.ttsClient.getCapabilities().wordBoundaries &&
       this.#highlightGranularity === 'word'
     ) {
-      const range = this.#getTts()?.getLastRange();
+      const range = this.#getCurrentPlaybackRange();
       if (range) this.#drawSentenceTint(range);
       return;
     }
-    const range = this.#getTts()?.getLastRange();
+    const range = this.#getCurrentPlaybackRange();
     if (range) this.#getHighlighter()(range.cloneRange());
   }
 
@@ -2991,6 +3094,9 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#attachRange = null;
+    this.#resumeCfi = null;
+    this.#resumeCfiSection = -1;
     this.#ttsDoc = null;
     this.#tts = null;
     this.#mediaOverlaySection = null;

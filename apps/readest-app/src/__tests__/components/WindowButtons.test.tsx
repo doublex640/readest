@@ -9,6 +9,15 @@ const startDragging = vi.fn().mockResolvedValue(undefined);
 const startPointerWindowMove = vi.fn().mockResolvedValue(undefined);
 let hasWindowBar = false;
 let pointerWindowControls = false;
+let maximized = false;
+let resizedHandler: (() => void) | undefined;
+const isMaximized = vi.fn().mockImplementation(async () => maximized);
+const onResized = vi.fn().mockImplementation((handler: () => void) => {
+  resizedHandler = handler;
+  return Promise.resolve(() => {
+    resizedHandler = undefined;
+  });
+});
 
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { hasWindowBar } }),
@@ -31,6 +40,8 @@ vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     startDragging,
     toggleMaximize: vi.fn().mockResolvedValue(undefined),
+    isMaximized,
+    onResized,
   }),
 }));
 
@@ -66,6 +77,38 @@ describe('WindowButtons', () => {
     vi.clearAllMocks();
     hasWindowBar = false;
     pointerWindowControls = false;
+    maximized = false;
+    resizedHandler = undefined;
+  });
+
+  it('shows the single-square maximize icon while the window is windowed', async () => {
+    hasWindowBar = true;
+    render(<WindowButtons />);
+    await act(async () => {
+      await flush();
+    });
+
+    const icon = screen.getByRole('button', { name: 'Maximize or Restore' }).querySelector('svg')!;
+    expect(icon.querySelector('path')).not.toBeNull();
+    expect(icon.querySelector('rect')).toBeNull();
+  });
+
+  it('switches to the stacked two-square restore icon when the window is maximized', async () => {
+    hasWindowBar = true;
+    render(<WindowButtons />);
+    await act(async () => {
+      await flush();
+    });
+
+    maximized = true;
+    await act(async () => {
+      resizedHandler?.();
+      await flush();
+    });
+
+    const icon = screen.getByRole('button', { name: 'Maximize or Restore' }).querySelector('svg')!;
+    expect(icon.querySelectorAll('rect')).toHaveLength(1);
+    expect(icon.querySelector('path')).not.toBeNull();
   });
 
   it('does not register desktop title-bar gestures when the platform has no window bar', async () => {

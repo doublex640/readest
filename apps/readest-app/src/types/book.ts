@@ -415,6 +415,15 @@ export interface ViewConfig {
    * whose sum sets the vertical column gap.
    */
   keepHorizontalHeaderFooter: boolean;
+  /**
+   * Keeps the footer buttons in the same left-to-right order as a horizontal
+   * book even for a vertical-rl RTL book, instead of mirroring the bar.
+   *
+   * LOCAL CUSTOMIZATION (not upstream). With this on, the local no-mirror
+   * behaviour of FooterBar / DesktopFooterBar / NavigationPanel stays active;
+   * with it off, those components fall back to the mainline RTL mirroring.
+   */
+  keepHorizontalButtonLayout: boolean;
   showRemainingTime: boolean;
   showRemainingPages: boolean;
   showProgressInfo: boolean;

@@ -108,18 +108,30 @@ const buildSectionDoc = () => {
 
 vi.mock('foliate-js/tts.js', () => ({
   TTS: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
-    Object.assign(this, {
+    // foliate's from() moves the iterator but leaves the instance's own last
+    // mark empty, so getLastRange() reports nothing until a mark is set — the
+    // re-attach path (TTSController#attachRange) has to cope with exactly that.
+    const instance: Record<string, unknown> & { fromCalled?: boolean } = {};
+    Object.assign(instance, {
       start: vi.fn().mockReturnValue('<speak>hello</speak>'),
       resume: vi.fn().mockReturnValue('<speak>hello</speak>'),
       // End-of-section after one paragraph so auto-advance terminates instead
       // of looping the controller forever in tests.
       next: vi.fn().mockReturnValue(undefined),
       prev: vi.fn().mockReturnValue(undefined),
-      from: vi.fn().mockReturnValue('<speak>from</speak>'),
+      from: vi.fn().mockImplementation(() => {
+        instance.fromCalled = true;
+        return '<speak>from</speak>';
+      }),
       setMark: vi.fn().mockImplementation(() => sentenceRanges[0]!.cloneRange()),
-      getLastRange: vi.fn().mockImplementation(() => sentenceRanges[0]!.cloneRange()),
+      getLastRange: vi
+        .fn()
+        .mockImplementation(() =>
+          instance.fromCalled ? undefined : sentenceRanges[0]!.cloneRange(),
+        ),
       doc: null,
     });
+    Object.assign(this, instance);
   }),
   getSentences: vi.fn().mockImplementation(function* () {
     for (let i = 0; i < sentenceRanges.length; i++) {
@@ -144,7 +156,7 @@ vi.mock('@/utils/lang', () => ({
   isCJKLang: vi.fn(() => false),
 }));
 
-const makeView = () => {
+const makeView = (anchorRange: Range = sentenceRanges[0]!) => {
   const contents = {
     doc: sectionDoc,
     index: 0,
@@ -161,7 +173,7 @@ const makeView = () => {
       location: { current: 2, next: 3, total: 30 },
       time: { section: 60, total: 900 },
     }),
-    resolveCFI: vi.fn().mockReturnValue({ anchor: () => sentenceRanges[0] }),
+    resolveCFI: vi.fn().mockReturnValue({ anchor: () => anchorRange }),
     tts: null,
   } as unknown as FoliateView;
 };
@@ -256,6 +268,38 @@ describe('TTSController section timeline', () => {
     const before = timeline!.getDuration();
     await controller.setRate(2);
     expect(timeline!.getDuration()).toBeCloseTo(before / 2, 5);
+  });
+
+  test('a re-attached view locates the paused session without waiting for a mark', async () => {
+    recordMeasuredDuration('timeline-ctrl-voice', S0, 4);
+    recordMeasuredDuration('timeline-ctrl-voice', S1, 6);
+    recordMeasuredDuration('timeline-ctrl-voice', S2, 5);
+    await controller.ensureTimeline();
+    controller.state = 'paused';
+    // The book was closed (the session went headless) and is being reopened: a
+    // fresh view, a fresh TTS instance, and no mark until the user resumes.
+    controller.detachView();
+
+    const positionEvents: string[] = [];
+    controller.addEventListener('tts-position', (e) => {
+      positionEvents.push((e as CustomEvent<{ cfi: string }>).detail.cfi);
+    });
+    await controller.attachView(makeView(sentenceRanges[1]!), { bookKey: 'book-1' });
+
+    // from() left the instance's own mark empty, so only the attach anchor can
+    // say where the session is.
+    const resumed = controller.view.tts as unknown as { getLastRange: () => Range | undefined };
+    expect(resumed.getLastRange()).toBeUndefined();
+    expect(positionEvents).toEqual(['epubcfi(/6/2!/4/2)']);
+
+    // The player rebuilds the timeline lazily; once it exists the anchor
+    // locates the sentence, so the clock and the lyric follow work while the
+    // session sits paused — the state a user lands in after reopening a book.
+    await controller.ensureTimeline();
+    expect(controller.getCurrentLyricIndex()).toBe(1);
+    const info = controller.getPlaybackInfo();
+    expect(info).not.toBeNull();
+    expect(info!.position).toBeGreaterThanOrEqual(4); // sentence 0 is behind us
   });
 
   test('shutdown drops the timeline', async () => {

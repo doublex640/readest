@@ -111,6 +111,10 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   // initializing when the user turns read aloud off is cancelled (and never
   // blocks the next start).
   const startGenerationRef = useRef(0);
+  // A close during a still-initializing start turns the session headless.
+  // Remember WHICH start it was so its eventual failure suppresses the
+  // "not available" toast and cleans up instead of leaving a dead pill.
+  const headlessStartGenerationRef = useRef(0);
   // Last broadcast playback state, so a follower engaging mid-session can be
   // replayed the current state on demand (see handleTTSSyncRequest).
   const playbackStateRef = useRef<'playing' | 'paused' | 'stopped'>('stopped');
@@ -904,6 +908,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       ttsControllerRef.current = null;
       // Cancels a start still initializing, and lets the next one through.
       startGenerationRef.current++;
+      headlessStartGenerationRef.current = 0;
       isStartingTTSRef.current = false;
       setTtsController(null);
       setIsPlaying(false);
@@ -1084,6 +1089,12 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         // ended the utterance immediately and killed the session.
         const speakSelection = oneTime && !!ttsSpeakRange;
         const narrateSelection = speakSelection && ttsController.narrationActive;
+        // Closing the book destroys the renderer and nulls view.tts while a
+        // start is still waiting on engine init. The controller owns a section
+        // document of its own by now, so let it re-anchor the range/CFI there
+        // instead of reaching into the dead view (cross-document Range
+        // comparisons threw WrongDocumentError and surfaced as a toast).
+        const headless = !ttsController.isViewAttached;
         const ssml =
           speakSelection && !narrateSelection
             ? genSSMLRaw(ttsSpeakRange!.toString().trim())
@@ -1091,7 +1102,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
               ? ttsController.startFromRange(ttsSpeakRange!)
               : ttsFromRange
                 ? ttsController.startFromRange(ttsFromRange)
-                : view.tts?.start();
+                : headless
+                  ? ttsController.startFromCurrent()
+                  : view.tts?.start();
         if (ssml) {
           const lang = parseSSMLLang(ssml, primaryLang) || 'en';
           setIsPlaying(true);
@@ -1114,9 +1127,21 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         setTtsClientsInitialized(true);
         syncClientCapabilities();
         setTTSEnabled(bookKey, true);
+        // The headless start made it through; later failures are real errors.
+        headlessStartGenerationRef.current = 0;
       } catch (error) {
         // A start the user cancelled must not touch the session after it.
         if (startGenerationRef.current !== generation) return;
+        // The book was closed while this start was initializing. The session
+        // has been detached and must not produce a reader-page error toast;
+        // if it never reached speak(), tear it down so no dead mini player is
+        // left behind. (Do NOT bump generation here: the in-flight guards
+        // above would turn the close into a shutdown.)
+        if (headlessStartGenerationRef.current === generation) {
+          headlessStartGenerationRef.current = 0;
+          void ttsSessionManager.stopBook(getBookHashFromKey(bookKey), 'user');
+          return;
+        }
         // The full player may already be open (it opens before init): close
         // it with the mini player rather than leave dead controls up.
         onRequestHidePanel?.();
@@ -1152,6 +1177,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     const controller = ttsControllerRef.current;
     if (!controller) return;
     if (!controller.terminated) {
+      if (isStartingTTSRef.current) {
+        headlessStartGenerationRef.current = startGenerationRef.current;
+      }
       ttsSessionManager.detach(getBookHashFromKey(bookKey));
     } else {
       await handleStop(bookKey);

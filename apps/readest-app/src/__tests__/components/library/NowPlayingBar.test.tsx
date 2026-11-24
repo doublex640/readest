@@ -143,6 +143,15 @@ describe('NowPlayingBar', () => {
     expect(session.controller.resume).not.toHaveBeenCalled();
   });
 
+  test('play restarts a session left in stopped state', () => {
+    const session = makeSession('stopped');
+    mockManager.session = session;
+    render(<NowPlayingBar isSelectMode={false} />);
+    fireEvent.click(screen.getByLabelText('Play'));
+    expect(session.controller.start).toHaveBeenCalled();
+    expect(session.controller.resume).not.toHaveBeenCalled();
+  });
+
   test('glyph follows the relayed tts-playback-state channel', async () => {
     mockManager.session = makeSession('playing');
     render(<NowPlayingBar isSelectMode={false} />);

@@ -29,6 +29,9 @@ import {
 const settings = (overrides: Partial<ViewSettings>): ViewSettings =>
   ({
     ...DEFAULT_VIEW_CONFIG,
+    // Pin the option off so this suite tests the functions' semantics, not
+    // the shipped default (which is on for local builds).
+    keepHorizontalHeaderFooter: false,
     vertical: true,
     writingMode: 'vertical-rl',
     marginTopPx: 44,

@@ -62,7 +62,7 @@ const NowPlayingBar = ({ isSelectMode }: NowPlayingBarProps) => {
     const onPlaybackState = (event: CustomEvent) => {
       const { state } = event.detail as { state: string };
       if (state === 'playing') setIsPlaying(true);
-      else if (state === 'paused') setIsPlaying(false);
+      else if (state === 'paused' || state === 'stopped') setIsPlaying(false);
     };
     eventDispatcher.on('tts-playback-state', onPlaybackState);
     return () => {
@@ -145,7 +145,10 @@ const NowPlayingBar = ({ isSelectMode }: NowPlayingBarProps) => {
     const controller = session.controller;
     if (controller.state === 'playing') {
       void controller.pause();
-    } else if (controller.state.includes('paused')) {
+    } else if (controller.state.includes('paused') || controller.state === 'stopped') {
+      // 'stopped' can be left behind by a start that failed while its book was
+      // closing. The pill still owns a live session, so play must be able to
+      // restart it instead of dropping the click on the floor.
       void resumePlayback(controller);
     }
   };

@@ -69,11 +69,14 @@ const DesktopFooterBar: React.FC<FooterBarChildProps> = ({
   const isMobile = window.innerWidth < 640 || window.innerHeight < 640;
 
   // In vertical-rl writing mode the footer container is laid out with dir="rtl"
-  // so the page/section turn buttons mirror into the reading direction. The
-  // middle group (back/forward, page jump, slider, speak) should keep its
-  // normal left-to-right order, so it is wrapped in an ltr container; the
-  // slider itself stays rtl so it still fills right-to-left.
-  const isVerticalRtl = !!viewSettings?.vertical && !!viewSettings?.rtl;
+  // so the page/section turn buttons mirror into the reading direction. With
+  // "Keep Button Layout Horizontal" on, the middle group (back/forward, page
+  // jump, slider, speak) keeps its normal left-to-right order — wrapped in an
+  // ltr container with the slider still rtl so it fills right-to-left. Turning
+  // the option off restores the mainline behaviour, where the whole group
+  // mirrors together with the bar.
+  const keepHorizontal = !!viewSettings?.keepHorizontalButtonLayout;
+  const isVerticalRtl = keepHorizontal && !!viewSettings?.vertical && !!viewSettings?.rtl;
 
   return (
     <div

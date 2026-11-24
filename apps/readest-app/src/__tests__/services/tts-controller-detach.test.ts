@@ -160,6 +160,25 @@ describe('TTSController detach/attach', () => {
     expect(() => controller.detachView()).not.toThrow();
   });
 
+  test('startFromRange re-anchors a dead-document range while detached', () => {
+    controller.detachView();
+    const deadDoc = document.implementation.createHTMLDocument('dead');
+    const deadRange = deadDoc.createRange();
+    deadRange.selectNodeContents(deadDoc.body);
+    const liveDoc = mockTtsInstances[0]!.doc!;
+    const anchored = liveDoc.createRange();
+    anchored.selectNodeContents(liveDoc.body);
+    (view.getCFI as ReturnType<typeof vi.fn>).mockReturnValue('epubcfi(/6/2!/4/2)');
+    (view.resolveCFI as ReturnType<typeof vi.fn>).mockReturnValue({
+      index: 0,
+      anchor: () => anchored,
+    });
+
+    expect(controller.startFromRange(deadRange, 0)).toBe('<speak>from</speak>');
+    expect(view.getCFI).toHaveBeenCalledWith(0, deadRange);
+    expect(mockTtsInstances[0]!.from).toHaveBeenCalledWith(anchored);
+  });
+
   test('detached playback advances without touching layout or dead callbacks', async () => {
     const preprocess = vi.fn(async (ssml: string) => ssml);
     controller.preprocessCallback = preprocess;
@@ -269,5 +288,145 @@ describe('TTSController detach/attach', () => {
     expect(controller.view).not.toBe(newView);
     const staleInstance = mockTtsInstances[1];
     if (staleInstance) expect(staleInstance.from).not.toHaveBeenCalled();
+  });
+
+  test('repeated re-attaches keep re-seeding when the instance mark stays empty', async () => {
+    // Reproduces the multi-cycle close/reopen bug: from() clears each fresh
+    // instance's last mark, so after the first re-attach getLastRange() is
+    // empty. Without a persistent CFI the anchor chain breaks after a few
+    // cycles (no highlight; forward() falls back to block 0 = chapter start).
+    controller.detachView();
+    const firstRange = new Range();
+    mockTtsInstances[0]!.getLastRange.mockReturnValue(firstRange);
+
+    const { view: view1 } = makeView();
+    const anchored1 = new Range();
+    (view1.resolveCFI as ReturnType<typeof vi.fn>).mockReturnValue({
+      index: 0,
+      anchor: () => anchored1,
+    });
+    await controller.attachView(view1, { bookKey: 'hash-cycle1' });
+    expect(mockTtsInstances[1]!.from).toHaveBeenCalledWith(anchored1);
+
+    // A real mark lands on the new instance, refreshing the persistent anchor.
+    const markRange = new Range();
+    mockTtsInstances[1]!.setMark.mockReturnValue(markRange);
+    (view1.getCFI as ReturnType<typeof vi.fn>).mockReturnValue('epubcfi(/6/2!/4/42)');
+    controller.dispatchSpeakMark({ name: '1', text: 'sentence two' } as never);
+    expect(view1.getCFI).toHaveBeenCalledWith(0, markRange);
+
+    // Now simulate four more close/reopen cycles. Each new instance has NO
+    // mark of its own (getLastRange() undefined) — exactly a long sentence
+    // with no new mark. Every re-attach must still re-seed from the CFI.
+    for (let cycle = 2; cycle <= 5; cycle++) {
+      controller.detachView();
+      const current = mockTtsInstances[mockTtsInstances.length - 1]!;
+      current.getLastRange.mockReturnValue(undefined);
+
+      const { view: nextView } = makeView();
+      const anchored = new Range();
+      const anchor = vi.fn().mockReturnValue(anchored);
+      (nextView.resolveCFI as ReturnType<typeof vi.fn>).mockReturnValue({ index: 0, anchor });
+
+      await controller.attachView(nextView, { bookKey: `hash-cycle${cycle}` });
+
+      const fresh = mockTtsInstances[mockTtsInstances.length - 1]!;
+      // The persistent CFI was resolved (with the new section doc) as the seed.
+      expect(anchor).toHaveBeenCalledWith(expect.anything());
+      expect(fresh.from).toHaveBeenCalledWith(anchored);
+    }
+    expect(mockTtsInstances).toHaveLength(6);
+  });
+
+  test('re-attach re-arms word highlighting for the chunk still sounding', async () => {
+    // Word mode draws only the faint sentence tint at the mark and lets the
+    // chunk's boundaries paint the word highlight. Re-attaching used to clear
+    // the armed state, so a close/reopen in mid-chunk left the sentence pale
+    // until the next chunk started.
+    const edge = controller.ttsClient;
+    edge.getCapabilities = vi.fn().mockReturnValue({
+      wordBoundaries: true,
+      mediaClock: false,
+      gapControl: false,
+      liveRateChange: false,
+    });
+    controller.state = 'playing';
+
+    // happy-dom's intersectsNode only behaves for nodes in the window document,
+    // so build the word ranges there (the controller's doc is mocked anyway).
+    document.body.innerHTML = '<p>hello world</p><p>hello world</p>';
+    const [oldPara, newPara] = Array.from(document.body.children) as HTMLElement[];
+    const oldText = oldPara!.firstChild as Text;
+    const baseRange = document.createRange();
+    baseRange.setStart(oldText, 0);
+    baseRange.setEnd(oldText, oldText.length);
+    mockTtsInstances[0]!.getLastRange.mockReturnValue(baseRange);
+    mockTtsInstances[0]!.setMark.mockReturnValue(baseRange);
+
+    controller.dispatchSpeakMark({ name: '0', text: 'hello world' } as never);
+    controller.prepareSpeakWords(['hello', 'world']);
+
+    controller.detachView();
+
+    const newText = newPara!.firstChild as Text;
+    const anchored = document.createRange();
+    anchored.setStart(newText, 0);
+    anchored.setEnd(newText, newText.length);
+    const { view: newView, overlayer } = makeView();
+    (newView.resolveCFI as ReturnType<typeof vi.fn>).mockReturnValue({
+      index: 0,
+      anchor: () => anchored,
+    });
+
+    await controller.attachView(newView, { bookKey: 'hash-word-rearm' });
+
+    const add = (overlayer as { add: ReturnType<typeof vi.fn> }).add;
+    add.mockClear();
+    controller.dispatchSpeakWord(0);
+
+    // The re-armed base range let the word boundary land on the new document.
+    expect(add.mock.calls.some((call) => call[0] === 'tts-highlight')).toBe(true);
+  });
+
+  test('re-attach while paused does not re-arm word highlighting', async () => {
+    const edge = controller.ttsClient;
+    edge.getCapabilities = vi.fn().mockReturnValue({
+      wordBoundaries: true,
+      mediaClock: false,
+      gapControl: false,
+      liveRateChange: false,
+    });
+    controller.state = 'playing';
+
+    document.body.innerHTML = '<p>hello world</p>';
+    const text = document.body.firstElementChild!.firstChild as Text;
+    const baseRange = document.createRange();
+    baseRange.setStart(text, 0);
+    baseRange.setEnd(text, text.length);
+    mockTtsInstances[0]!.getLastRange.mockReturnValue(baseRange);
+    mockTtsInstances[0]!.setMark.mockReturnValue(baseRange);
+
+    controller.dispatchSpeakMark({ name: '0', text: 'hello world' } as never);
+    controller.prepareSpeakWords(['hello', 'world']);
+    controller.state = 'paused';
+
+    controller.detachView();
+
+    const { view: newView, overlayer } = makeView();
+    const anchored = document.createRange();
+    anchored.setStart(text, 0);
+    anchored.setEnd(text, 5);
+    (newView.resolveCFI as ReturnType<typeof vi.fn>).mockReturnValue({
+      index: 0,
+      anchor: () => anchored,
+    });
+    await controller.attachView(newView, { bookKey: 'hash-word-paused' });
+
+    // The paused path redraws the sentence instead; the word state must stay
+    // off so a boundary left over from the closed view cannot repaint.
+    const add = (overlayer as { add: ReturnType<typeof vi.fn> }).add;
+    add.mockClear();
+    controller.dispatchSpeakWord(0);
+    expect(add).not.toHaveBeenCalled();
   });
 });

@@ -42,10 +42,12 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
   const view = getView(bookKey);
   const progress = getProgress(bookKey);
   const viewSettings = getViewSettings(bookKey);
-  // The mobile footer opts out of the vertical-rtl mirroring (FooterBar sets
-  // dir='ltr' for it), so the nav icons must not be swapped either — keep the
-  // panel exactly as it looks in the horizontal layout.
-  const isVerticalRtl = !!viewSettings?.vertical && !!viewSettings?.rtl;
+  // With "Keep Button Layout Horizontal" on, the mobile footer opts out of the
+  // vertical-rtl mirroring (FooterBar sets dir='ltr' for it), so the nav icons
+  // must not be swapped either — the panel stays as it looks in a horizontal
+  // book. Turning the option off restores the mainline mirroring.
+  const keepHorizontal = !!viewSettings?.keepHorizontalButtonLayout;
+  const isVerticalRtl = keepHorizontal && !!viewSettings?.vertical && !!viewSettings?.rtl;
   const navRtl = isVerticalRtl ? false : viewSettings?.rtl;
 
   const [progressValue, setProgressValue] = React.useState(
