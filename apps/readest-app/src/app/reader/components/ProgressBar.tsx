@@ -33,7 +33,8 @@ import StatusInfo from './StatusInfo.tsx';
 import StickyProgressBar from './StickyProgressBar.tsx';
 import { convertPagesToTimeRemainingMinutes } from '@/app/library/utils/libraryUtils.ts';
 import { formatDuration } from '@/utils/duration';
-import { getMarginalInlinePadding, usesVerticalChrome } from '@/utils/insets';
+import { getMarginalInlinePadding, isVerticalWriting, usesVerticalChrome } from '@/utils/insets';
+import { SCROLLBAR_WIDTH_PX } from '@/utils/style';
 import { SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { getChapterScreensVersion, subscribeChapterScreens } from '@/utils/chapterScreens';
 import { getScreenPageInfo, usesScreenPages } from '../utils/screenPages';
@@ -348,9 +349,21 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
   // screen bottom and only nudge the text up by a fraction of the safe-area
   // inset.
   const bottomLift = appService?.isAndroidApp ? gridInsets.bottom : 0;
+  // LOCAL CUSTOMIZATION (not upstream): a vertical book that keeps its footer
+  // horizontal lays this strip across the bottom edge -- which is exactly where
+  // a sideways-scrolling page keeps its scrollbar. The strip is a tap target
+  // (the sticky bar, or the pills over a floating footer), so sitting on the
+  // bar made it impossible to grab the thumb. Lift it by the bar's height, the
+  // same way the footer bar itself lifts off it (HORIZONTAL_SCROLLBAR_LIFT);
+  // the page keeps its own margins, so nothing reflows.
+  const horizontalScrollbarLift =
+    viewSettings.scrolled && isVerticalWriting(viewSettings) && !isVertical
+      ? SCROLLBAR_WIDTH_PX
+      : 0;
+  const footerLift = bottomLift + horizontalScrollbarLift;
   const bottomPadding =
     appService?.hasSafeAreaInset && !appService?.isAndroidApp ? gridInsets.bottom * 0.33 : 0;
-  const textBottom = bottomLift + bottomPadding + viewSettings.marginBottomPx / 2 - fontSize / 2;
+  const textBottom = footerLift + bottomPadding + viewSettings.marginBottomPx / 2 - fontSize / 2;
   const cornerClearance = (radius: number) =>
     isVertical ? 0 : getCornerClearance(radius, textBottom);
   const inlinePadding = (inset: number, clearance: number, hostOffset = 0) => {
@@ -438,7 +451,7 @@ const ProgressBar: React.FC<ProgressBarProps> = ({
               // grows by the same inset (see useContentInsets), so the strip
               // stays flush with the last line of the page. Zero while the bar
               // is hidden, which leaves the immersive layout untouched.
-              ...(bottomLift > 0 ? { bottom: `${bottomLift}px` } : {}),
+              ...(footerLift > 0 ? { bottom: `${footerLift}px` } : {}),
               paddingBottom: bottomPadding ? `${bottomPadding}px` : 0,
             }),
       }}

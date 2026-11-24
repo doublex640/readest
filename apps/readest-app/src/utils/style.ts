@@ -1994,7 +1994,13 @@ export const applyOrientationMedia = (document: Document, isLandscape: boolean) 
 
 const SCROLLBAR_STYLE_ID = 'scrollbar-hide-style';
 const SCROLLBAR_SHADOW_STYLE_ID = 'scrollbar-persist-style';
-const SCROLLBAR_WIDTH_PX = 8;
+/**
+ * Thickness of the reading column's own scrollbar, in CSS px. It is the single
+ * source of truth: `applyScrollbarStyle` sizes the pseudo-elements from it, and
+ * anything that has to sit *beside* the bar instead of on top of it (a vertical
+ * book's bottom footer band, see ProgressBar) lifts by the same number.
+ */
+export const SCROLLBAR_WIDTH_PX = 8;
 
 /**
  * Custom property the shadow-root thumb reads. It is set **inline on the

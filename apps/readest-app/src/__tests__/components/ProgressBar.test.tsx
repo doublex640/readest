@@ -1182,3 +1182,78 @@ describe('ProgressBar vertical safe-area and 0px margin floor (#7389)', () => {
     expect(readout.classList.contains('min-w-0')).toBe(false);
   });
 });
+
+describe('ProgressBar — horizontal footer over a sideways-scrolling page', () => {
+  // A vertical book scrolls sideways in scrolled mode, so its scrollbar runs
+  // along the bottom edge — the very edge the footer strip occupies once it is
+  // asked to stay horizontal. The strip is a tap target, so it used to sit on
+  // the bar and swallow the drag; it lifts by the bar's height instead.
+  const layout = (overrides?: Partial<ViewSettings>) => {
+    currentViewSettings = {
+      ...baseSettings,
+      vertical: true,
+      scrolled: true,
+      keepHorizontalHeaderFooter: true,
+      showStickyProgressBar: true,
+      ...overrides,
+    } as ViewSettings;
+    currentProgress = makeProgress(1, 4);
+    currentRenderer = { page: 1, pages: 4 };
+  };
+
+  it('lifts the strip by the scrollbar height when the bands stay horizontal', () => {
+    layout();
+
+    const { container } = renderProgressBar();
+
+    const bar = container.querySelector('.progressinfo') as HTMLElement;
+    expect(bar.style.bottom).toBe('8px');
+    expect(bar.classList.contains('bottom-0')).toBe(true);
+  });
+
+  it('keeps the footer in its side column when the bands follow the writing direction', () => {
+    layout({ keepHorizontalHeaderFooter: false });
+
+    const { container } = renderProgressBar();
+
+    const bar = container.querySelector('.progressinfo') as HTMLElement;
+    // The side column's own inset, with no scrollbar allowance on top of it.
+    expect(bar.style.bottom).toBe('0px');
+    expect(bar.classList.contains('writing-vertical-rl')).toBe(true);
+  });
+
+  it('does not lift a horizontal book, whose bar runs down the right edge', () => {
+    layout({ vertical: false, keepHorizontalHeaderFooter: false });
+
+    const { container } = renderProgressBar();
+
+    const bar = container.querySelector('.progressinfo') as HTMLElement;
+    expect(bar.style.bottom).toBe('');
+  });
+
+  it('does not lift a paginated vertical page, which has no scrollbar at all', () => {
+    layout({ scrolled: false });
+
+    const { container } = renderProgressBar();
+
+    const bar = container.querySelector('.progressinfo') as HTMLElement;
+    expect(bar.style.bottom).toBe('');
+  });
+
+  it('keeps the Android navigation-bar lift on top of the scrollbar lift', () => {
+    currentAppService = { isMobile: true, hasSafeAreaInset: true, isAndroidApp: true };
+    layout();
+
+    const { container } = render(
+      <ProgressBar
+        bookKey='book-1'
+        horizontalGap={0}
+        contentInsets={{ top: 0, right: 0, bottom: 0, left: 0 }}
+        gridInsets={{ top: 0, right: 0, bottom: 48, left: 0 }}
+      />,
+    );
+
+    const bar = container.querySelector('.progressinfo') as HTMLElement;
+    expect(bar.style.bottom).toBe('56px');
+  });
+});
