@@ -203,25 +203,33 @@ const VoiceList: React.FC<VoiceListProps> = ({
           >
             <span className='flex min-w-0 flex-1 flex-col gap-0.5'>
               <span className='flex min-w-0 items-center gap-1.5'>
+                {voice.gender && (
+                  <span
+                    aria-hidden='true'
+                    title={genderLabel(voice.gender)}
+                    className={clsx(
+                      'w-4 flex-none text-center text-[13px] leading-none',
+                      voice.gender === 'female' ? 'text-pink-500' : 'text-blue-500',
+                    )}
+                  >
+                    {voice.gender === 'female' ? '♀' : '♂'}
+                  </span>
+                )}
                 <SettingLabel
                   className={clsx(
-                    'line-clamp-1! min-w-0',
+                    'block! min-w-0 flex-1 truncate!',
                     voice.disabled && 'text-base-content/60',
                   )}
                 >
                   {nameOf(voice)}
                 </SettingLabel>
-                {voice.gender && (
-                  <span className='badge badge-sm badge-ghost shrink-0'>
-                    {genderLabel(voice.gender)}
-                  </span>
-                )}
               </span>
               <span className='text-base-content/65 truncate text-[0.85em]'>
                 {[
                   getVoiceLanguageName(voice.lang),
                   voice.variant === 'multilingual' && _('Multilingual'),
                   voice.variant === 'expressive' && _('Expressive'),
+                  hasStyleChoices && _('Emotive'),
                 ]
                   .filter(Boolean)
                   .join(' · ')}
@@ -244,17 +252,17 @@ const VoiceList: React.FC<VoiceListProps> = ({
               aria-expanded={styleExpanded}
               onClick={() => toggleStyleExpanded(voice.id)}
               className={clsx(
-                'text-base-content/70 hover:text-base-content flex h-9 w-9 shrink-0 items-center justify-center rounded-full transition-colors',
+                'text-base-content/70 hover:text-base-content flex h-7 w-7 shrink-0 items-center justify-center rounded-full transition-colors',
                 'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
                 styleExpanded && 'text-base-content bg-base-200',
               )}
             >
-              <MdMoreHoriz className='h-5 w-5' aria-hidden='true' />
+              <MdMoreHoriz className='h-4 w-4' aria-hidden='true' />
             </button>
           )}
           {isNarration(voice) ? (
             // Keeps the check at the same place as in the rows with a heart.
-            <span className='w-10 shrink-0' aria-hidden='true' />
+            <span className='w-8 shrink-0' aria-hidden='true' />
           ) : (
             <button
               type='button'
@@ -266,15 +274,15 @@ const VoiceList: React.FC<VoiceListProps> = ({
               title={isFavorite ? _('Remove from favorites') : _('Add to favorites')}
               onClick={() => toggleFavorite(group, voice)}
               className={clsx(
-                'flex h-10 w-10 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+                'flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
                 'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
-                isFavorite ? 'text-base-content' : 'text-base-content/50 hover:text-base-content',
+                isFavorite ? 'text-base-content' : 'text-base-content/25',
               )}
             >
               {isFavorite ? (
-                <MdFavorite className='h-5 w-5' aria-hidden='true' />
+                <MdFavorite className='h-[18px] w-[18px]' aria-hidden='true' />
               ) : (
-                <MdFavoriteBorder className='h-5 w-5' aria-hidden='true' />
+                <MdFavoriteBorder className='h-[18px] w-[18px]' aria-hidden='true' />
               )}
             </button>
           )}

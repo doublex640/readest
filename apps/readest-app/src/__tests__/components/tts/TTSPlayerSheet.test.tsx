@@ -1128,7 +1128,9 @@ describe('TTSPlayerSheet', () => {
     expect(xiaoyu.innerHTML).toContain('text-base-content/60');
     expect(xiaoyu.textContent).toContain('Pro');
     const ava = row('Ava');
-    expect(ava.textContent).toContain('Female');
+    // The gender is a glyph before the name, titled for tooltips and screen
+    // readers rather than spelled out in the row text.
+    expect(ava.querySelector('[title="Female"]')?.textContent).toBe('♀');
     expect(ava.textContent).toMatch(/English \(United States\) · Multilingual/);
     // Every engine is listed under its own heading, none folded away.
     expect(screen.getByRole('heading', { name: 'Readest Voice' })).toBeTruthy();
