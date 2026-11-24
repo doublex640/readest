@@ -97,9 +97,13 @@ export interface SpeechProvider {
   // Engine-specific pronunciation styles for a voice, as [code, label] in the
   // engine's own catalog order. Absent: the picker offers no style select.
   getVoiceStyles?(voiceId: string): [string, string][] | null;
-  // Strength ladder for a style (mstrans), [code, label]. Absent: no degree
-  // select beside the style.
+  // Strength ladder for a style (mstrans), or the synthesis rate for an engine
+  // whose natural pace is faster than a reader wants (the degree code is then
+  // the rate multiplier). Absent: no degree select beside the style.
   getVoiceStyleDegrees?(): [string, string][] | null;
+  // What that second select means for this engine, e.g. 语速. Absent: the
+  // picker labels it "Style Strength".
+  readonly styleDegreeLabel?: string;
   // Last-resort voice when nothing matched and no voice was ever selected.
   readonly fallbackVoiceId?: string;
   // Never voice a sentence with a voice of another language: when a language

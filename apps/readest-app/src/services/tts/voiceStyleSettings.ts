@@ -26,6 +26,9 @@ export interface VoiceStyleOptions {
 export interface VoiceStyleSettings {
   getStyles: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
   getDegrees: (group: TTSVoicesGroup, voice: TTSVoice) => readonly VoiceStyleOption[] | null;
+  // Heading for the degree select: the engine's own name for it when it uses
+  // the slot for something other than style strength (语速).
+  getDegreesLabel: (group: TTSVoicesGroup) => string | null;
   getOptions: (voiceId: string) => VoiceStyleOptions | null;
   setOption: (voiceId: string, patch: Partial<VoiceStyleOptions>) => void;
 }
@@ -66,6 +69,10 @@ export const createVoiceStyleSettings = (): VoiceStyleSettings => ({
     if (!group.engine) return null;
     const degrees = voicePluginRegistry.get(group.engine)?.getVoiceStyleDegrees?.();
     return degrees?.map(([code, label]) => ({ code, label })) ?? null;
+  },
+  getDegreesLabel: (group) => {
+    if (!group.engine) return null;
+    return voicePluginRegistry.get(group.engine)?.styleDegreeLabel ?? null;
   },
   getOptions: getVoiceStyleOptions,
   setOption: setVoiceStyleOptions,

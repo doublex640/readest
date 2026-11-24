@@ -231,6 +231,7 @@ const styleSettings: VoiceStyleSettings = {
     { code: 'narration', label: 'Narration' },
   ],
   getDegrees: () => null,
+  getDegreesLabel: () => null,
   getOptions: getVoiceStyleOptions,
   setOption: setVoiceStyleOptions,
 };
@@ -296,5 +297,58 @@ describe('VoiceList voice style', () => {
     expect(styleBtn.compareDocumentPosition(favoriteBtn) & Node.DOCUMENT_POSITION_FOLLOWING).toBe(
       Node.DOCUMENT_POSITION_FOLLOWING,
     );
+  });
+
+  // An engine may spend the degree slot on something that is not a style
+  // strength (the rate, on 豆包). It names that select itself, and a lone
+  // Default style is not a choice, so the rate select stands alone.
+  it('names the degree select after the engine and skips a lone Default style', () => {
+    const rateSettings: VoiceStyleSettings = {
+      getStyles: () => [{ code: 'Default', label: '默认' }],
+      getDegrees: () => [
+        { code: '0.85', label: '0.85' },
+        { code: '1.0', label: '1.0' },
+      ],
+      getDegreesLabel: () => '语速',
+      getOptions: getVoiceStyleOptions,
+      setOption: setVoiceStyleOptions,
+    };
+    render(
+      <VoiceList
+        groups={STYLE_GROUPS}
+        selected={{ voiceId: 'voice-1' }}
+        onSelect={() => {}}
+        onUpgrade={() => {}}
+        preview={{ toggle: () => {}, statusOf: () => null }}
+        styleSettings={rateSettings}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Voice Style Settings'));
+
+    expect(screen.queryByLabelText('Voice Style')).toBeNull();
+    const rate = screen.getByLabelText('语速') as HTMLSelectElement;
+    expect(rate.value).toBe('1.0');
+
+    fireEvent.change(rate, { target: { value: '0.85' } });
+    expect(getVoiceStyleOptions('voice-1')).toEqual({ style: 'Default', styleDegree: '0.85' });
+  });
+
+  it('falls back to the style-strength heading when the engine names nothing', () => {
+    const degreeSettings: VoiceStyleSettings = {
+      ...styleSettings,
+      getDegrees: () => [{ code: '1.4', label: '1.4' }],
+    };
+    render(
+      <VoiceList
+        groups={STYLE_GROUPS}
+        selected={{ voiceId: 'voice-1' }}
+        onSelect={() => {}}
+        onUpgrade={() => {}}
+        preview={{ toggle: () => {}, statusOf: () => null }}
+        styleSettings={degreeSettings}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Voice Style Settings'));
+    expect(screen.getByLabelText('Style Strength')).toBeTruthy();
   });
 });

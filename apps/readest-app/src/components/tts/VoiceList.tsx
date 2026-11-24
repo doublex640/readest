@@ -160,6 +160,10 @@ const VoiceList: React.FC<VoiceListProps> = ({
     const degrees = styles ? (styleSettings?.getDegrees(group, voice) ?? null) : null;
     const styleOptions = styles ? (styleSettings?.getOptions(voice.id) ?? null) : null;
     const styleExpanded = !!styles && expandedStyles.has(voice.id);
+    // A lone 'Default' style is not a choice: an engine that only offers a rate
+    // ladder shows that one select alone, with the engine's own heading for it.
+    const hasStyleChoices = !!styles?.some((style) => style.code !== 'Default');
+    const degreesLabel = styleSettings?.getDegreesLabel(group) ?? null;
     return (
       <React.Fragment key={`${section}:${group.id}:${voice.id}`}>
         <div className='flex min-h-14 items-center gap-3 pe-4'>
@@ -277,27 +281,31 @@ const VoiceList: React.FC<VoiceListProps> = ({
         </div>
         {styleExpanded && styles && styleSettings && (
           <div className='mb-2 ms-14 me-6 flex flex-col gap-1'>
-            <div className='flex min-h-9 items-center justify-between gap-3'>
-              <span className='text-base-content/70 text-[0.85em]'>{_('Voice Style')}</span>
-              <SettingsSelect
-                value={styleOptions?.style ?? 'Default'}
-                onChange={(event) => changeStyleOption(voice.id, { style: event.target.value })}
-                ariaLabel={_('Voice Style')}
-                options={styles.map((style) => ({
-                  value: style.code,
-                  label: style.label,
-                }))}
-              />
-            </div>
+            {hasStyleChoices && (
+              <div className='flex min-h-9 items-center justify-between gap-3'>
+                <span className='text-base-content/70 text-[0.85em]'>{_('Voice Style')}</span>
+                <SettingsSelect
+                  value={styleOptions?.style ?? 'Default'}
+                  onChange={(event) => changeStyleOption(voice.id, { style: event.target.value })}
+                  ariaLabel={_('Voice Style')}
+                  options={styles.map((style) => ({
+                    value: style.code,
+                    label: style.label,
+                  }))}
+                />
+              </div>
+            )}
             {degrees && (
               <div className='flex min-h-9 items-center justify-between gap-3'>
-                <span className='text-base-content/70 text-[0.85em]'>{_('Style Strength')}</span>
+                <span className='text-base-content/70 text-[0.85em]'>
+                  {degreesLabel ?? _('Style Strength')}
+                </span>
                 <SettingsSelect
                   value={styleOptions?.styleDegree ?? '1.0'}
                   onChange={(event) =>
                     changeStyleOption(voice.id, { styleDegree: event.target.value })
                   }
-                  ariaLabel={_('Style Strength')}
+                  ariaLabel={degreesLabel ?? _('Style Strength')}
                   options={degrees.map((degree) => ({
                     value: degree.code,
                     label: degree.label,
