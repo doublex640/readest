@@ -13,6 +13,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useDrag } from '@/hooks/useDrag';
 import { getGridTemplate, getInsetEdges } from '@/utils/grid';
 import { getRendererLayout, isRendererSpread } from '@/utils/duo';
+import { SCROLLBAR_WIDTH_PX } from '@/utils/style';
 import { useDuoPose } from '@/hooks/useDuoPose';
 import {
   getPageAreaInsets,
@@ -259,12 +260,23 @@ const BookCellInner: React.FC<BookCellProps> = ({
         />
         {viewSettings.vertical && viewSettings.scrolled && (
           <>
+            {/* LOCAL CUSTOMIZATION (not upstream): both blanking strips stop
+                above the horizontal scrollbar's 8px slot. Upstream renders them
+                full height, but a vertical book's bar runs along the bottom
+                edge and the strips then cover the track's two ends -- the thumb
+                parks at the right end exactly at a section start (the rtl
+                scroll origin) and at the left end at the section's far edge, so
+                it gets eaten precisely where a reader checks position, and
+                mid-drag it slides under the strip and appears to shorten. The
+                classic bar takes its 8px out of the container's content box,
+                so no text can render down there: lifting the strips loses no
+                masking. */}
             {(showFooter || viewSettings.doubleBorder) && (
               <div
                 className='bg-base-100 absolute left-0 top-0 h-full'
                 style={{
                   width: `calc(${Math.max(footerReservesBand(viewSettings) ? 16 : 0, contentInsets.left) + (viewSettings.doubleBorder ? 32 : 0)}px)`,
-                  height: `calc(100%)`,
+                  height: `calc(100% - ${SCROLLBAR_WIDTH_PX}px)`,
                 }}
               />
             )}
@@ -273,7 +285,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
                 className='bg-base-100 absolute right-0 top-0 h-full'
                 style={{
                   width: `calc(${Math.max(showHeader ? 16 : 0, contentInsets.right) + (viewSettings.doubleBorder ? 32 : 0)}px)`,
-                  height: `calc(100%)`,
+                  height: `calc(100% - ${SCROLLBAR_WIDTH_PX}px)`,
                 }}
               />
             )}
