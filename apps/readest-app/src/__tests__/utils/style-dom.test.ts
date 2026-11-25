@@ -24,7 +24,10 @@ import {
   applyScrollbarStyle,
   SCROLLBAR_REVEAL_VAR,
   SCROLLBAR_INSET_BOTTOM_VAR,
+  SCROLLBAR_INSET_LEFT_VAR,
+  SCROLLBAR_INSET_RIGHT_VAR,
   SCROLLBAR_INSET_TOP_VAR,
+  SCROLLBAR_THUMB_HOVER_COLOR,
   applyTranslationStyle,
   getThemeCode,
   getStyles,
@@ -318,15 +321,38 @@ describe('applyScrollbarStyle', () => {
     expect(inner).toContain('background: transparent');
   });
 
-  it("leaves a vertical book's bar edge to edge", () => {
-    // A vertical book overflows sideways, so its bar runs along the bottom and
-    // the footer lifts off it instead -- reserving the ends would only shorten
-    // a bar nothing covers.
+  it("bounds a vertical book's bar by the left and right margins", () => {
+    // A vertical book overflows sideways, so its bar runs along the bottom
+    // edge. There the ends that matter are the left and right ones: the
+    // column's margins decide where the reading area starts and stops, so the
+    // track is shortened by exactly those instead of running window to window
+    // (the way the top/bottom margins shorten a horizontal-text column's bar).
     applyScrollbarStyle(document, false, host, true, true);
     const inner = shadowStyle()!.textContent!;
     expect(inner).toContain('width: 8px');
-    expect(inner).not.toContain('::-webkit-scrollbar-button');
+    expect(inner).toContain('::-webkit-scrollbar-button:horizontal:start:decrement');
+    expect(inner).toContain('::-webkit-scrollbar-button:horizontal:end:increment');
+    expect(inner).toContain(`var(${SCROLLBAR_INSET_LEFT_VAR}, 0px)`);
+    expect(inner).toContain(`var(${SCROLLBAR_INSET_RIGHT_VAR}, 0px)`);
+    // The block-axis ends stay free: nothing covers them in a vertical book.
     expect(inner).not.toContain(SCROLLBAR_INSET_TOP_VAR);
+    expect(inner).not.toContain(SCROLLBAR_INSET_BOTTOM_VAR);
+  });
+
+  it('paints no track and deepens the thumb on hover', () => {
+    applyScrollbarStyle(document, false, host, true);
+    const inner = shadowStyle()!.textContent!;
+    // The slot must read as page, not as a strip: a tinted track is what made
+    // the reserved 8px visible in the first place.
+    expect(inner).toContain('::-webkit-scrollbar-track');
+    expect(inner).not.toContain('--scroll-bg-color');
+    expect(inner).toContain('::-webkit-scrollbar-thumb:hover');
+    expect(inner).toContain(SCROLLBAR_THUMB_HOVER_COLOR);
+
+    // A hidden bar's thumb belongs to the reveal variable; hover must not
+    // paint over it.
+    applyScrollbarStyle(document, true, host, true);
+    expect(shadowStyle()!.textContent).not.toContain('::-webkit-scrollbar-thumb:hover');
   });
 
   it('drops stale end bounds once the rules no longer exist', () => {
@@ -341,6 +367,14 @@ describe('applyScrollbarStyle', () => {
     applyScrollbarStyle(document, false, host, true, true);
     expect(container.style.getPropertyValue(SCROLLBAR_INSET_TOP_VAR)).toBe('');
     expect(container.style.getPropertyValue(SCROLLBAR_INSET_BOTTOM_VAR)).toBe('');
+    // The horizontal pair is written for a vertical book -- foliate publishes
+    // the margins on `#top`, so the container inherits '0px' here (nothing set
+    // them in this test) -- and a book that goes back to horizontal text must
+    // not keep them.
+    expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe('0px');
+    applyScrollbarStyle(document, false, host, true);
+    expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe('');
+    expect(container.style.getPropertyValue(SCROLLBAR_INSET_RIGHT_VAR)).toBe('');
   });
 });
 

@@ -1516,6 +1516,12 @@ const FoliateViewer: React.FC<{
     viewSettings?.contrast,
     viewSettings?.hideScrollbar,
     viewSettings?.isEink,
+    // A vertical book's bar is shortened by the left/right margins, which are
+    // re-published on the scroll container as inline custom properties. The
+    // effect has to re-run when they change, otherwise the track keeps the
+    // insets of the previous margin and the bar never follows.
+    viewSettings?.marginLeftPx,
+    viewSettings?.marginRightPx,
   ]);
 
   // The annotation overlay lives outside the content iframe, so its blend mode

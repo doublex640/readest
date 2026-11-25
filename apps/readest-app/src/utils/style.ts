@@ -2019,6 +2019,17 @@ export const SCROLLBAR_WIDTH_PX = 8;
  */
 export const SCROLLBAR_REVEAL_VAR = '--scrollbar-reveal-thumb';
 export const SCROLLBAR_THUMB_COLOR = 'var(--scrollbar-thumb-color, rgba(128, 128, 128, 0.5))';
+/**
+ * Hover colour. Both colours are defined in globals.css as a `color-mix` of
+ * `--color-base-content`, so they follow the text colour of every theme
+ * (light / dark / sepia / gray / black) instead of a fixed neutral grey that
+ * reads too pale on white and too dark on black. Hover only changes the
+ * colour, never the width: the official bar (measured: 11px wide in both
+ * states, thumb 174 -> 90 on white) does the same, and re-declaring
+ * `::-webkit-scrollbar { width }` mid-hover would re-lay out the column.
+ */
+export const SCROLLBAR_THUMB_HOVER_COLOR =
+  'var(--scrollbar-thumb-hover-color, rgba(128, 128, 128, 0.72))';
 
 /**
  * Custom properties that bound the bar inside the reading area, written inline
@@ -2032,9 +2043,17 @@ export const SCROLLBAR_THUMB_COLOR = 'var(--scrollbar-thumb-color, rgba(128, 128
  * thumb stops short of the very top/bottom instead of sliding under the
  * floating header and footer bars. 0px (the default) restores a full-height
  * bar.
+ *
+ * Two pairs, one per bar orientation: a horizontal-text column has a vertical
+ * bar whose ends are bounded by the top/bottom margins (published by
+ * `useScrollbarInsets`), a vertical book has a horizontal bar whose ends are
+ * bounded by the left/right margins (published here, from foliate's
+ * `--_margin-left/right`).
  */
 export const SCROLLBAR_INSET_TOP_VAR = '--scrollbar-inset-top';
 export const SCROLLBAR_INSET_BOTTOM_VAR = '--scrollbar-inset-bottom';
+export const SCROLLBAR_INSET_LEFT_VAR = '--scrollbar-inset-left';
+export const SCROLLBAR_INSET_RIGHT_VAR = '--scrollbar-inset-right';
 
 /**
  * Style the scrollbar of the reading column.
@@ -2097,11 +2116,15 @@ export const applyScrollbarStyle = (
   // Paginated mode has no vertical scrollbar to reserve a slot for, and doing
   // so there would only steal width from the text.
   const reserveSlot = scrolled && !!shadow;
-  // The bar's own ends get a bound only where the chrome can sit on them: a
-  // horizontal-text column reserves its right edge, a vertical one scrolls
-  // sideways and lifts its footer off the horizontal bar instead
-  // (HORIZONTAL_SCROLLBAR_LIFT), so there is nothing to inset there.
-  const boundEnds = reserveSlot && !vertical;
+  // The bar's own ends get a bound only where the chrome can sit on them. A
+  // horizontal-text column runs its bar down the right edge, so its top and
+  // bottom are the ends that can slide under the floating header and footer.
+  // A vertical book scrolls sideways and its bar runs along the bottom edge:
+  // there the ends are the left and right ones, and what decides them is the
+  // left/right margins -- the same way the top/bottom margins decide the ends
+  // of a vertical bar.
+  const boundVertEnds = reserveSlot && !vertical;
+  const boundHorzEnds = reserveSlot && vertical;
 
   // The reveal variable only means something while the bar can be revealed.
   // It is written inline on the container (see useScrollbarReveal), so clear it
@@ -2112,9 +2135,32 @@ export const applyScrollbarStyle = (
   }
   // Same for the end bounds: leave no stale reservation behind when the rules
   // that read them are gone (or when this book's bar must run edge to edge).
-  if (container && !boundEnds) {
+  if (container && !boundVertEnds) {
     container.style.removeProperty(SCROLLBAR_INSET_TOP_VAR);
     container.style.removeProperty(SCROLLBAR_INSET_BOTTOM_VAR);
+  }
+  if (container && !boundHorzEnds) {
+    container.style.removeProperty(SCROLLBAR_INSET_LEFT_VAR);
+    container.style.removeProperty(SCROLLBAR_INSET_RIGHT_VAR);
+  }
+  if (container && boundHorzEnds) {
+    // foliate publishes the column margins on `#top` (see `setMargins`), and
+    // the container merely inherits them. A scrollbar pseudo-element only
+    // reads a custom property from its originating element's *inline* style,
+    // so the inherited value has to be re-published on the container before
+    // the button rules below can size themselves from it.
+    // `document.defaultView` rather than the global: the caller passes the
+    // document it is styling, and a renderer can live in an iframe whose
+    // window is the one that can resolve this element's computed style.
+    const computed = document.defaultView?.getComputedStyle(container);
+    container.style.setProperty(
+      SCROLLBAR_INSET_LEFT_VAR,
+      computed?.getPropertyValue('--_margin-left').trim() || '0px',
+    );
+    container.style.setProperty(
+      SCROLLBAR_INSET_RIGHT_VAR,
+      computed?.getPropertyValue('--_margin-right').trim() || '0px',
+    );
   }
 
   let styleEl = document.getElementById(SCROLLBAR_STYLE_ID) as HTMLStyleElement;
@@ -2143,9 +2189,11 @@ export const applyScrollbarStyle = (
   }
 
   const thumb = hideScrollbar ? `var(${SCROLLBAR_REVEAL_VAR}, transparent)` : SCROLLBAR_THUMB_COLOR;
-  // A hidden thumb needs a fully transparent track as well, otherwise the empty
-  // slot shows as a tinted strip and gives the trick away.
-  const track = hideScrollbar ? 'transparent' : 'var(--scroll-bg-color, transparent)';
+  // The track never gets a colour, in either state: the bar should read as a
+  // thumb floating at the edge of the reading column, the way the engine's own
+  // bar does. A tinted track turns the reserved 8px slot into a visible strip
+  // (measured: the official bar's slot is indistinguishable from the page).
+  const track = 'transparent';
   const rules = [
     `[part="container"]::-webkit-scrollbar {`,
     `  width: ${SCROLLBAR_WIDTH_PX}px; height: ${SCROLLBAR_WIDTH_PX}px;`,
@@ -2182,7 +2230,21 @@ export const applyScrollbarStyle = (
     `[part="container"]:dir(rtl) { scrollbar-gutter: auto; }`,
   ];
 
-  if (boundEnds) {
+  if (!hideScrollbar) {
+    rules.push(
+      // Hover deepens the thumb the way the engine's own bar does. Colour only:
+      // the official bar keeps its width on hover (measured: 11px in both
+      // states, thumb 174 -> 90 on white), and re-declaring the scrollbar's
+      // width here would re-lay out the column mid-gesture. Skipped while the
+      // bar is hidden -- there the thumb is under the reveal variable's
+      // control, and hover must not override it.
+      `[part="container"]::-webkit-scrollbar-thumb:hover {`,
+      `  background: ${SCROLLBAR_THUMB_HOVER_COLOR};`,
+      `}`,
+    );
+  }
+
+  if (boundVertEnds) {
     rules.push(
       // The header and footer bars float over the reading column, so at a
       // section start (or end) the thumb's own end sits underneath whichever
@@ -2214,6 +2276,28 @@ export const applyScrollbarStyle = (
       `[part="container"]::-webkit-scrollbar-button:vertical:end:increment {`,
       `  display: block;`,
       `  height: var(${SCROLLBAR_INSET_BOTTOM_VAR}, 0px);`,
+      `  background: transparent;`,
+      `}`,
+    );
+  }
+
+  if (boundHorzEnds) {
+    rules.push(
+      // A vertical book's bar runs along the bottom edge, and there the two
+      // ends that matter are the left and right ones: the column's left/right
+      // margins decide where the reading area starts and stops, so the track
+      // is shortened by exactly those, and the thumb parks at the area's edge
+      // instead of at the window's. Same mechanism as the vertical pair above
+      // -- `::-webkit-scrollbar-button` is the only part with a settable
+      // length -- with `width` on the horizontal axis.
+      `[part="container"]::-webkit-scrollbar-button:horizontal:start:decrement {`,
+      `  display: block;`,
+      `  width: var(${SCROLLBAR_INSET_LEFT_VAR}, 0px);`,
+      `  background: transparent;`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:horizontal:end:increment {`,
+      `  display: block;`,
+      `  width: var(${SCROLLBAR_INSET_RIGHT_VAR}, 0px);`,
       `  background: transparent;`,
       `}`,
     );

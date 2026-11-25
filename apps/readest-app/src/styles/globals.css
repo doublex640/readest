@@ -259,6 +259,13 @@
     background-color: transparent;
 
     --scroll-bg-color: var(--color-base-200);
+    /* Reading column's scrollbar. A translucent wash of the text colour, so it
+       adapts to every theme (light / dark / sepia / gray / black) instead of a
+       fixed neutral grey -- that one reads too pale on white and too dark on
+       black. The hover step is measured against the engine's own bar: on white
+       the thumb goes 174 -> 90, i.e. roughly 32% -> 72% of base-content. */
+    --scrollbar-thumb-color: color-mix(in oklab, var(--color-base-content) 32%, transparent);
+    --scrollbar-thumb-hover-color: color-mix(in oklab, var(--color-base-content) 72%, transparent);
     --safe-area-inset-top: env(safe-area-inset-top);
     --safe-area-inset-right: env(safe-area-inset-right);
     --safe-area-inset-bottom: env(safe-area-inset-bottom);
@@ -1007,6 +1014,11 @@
      across the boundary, so setting it here still reaches it. */
   [data-eink='true'] {
     --scrollbar-thumb-color: var(--color-base-content);
+    /* A mono e-ink panel cannot render a translucent wash and has no hover to
+       speak of, so both states stay the same solid ink. Without this the hover
+       rule would fall back to the 72% wash and the thumb would *fade* under a
+       stylus or mouse. */
+    --scrollbar-thumb-hover-color: var(--color-base-content);
   }
 
   /* E-ink cannot render a translucent wash, so a tinted base-content surface is
