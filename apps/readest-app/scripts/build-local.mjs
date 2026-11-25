@@ -106,6 +106,9 @@ const runSync = ({ label, command, commandArgs, options }) => {
   console.log(`  ✓ ${label} (${seconds}s)`);
 };
 
+// N is the ordinal of the day: the pattern hands in the current date stamp, so
+// the counter restarts at 1 on a new day instead of running across dates (a
+// build on 11-25 used to be numbered 18 just because 11-24 ended at 17).
 const nextNumber = (pattern) => {
   const used = fs.existsSync(distDir)
     ? fs
@@ -194,14 +197,14 @@ console.log('\n=== artifacts ===');
 if (built.exe) {
   copyArtifact(
     built.exe,
-    new RegExp(`^Readest_${version}_x64-portable_\\d+_(\\d+)\\.exe$`),
+    new RegExp(`^Readest_${version}_x64-portable_${stamp}_(\\d+)\\.exe$`),
     'x64-portable',
   );
 }
 if (built.apk) {
   copyArtifact(
     built.apk,
-    new RegExp(`^Readest_${version}_android-arm64-release_\\d+_(\\d+)\\.apk$`),
+    new RegExp(`^Readest_${version}_android-arm64-release_${stamp}_(\\d+)\\.apk$`),
     'android-arm64-release',
   );
 }

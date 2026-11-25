@@ -106,7 +106,10 @@ const ProfilePage = () => {
     return () => clearTimeout(timer);
   }, [mounted, user, token, appService, router, searchParams, signingOut]);
 
-  useTheme({ systemUIVisible: false });
+  // Constant, like the login page that hands off to this one: the setting
+  // belongs to the reader, and reading it here would answer `false` on the
+  // first frame after a cold start, hiding the bar before showing it again.
+  useTheme({ systemUIVisible: false, navigationBarVisible: true });
 
   const { quotas, userProfilePlan = 'free', customizationPurchased } = useQuotaStats();
 
@@ -334,6 +337,11 @@ const ProfilePage = () => {
         className={clsx('flex h-full w-full flex-col items-center overflow-y-auto')}
         style={{
           paddingTop: `${safeAreaInsets?.top || 0}px`,
+          // Clear a navigation bar the app keeps on screen: the bridge reports
+          // its height only while the bar is up, so this stays 0 when hidden.
+          ...(appService?.isAndroidApp
+            ? { paddingBottom: `${safeAreaInsets?.bottom || 0}px` }
+            : {}),
         }}
       >
         <ProfileHeader onGoBack={handleGoBack} />

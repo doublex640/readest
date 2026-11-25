@@ -111,18 +111,36 @@ describe('keepHorizontalButtonLayout — mobile NavigationPanel', () => {
   const prevSectionPath = (container: HTMLElement) =>
     container.querySelector('button[aria-label="Previous Section"] svg path')?.getAttribute('d') ??
     '';
+  const labels = (container: HTMLElement) =>
+    [...container.querySelectorAll('button[aria-label]')].map((b) => b.getAttribute('aria-label'));
 
-  it('keeps nav icons unswapped for a vertical RTL book when on', () => {
+  it('puts the next pair on the left, in the order the bar is directed', () => {
     mocks.settings = verticalRtl(true);
     const { container } = render(panel());
-    // navRtl=false renders RiArrowLeftDoubleLine (path starts near x=4).
-    expect(prevSectionPath(container)).toMatch(/^M4\./);
+    // The footer leaves the portrait bar dir='ltr' while the option is on, so
+    // the row is written out in reading order: next section, next page, then
+    // the history arrows, then previous page and previous section.
+    expect(labels(container).slice(0, 2)).toEqual(['Next Section', 'Next Page']);
+    expect(labels(container).slice(-2)).toEqual(['Previous Page', 'Previous Section']);
   });
 
-  it('falls back to mainline swapped icons when off', () => {
+  it('falls back to mainline mirrored order and icons when off', () => {
     mocks.settings = verticalRtl(false);
     const { container } = render(panel());
-    // navRtl=true swaps to RiArrowRightDoubleLine (path starts near x=19).
-    expect(prevSectionPath(container)).toMatch(/^M19\./);
+    // dir='rtl' mirrors the mainline DOM order (prev first), so that is the
+    // order the row keeps — the same «/‹ … ›/» on screen.
+    expect(labels(container).slice(0, 2)).toEqual(['Previous Section', 'Previous Page']);
+    expect(labels(container).slice(-2)).toEqual(['Next Page', 'Next Section']);
+  });
+
+  it('keeps the vertical-rl arrow direction whichever way the option is set', () => {
+    mocks.settings = verticalRtl(true);
+    const on = render(panel()).container;
+    const onPath = prevSectionPath(on);
+    // Mirrored section icons: RiArrowRightDoubleLine (path starts near x=19).
+    expect(onPath).toMatch(/^M19\./);
+    cleanup();
+    mocks.settings = verticalRtl(false);
+    expect(prevSectionPath(render(panel()).container)).toBe(onPath);
   });
 });

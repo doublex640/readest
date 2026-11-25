@@ -26,3 +26,19 @@ export const isForcedMobileLayout = (isMobileApp?: boolean, isIPhoneDuo = false)
   !!isMobileApp &&
   window.innerWidth >= 640 &&
   (isIPhoneDuo || window.innerWidth <= window.innerHeight);
+
+/**
+ * True when the footer is the portrait chrome: the mobile bars in use on a
+ * phone, or on a tablet / iPhone Duo held upright.
+ *
+ * The pose test is not a detail. `isMobile` answers "is this a mobile build",
+ * not "is the device upright", so on Android it stays true in landscape — and
+ * a footer that treated that as portrait dropped the vertical-rl mirroring for
+ * the desktop bar it shows sideways, putting the next buttons on the left
+ * while the desktop app kept them on the right. Landscape now answers false on
+ * every platform, so the button order is the same «/‹ … ›/» on both.
+ *
+ * Reads the viewport at call time, for the same reason as above.
+ */
+export const isPortraitChrome = (isMobile: boolean, forceMobileLayout: boolean) =>
+  (isMobile || forceMobileLayout) && window.innerWidth <= window.innerHeight;

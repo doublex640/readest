@@ -42,13 +42,18 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
   const view = getView(bookKey);
   const progress = getProgress(bookKey);
   const viewSettings = getViewSettings(bookKey);
-  // With "Keep Button Layout Horizontal" on, the mobile footer opts out of the
-  // vertical-rtl mirroring (FooterBar sets dir='ltr' for it), so the nav icons
-  // must not be swapped either — the panel stays as it looks in a horizontal
-  // book. Turning the option off restores the mainline mirroring.
+  // The section/page buttons read «/‹ … ›/» on every platform and in every
+  // pose: the next pair sits on the left, as it does in the vertical-rl book
+  // itself. The bar's own direction decides how that happens — mirrored order
+  // under dir='rtl' (mainline), or the row written out in reading order under
+  // the dir='ltr' the footer uses while "Keep Button Layout Horizontal" holds
+  // a portrait mobile layout's order. The arrow icons keep the vertical-rl
+  // reading direction in both, so the pair never looks like it turns the other
+  // way; only the history arrows follow the bar.
   const keepHorizontal = !!viewSettings?.keepHorizontalButtonLayout;
-  const isVerticalRtl = keepHorizontal && !!viewSettings?.vertical && !!viewSettings?.rtl;
-  const navRtl = isVerticalRtl ? false : viewSettings?.rtl;
+  const nextFirst = keepHorizontal && !!viewSettings?.vertical && !!viewSettings?.rtl;
+  const arrowRtl = viewSettings?.rtl;
+  const historyRtl = nextFirst ? false : viewSettings?.rtl;
 
   const [progressValue, setProgressValue] = React.useState(
     progressValid ? progressFraction * 100 : 0,
@@ -91,6 +96,55 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
       : 'pointer-events-none invisible translate-y-full overflow-hidden ease-in',
   );
 
+  // The section/page buttons are written out in reading order — the next pair
+  // on the left — for the dir='ltr' case, and mirrored for the dir='rtl' one,
+  // so the row reads «/‹ … ›/» either way. Only the history arrows follow the
+  // bar's own direction.
+  const prevSectionButton = (
+    <Button
+      icon={getNavigationIcon(arrowRtl, <RiArrowLeftDoubleLine />, <RiArrowRightDoubleLine />)}
+      onClick={navigationHandlers.onPrevSection}
+      label={_('Previous Section')}
+    />
+  );
+  const prevPageButton = (
+    <Button
+      icon={getNavigationIcon(arrowRtl, <RiArrowLeftSLine />, <RiArrowRightSLine />)}
+      onClick={navigationHandlers.onPrevPage}
+      label={_('Previous Page')}
+    />
+  );
+  const nextPageButton = (
+    <Button
+      icon={getNavigationIcon(arrowRtl, <RiArrowRightSLine />, <RiArrowLeftSLine />)}
+      onClick={navigationHandlers.onNextPage}
+      label={_('Next Page')}
+    />
+  );
+  const nextSectionButton = (
+    <Button
+      icon={getNavigationIcon(arrowRtl, <RiArrowRightDoubleLine />, <RiArrowLeftDoubleLine />)}
+      onClick={navigationHandlers.onNextSection}
+      label={_('Next Section')}
+    />
+  );
+  const historyButtons = (
+    <>
+      <Button
+        icon={getNavigationIcon(historyRtl, <RiArrowGoBackLine />, <RiArrowGoForwardLine />)}
+        onClick={navigationHandlers.onGoBack}
+        label={_('Go Back')}
+        disabled={!view?.history.canGoBack}
+      />
+      <Button
+        icon={getNavigationIcon(historyRtl, <RiArrowGoForwardLine />, <RiArrowGoBackLine />)}
+        onClick={navigationHandlers.onGoForward}
+        label={_('Go Forward')}
+        disabled={!view?.history.canGoForward}
+      />
+    </>
+  );
+
   return (
     <div
       className={classes}
@@ -123,38 +177,23 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
         </div>
       </div>
       <div className='flex w-full items-center justify-between gap-x-6'>
-        <Button
-          icon={getNavigationIcon(navRtl, <RiArrowLeftDoubleLine />, <RiArrowRightDoubleLine />)}
-          onClick={navigationHandlers.onPrevSection}
-          label={_('Previous Section')}
-        />
-        <Button
-          icon={getNavigationIcon(navRtl, <RiArrowLeftSLine />, <RiArrowRightSLine />)}
-          onClick={navigationHandlers.onPrevPage}
-          label={_('Previous Page')}
-        />
-        <Button
-          icon={getNavigationIcon(navRtl, <RiArrowGoBackLine />, <RiArrowGoForwardLine />)}
-          onClick={navigationHandlers.onGoBack}
-          label={_('Go Back')}
-          disabled={!view?.history.canGoBack}
-        />
-        <Button
-          icon={getNavigationIcon(navRtl, <RiArrowGoForwardLine />, <RiArrowGoBackLine />)}
-          onClick={navigationHandlers.onGoForward}
-          label={_('Go Forward')}
-          disabled={!view?.history.canGoForward}
-        />
-        <Button
-          icon={getNavigationIcon(navRtl, <RiArrowRightSLine />, <RiArrowLeftSLine />)}
-          onClick={navigationHandlers.onNextPage}
-          label={_('Next Page')}
-        />
-        <Button
-          icon={getNavigationIcon(navRtl, <RiArrowRightDoubleLine />, <RiArrowLeftDoubleLine />)}
-          onClick={navigationHandlers.onNextSection}
-          label={_('Next Section')}
-        />
+        {nextFirst ? (
+          <>
+            {nextSectionButton}
+            {nextPageButton}
+            {historyButtons}
+            {prevPageButton}
+            {prevSectionButton}
+          </>
+        ) : (
+          <>
+            {prevSectionButton}
+            {prevPageButton}
+            {historyButtons}
+            {nextPageButton}
+            {nextSectionButton}
+          </>
+        )}
       </div>
     </div>
   );

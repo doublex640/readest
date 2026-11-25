@@ -15,7 +15,7 @@ import type { FooterBarProps, NavigationHandlers, FooterBarChildProps } from './
 import { debounce } from '@/utils/debounce';
 import { getChapterScreensVersion, subscribeChapterScreens } from '@/utils/chapterScreens';
 import { getScreenPageFraction, getScreenPageInfo, usesScreenPages } from '../../utils/screenPages';
-import { isForcedMobileLayout } from '../../utils/mobileLayout';
+import { isForcedMobileLayout, isPortraitChrome } from '../../utils/mobileLayout';
 import { RSVPControl } from '../rsvp';
 import MobileFooterBar from './MobileFooterBar';
 import DesktopFooterBar from './DesktopFooterBar';
@@ -262,8 +262,12 @@ const FooterBar: React.FC<FooterBarProps> = ({
   const keepHorizontalButtonLayout = !!viewSettings?.keepHorizontalButtonLayout;
   // `isMobile` or `forceMobileLayout` marks the portrait/mobile footer: the
   // latter covers tablets and iPhone Duo held in portrait, where the viewport
-  // is wide but the mobile bars are still in use (mobileLayout.ts).
-  const isPortraitFooter = isMobile || forceMobileLayout;
+  // is wide but the mobile bars are still in use (mobileLayout.ts). The pose
+  // test is what keeps a mobile build held sideways out: `isMobile` reports the
+  // app type, not the orientation, so landing here in landscape would drop the
+  // mirroring for the desktop bar it shows, disagreeing with the desktop app
+  // (mobileLayout.ts / isPortraitChrome).
+  const isPortraitFooter = isPortraitChrome(isMobile, forceMobileLayout);
   const footerDir =
     viewSettings?.rtl && !(keepHorizontalButtonLayout && isPortraitFooter && isVerticalRtl)
       ? 'rtl'

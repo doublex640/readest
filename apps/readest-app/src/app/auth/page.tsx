@@ -62,7 +62,14 @@ export default function AuthPage() {
 
   const headerRef = useRef<HTMLDivElement>(null);
 
-  useTheme({ systemUIVisible: false });
+  // The login page is a full-bleed screen (no status bar), but the navigation
+  // bar stays: the library pins it on unconditionally and the reader owns the
+  // "Always Show Navigation Bar" setting, so this route has no business hiding
+  // it. Deliberately constant rather than reading the setting — on a cold start
+  // (keepLogin landing here) the settings file is still being loaded, so a value
+  // derived from it would send `false` first and pull the bar away for a frame
+  // before putting it back.
+  useTheme({ systemUIVisible: false, navigationBarVisible: true });
   // The OAuth return and any deep link land here cold; hydrate before the
   // Readest Cloud opt-in or handleGoBack's keepLogin write reads the store.
   const settingsLoaded = useEnsureSettingsLoaded();
@@ -342,6 +349,13 @@ export default function AuthPage() {
         className={clsx('flex h-full w-full flex-col items-center overflow-y-auto')}
         style={{
           paddingTop: `${safeAreaInsets?.top || 0}px`,
+          // A navigation bar the app keeps on screen overlays this page (it is
+          // painted edge-to-edge), and the bridge only reports its height while
+          // the bar is up, so the padding clears it and collapses to 0 when it
+          // is hidden.
+          ...(appService?.isAndroidApp
+            ? { paddingBottom: `${safeAreaInsets?.bottom || 0}px` }
+            : {}),
           ...getHorizontalInsetStyle(safeAreaInsets, isIPhoneDuo),
         }}
       >
