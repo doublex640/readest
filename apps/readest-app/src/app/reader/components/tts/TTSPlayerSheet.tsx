@@ -564,13 +564,10 @@ const TTSPlayerSheet = ({
       : loopState === 'a'
         ? _('Set Repeat End (B)')
         : _('Clear A-B Repeat');
-  // The transport row below carries seven controls, and on a 360dp phone the
-  // sheet is only 328dp wide inside its padding. Keep the hit width at 36dp but
-  // take the padding down on the phone, restoring the roomier desktop metrics at
-  // sm where the sheet is a 420px card.
+  const arrowButtonClass = '@max-[360px]:p-1.5 rounded-full p-2';
   const modeButtonClass = (active: boolean) =>
     clsx(
-      'flex h-9 min-w-9 items-center justify-center rounded-full px-1 sm:px-1.5',
+      'flex h-9 min-w-9 items-center justify-center rounded-full px-1.5',
       active ? 'bg-base-300 eink-bordered' : 'text-base-content/60',
     );
 
@@ -736,10 +733,17 @@ const TTSPlayerSheet = ({
               </span>
             )
           )}
-          {/* Seven controls in one row: on a 360dp phone the sheet leaves this
-              line only 328dp, so the centre group may shrink and the gap / hit
-              padding tighten below sm. */}
-          <div dir='ltr' className='flex w-full items-center justify-between'>
+          {/* With its two mode buttons the row needs about 355 px at phone icon
+              sizes. A 360 px phone, or the desktop card dragged to its minimum,
+              leaves it 328 px, so below 360 px the transport closes up instead
+              of overhanging. The audiobook transport has room as it is. */}
+          <div
+            dir='ltr'
+            className={clsx(
+              'flex w-full items-center justify-between',
+              !audioTransport && '@container',
+            )}
+          >
             {/* Sentence-by-sentence and A-B repeat step by sentence, which a
                 paired audiobook does not have. */}
             {!audioTransport && (
@@ -763,13 +767,10 @@ const TTSPlayerSheet = ({
                 <TbArrowBarToRight size={iconSize18} />
               </button>
             )}
-            {/* min-w-0 matters: a flex-1 item otherwise refuses to go below its
-                content width, so the row overflowed the sheet by 28dp on a
-                360dp phone and the body turned it into a sideways scroll. */}
-            <div className='flex min-w-0 flex-1 items-center justify-center gap-0.5 sm:gap-1'>
+            <div className='@max-[360px]:gap-0.5 flex flex-1 items-center justify-center gap-1'>
               <button
                 type='button'
-                className='rounded-full p-1.5 sm:p-2'
+                className={arrowButtonClass}
                 title={prevLargeLabel}
                 aria-label={prevLargeLabel}
                 onClick={() => onBackward(false)}
@@ -783,7 +784,7 @@ const TTSPlayerSheet = ({
               </button>
               <button
                 type='button'
-                className='rounded-full p-1.5 sm:p-2'
+                className={arrowButtonClass}
                 title={prevSmallLabel}
                 aria-label={prevSmallLabel}
                 onClick={() => onBackward(true)}
@@ -797,7 +798,7 @@ const TTSPlayerSheet = ({
               </button>
               <button
                 type='button'
-                className='btn btn-contrast btn-circle relative mx-1 h-14 min-h-14 w-14 sm:mx-2'
+                className='btn btn-contrast btn-circle @max-[360px]:mx-1 relative mx-2 h-14 min-h-14 w-14'
                 aria-label={isPlaying ? _('Pause') : _('Play')}
                 aria-busy={buffering}
                 onClick={onTogglePlay}
@@ -814,7 +815,7 @@ const TTSPlayerSheet = ({
               </button>
               <button
                 type='button'
-                className='rounded-full p-1.5 sm:p-2'
+                className={arrowButtonClass}
                 title={nextSmallLabel}
                 aria-label={nextSmallLabel}
                 onClick={() => onForward(true)}
@@ -828,7 +829,7 @@ const TTSPlayerSheet = ({
               </button>
               <button
                 type='button'
-                className='rounded-full p-1.5 sm:p-2'
+                className={arrowButtonClass}
                 title={nextLargeLabel}
                 aria-label={nextLargeLabel}
                 onClick={() => onForward(false)}
@@ -851,7 +852,7 @@ const TTSPlayerSheet = ({
               >
                 {/* nowrap: squeezed to the 36dp minimum the label used to wrap
                     into "A-" / "B" and read as two stacked letters. */}
-                <span className='text-sm font-semibold whitespace-nowrap'>
+                <span className='whitespace-nowrap text-sm font-semibold'>
                   A-<span className={clsx(loopState === 'a' && 'opacity-40')}>B</span>
                 </span>
               </button>
