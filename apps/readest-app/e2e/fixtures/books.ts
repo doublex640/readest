@@ -33,3 +33,12 @@ export const SAMPLE_PDF = path.join(
  * spine items (cover, colophon, three chapters) so TOC jumps land in prose.
  */
 export const ADAPTIVE_EPUB = path.join(fixturesDir, 'books/orientation-bilingual.epub');
+
+/**
+ * A `vertical-rl` EPUB. The paginator lays a vertical book out sideways, so its
+ * scroller's inline axis is the window's vertical one and its scrollbar runs
+ * along the bottom edge — the case `scrollbar-edge-vertical.spec.ts` and
+ * `layout-follows-window.spec.ts` exist for. (Both already imported this name
+ * before it was exported here, which is why they failed to load.)
+ */
+export const VERTICAL_EPUB = path.join(fixturesDir, 'books/vertical-rl.epub');

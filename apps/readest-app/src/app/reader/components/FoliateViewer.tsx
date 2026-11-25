@@ -1244,6 +1244,32 @@ const FoliateViewer: React.FC<{
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
+  // LOCAL CUSTOMIZATION (not upstream): a vertical book's bar takes its left and
+  // right ends from `--_margin-left/right`, which `applyScrollbarStyle` reads back
+  // off the scroll container and re-publishes as inline `--scrollbar-inset-left/right`.
+  // Those margins only exist once `applyMarginAndGap` below writes the renderer's
+  // margin attributes (the paginator copies them into `--_margin-*` synchronously in
+  // `attributeChangedCallback`). Applying the bar style *only* from the theme effect
+  // was therefore a render too early: React runs that effect before the margin one, so
+  // it kept publishing the previous layout's margins and the ends lagged one edit
+  // behind until the book was reopened. Both paths now go through this helper, which
+  // also runs at the tail of `applyMarginAndGap`, so the two cannot drift apart again.
+  const applyScrollbarStyleToRenderer = () => {
+    const renderer = viewRef.current?.renderer;
+    if (!renderer) return;
+    const current = getViewSettings(bookKey);
+    if (!current) return;
+    // The bar lives on the renderer's shadow root, not per document, so one call
+    // covers every loaded view.
+    applyScrollbarStyle(
+      document,
+      current.hideScrollbar || false,
+      renderer,
+      current.scrolled || false,
+      !!(current.vertical || current.writingMode?.includes('vertical')),
+    );
+  };
+
   const applyMarginAndGap = () => {
     // Invoked from effects/observers that can fire after the book is torn down,
     // when getViewSettings(bookKey) returns null. The `!` assertion hid that, so
@@ -1419,6 +1445,10 @@ const FoliateViewer: React.FC<{
         viewRef.current?.renderer.removeAttribute('no-continuous-scroll');
       }
     }
+    // LOCAL CUSTOMIZATION (not upstream): the margins written above are what the
+    // bar's end insets are derived from, and the paginator has copied them into
+    // `--_margin-*` by now, so re-apply the bar style here while they are fresh.
+    applyScrollbarStyleToRenderer();
   };
   // openBook runs once from the mount effect and applies the margins after
   // its awaits; through this ref it uses the insets current by then, not the
@@ -1491,14 +1521,11 @@ const FoliateViewer: React.FC<{
         classifyAndTagStandaloneDiagrams(doc, isDarkMode, bookData?.isFixedLayout);
         applyScrollModeClass(doc, viewSettings.scrolled || false);
         applyEinkModeAttribute(doc, viewSettings.isEink || false);
-        applyScrollbarStyle(
-          document,
-          viewSettings.hideScrollbar || false,
-          renderer,
-          viewSettings.scrolled || false,
-          !!(viewSettings.vertical || viewSettings.writingMode?.includes('vertical')),
-        );
       });
+      // Once per renderer, not once per document: the bar styles the shadow root
+      // the views share. Margin-driven updates come from applyMarginAndGap, which
+      // calls the same helper after writing the margins (see its definition).
+      applyScrollbarStyleToRenderer();
 
       if (bookData?.book?.format === 'PDF' && themeCode && renderer) {
         renderer.pageColors = getPDFPageColors(pageSettings, themeCode);
@@ -1516,12 +1543,6 @@ const FoliateViewer: React.FC<{
     viewSettings?.contrast,
     viewSettings?.hideScrollbar,
     viewSettings?.isEink,
-    // A vertical book's bar is shortened by the left/right margins, which are
-    // re-published on the scroll container as inline custom properties. The
-    // effect has to re-run when they change, otherwise the track keeps the
-    // insets of the previous margin and the bar never follows.
-    viewSettings?.marginLeftPx,
-    viewSettings?.marginRightPx,
   ]);
 
   // The annotation overlay lives outside the content iframe, so its blend mode
