@@ -1363,9 +1363,16 @@ const FoliateViewer: React.FC<{
     // of it (a quarter in two-column mode) on the outer edge, which left text
     // under the side status strip (#6307). Elsewhere they stay in the margins.
     const rightMargin = baseRightInset + moreRightInset;
+    // LOCAL CUSTOMIZATION (not upstream): a scrolled vertical page keeps the
+    // system bar out of the reading area with the viewport's own bottom padding
+    // (`scrollMargins.bottom`, set further down) -- the very padding that lifts
+    // the sideways scrollbar clear of the bar. Reserving the bar again in the
+    // page margin therefore counted it twice: see the floor comment below.
+    const scrolledVertical = viewSettings.vertical && !!viewSettings.scrolled;
+    const verticalBottomInset = scrolledVertical ? 0 : gridInsets.bottom / 1.5;
     const bottomMargin = Math.max(
       (viewSettings.vertical
-        ? gridInsets.bottom / 1.5 + verticalMargins.bottom
+        ? verticalBottomInset + verticalMargins.bottom
         : showBottomFooter
           ? insets.bottom
           : viewInsets.bottom) + moreBottomInset,
@@ -1383,7 +1390,11 @@ const FoliateViewer: React.FC<{
       // `Math.max` (H/1.5 + 16 < H) and the page then reserved one and a half
       // bars while the footer strip lifts by exactly one — the last column
       // ended half a bar too high whenever the system bar was on screen.
-      viewSettings.vertical ? navBarInset / 1.5 : navBarInset,
+      //
+      // A scrolled page has no use for the floor at all: the viewport already
+      // ends above the bar, so the page margin only has to clear the footer
+      // strip that `chrome-bottom` carries.
+      viewSettings.vertical ? (scrolledVertical ? 0 : navBarInset / 1.5) : navBarInset,
       drawingDock?.bottom ?? 0,
     );
     const leftMargin = baseLeftInset + moreLeftInset;

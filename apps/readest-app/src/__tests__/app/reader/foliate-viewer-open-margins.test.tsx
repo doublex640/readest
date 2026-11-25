@@ -8,6 +8,7 @@ const { readerState, openGate, bookDataState, attrs, viewSettings, envState } = 
     writingMode: 'auto',
     showHeader: true,
     vertical: false,
+    scrolled: false,
     compactMarginTopPx: 16,
     compactMarginBottomPx: 16,
   };
@@ -71,6 +72,9 @@ vi.mock('@/types/view', () => ({
           setAttribute: (name: string, value: unknown) => attrs.set(name, String(value)),
           getAttribute: (name: string) => attrs.get(name) ?? null,
           removeAttribute: (name: string) => attrs.delete(name),
+          // No shadow root here: the scrolled-mode scrollbar styling reads
+          // `[part="container"]` off it and jsdom cannot measure a proxy.
+          shadowRoot: null,
         },
         {
           get: (target, key) => (key in target ? target[key as keyof typeof target] : anyCall),
@@ -129,6 +133,7 @@ vi.mock('@/app/reader/components/TableViewer', () => ({ default: () => null }));
 
 afterEach(() => {
   viewSettings.vertical = false;
+  viewSettings.scrolled = false;
   viewSettings.showHeader = true;
   viewSettings.compactMarginTopPx = 16;
   viewSettings.compactMarginBottomPx = 16;
@@ -261,4 +266,33 @@ it('keeps the Android navigation-bar floor at full height for horizontal text', 
   );
   await waitFor(() => expect(attrs.has('margin-bottom')).toBe(true));
   expect(attrs.get('margin-bottom')).toBe('120px');
+});
+
+// LOCAL CUSTOMIZATION (not upstream): a scrolled vertical page clears the
+// Android navigation bar with the viewport's own bottom padding (the same one
+// that lifts the sideways scrollbar above the bar), so the page margin must not
+// reserve it a second time. Reserving it twice ended the last column one bar
+// above the footer strip whenever the bar was on screen, and toggling the bar
+// then moved the text by two bars while the strip moved by one.
+it('reserves the Android navigation bar once on a scrolled vertical page', async () => {
+  attrs.clear();
+  viewSettings.vertical = true;
+  viewSettings.scrolled = true;
+  viewSettings.showHeader = false;
+  envState.value = { appService: { isAndroidApp: true, hasSafeAreaInset: true, isMobile: true } };
+  openGate.pending = Promise.resolve();
+  openGate.started = false;
+  const gridInsets = { top: 0, right: 0, bottom: 120, left: 0 };
+  const contentInsets = { top: 16, right: 0, bottom: 120, left: 0 };
+  const { getByRole } = render(
+    <FoliateViewer
+      {...({ ...props(16, 0), gridInsets, contentInsets } as unknown as ComponentProps<
+        typeof FoliateViewer
+      >)}
+    />,
+  );
+  await waitFor(() => expect(attrs.has('margin-bottom')).toBe(true));
+  // Only the page's own compact margin: the bar rides on the viewport padding.
+  expect(attrs.get('margin-bottom')).toBe('16px');
+  await waitFor(() => expect(getByRole('main').style.paddingBottom).toBe('120px'));
 });
