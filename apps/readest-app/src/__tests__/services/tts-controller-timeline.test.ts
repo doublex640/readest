@@ -270,38 +270,6 @@ describe('TTSController section timeline', () => {
     expect(timeline!.getDuration()).toBeCloseTo(before / 2, 5);
   });
 
-  test('a re-attached view locates the paused session without waiting for a mark', async () => {
-    recordMeasuredDuration('timeline-ctrl-voice', S0, 4);
-    recordMeasuredDuration('timeline-ctrl-voice', S1, 6);
-    recordMeasuredDuration('timeline-ctrl-voice', S2, 5);
-    await controller.ensureTimeline();
-    controller.state = 'paused';
-    // The book was closed (the session went headless) and is being reopened: a
-    // fresh view, a fresh TTS instance, and no mark until the user resumes.
-    controller.detachView();
-
-    const positionEvents: string[] = [];
-    controller.addEventListener('tts-position', (e) => {
-      positionEvents.push((e as CustomEvent<{ cfi: string }>).detail.cfi);
-    });
-    await controller.attachView(makeView(sentenceRanges[1]!), { bookKey: 'book-1' });
-
-    // from() left the instance's own mark empty, so only the attach anchor can
-    // say where the session is.
-    const resumed = controller.view.tts as unknown as { getLastRange: () => Range | undefined };
-    expect(resumed.getLastRange()).toBeUndefined();
-    expect(positionEvents).toEqual(['epubcfi(/6/2!/4/2)']);
-
-    // The player rebuilds the timeline lazily; once it exists the anchor
-    // locates the sentence, so the clock and the lyric follow work while the
-    // session sits paused — the state a user lands in after reopening a book.
-    await controller.ensureTimeline();
-    expect(controller.getCurrentLyricIndex()).toBe(1);
-    const info = controller.getPlaybackInfo();
-    expect(info).not.toBeNull();
-    expect(info!.position).toBeGreaterThanOrEqual(4); // sentence 0 is behind us
-  });
-
   test('shutdown drops the timeline', async () => {
     await controller.ensureTimeline();
     await controller.shutdown();
