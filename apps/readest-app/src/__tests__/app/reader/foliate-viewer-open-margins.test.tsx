@@ -3,7 +3,7 @@ import { afterEach, expect, it, vi } from 'vitest';
 import type { ComponentProps } from 'react';
 import FoliateViewer from '@/app/reader/components/FoliateViewer';
 
-const { readerState, openGate, bookDataState, attrs, viewSettings } = vi.hoisted(() => {
+const { readerState, openGate, bookDataState, attrs, viewSettings, envState } = vi.hoisted(() => {
   const viewSettings = {
     writingMode: 'auto',
     showHeader: true,
@@ -13,6 +13,9 @@ const { readerState, openGate, bookDataState, attrs, viewSettings } = vi.hoisted
   };
   return {
     attrs: new Map<string, string>(),
+    // `useEnv()` returns nothing by default; the Android navigation-bar case
+    // needs an appService, so the mock hands back whatever the test puts here.
+    envState: { value: {} as Record<string, unknown> },
     bookDataState: { bookData: null as unknown },
     openGate: { pending: null as Promise<void> | null, started: false },
     viewSettings,
@@ -46,7 +49,7 @@ vi.mock('@/store/themeStore', () => {
 vi.mock('@/store/customFontStore', () => ({
   useCustomFontStore: () => ({ getLoadedFonts: () => [], getAvailableFonts: () => [] }),
 }));
-vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({}) }));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => envState.value }));
 vi.mock('next/navigation', () => ({ useSearchParams: () => null }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (text: string) => text }));
 vi.mock('@/libs/document', () => ({}));
@@ -129,6 +132,7 @@ afterEach(() => {
   viewSettings.showHeader = true;
   viewSettings.compactMarginTopPx = 16;
   viewSettings.compactMarginBottomPx = 16;
+  envState.value = {};
   cleanup();
 });
 
@@ -210,4 +214,51 @@ it('keeps horizontal mode edge-to-edge when header is hidden (#5565)', async () 
   render(<FoliateViewer {...props(75, 59)} />);
   await waitFor(() => expect(attrs.has('margin-top')).toBe(true));
   expect(attrs.get('margin-top')).toBe('16px');
+});
+
+// LOCAL CUSTOMIZATION (not upstream): the Android navigation-bar floor is
+// written into a page margin that foliate multiplies by 1.5 in vertical mode,
+// so the floor has to be divided like the grid inset above it. Handing it the
+// raw bar height reserved 1.5 bars while the footer strip lifts by one, which
+// pushed the last column half a bar too high with the system bar on screen.
+it('divides the Android navigation-bar floor by the vertical margin multiplier', async () => {
+  attrs.clear();
+  viewSettings.vertical = true;
+  viewSettings.showHeader = false;
+  envState.value = { appService: { isAndroidApp: true, hasSafeAreaInset: true, isMobile: true } };
+  openGate.pending = Promise.resolve();
+  openGate.started = false;
+  const gridInsets = { top: 0, right: 0, bottom: 120, left: 0 };
+  const contentInsets = { top: 16, right: 0, bottom: 120, left: 0 };
+  render(
+    <FoliateViewer
+      {...({ ...props(16, 0), gridInsets, contentInsets } as unknown as ComponentProps<
+        typeof FoliateViewer
+      >)}
+    />,
+  );
+  await waitFor(() => expect(attrs.has('margin-bottom')).toBe(true));
+  expect(attrs.get('margin-bottom')).toBe(`${120 / 1.5 + 16}px`);
+});
+
+// The floor still has to do its job on a horizontal page, where the margin is
+// used as-is: there the navigation bar would otherwise swallow the last lines.
+it('keeps the Android navigation-bar floor at full height for horizontal text', async () => {
+  attrs.clear();
+  viewSettings.vertical = false;
+  viewSettings.showHeader = false;
+  envState.value = { appService: { isAndroidApp: true, hasSafeAreaInset: true, isMobile: true } };
+  openGate.pending = Promise.resolve();
+  openGate.started = false;
+  const gridInsets = { top: 0, right: 0, bottom: 120, left: 0 };
+  const contentInsets = { top: 16, right: 0, bottom: 120, left: 0 };
+  render(
+    <FoliateViewer
+      {...({ ...props(16, 0), gridInsets, contentInsets } as unknown as ComponentProps<
+        typeof FoliateViewer
+      >)}
+    />,
+  );
+  await waitFor(() => expect(attrs.has('margin-bottom')).toBe(true));
+  expect(attrs.get('margin-bottom')).toBe('120px');
 });

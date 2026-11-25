@@ -1375,7 +1375,15 @@ const FoliateViewer: React.FC<{
       // its text inside the bar's height: the page margin (16–44px) is shorter
       // than the bar (48px). Zero while the bar is hidden, so immersive layouts
       // are unchanged.
-      navBarInset,
+      //
+      // A vertical page writes its margins 1.5x wider (foliate-js
+      // `--page-margin-bottom`), which is why the grid inset above is divided
+      // before it gets there. This floor lands on the same number, so it has to
+      // be divided as well: handing it the raw bar height let it win the
+      // `Math.max` (H/1.5 + 16 < H) and the page then reserved one and a half
+      // bars while the footer strip lifts by exactly one — the last column
+      // ended half a bar too high whenever the system bar was on screen.
+      viewSettings.vertical ? navBarInset / 1.5 : navBarInset,
       drawingDock?.bottom ?? 0,
     );
     const leftMargin = baseLeftInset + moreLeftInset;
