@@ -5,6 +5,14 @@ interface DoubleBorderProps {
   horizontalGap: number;
   showHeader: boolean;
   showFooter: boolean;
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): whether the header and footer are the
+   * sideways columns in the side margins (see usesVerticalChrome). Only then do
+   * the 32px side columns exist. With Keep Header and Footer Horizontal the
+   * bands sit at the top and bottom, the side columns are empty, and framing
+   * them drew a 32px slot of empty border next to the text.
+   */
+  verticalChrome: boolean;
   insets: Insets;
 }
 
@@ -14,8 +22,11 @@ const DoubleBorder: React.FC<DoubleBorderProps> = ({
   borderColor,
   showHeader,
   showFooter,
+  verticalChrome,
   insets,
 }) => {
+  const sideHeader = verticalChrome && showHeader;
+  const sideFooter = verticalChrome && showFooter;
   return (
     <div>
       {/* outter frame */}
@@ -36,12 +47,12 @@ const DoubleBorder: React.FC<DoubleBorderProps> = ({
           border: `1px solid ${borderColor}`,
           height: `calc(100% - ${insets.top + insets.bottom}px)`,
           top: `${insets.top}px`,
-          left: `calc(${insets.left + (showFooter ? 32 : 0)}px`,
-          right: `calc(${insets.right + (showHeader ? 32 : 0)}px`,
+          left: `calc(${insets.left + (sideFooter ? 32 : 0)}px)`,
+          right: `calc(${insets.right + (sideHeader ? 32 : 0)}px)`,
         }}
       />
       {/* footer */}
-      {showFooter && (
+      {sideFooter && (
         <div
           className={'borderframe pointer-events-none absolute'}
           style={{
@@ -56,7 +67,7 @@ const DoubleBorder: React.FC<DoubleBorderProps> = ({
         />
       )}
       {/* header */}
-      {showHeader && (
+      {sideHeader && (
         <div
           className={'borderframe pointer-events-none absolute'}
           style={{

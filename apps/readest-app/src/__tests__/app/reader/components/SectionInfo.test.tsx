@@ -12,6 +12,10 @@ let currentBookData:
     }
   | undefined;
 let currentMarginTopPx = 44;
+// LOCAL CUSTOMIZATION (not upstream): the notch mask keys on the writing
+// direction, not on the `isVertical` prop (which is now the *chrome*
+// direction). A test that wants a vertical page has to say so here.
+let currentVertical = false;
 
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { isAndroidApp: false, isMobile: true } }),
@@ -25,7 +29,7 @@ vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({
     hoveredBookKey: '',
     getView: () => null,
-    getViewSettings: () => ({ marginTopPx: currentMarginTopPx }),
+    getViewSettings: () => ({ marginTopPx: currentMarginTopPx, vertical: currentVertical }),
     setHoveredBookKey: vi.fn(),
   }),
 }));
@@ -47,6 +51,7 @@ vi.mock('@/hooks/useTranslation', () => ({
 afterEach(() => {
   currentBookData = undefined;
   currentMarginTopPx = 44;
+  currentVertical = false;
   clearBookProgress('book-1');
 });
 
@@ -105,7 +110,20 @@ describe('SectionInfo notch mask', () => {
   });
 
   it('keeps the notch transparent and untextured in vertical scrolled mode', () => {
+    currentVertical = true;
     const { container } = render(<SectionInfo {...baseProps} isVertical={true} />);
+    const notch = container.querySelector('.notch-area') as HTMLElement;
+
+    expect(notch.classList.contains('notch-masked')).toBe(false);
+    expect(notch.classList.contains('bg-base-100')).toBe(false);
+  });
+
+  // LOCAL CUSTOMIZATION (not upstream): with Keep Header and Footer Horizontal
+  // the `isVertical` prop is false for a vertical book, which used to send it
+  // down the horizontal branch and paint an opaque strip over the page top.
+  it('keeps the notch transparent for a vertical page whose header is horizontal', () => {
+    currentVertical = true;
+    const { container } = render(<SectionInfo {...baseProps} isVertical={false} />);
     const notch = container.querySelector('.notch-area') as HTMLElement;
 
     expect(notch.classList.contains('notch-masked')).toBe(false);

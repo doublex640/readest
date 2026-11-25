@@ -7,7 +7,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { useBookProgressValue } from '@/store/readerProgressStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
-import { getHeaderBandGeometry, getMarginalInlinePadding } from '@/utils/insets';
+import { getHeaderBandGeometry, getMarginalInlinePadding, isVerticalWriting } from '@/utils/insets';
 import { getBookDataAttributes } from '@/utils/book';
 import {
   getChromeChip,
@@ -61,6 +61,16 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
   // into the notch instead of collapsing it (#5303).
   const band = getHeaderBandGeometry(topInset, viewSettings.marginTopPx);
   const maskHeight = Math.min(topInset, band.bottom);
+  // LOCAL CUSTOMIZATION (not upstream): the notch mask hides text scrolling
+  // under the top inset, which only happens when the page scrolls *down*. A
+  // vertical page scrolls sideways, so nothing ever passes under it — and the
+  // mask is opaque, so it painted a #222 strip across the top of the page:
+  // it cut the running page texture and, with Double Border on, hid the outer
+  // frame's top line while the paginated page showed it. Key this on the
+  // writing direction, not on `isVertical` — that prop is the *chrome*
+  // direction (usesVerticalChrome), false for a vertical book that keeps its
+  // header and footer horizontal, which is exactly how the mask got here.
+  const verticalWriting = isVerticalWriting(viewSettings);
 
   // The header band is reserved margin except for a fixed-layout book in
   // scrolled mode, where FoliateViewer pins scrollTop to 0 and the pages run
@@ -105,7 +115,7 @@ const SectionInfo: React.FC<SectionInfoProps> = ({
           // Fixed-layout pages fill the screen edge to edge and their chrome
           // overlays the page (mix-blend-difference title, #4901); the opaque
           // mask would clip the document at the camera hole / status bar.
-          isScrolled && !isVertical && !bookData?.isFixedLayout && 'notch-masked bg-base-100',
+          isScrolled && !verticalWriting && !bookData?.isFixedLayout && 'notch-masked bg-base-100',
         )}
         role='none'
         tabIndex={-1}

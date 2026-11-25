@@ -401,6 +401,10 @@ describe('ProgressBar — Custom Reader UI CSS hooks on the remaining readouts (
     currentViewSettings = {
       ...baseSettings,
       vertical: true,
+      // LOCAL CUSTOMIZATION (not upstream): these cases describe the sideways
+      // footer column, which the shipped default (Keep Header and Footer
+      // Horizontal on) turns into a bottom band. Pin the sideways chrome.
+      keepHorizontalHeaderFooter: false,
       showRemainingPages: true,
       showRemainingTime: true,
     } as ViewSettings;
@@ -440,6 +444,7 @@ describe('ProgressBar — localized numerals', () => {
     currentViewSettings = {
       ...baseSettings,
       vertical: true,
+      keepHorizontalHeaderFooter: false,
       showRemainingTime: true,
       showRemainingPages: false,
     } as ViewSettings;
@@ -541,7 +546,7 @@ describe('ProgressBar — sticky progress bar', () => {
   });
 
   it('renders a vertical sticky bar in vertical writing mode', () => {
-    enableStickyBar({ vertical: true });
+    enableStickyBar({ vertical: true, keepHorizontalHeaderFooter: false });
 
     const { container } = renderProgressBar();
 
@@ -1141,7 +1146,11 @@ describe('ProgressBar — Android navigation bar clearance', () => {
 
 describe('ProgressBar vertical safe-area and 0px margin floor (#7389)', () => {
   it('anchors the vertical progress bar within gridInsets.top and gridInsets.bottom plus 1.5x margins', () => {
-    currentViewSettings = { ...baseSettings, vertical: true } as ViewSettings;
+    currentViewSettings = {
+      ...baseSettings,
+      vertical: true,
+      keepHorizontalHeaderFooter: false,
+    } as ViewSettings;
     const { container } = render(
       <ProgressBar
         bookKey='book-1'
@@ -1160,6 +1169,7 @@ describe('ProgressBar vertical safe-area and 0px margin floor (#7389)', () => {
     currentViewSettings = {
       ...baseSettings,
       vertical: true,
+      keepHorizontalHeaderFooter: false,
       showRemainingPages: true,
     } as ViewSettings;
     currentProgress = makeProgress(1, 4);

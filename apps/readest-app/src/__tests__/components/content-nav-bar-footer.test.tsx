@@ -71,7 +71,14 @@ describe('ContentNavBar placement over the footer (#7841)', () => {
   });
 
   it('stays on the bottom edge in vertical books, where the footer is a side column', () => {
-    expect(navBarBottom(settings({ showFooter: true, vertical: true }))).toBe('0px');
+    // LOCAL CUSTOMIZATION (not upstream): the shipped default keeps the header
+    // and footer horizontal, which moves the footer into a bottom band; this
+    // case is about the sideways column, so pin it.
+    expect(
+      navBarBottom(
+        settings({ showFooter: true, vertical: true, keepHorizontalHeaderFooter: false }),
+      ),
+    ).toBe('0px');
   });
 
   it('stays on the bottom edge when the footer shows nothing there', () => {

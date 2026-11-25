@@ -1288,17 +1288,25 @@ const FoliateViewer: React.FC<{
     const verticalMargins = getVerticalMargins(viewSettings);
     const chrome = getVerticalChromeReserve(viewSettings);
     const showDoubleBorder = viewSettings.vertical && viewSettings.doubleBorder;
-    const showDoubleBorderHeader = showDoubleBorder && viewSettings.showHeader;
-    const showDoubleBorderFooter = showDoubleBorder && viewSettings.showFooter;
-    const showTopHeader = viewSettings.showHeader && !usesVerticalChrome(viewSettings);
-    const showRightHeader = viewSettings.showHeader && usesVerticalChrome(viewSettings);
+    // LOCAL CUSTOMIZATION (not upstream): the 32px side columns a double border
+    // draws around the header and footer belong to the *sideways* chrome — the
+    // title and progress bands that live in the side margins. With Keep Header
+    // and Footer Horizontal those bands move to the top and bottom, so nothing
+    // occupies the side columns any more: reserving 32px on each side only
+    // pushed the text off the frame (at a 0 margin it left an empty slot as
+    // wide as the margin between the text and the border).
+    const verticalChrome = usesVerticalChrome(viewSettings);
+    const showDoubleBorderHeader = showDoubleBorder && viewSettings.showHeader && verticalChrome;
+    const showDoubleBorderFooter = showDoubleBorder && viewSettings.showFooter && verticalChrome;
+    const showTopHeader = viewSettings.showHeader && !verticalChrome;
+    const showRightHeader = viewSettings.showHeader && verticalChrome;
     // The bottom band is reserved only while the footer displays something
     // there (and in scrolled mode only with Solid Footer on; otherwise the
     // info floats in pills) — see footerReservesBand. Otherwise the empty
     // reservation shows as a full-width blank bar that steals space from the
     // book text.
-    const showBottomFooter = footerReservesBand(viewSettings) && !usesVerticalChrome(viewSettings);
-    const showLeftFooter = footerReservesBand(viewSettings) && usesVerticalChrome(viewSettings);
+    const showBottomFooter = footerReservesBand(viewSettings) && !verticalChrome;
+    const showLeftFooter = footerReservesBand(viewSettings) && verticalChrome;
     const moreTopInset = showTopHeader ? Math.max(0, 16 - insets.top) : 0;
     // Only the persistent 'minimal' card reserves a band; the 'full' one
     // auto-hides with the toolbar and overlaps instead (#5310).

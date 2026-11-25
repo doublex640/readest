@@ -305,6 +305,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
           <DoubleBorder
             showHeader={showHeader}
             showFooter={showFooter}
+            verticalChrome={verticalChrome}
             borderColor={viewSettings.borderColor}
             horizontalGap={horizontalGapPercent}
             insets={{
