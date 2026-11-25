@@ -1,5 +1,5 @@
 // @vitest-environment happy-dom
-import { describe, it, expect, vi, afterEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 import { render, cleanup } from '@testing-library/react';
 import DesktopFooterBar from '@/app/reader/components/footerbar/DesktopFooterBar';
 import { NavigationPanel } from '@/app/reader/components/footerbar/NavigationPanel';
@@ -62,9 +62,15 @@ const desktopProps: FooterBarChildProps = {
   navigationHandlers,
 };
 
+const setViewport = (width: number, height: number) => {
+  Object.defineProperty(window, 'innerWidth', { value: width, configurable: true });
+  Object.defineProperty(window, 'innerHeight', { value: height, configurable: true });
+};
+
 afterEach(() => {
   cleanup();
   mocks.settings = null;
+  setViewport(1024, 768);
 });
 
 describe('keepHorizontalButtonLayout — desktop footer', () => {
@@ -95,6 +101,10 @@ describe('keepHorizontalButtonLayout — desktop footer', () => {
 });
 
 describe('keepHorizontalButtonLayout — mobile NavigationPanel', () => {
+  // forceMobileLayout means a tablet / iPhone Duo portrait layout; the pose
+  // still decides the bar's direction, so start from an upright viewport.
+  beforeEach(() => setViewport(390, 844));
+
   const panel = () => (
     <NavigationPanel
       bookKey='book1'
@@ -131,6 +141,25 @@ describe('keepHorizontalButtonLayout — mobile NavigationPanel', () => {
     // order the row keeps — the same «/‹ … ›/» on screen.
     expect(labels(container).slice(0, 2)).toEqual(['Previous Section', 'Previous Page']);
     expect(labels(container).slice(-2)).toEqual(['Next Page', 'Next Section']);
+  });
+
+  it('keeps the mainline order on iPhone Duo held sideways', () => {
+    // 951x669 keeps forceMobileLayout on but is a landscape pose, so the bar is
+    // dir='rtl': writing the row out as well would cancel the mirroring.
+    setViewport(951, 669);
+    mocks.settings = verticalRtl(true);
+    const { container } = render(panel());
+    expect(labels(container).slice(0, 2)).toEqual(['Previous Section', 'Previous Page']);
+    expect(labels(container).slice(-2)).toEqual(['Next Page', 'Next Section']);
+  });
+
+  it('keeps the mainline order on a narrow phone held sideways', () => {
+    // 568x320 is under the 640 breakpoint, so the panel stays on screen in
+    // landscape and must answer the same way as the bar it sits above.
+    setViewport(568, 320);
+    mocks.settings = verticalRtl(true);
+    const { container } = render(panel());
+    expect(labels(container).slice(0, 2)).toEqual(['Previous Section', 'Previous Page']);
   });
 
   it('keeps the vertical-rl arrow direction whichever way the option is set', () => {

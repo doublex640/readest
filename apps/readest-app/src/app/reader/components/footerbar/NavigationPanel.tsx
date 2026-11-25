@@ -6,6 +6,7 @@ import { RiArrowLeftDoubleLine, RiArrowRightDoubleLine } from 'react-icons/ri';
 import { useEnv } from '@/context/EnvContext';
 import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
+import { isPortraitChrome } from '../../utils/mobileLayout';
 import { NavigationHandlers } from './types';
 import { getNavigationIcon } from './utils';
 import Button from '@/components/Button';
@@ -50,8 +51,19 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
   // a portrait mobile layout's order. The arrow icons keep the vertical-rl
   // reading direction in both, so the pair never looks like it turns the other
   // way; only the history arrows follow the bar.
+  //
+  // `nextFirst` must mirror the footer's own `footerDir` predicate, pose test
+  // included: asking only about the option also matched this panel on iPhone
+  // Duo and on narrow phones held sideways, where the bar stays dir='rtl'.
+  // Writing the row out AND mirroring it cancelled out, handing the left end
+  // back to "previous" on exactly the poses that had to agree with desktop.
+  const isMobile = !!appService?.isMobile || window.innerWidth < 640;
   const keepHorizontal = !!viewSettings?.keepHorizontalButtonLayout;
-  const nextFirst = keepHorizontal && !!viewSettings?.vertical && !!viewSettings?.rtl;
+  const nextFirst =
+    keepHorizontal &&
+    !!viewSettings?.vertical &&
+    !!viewSettings?.rtl &&
+    isPortraitChrome(isMobile, forceMobileLayout);
   const arrowRtl = viewSettings?.rtl;
   const historyRtl = nextFirst ? false : viewSettings?.rtl;
 
