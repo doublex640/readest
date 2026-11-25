@@ -258,7 +258,17 @@ const BookCellInner: React.FC<BookCellProps> = ({
           gridInsets={gridInsets}
           contentInsets={contentInsets}
         />
-        {viewSettings.vertical && viewSettings.scrolled && (
+        {/* LOCAL CUSTOMIZATION (not upstream): the strips blank the side
+            columns a sideways header and footer scroll under, so they exist
+            only while the chrome *is* sideways (`verticalChrome`). A vertical
+            book that keeps its header and footer horizontal draws them as top
+            and bottom bands whose room rides on chrome-top/chrome-bottom
+            (getVerticalChromeReserve), so nothing needs masking on the sides --
+            but the strips were unconditional, and at a 0 side margin their
+            16px floor still painted an opaque full-height bar over the text.
+            In vertical-rl a section opens at the right edge, so it showed up
+            as a black bar eating the opening column of every chapter. */}
+        {viewSettings.vertical && viewSettings.scrolled && verticalChrome && (
           <>
             {/* LOCAL CUSTOMIZATION (not upstream): both blanking strips stop
                 above the horizontal scrollbar's 8px slot. Upstream renders them

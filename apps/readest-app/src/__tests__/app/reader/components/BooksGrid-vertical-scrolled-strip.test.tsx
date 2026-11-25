@@ -19,6 +19,8 @@ const h = vi.hoisted(() => {
     showStickyProgressBar: false,
     solidScrolledFooter: false,
     doubleBorder: false,
+    // LOCAL CUSTOMIZATION (not upstream): Keep Header and Footer Horizontal.
+    keepHorizontalHeaderFooter: false,
     columnGapPx: 24,
     gapPercent: 5,
   };
@@ -98,5 +100,44 @@ describe('BooksGrid vertical scrolled left strip at a 0px margin', () => {
   it('covers the 16px band reserved for a solid footer', () => {
     h.viewSettings.solidScrolledFooter = true;
     expect(leftStripWidth()).toBe('calc(16px)');
+  });
+});
+
+/**
+ * LOCAL CUSTOMIZATION (not upstream): with a horizontal header and footer the
+ * strips have nothing to mask -- the bands sit at the top and bottom, their
+ * room rides on chrome-top/chrome-bottom -- and their 16px floor would paint an
+ * opaque bar over the text at a 0px side margin. In vertical-rl a section opens
+ * at the right edge, so that bar ate the opening column of every chapter.
+ */
+describe('BooksGrid vertical scrolled side strips with a horizontal header and footer', () => {
+  const strips = () => {
+    h.viewSettings.showHeader = true;
+    const { container } = render(
+      <BooksGrid bookKeys={['book-1']} onCloseBook={vi.fn()} onGoToLibrary={vi.fn()} />,
+    );
+    return {
+      left: container.querySelector<HTMLElement>('.bg-base-100.absolute.left-0.top-0.h-full'),
+      right: container.querySelector<HTMLElement>('.bg-base-100.absolute.right-0.top-0.h-full'),
+    };
+  };
+
+  afterEach(() => {
+    h.viewSettings.keepHorizontalHeaderFooter = false;
+    h.viewSettings.showHeader = false;
+  });
+
+  it('masks both side columns while the chrome stays sideways', () => {
+    h.viewSettings.keepHorizontalHeaderFooter = false;
+    const { left, right } = strips();
+    expect(left).not.toBeNull();
+    expect(right?.style.width).toBe('calc(16px)');
+  });
+
+  it('paints neither strip once the header and footer turn horizontal', () => {
+    h.viewSettings.keepHorizontalHeaderFooter = true;
+    const { left, right } = strips();
+    expect(left).toBeNull();
+    expect(right).toBeNull();
   });
 });
