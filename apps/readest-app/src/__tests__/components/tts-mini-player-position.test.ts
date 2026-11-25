@@ -107,9 +107,21 @@ describe('getTTSMiniPlayerBottomOffset', () => {
     ).toBe(DEFAULT_BOOK_LAYOUT.marginBottomPx);
   });
 
-  it('falls back to 16px in vertical writing mode (footer is a side column)', () => {
+  it('falls back to 16px in vertical writing mode with a side footer', () => {
+    expect(
+      getTTSMiniPlayerBottomOffset(
+        settings({ vertical: true, keepHorizontalHeaderFooter: false }),
+        { barVisible: false },
+      ),
+    ).toBe(16);
+  });
+
+  // LOCAL CUSTOMIZATION (not upstream): the defaults keep a vertical book's
+  // header and footer horizontal (keepHorizontalHeaderFooter: true), so the
+  // footer stays on the bottom edge and the card still clears its band.
+  it('clears the bottom margin in vertical writing mode with horizontal chrome', () => {
     expect(getTTSMiniPlayerBottomOffset(settings({ vertical: true }), { barVisible: false })).toBe(
-      16,
+      DEFAULT_BOOK_LAYOUT.marginBottomPx,
     );
   });
 

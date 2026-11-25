@@ -24,6 +24,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatCompactTime, formatPlaybackTime } from '@/utils/time';
+import { getBottomBarClearance } from '@/utils/insets';
 import { isForcedMobileLayout } from '../../utils/mobileLayout';
 import { TTSPlaybackInfo, usePlaybackInfo } from './usePlaybackInfo';
 import { useCountdownLabel } from './useCountdownLabel';
@@ -134,7 +135,13 @@ const TTSMiniPlayer = ({
   // layout split (see forceMobileLayout there) to pick the right bar height.
   const viewSettings = getViewSettings(bookKey);
   const barVisible = hoveredBookKey === bookKey;
-  const safeAreaMargin = appService?.hasSafeAreaInset ? gridInsets.bottom * 0.33 : 0;
+  // Android's navigation bar is painted underneath by the WebView and reported
+  // at full height, so a third of it is not enough and the card sinks into the
+  // keys once the bottom bar is dismissed — see getBottomBarClearance. iOS's
+  // home indicator sits inside the page margin and keeps the historical third.
+  const safeAreaMargin = appService?.hasSafeAreaInset
+    ? getBottomBarClearance(gridInsets.bottom, !!appService?.isAndroidApp)
+    : 0;
   const forceMobileLayout = isForcedMobileLayout(appService?.isMobile, isIPhoneDuo);
   const usesMobileBar = forceMobileLayout || window.innerWidth < 640 || window.innerHeight < 640;
 

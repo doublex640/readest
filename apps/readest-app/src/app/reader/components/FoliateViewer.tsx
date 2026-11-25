@@ -1274,7 +1274,12 @@ const FoliateViewer: React.FC<{
     // Only the persistent 'minimal' card reserves a band; the 'full' one
     // auto-hides with the toolbar and overlaps instead (#5310).
     const miniPlayerClearance = viewState?.ttsEnabled
-      ? getTTSMiniPlayerClearance(viewSettings, gridInsets.bottom * 0.33)
+      ? getTTSMiniPlayerClearance(
+          viewSettings,
+          appService?.hasSafeAreaInset
+            ? getBottomBarClearance(gridInsets.bottom, !!appService?.isAndroidApp)
+            : 0,
+        )
       : 0;
     const moreBottomInset = showBottomFooter
       ? Math.max(0, Math.max(miniPlayerClearance, 16) - insets.bottom)
