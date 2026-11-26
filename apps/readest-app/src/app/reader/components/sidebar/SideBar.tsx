@@ -212,7 +212,7 @@ const SideBar = ({}) => {
     // the list may raise it (the notes bar is gated the same way through
     // activeBooknoteType). Typing a new term resets this in the store.
     if (sideBarBookKey) setSearchNavActivated(sideBarBookKey, true);
-    getView(sideBarBookKey)?.goTo(cfi, { focus: true });
+    getView(sideBarBookKey)?.goTo(cfi, { focus: true, step: true });
   };
 
   const bookData = useBookData(sideBarBookKey);

@@ -7,11 +7,11 @@ import { useReaderStore } from '@/store/readerStore';
 import { useBookProgressValue } from '@/store/readerProgressStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
-import { getHeaderBandGeometry, getMarginalInlinePadding, isVerticalWriting } from '@/utils/insets';
 import {
   getHeaderBandGeometry,
   getMarginalInlinePadding,
   getVerticalChromeBand,
+  isVerticalWriting,
 } from '@/utils/insets';
 import { getBookDataAttributes } from '@/utils/book';
 import {

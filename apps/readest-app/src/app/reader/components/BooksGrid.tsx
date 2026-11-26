@@ -13,7 +13,6 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useDrag } from '@/hooks/useDrag';
 import { getGridTemplate, getInsetEdges } from '@/utils/grid';
 import { getRendererLayout, isRendererSpread } from '@/utils/duo';
-import { SCROLLBAR_WIDTH_PX } from '@/utils/style';
 import { useDuoPose } from '@/hooks/useDuoPose';
 import {
   getPageAreaInsets,
@@ -277,17 +276,14 @@ const BookCellInner: React.FC<BookCellProps> = ({
             as a black bar eating the opening column of every chapter. */}
         {viewSettings.vertical && viewSettings.scrolled && verticalChrome && (
           <>
-            {/* LOCAL CUSTOMIZATION (not upstream): both blanking strips stop
-                above the horizontal scrollbar's 8px slot. Upstream renders them
-                full height, but a vertical book's bar runs along the bottom
-                edge and the strips then cover the track's two ends -- the thumb
-                parks at the right end exactly at a section start (the rtl
-                scroll origin) and at the left end at the section's far edge, so
-                it gets eaten precisely where a reader checks position, and
-                mid-drag it slides under the strip and appears to shorten. The
-                classic bar takes its 8px out of the container's content box,
-                so no text can render down there: lifting the strips loses no
-                masking. */}
+            {/* YIELDED to upstream #7912 (2026-11-27): the local L41 fix lifted
+                these strips above the horizontal scrollbar's 8px slot; upstream
+                now does the same with `sideStripHeight` (stopping at the text
+                bottom, which also clears both ends of the bar and the thumb).
+                The local part kept here is `verticalChrome` above: strips only
+                exist while the chrome is sideways, so a vertical book that
+                keeps its header/footer horizontal never paints an opaque bar
+                over the opening column. */}
             {(showFooter || viewSettings.doubleBorder) && (
               <div
                 className='bg-base-100 absolute left-0 top-0 h-full'

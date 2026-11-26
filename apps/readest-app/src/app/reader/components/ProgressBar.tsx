@@ -33,9 +33,13 @@ import StatusInfo from './StatusInfo.tsx';
 import StickyProgressBar from './StickyProgressBar.tsx';
 import { convertPagesToTimeRemainingMinutes } from '@/app/library/utils/libraryUtils.ts';
 import { formatDuration } from '@/utils/duration';
-import { getMarginalInlinePadding, isVerticalWriting, usesVerticalChrome } from '@/utils/insets';
+import {
+  getMarginalInlinePadding,
+  getVerticalChromeBand,
+  isVerticalWriting,
+  usesVerticalChrome,
+} from '@/utils/insets';
 import { SCROLLBAR_WIDTH_PX } from '@/utils/style';
-import { getMarginalInlinePadding, getVerticalChromeBand } from '@/utils/insets';
 import { SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { getChapterScreensVersion, subscribeChapterScreens } from '@/utils/chapterScreens';
 import { getScreenPageInfo, usesScreenPages } from '../utils/screenPages';
