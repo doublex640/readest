@@ -9,7 +9,10 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
  */
 
 const h = vi.hoisted(() => {
-  const view = { renderer: { columnCount: 1 } };
+  const view = Object.assign(new EventTarget(), {
+    renderer: { columnCount: 1 },
+    history: new EventTarget(),
+  });
   const viewSettings = {
     vertical: true,
     scrolled: true,
@@ -83,13 +86,16 @@ const { default: BooksGrid } = await import('@/app/reader/components/BooksGrid')
 
 afterEach(cleanup);
 
-const leftStripWidth = () => {
+const strips = () => {
   const { container } = render(
     <BooksGrid bookKeys={['book-1']} onCloseBook={vi.fn()} onGoToLibrary={vi.fn()} />,
   );
-  const strip = container.querySelector<HTMLElement>('.bg-base-100.absolute.left-0.top-0.h-full');
-  return strip?.style.width;
+  return {
+    left: container.querySelector<HTMLElement>('.bg-base-100.absolute.left-0.top-0.h-full'),
+    right: container.querySelector<HTMLElement>('.bg-base-100.absolute.right-0.top-0.h-full'),
+  };
 };
+const leftStripWidth = () => strips().left?.style.width;
 
 describe('BooksGrid vertical scrolled left strip at a 0px margin', () => {
   it('leaves the text uncovered when the footer floats (Solid Footer off)', () => {

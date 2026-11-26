@@ -697,6 +697,60 @@ describe('getStyles', () => {
     const clampRule = css.match(/\n\s*img\.has-text-siblings\s*\{[^}]*\}/)![0];
     expect(clampRule).not.toContain('vertical-align');
   });
+
+  it('draws inline glyphs and gaiji as ink in the text color in dark mode (#7373, #7981)', () => {
+    const vs = makeViewSettings({ invertImgColorInDark: false });
+    const themeCode: ThemeCode = {
+      bg: '#171717',
+      fg: '#ffffff',
+      primary: '#0066cc',
+      palette: {
+        'base-100': '#171717',
+        'base-200': '#222222',
+        'base-300': '#333333',
+        'base-content': '#ffffff',
+        neutral: '#cccccc',
+        'neutral-content': '#444444',
+        primary: '#0066cc',
+        secondary: '#3399ff',
+        accent: '#0055aa',
+      },
+      isDarkMode: true,
+    };
+    const css = getStyles(vs, themeCode);
+    expect(css).toMatch(
+      /img\[class\*="gaiji"\]\s*\{[^}]*filter:\s*url\(#readest-dark-monochrome-ffffff\);/,
+    );
+    expect(css).toMatch(/img\[class\*="gaiji"\]\s*\{[^}]*mix-blend-mode:\s*normal;/);
+  });
+
+  it('keeps inline and gaiji parent backgrounds transparent over a background texture (#7373)', () => {
+    const vs = makeViewSettings({ overrideColor: true, backgroundTextureId: 'leaves' });
+    const themeCode: ThemeCode = {
+      bg: '#171717',
+      fg: '#ffffff',
+      primary: '#0066cc',
+      palette: {
+        'base-100': '#171717',
+        'base-200': '#222222',
+        'base-300': '#333333',
+        'base-content': '#ffffff',
+        neutral: '#cccccc',
+        'neutral-content': '#444444',
+        primary: '#0066cc',
+        secondary: '#3399ff',
+        accent: '#0055aa',
+      },
+      isDarkMode: true,
+    };
+    const css = getStyles(vs, themeCode);
+    expect(css).toMatch(
+      /\*:has\(>\s*img\.has-text-siblings\):not\(body\)\s*\{[^}]*background-color:\s*transparent;/,
+    );
+    expect(css).toMatch(
+      /\*:has\(>\s*img\[class\*="gaiji"\]\):not\(body\)\s*\{[^}]*background-color:\s*transparent;/,
+    );
+  });
 });
 
 // ---------------------------------------------------------------------------

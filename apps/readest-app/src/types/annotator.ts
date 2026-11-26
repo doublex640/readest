@@ -6,6 +6,7 @@ export type AnnotationToolType =
   | 'search'
   | 'dictionary'
   | 'contextdictionary'
+  | 'xray'
   | 'systemdictionary'
   | 'vocabulary'
   | 'translate'
@@ -13,4 +14,5 @@ export type AnnotationToolType =
   | 'ttsfromhere'
   | 'proofread'
   | 'share'
+  | 'shareqr'
   | 'quotecard';

@@ -382,6 +382,7 @@ export interface GoogleDriveSettings {
   syncBookStates?: boolean;
   /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
   autoSync?: boolean;
+  syncFonts?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -413,6 +414,7 @@ export interface S3Settings {
   syncBookStates?: boolean;
   /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
   autoSync?: boolean;
+  syncFonts?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -438,6 +440,7 @@ export interface OneDriveSettings {
   syncBookStates?: boolean;
   /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
   autoSync?: boolean;
+  syncFonts?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -460,6 +463,7 @@ export interface ICloudSettings {
   syncBookStates?: boolean;
   /** See {@link WebDAVSettings.autoSync}. Not exposed in these backends' UI. */
   autoSync?: boolean;
+  syncFonts?: boolean;
   fullSync?: boolean;
   strategy?: KOSyncStrategy;
   deviceId?: string;
@@ -666,6 +670,9 @@ export interface SystemSettings {
   /** Ordered list of unique metadata sort criteria (highest priority first) with per-criterion direction. */
   librarySortOrder?: LibrarySortCriterion[];
   libraryGroupBy: LibraryGroupByType;
+  /** Whether the View menu's Group by... and Sort by... sections open expanded (#7893). */
+  libraryGroupByExpanded: boolean;
+  librarySortByExpanded: boolean;
   libraryCoverFit: LibraryCoverFitType;
   libraryAutoColumns: boolean;
   libraryColumns: number;
