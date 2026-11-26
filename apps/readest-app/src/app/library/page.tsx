@@ -75,6 +75,7 @@ import { useOpenShareLink } from '@/hooks/useOpenShareLink';
 import { useOpenDeviceLink } from '@/hooks/useOpenDeviceLink';
 import { useClipUrlIngress } from '@/hooks/useClipUrlIngress';
 import { useWebBrowserDownloads } from '@/hooks/useWebBrowserDownloads';
+import { useKeyDownActions } from '@/hooks/useKeyDownActions';
 import { useEscapeToGoBack } from '@/hooks/useEscapeToGoBack';
 import {
   SelectedFile,
@@ -499,6 +500,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
     handleLibraryNavigation(parentGroupId);
   };
 
+  const handleBackUpOneGroupLevelRef = useRef(handleBackUpOneGroupLevel);
+  handleBackUpOneGroupLevelRef.current = handleBackUpOneGroupLevel;
+  const triggerBackUpOneGroupLevel = useCallback(() => handleBackUpOneGroupLevelRef.current(), []);
+
   // Leave whatever group view is open, one step. A folder group steps up the
   // breadcrumb; a top-level folder group or a virtual group (series, author,
   // tag, subject, status) returns to the main bookshelf. This is the same
@@ -520,9 +525,15 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
 
   const isInGroupView = !!currentGroupPath || !!currentVirtualGroup;
 
-  // Android system Back is handled upstream: folder groups step up the
-  // breadcrumb and virtual groups via the GroupHeader's useKeyDownActions
-  // (#7773), so only the desktop Escape path is registered here. Kept in
+  // Android Back stays identical to upstream main: step up one folder-group
+  // level (top-level -> bookshelf). Virtual groups are handled upstream by
+  // GroupHeader. The local Escape path below is kept intentionally.
+  useKeyDownActions({
+    onCancel: triggerBackUpOneGroupLevel,
+    enabled: !!appService?.isAndroidApp && !!currentGroupPath,
+  });
+
+  // Desktop and web: Escape steps out one group level. Kept in
   // `useEscapeToGoBack` rather than `useKeyDownActions` because that hook has
   // no keyboard-only guard — a dialog, menu, select or the search box must
   // get Escape first.
