@@ -52,10 +52,7 @@ export function useBooknotesNav(bookKey: string, toc: TOCItem[]) {
         // FoliateView types goTo() as returning void; the wrapper in
         // types/view.ts returns the underlying promise, and the flash has to
         // wait for the target section to be laid out before it can be drawn.
-        // step:true keeps upstream #7999's temporary return control in sync
-        // (the list-step history entry); without focus so the nav buttons keep
-        // it, which is the whole point of the flash-instead-of-select rewrite.
-        await view.goTo(cfi, { step: true });
+        await view.goTo(cfi);
         if (navTokenRef.current !== token) return;
         await showTransientHighlight(view, cfi, { expandToSentence: false });
       })().catch(() => {});

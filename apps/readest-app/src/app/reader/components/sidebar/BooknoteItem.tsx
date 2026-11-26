@@ -204,7 +204,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         // FoliateView types goTo() as returning void; the wrapper in
         // types/view.ts returns the underlying promise, and the flash has to
         // wait for the target section to be laid out before it can be drawn.
-        await view.goTo(cfi, { step: true }); // upstream #7999 return control
+        await view.goTo(cfi);
         if (navigateTokenRef.current !== token) return;
         await showTransientHighlight(view, cfi, { expandToSentence: false });
       })().catch(() => {});
