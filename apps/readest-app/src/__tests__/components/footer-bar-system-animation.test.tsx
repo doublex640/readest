@@ -9,9 +9,10 @@ vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) =
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: { isMobile: false } }) }));
 const setHoveredBookKey = vi.hoisted(() => vi.fn());
 const settingsMock = vi.hoisted(() => ({ systemAnimation: false }));
+const stateMock = vi.hoisted(() => ({ hovered: true }));
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: () => ({
-    hoveredBookKey: 'book-1',
+    hoveredBookKey: stateMock.hovered ? 'book-1' : '',
     setHoveredBookKey,
     bottomBarTab: '',
     setBottomBarTab: vi.fn(),
@@ -53,7 +54,7 @@ const insets = { top: 0, right: 0, bottom: 0, left: 0 };
 // With Settings ▸ Behavior ▸ System Animation off (the default) the footer
 // must carry no show/hide transition at all, so it lands in the same frame
 // the Android system bars come up — whose animation the app cannot control.
-// With the switch on, the upstream 300ms slide/fade stays.
+// With the switch on, the bar fades in place over 200ms (no slide).
 describe('FooterBar system animation', () => {
   beforeEach(() => {
     Object.defineProperty(window, 'innerWidth', { value: 1440, configurable: true });
@@ -73,16 +74,25 @@ describe('FooterBar system animation', () => {
     settingsMock.systemAnimation = false;
     renderFooter();
     const footer = screen.getByRole('contentinfo');
-    expect(footer.className).not.toContain('transition-[opacity,transform]');
-    expect(footer.className).not.toContain('duration-300');
-    expect(footer.className).toContain('translate-y-0');
+    expect(footer.className).not.toContain('transition-opacity');
+    expect(footer.className).not.toContain('duration-200');
   });
 
-  it('keeps the 300ms slide/fade when System Animation is on', () => {
+  it('fades in place over 200ms when System Animation is on', () => {
     settingsMock.systemAnimation = true;
     renderFooter();
     const footer = screen.getByRole('contentinfo');
-    expect(footer.className).toContain('transition-[opacity,transform]');
-    expect(footer.className).toContain('duration-300');
+    expect(footer.className).toContain('transition-opacity');
+    expect(footer.className).toContain('duration-200');
+  });
+
+  it('never slides: hidden state is opacity-only on mobile and desktop', () => {
+    settingsMock.systemAnimation = true;
+    stateMock.hovered = false;
+    renderFooter();
+    const footer = screen.getByRole('contentinfo');
+    expect(footer.className).not.toContain('translate-y-full');
+    expect(footer.className).toContain('opacity-0');
+    expect(footer.className).toContain('pointer-events-none');
   });
 });

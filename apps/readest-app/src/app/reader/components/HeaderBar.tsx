@@ -251,7 +251,7 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           // loses where they overlap (#7966).
           isDropdownOpen ? 'z-20' : 'z-10',
           `shadow-xs eink:border-b eink:border-base-content`,
-          systemAnimation && `transition-[opacity,margin-top] duration-300`,
+          systemAnimation && `transition-[opacity,margin-top] duration-200`,
           trafficLightInHeader ? 'pl-20' : isSideBarVisible ? 'ps-4' : 'ps-4 sm:ps-1.5',
           appService?.hasRoundedWindow && 'rounded-window-top-right',
           !isSideBarVisible && appService?.hasRoundedWindow && 'rounded-window-top-left',
