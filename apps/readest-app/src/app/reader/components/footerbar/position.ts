@@ -27,7 +27,17 @@ export const HORIZONTAL_SCROLLBAR_LIFT = 'sm:bottom-[17px]!';
  * HORIZONTAL_SCROLLBAR_LIFT in height: a footer raised by 17px with only a
  * 12px filler (upstream's h-3) left a 5px slit under the bar, through which
  * the page's own footer strip (time left / page number) showed.
- * Kept as a literal class so Tailwind's scanner can see it; the equality is
- * enforced by footer-bar-scrollbar-lift.test.ts, not by generating the class.
+ *
+ * The z-index is not decoration. That footer strip (ProgressBar's
+ * `progressinfo`) is `absolute bottom-0 z-10`, and it is rendered *before*
+ * the footer bar, so with the filler at the default `z-auto` the strip painted
+ * straight over it: raising the filler from 12px to 17px changed nothing on
+ * screen, because the text never was revealed by the height of the gap -- it
+ * simply sat above the filler. `z-20` puts the filler over the strip while
+ * staying clear of the bar itself (which spans 17px upward, not 0-17px).
+ *
+ * Kept as a literal class so Tailwind's scanner can see it; the height
+ * equality and the stacking order are enforced by
+ * footer-bar-scrollbar-lift.test.ts, not by generating the class.
  */
-export const HORIZONTAL_SCROLLBAR_FILL = 'h-[17px]';
+export const HORIZONTAL_SCROLLBAR_FILL = 'h-[17px] z-20';

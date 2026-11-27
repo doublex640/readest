@@ -20,6 +20,12 @@ const fillPx = (cls: string) => {
   return scale ? Number(scale[1]) * 4 : 0;
 };
 
+// `z-auto` reads as 0 here; the strip the filler covers is z-10.
+const zIndex = (cls: string) => {
+  const match = cls.match(/(?:^|\s)z-(\d+)(?:\s|$)/);
+  return match ? Number(match[1]) : 0;
+};
+
 describe('HORIZONTAL_SCROLLBAR_LIFT', () => {
   it('clears a Windows horizontal scrollbar (17px) so the footer does not cover it (#6784)', () => {
     expect(liftPx(HORIZONTAL_SCROLLBAR_LIFT)).toBeGreaterThanOrEqual(17);
@@ -28,5 +34,12 @@ describe('HORIZONTAL_SCROLLBAR_LIFT', () => {
   it('fills the whole lift, or the page footer shows through the slit', () => {
     expect(fillPx(HORIZONTAL_SCROLLBAR_FILL)).toBeGreaterThan(0);
     expect(fillPx(HORIZONTAL_SCROLLBAR_FILL)).toBe(liftPx(HORIZONTAL_SCROLLBAR_LIFT));
+  });
+
+  // ProgressBar's `progressinfo` sits at bottom-0 with z-10 and renders before
+  // the footer bar, so a filler without a z-index is painted underneath it and
+  // the time/page text stays visible no matter how tall the filler is.
+  it('outstacks the progress strip (z-10) it is meant to cover', () => {
+    expect(zIndex(HORIZONTAL_SCROLLBAR_FILL)).toBeGreaterThan(10);
   });
 });
