@@ -73,6 +73,11 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const { isSideBarVisible, getIsSideBarVisible } = useSidebarStore();
   const { getView, getViewSettings, setHoveredBookKey } = useReaderStore();
   const viewSettings = getViewSettings(bookKey);
+  // Settings ▸ Behavior ▸ Animation ▸ System Animation. Off (the default),
+  // the header snaps with the footer so both land together with the system
+  // bars, whose animation the app cannot control. E-ink needs no exemption:
+  // body.no-transitions already strips CSS transitions there.
+  const systemAnimation = settings.systemAnimation;
   const bookData = useBookData(bookKey);
   // Readest Cloud's per-book stamps. Includes the PUSH stamps so this agrees
   // with the View menu's sync row, which has always counted them — otherwise
@@ -245,7 +250,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
           // with the page chrome rendered later (the footer's tap strip) and
           // loses where they overlap (#7966).
           isDropdownOpen ? 'z-20' : 'z-10',
-          `shadow-xs eink:border-b eink:border-base-content transition-[opacity,margin-top] duration-300`,
+          `shadow-xs eink:border-b eink:border-base-content`,
+          systemAnimation && `transition-[opacity,margin-top] duration-300`,
           trafficLightInHeader ? 'pl-20' : isSideBarVisible ? 'ps-4' : 'ps-4 sm:ps-1.5',
           appService?.hasRoundedWindow && 'rounded-window-top-right',
           !isSideBarVisible && appService?.hasRoundedWindow && 'rounded-window-top-left',

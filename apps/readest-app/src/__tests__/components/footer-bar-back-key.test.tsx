@@ -18,6 +18,9 @@ const setHoveredBookKey = vi.hoisted(() => vi.fn());
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
+vi.mock('@/store/settingsStore', () => ({
+  useSettingsStore: () => ({ settings: {} }),
+}));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { isMobile: true, isAndroidApp: true } }),
 }));

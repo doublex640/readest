@@ -28,6 +28,9 @@ vi.mock('@/context/EnvContext', () => ({
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
 }));
+vi.mock('@/store/settingsStore', () => ({
+  useSettingsStore: () => ({ settings: {} }),
+}));
 
 vi.mock('@/app/reader/hooks/useSpatialNavigation', () => ({
   useSpatialNavigation: () => {},

@@ -15,6 +15,7 @@ import type { BookProgress, PageInfo } from '@/types/book';
 const counts = vi.hoisted(() => ({ buttons: 0, panels: 0, panelFraction: -1 }));
 
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (key: string) => key }));
+vi.mock('@/store/settingsStore', () => ({ useSettingsStore: () => ({ settings: {} }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: { isMobile: true } }) }));
 vi.mock('@/app/reader/hooks/useSpatialNavigation', () => ({ useSpatialNavigation: () => {} }));
 vi.mock('@/app/reader/hooks/useWindowFocusRestore', () => ({
