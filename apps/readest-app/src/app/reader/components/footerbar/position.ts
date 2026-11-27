@@ -20,3 +20,14 @@ export const getFooterBarPosition = (
  * 17px tall; a 12px lift left the footer over its top edge (#6784).
  */
 export const HORIZONTAL_SCROLLBAR_LIFT = 'sm:bottom-[17px]!';
+
+/**
+ * LOCAL CUSTOMIZATION (not upstream): the opaque filler that closes the gap
+ * the lift above opens at the bottom edge. It must match
+ * HORIZONTAL_SCROLLBAR_LIFT in height: a footer raised by 17px with only a
+ * 12px filler (upstream's h-3) left a 5px slit under the bar, through which
+ * the page's own footer strip (time left / page number) showed.
+ * Kept as a literal class so Tailwind's scanner can see it; the equality is
+ * enforced by footer-bar-scrollbar-lift.test.ts, not by generating the class.
+ */
+export const HORIZONTAL_SCROLLBAR_FILL = 'h-[17px]';

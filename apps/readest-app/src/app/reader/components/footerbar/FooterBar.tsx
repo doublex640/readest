@@ -19,7 +19,11 @@ import { isForcedMobileLayout, isPortraitChrome } from '../../utils/mobileLayout
 import { RSVPControl } from '../rsvp';
 import MobileFooterBar from './MobileFooterBar';
 import DesktopFooterBar from './DesktopFooterBar';
-import { getFooterBarPosition, HORIZONTAL_SCROLLBAR_LIFT } from './position';
+import {
+  getFooterBarPosition,
+  HORIZONTAL_SCROLLBAR_FILL,
+  HORIZONTAL_SCROLLBAR_LIFT,
+} from './position';
 import TTSControl from '../tts/TTSControl';
 
 const FooterBar: React.FC<FooterBarProps> = ({
@@ -318,7 +322,12 @@ const FooterBar: React.FC<FooterBarProps> = ({
         <DesktopFooterBar {...commonProps} />
       </div>
       {isVisible && needHorizontalScroll && (
-        <div className='bg-base-100 pointer-events-none absolute bottom-0 left-0 hidden h-3 w-full sm:block' />
+        <div
+          className={clsx(
+            'bg-base-100 pointer-events-none absolute bottom-0 left-0 hidden w-full sm:block',
+            HORIZONTAL_SCROLLBAR_FILL,
+          )}
+        />
       )}
 
       <TTSControl bookKey={bookKey} gridInsets={gridInsets} />
