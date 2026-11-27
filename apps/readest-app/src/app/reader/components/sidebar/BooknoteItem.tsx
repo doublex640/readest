@@ -115,7 +115,6 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
       if (isBookmark) return saveBookmarkText(draftText);
       else return saveBooknoteNoteText(item.id, draftText);
     });
-  const separatorWidth = useResponsiveSize(2);
   const size18 = useResponsiveSize(18);
   const kindIconSize = useResponsiveSize(10);
   const kind = kindOf(item);
@@ -440,10 +439,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
               in both states and its bottom edge lines up with the rule's end. */}
           {item.note && (
             <div className='mt-1 flex items-start'>
-              <div
-                className='me-2 mt-0.5 min-h-full self-stretch rounded-xl bg-gray-300'
-                style={{ minWidth: `${separatorWidth}px` }}
-              ></div>
+              <div className='me-2 mt-0.5 min-h-full w-px self-stretch bg-base-content/20'></div>
               <div className='relative min-w-0 flex-1'>
                 <div
                   ref={noteWrapRef}
