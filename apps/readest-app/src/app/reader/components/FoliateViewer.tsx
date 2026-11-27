@@ -156,10 +156,11 @@ declare global {
   }
 }
 
-// The desktop footer is `bottom-0 sm:h-[52px]`, and in scrolled mode the
-// viewer already pads the bottom by `scrollMargins.bottom`. Only the part of
-// the bar left uncovered by that padding can overlap the reading column's
-// right-hand scrollbar.
+// The desktop chrome bars are `h-11` at the top and `sm:h-[52px]` at the
+// bottom, and in scrolled mode the viewer already pads by `scrollMargins`.
+// Only the part of each bar left uncovered by that padding can overlap the
+// reading column's right-hand scrollbar.
+const DESKTOP_HEADER_BAR_DEPTH_PX = 44;
 const DESKTOP_FOOTER_BAR_DEPTH_PX = 52;
 
 // The reading area is the foliate-view box: the sidebars overlay it, and the
@@ -287,19 +288,20 @@ const FoliateViewer: React.FC<{
   useAutoFocus<HTMLDivElement>({ ref: containerRef });
 
   // LOCAL CUSTOMIZATION (not upstream): keep the desktop reading column's
-  // right-hand scrollbar out of the bottom bar's 52px hover strip. The viewer
-  // already pads the bottom by `scrollMargins.bottom` in scrolled mode, so
-  // only the uncovered remainder has to be reserved on the scrollbar track.
-  // The top bound stays at 0 to keep this change scoped to the reported
-  // bottom overlap; a vertical book's sideways bar is unaffected.
+  // right-hand scrollbar out of both chrome bars' hover strips. The viewer
+  // already pads by `scrollMargins` in scrolled mode, so only the uncovered
+  // remainder of each bar has to be reserved on the scrollbar track: the thumb
+  // stops at the header's lower edge and the footer's upper edge. A vertical
+  // book's sideways bar is unaffected.
   const isVerticalWritingForScrollbar = !!(
     viewSettings?.vertical || viewSettings?.writingMode?.includes('vertical')
   );
+  const scrollbarBoundsTop = Math.max(0, DESKTOP_HEADER_BAR_DEPTH_PX - scrollMargins.top);
   const scrollbarBoundsBottom = Math.max(0, DESKTOP_FOOTER_BAR_DEPTH_PX - scrollMargins.bottom);
   useScrollbarInsets(
     rendererEl,
     !!(!appService?.isMobile && viewSettings?.scrolled && !isVerticalWritingForScrollbar),
-    0,
+    scrollbarBoundsTop,
     scrollbarBoundsBottom,
   );
 
