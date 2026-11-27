@@ -470,6 +470,15 @@
   .dropdown.dropdown-flipped {
     position: absolute;
     inset: 0;
+    /* While the menu is open the stretched details box sits exactly over the
+       toggle button and would swallow its clicks (the toggle then only works
+       a few px away from the button). Let clicks fall through to the button;
+       the menu itself re-enables pointer events. */
+    pointer-events: none;
+  }
+
+  .dropdown.dropdown-flipped > :where(.dropdown-content) {
+    pointer-events: auto;
   }
 
   /* daisyUI 4 hid a closed dropdown with `visibility: hidden`; v5 relies on

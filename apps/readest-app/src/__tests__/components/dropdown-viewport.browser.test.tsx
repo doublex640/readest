@@ -280,7 +280,7 @@ describe('Dropdown autoFlip', () => {
             showTooltip={false}
             autoFlip
           >
-            <Menu className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] border p-1 shadow-lg'>
+            <Menu className='dropdown-content no-triangle z-20 my-0.5 min-w-[9rem] border p-1 shadow-lg'>
               {['Edit', 'Copy', 'Delete'].map((label) => (
                 <MenuItem key={label} label={label} buttonClass='py-1!' transient />
               ))}
@@ -320,6 +320,9 @@ describe('Dropdown autoFlip', () => {
     const triggerRect = screen.getByRole('button', { name: 'Flip Menu' }).getBoundingClientRect();
     expect(menuRect.bottom).toBeLessThanOrEqual(triggerRect.top);
     expect(menuRect.top).toBeGreaterThanOrEqual(0);
+    // The menu hugs the trigger: daisyUI anchors it at `bottom: 100%`, so the
+    // only gap is the content's own margin (my-0.5 = 2px).
+    expect(triggerRect.top - menuRect.bottom).toBeCloseTo(2, 0);
   });
 
   it('keeps the note-card menu spacing at 8/5/10/8 (L56)', async () => {
@@ -336,7 +339,7 @@ describe('Dropdown autoFlip', () => {
             autoFlip
           >
             <Menu
-              className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] rounded-lg border shadow-lg'
+              className='dropdown-content no-triangle z-20 my-0.5 min-w-[9rem] rounded-lg border shadow-lg'
               style={{ padding: '4px 4px' }}
             >
               <MenuItem label='Edit' buttonClass='pt-1! pb-px!' transient />
@@ -400,6 +403,39 @@ describe('Dropdown autoFlip', () => {
     });
   });
 
+  it('passes clicks through the open flipped wrapper to the toggle (L56)', async () => {
+    await page.viewport(360, 800);
+    renderFlipMenu(740);
+    const toggle = screen.getByRole('button', { name: 'Flip Menu' });
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(detailsOf().className).toContain('dropdown-flipped');
+    });
+
+    // Regression: while the flipped menu is open, the stretched <details>
+    // (position:absolute; inset:0) sits exactly over the toggle. Without
+    // pointer-events: none it swallowed the button's clicks, so the menu
+    // could only be dismissed a few px away from the button.
+    const rect = toggle.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    expect(toggle.contains(hit)).toBe(true);
+
+    // The menu itself stays interactive above the toggle.
+    const menu = openMenu();
+    const menuRect = menu.getBoundingClientRect();
+    const menuHit = document.elementFromPoint(
+      menuRect.left + menuRect.width / 2,
+      menuRect.top + menuRect.height / 2,
+    );
+    expect(menu.contains(menuHit)).toBe(true);
+
+    // Clicking the toggle again closes the menu.
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(document.querySelector('.dropdown-content')).toBeNull();
+    });
+  });
+
   it('flips against the scroll container edge, not the window (L56)', async () => {
     await page.viewport(360, 800);
     // A scrollable sidebar-like container: its bottom edge sits far above the
@@ -428,7 +464,7 @@ describe('Dropdown autoFlip', () => {
               showTooltip={false}
               autoFlip
             >
-              <Menu className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] border p-1 shadow-lg'>
+              <Menu className='dropdown-content no-triangle z-20 my-0.5 min-w-[9rem] border p-1 shadow-lg'>
                 {['Edit', 'Copy', 'Delete'].map((label) => (
                   <MenuItem key={label} label={label} buttonClass='py-1!' transient />
                 ))}
@@ -463,7 +499,7 @@ describe('Dropdown autoFlip', () => {
             toggleButton={<span>⋯</span>}
             showTooltip={false}
           >
-            <Menu className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] border p-1 shadow-lg'>
+            <Menu className='dropdown-content no-triangle z-20 my-0.5 min-w-[9rem] border p-1 shadow-lg'>
               <MenuItem label='Edit' transient />
               <MenuItem label='Copy' transient />
               <MenuItem label='Delete' transient />

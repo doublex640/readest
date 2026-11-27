@@ -486,7 +486,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             toggleButton={<MdMoreHoriz size={size18} aria-hidden='true' />}
           >
             <Menu
-              className='dropdown-content no-triangle border-base-300 bg-base-100 z-20 my-1 min-w-[9rem] rounded-lg border shadow-lg'
+              className='dropdown-content no-triangle border-base-300 bg-base-100 z-20 my-0.5 min-w-[9rem] rounded-lg border shadow-lg'
               style={{ padding: '4px 4px' }}
             >
               {isEditable && (
