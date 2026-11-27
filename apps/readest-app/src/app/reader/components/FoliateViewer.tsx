@@ -26,6 +26,7 @@ import { captureImageRenderStyle, type ImageRenderStyle } from '../utils/imageRe
 import BrightnessOverlay from './BrightnessOverlay';
 import { usePagination, viewPagination } from '../hooks/usePagination';
 import { useFoliateEvents } from '../hooks/useFoliateEvents';
+import { useScrollbarInsets } from '../hooks/useScrollbarInsets';
 import { useProgressSync } from '../hooks/useProgressSync';
 import { useABSProgressSync } from '../hooks/useABSProgressSync';
 import { useProgressAutoSave } from '../hooks/useProgressAutoSave';
@@ -155,6 +156,12 @@ declare global {
   }
 }
 
+// The desktop footer is `bottom-0 sm:h-[52px]`, and in scrolled mode the
+// viewer already pads the bottom by `scrollMargins.bottom`. Only the part of
+// the bar left uncovered by that padding can overlap the reading column's
+// right-hand scrollbar.
+const DESKTOP_FOOTER_BAR_DEPTH_PX = 52;
+
 // The reading area is the foliate-view box: the sidebars overlay it, and the
 // section iframes inside it are sized to their content.
 const isLandscapeBox = (el: Element) => {
@@ -244,6 +251,7 @@ const FoliateViewer: React.FC<{
   const navSpinnerTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const librarySearchHighlightTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [scrollMargins, setScrollMargins] = useState({ top: 0, bottom: 0 });
+  const [rendererEl, setRendererEl] = useState<HTMLElement | null>(null);
   const docLoaded = useRef(false);
 
   // Commits the relocation an Auto Scroll wipe held back (see commitRelocate).
@@ -277,6 +285,23 @@ const FoliateViewer: React.FC<{
   }, []);
 
   useAutoFocus<HTMLDivElement>({ ref: containerRef });
+
+  // LOCAL CUSTOMIZATION (not upstream): keep the desktop reading column's
+  // right-hand scrollbar out of the bottom bar's 52px hover strip. The viewer
+  // already pads the bottom by `scrollMargins.bottom` in scrolled mode, so
+  // only the uncovered remainder has to be reserved on the scrollbar track.
+  // The top bound stays at 0 to keep this change scoped to the reported
+  // bottom overlap; a vertical book's sideways bar is unaffected.
+  const isVerticalWritingForScrollbar = !!(
+    viewSettings?.vertical || viewSettings?.writingMode?.includes('vertical')
+  );
+  const scrollbarBoundsBottom = Math.max(0, DESKTOP_FOOTER_BAR_DEPTH_PX - scrollMargins.bottom);
+  useScrollbarInsets(
+    rendererEl,
+    !!(!appService?.isMobile && viewSettings?.scrolled && !isVerticalWritingForScrollbar),
+    0,
+    scrollbarBoundsBottom,
+  );
 
   useDiscordPresence(
     bookData?.book || null,
@@ -1107,6 +1132,7 @@ const FoliateViewer: React.FC<{
       await view.open(bookDoc);
       // make sure we can listen renderer events after opening book
       viewRef.current = view;
+      setRendererEl(view.renderer);
       setFoliateView(bookKey, view);
 
       const { book } = view;

@@ -1,18 +1,18 @@
 import { expect, test } from '../fixtures/base';
 
 /**
- * Acceptance check for the local "keep the scrollbar clear of the chrome" fix.
+ * Acceptance check for the local "keep the scrollbar clear of the footer" fix.
  *
- * Not part of the upstream suite. The reading column's scrollbar is drawn at
- * the column's own edge, and the header/footer bars float on top of that edge:
- * with the thumb parked at a section start (or end) and a bar slid in, the bar
- * painted over the thumb. The bar's travel is now bounded -- the thumb stops
- * short of both ends -- so the contract this spec locks down is geometric:
+ * Not part of the upstream suite. The desktop footer's 52px hover strip sits
+ * over the bottom of the reading column's right-hand scrollbar: a thumb parked
+ * at a section end could be dragged into the strip, where it could no longer
+ * be pressed. The bar's travel is now bounded at the bottom only, so the
+ * contract this spec locks down is geometric:
  *
- *   container.top    + reserved top    <= header.bottom
- *   container.bottom - reserved bottom <= footer.top
+ *   container.bottom - reservedBottom <= footer.top
  *
- * i.e. no part of the bar the thumb can reach is ever underneath the chrome.
+ * The top bound is deliberately left at 0 to keep the change scoped; only the
+ * reported bottom overlap is under test here.
  */
 
 test.setTimeout(240_000);
@@ -21,6 +21,7 @@ type Bounds = {
   sheetHasButtons: boolean;
   insetTop: string;
   insetBottom: string;
+  viewerPaddingBottom: number;
   containerTop: number;
   containerBottom: number;
   headerBottom: number;
@@ -37,6 +38,7 @@ const bounds = (page: import('@playwright/test').Page): Promise<Bounds> =>
     const sheet = shadow?.querySelector('#scrollbar-persist-style') as HTMLStyleElement | null;
     const header = document.querySelector('.header-bar') as HTMLElement | null;
     const footer = document.querySelector('.footer-bar') as HTMLElement | null;
+    const viewer = document.querySelector('.foliate-viewer') as HTMLElement | null;
     const cr = container?.getBoundingClientRect();
     const hr = header?.getBoundingClientRect();
     const fr = footer?.getBoundingClientRect();
@@ -44,6 +46,8 @@ const bounds = (page: import('@playwright/test').Page): Promise<Bounds> =>
       sheetHasButtons: !!sheet?.textContent?.includes('::-webkit-scrollbar-button'),
       insetTop: container?.style.getPropertyValue('--scrollbar-inset-top') ?? '',
       insetBottom: container?.style.getPropertyValue('--scrollbar-inset-bottom') ?? '',
+      viewerPaddingBottom:
+        Number.parseFloat(viewer ? getComputedStyle(viewer).paddingBottom : '') || 0,
       containerTop: Math.round(cr?.top ?? -1),
       containerBottom: Math.round(cr?.bottom ?? -1),
       headerBottom: Math.round(hr?.bottom ?? -1),
@@ -52,18 +56,17 @@ const bounds = (page: import('@playwright/test').Page): Promise<Bounds> =>
   });
 
 const expectClearOfChrome = (b: Bounds) => {
-  const top = Number.parseFloat(b.insetTop) || 0;
   const bottom = Number.parseFloat(b.insetBottom) || 0;
   expect(b.sheetHasButtons).toBe(true);
-  expect(b.insetTop).toMatch(/^\d+px$/);
+  // Only the bottom end is bounded; the top is deliberately left untouched.
+  expect(b.insetTop).toBe('0px');
   expect(b.insetBottom).toMatch(/^\d+px$/);
-  // The thumb's topmost resting place is still below the header bar...
-  expect(b.containerTop + top).toBeGreaterThanOrEqual(b.headerBottom);
-  // ...and its bottommost one still above the footer bar.
+  expect(bottom).toBeCloseTo(Math.max(0, 52 - b.viewerPaddingBottom), 0);
+  // The thumb's bottommost resting place is still at or above the footer bar.
   expect(b.containerBottom - bottom).toBeLessThanOrEqual(b.footerTop);
 };
 
-test('the bar stops short of the header and footer bars', async ({ openBook, page }) => {
+test('the bar stops short of the footer bar', async ({ openBook, page }) => {
   const reader = await openBook();
 
   // Scrolled mode, bar always painted: the geometry under test is the bar's,
@@ -85,26 +88,22 @@ test('the bar stops short of the header and footer bars', async ({ openBook, pag
   await page.keyboard.press('Escape');
   await reader.hideChrome();
 
-  // 1. Running header on: the column already starts below the header bar, so
-  //    only the daylight gap is reserved at the top -- the whole footer depth
-  //    at the bottom, which the column runs underneath.
+  // 1. Running header on: the column starts below the header bar; the whole
+  //    footer depth is still reserved at the bottom, which the column runs
+  //    underneath.
   await reader.setPageHeaderVisible(true);
   await page.waitForTimeout(800);
   const withHeader = await bounds(page);
   console.log('[1] 页眉页脚带:', JSON.stringify(withHeader));
   expectClearOfChrome(withHeader);
   expect(withHeader.containerTop).toBeGreaterThanOrEqual(withHeader.headerBottom);
-  expect(withHeader.insetTop).toBe('4px');
-  expect(withHeader.insetBottom).toBe('56px');
 
-  // 2. Compact margins: the column now reaches the very top edge, so the
-  //    header's own depth has to be reserved on top of the gap.
+  // 2. Compact margins: the column now reaches the very top edge. The header
+  //    is out of scope here; the footer bound must stay correct.
   await reader.setPageHeaderVisible(false);
   await page.waitForTimeout(800);
   const compact = await bounds(page);
   console.log('[2] 紧凑边距:', JSON.stringify(compact));
   expectClearOfChrome(compact);
   expect(compact.containerTop).toBeLessThan(compact.headerBottom);
-  expect(compact.insetTop).toBe('48px');
-  expect(compact.insetBottom).toBe('56px');
 });
