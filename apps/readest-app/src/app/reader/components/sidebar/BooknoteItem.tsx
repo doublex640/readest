@@ -487,11 +487,11 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
           >
             <Menu
               className='dropdown-content no-triangle border-base-300 bg-base-100 z-20 my-1 min-w-[9rem] rounded-lg border shadow-lg'
-              style={{ padding: '2px 4px' }}
+              style={{ padding: '4px 4px' }}
             >
               {isEditable && (
                 <MenuItem
-                  buttonClass='pt-1! pb-0!'
+                  buttonClass='pt-1! pb-px!'
                   transient
                   label={item.note || item.type === 'bookmark' ? _('Edit') : _('Add Note')}
                   Icon={MdEdit}
@@ -511,7 +511,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
                 Icon={MdContentCopy}
                 onClick={handleCopyLink}
               />
-              <hr aria-hidden='true' className='border-base-200 mt-0 -mb-px' />
+              <hr aria-hidden='true' className='border-base-200 mt-0.5 -mb-px' />
               <MenuItem
                 buttonClass='py-1!'
                 transient

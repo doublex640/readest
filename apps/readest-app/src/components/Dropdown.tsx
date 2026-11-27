@@ -41,6 +41,23 @@ type MenuItemProps = {
 
 const MENU_VIEWPORT_PADDING = 16;
 
+// Nearest ancestor that actually scrolls vertically. A menu must not cross
+// its scroll container's bottom edge (e.g. the reader sidebar's bottom
+// navigation bar sits below the list), so autoFlip judges "room below"
+// against this boundary, falling back to the window viewport when the menu
+// has no scrollable ancestor.
+const getScrollParent = (el: HTMLElement): HTMLElement | null => {
+  let node = el.parentElement;
+  while (node) {
+    const overflowY = getComputedStyle(node).overflowY;
+    if ((overflowY === 'auto' || overflowY === 'scroll') && node.scrollHeight > node.clientHeight) {
+      return node;
+    }
+    node = node.parentElement;
+  }
+  return null;
+};
+
 const enhanceMenuItems = (
   children: ReactNode,
   setIsDropdownOpen: (isOpen: boolean) => void,
@@ -104,9 +121,17 @@ const Dropdown: React.FC<DropdownProps> = ({
   // measurement runs in a layout effect, before paint, so the direction is
   // already correct on the first visible frame.
   useLayoutEffect(() => {
-    if (!isOpen) return undefined;
+    if (!isOpen) {
+      // Reset the flip direction on close. A stale `flipped` would keep
+      // .dropdown-flipped (position:absolute; inset:0) on the closed
+      // <details>, whose empty box then covers the toggle button and
+      // swallows its clicks.
+      if (flipped) setFlipped(false);
+      return undefined;
+    }
     const content = detailsRef.current?.querySelector<HTMLElement>(':scope > :not(summary)');
     if (!content) return undefined;
+    const scrollParent = getScrollParent(content);
     const clamp = () => {
       content.style.transform = '';
       const rect = content.getBoundingClientRect();
@@ -120,20 +145,29 @@ const Dropdown: React.FC<DropdownProps> = ({
           const insets = useThemeStore.getState().safeAreaInsets;
           const bottomInset = insets?.bottom ?? 0;
           const topInset = insets?.top ?? 0;
-          // If the menu does not fit below the trigger (with padding and the
-          // device bottom safe area reserved), open it above instead.
-          const roomBelow =
-            window.innerHeight - triggerRect.bottom - bottomInset - MENU_VIEWPORT_PADDING;
+          // Flip when the menu would cross the scroll container's bottom
+          // edge (or the viewport bottom, whichever is closer, both
+          // reserving the padding) instead of fitting below the trigger.
+          const parentBottom = scrollParent
+            ? Math.min(
+                scrollParent.getBoundingClientRect().bottom,
+                window.innerHeight - MENU_VIEWPORT_PADDING,
+              )
+            : window.innerHeight - MENU_VIEWPORT_PADDING;
+          const roomBelow = parentBottom - triggerRect.bottom - bottomInset;
           const shouldFlip = rect.height > roomBelow;
           if (shouldFlip !== flipped) {
             setFlipped(shouldFlip);
             return;
           }
           // Fallback: if even the flipped side overflows, pull the menu back
-          // inside the viewport instead of letting it spill off-screen.
+          // inside the scroll container / viewport instead of letting it
+          // spill off-screen.
           if (flipped) {
-            const topLimit = topInset + MENU_VIEWPORT_PADDING;
-            if (rect.top < topLimit) dy = topLimit - rect.top;
+            const parentTop = scrollParent
+              ? Math.max(scrollParent.getBoundingClientRect().top, topInset + MENU_VIEWPORT_PADDING)
+              : topInset + MENU_VIEWPORT_PADDING;
+            if (rect.top < parentTop) dy = parentTop - rect.top;
           }
         }
       }
@@ -226,7 +260,7 @@ const Dropdown: React.FC<DropdownProps> = ({
           role='none'
           className={clsx(
             'dropdown flex items-center justify-center',
-            autoFlip && flipped && 'dropdown-flipped',
+            autoFlip && flipped && isOpen && 'dropdown-flipped',
             autoFlip && flipped
               ? clsx(
                   className

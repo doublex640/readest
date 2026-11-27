@@ -322,7 +322,7 @@ describe('Dropdown autoFlip', () => {
     expect(menuRect.top).toBeGreaterThanOrEqual(0);
   });
 
-  it('keeps the note-card menu spacing at 6/4/8/6 (L56)', async () => {
+  it('keeps the note-card menu spacing at 8/5/10/8 (L56)', async () => {
     await page.viewport(360, 800);
     render(
       <DropdownProvider>
@@ -337,11 +337,11 @@ describe('Dropdown autoFlip', () => {
           >
             <Menu
               className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] rounded-lg border shadow-lg'
-              style={{ padding: '2px 4px' }}
+              style={{ padding: '4px 4px' }}
             >
-              <MenuItem label='Edit' buttonClass='pt-1! pb-0!' transient />
+              <MenuItem label='Edit' buttonClass='pt-1! pb-px!' transient />
               <MenuItem label='Copy' buttonClass='py-1!' transient />
-              <hr aria-hidden='true' className='border-base-200 mt-0 -mb-px' />
+              <hr aria-hidden='true' className='border-base-200 mt-0.5 -mb-px' />
               <MenuItem label='Delete' buttonClass='py-1!' transient />
             </Menu>
           </Dropdown>
@@ -360,10 +360,95 @@ describe('Dropdown autoFlip', () => {
     const borderTop = menuRect.top + borderWidth;
     const borderBottom = menuRect.bottom - borderWidth;
 
-    expect(labelTop('Edit') - borderTop).toBeCloseTo(6, 0);
-    expect(labelTop('Copy') - labelBottom('Edit')).toBeCloseTo(4, 0);
-    expect(labelTop('Delete') - labelBottom('Copy')).toBeCloseTo(8, 0);
-    expect(borderBottom - labelBottom('Delete')).toBeCloseTo(6, 0);
+    expect(labelTop('Edit') - borderTop).toBeCloseTo(8, 0);
+    expect(labelTop('Copy') - labelBottom('Edit')).toBeCloseTo(5, 0);
+    expect(labelTop('Delete') - labelBottom('Copy')).toBeCloseTo(10, 0);
+    expect(borderBottom - labelBottom('Delete')).toBeCloseTo(8, 0);
+  });
+
+  it('stops a closed flipped menu from covering the toggle (L56)', async () => {
+    await page.viewport(360, 800);
+    renderFlipMenu(740);
+    const toggle = screen.getByRole('button', { name: 'Flip Menu' });
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(detailsOf().className).toContain('dropdown-top');
+    });
+
+    // Close through the dismiss overlay (the normal outside-click path).
+    const overlay = document.querySelector<HTMLElement>('.overlay')!;
+    expect(overlay).not.toBeNull();
+    fireEvent.click(overlay);
+    await waitFor(() => {
+      expect(document.querySelector('.dropdown-content')).toBeNull();
+    });
+
+    // Regression: while closed, the still-mounted <details> must not cover the
+    // toggle. A stale `.dropdown-flipped` (position:absolute; inset:0) used to
+    // survive the close and swallow every click landing on the button itself.
+    await waitFor(() => {
+      expect(detailsOf().className).not.toContain('dropdown-flipped');
+    });
+    const rect = toggle.getBoundingClientRect();
+    const hit = document.elementFromPoint(rect.left + rect.width / 2, rect.top + rect.height / 2);
+    expect(toggle.contains(hit)).toBe(true);
+
+    // And the toggle still works: clicking it reopens the menu.
+    fireEvent.click(toggle);
+    await waitFor(() => {
+      expect(document.querySelector('.dropdown-content')).not.toBeNull();
+    });
+  });
+
+  it('flips against the scroll container edge, not the window (L56)', async () => {
+    await page.viewport(360, 800);
+    // A scrollable sidebar-like container: its bottom edge sits far above the
+    // window bottom, so a menu that fits by window math still crosses the
+    // container edge (where the reader sidebar's bottom bar lives) and must
+    // flip.
+    render(
+      <DropdownProvider>
+        <div
+          style={{
+            position: 'relative',
+            top: 0,
+            left: 120,
+            width: 240,
+            height: 300,
+            overflowY: 'auto',
+          }}
+        >
+          <div style={{ height: 600 }} />
+          <div data-testid='dropdown-anchor' style={{ position: 'absolute', top: 240, left: 0 }}>
+            <Dropdown
+              label='Scroll Menu'
+              className='dropdown-bottom dropdown-end'
+              buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
+              toggleButton={<span>⋯</span>}
+              showTooltip={false}
+              autoFlip
+            >
+              <Menu className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] border p-1 shadow-lg'>
+                {['Edit', 'Copy', 'Delete'].map((label) => (
+                  <MenuItem key={label} label={label} buttonClass='py-1!' transient />
+                ))}
+              </Menu>
+            </Dropdown>
+          </div>
+        </div>
+      </DropdownProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Scroll Menu' }));
+
+    // By window math there is plenty of room below (anchor bottom ≈ 272 of
+    // an 800px viewport), but the container bottom (300) leaves only ~28px —
+    // not enough for the ~90px menu, so it must flip.
+    await waitFor(() => {
+      expect(detailsOf().className).toContain('dropdown-top');
+    });
+    const menuRect = openMenu().getBoundingClientRect();
+    const triggerRect = screen.getByRole('button', { name: 'Scroll Menu' }).getBoundingClientRect();
+    expect(menuRect.bottom).toBeLessThanOrEqual(triggerRect.top);
   });
 
   it('leaves non-autoFlip menus anchored below even near the bottom edge', async () => {
