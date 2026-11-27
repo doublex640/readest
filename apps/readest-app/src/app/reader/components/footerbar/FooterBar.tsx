@@ -6,6 +6,7 @@ import { useWindowFocusRestore } from '@/app/reader/hooks/useWindowFocusRestore'
 import { getBookProgress, useReaderProgressStore } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useSidebarStore } from '@/store/sidebarStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { FIXED_LAYOUT_FORMATS } from '@/types/book';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -44,6 +45,7 @@ const FooterBar: React.FC<FooterBarProps> = ({
   const { hoveredBookKey, setHoveredBookKey, bottomBarTab, setBottomBarTab } = useReaderStore();
   const { getView, getViewState, getViewSettings } = useReaderStore();
   const { isSideBarVisible, isSideBarPinned, setSideBarVisible } = useSidebarStore();
+  const { settings } = useSettingsStore();
 
   const view = getView(bookKey);
   const viewState = getViewState(bookKey);
@@ -51,6 +53,13 @@ const FooterBar: React.FC<FooterBarProps> = ({
 
   const actionTab = hoveredBookKey === bookKey ? bottomBarTab : '';
   const isVisible = hoveredBookKey === bookKey;
+
+  // Settings ▸ Behavior ▸ Animation ▸ System Animation. Off (the default),
+  // the bar snaps in and out with no transition so it lands together with
+  // the Android system bars, whose animation the app cannot control. No
+  // e-ink exemption needed: body.no-transitions already strips CSS
+  // transitions there.
+  const systemAnimation = settings.systemAnimation;
 
   const docs = view?.renderer.getContents() ?? [];
   const pointerInDoc = docs.some(({ doc }) => doc?.body?.style.cursor === 'pointer');
@@ -240,7 +249,7 @@ const FooterBar: React.FC<FooterBarProps> = ({
     'footer-bar shadow-xs bottom-0 left-0 z-10 flex w-full flex-col',
     !forceMobileLayout && 'sm:h-[52px] sm:bg-base-100 not-eink:sm:border-none',
     'not-eink:border-base-300/50 eink:border-base-content border-t',
-    'transition-[opacity,transform] duration-300',
+    systemAnimation && 'transition-[opacity,transform] duration-300',
     getFooterBarPosition(forceMobileLayout || window.innerWidth < 640, isSideBarPinned),
     appService?.hasRoundedWindow && 'rounded-window-bottom-right',
     !isSideBarVisible && appService?.hasRoundedWindow && 'rounded-window-bottom-left',
