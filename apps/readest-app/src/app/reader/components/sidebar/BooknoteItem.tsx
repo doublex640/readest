@@ -478,15 +478,20 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             label={_('More actions')}
             className='dropdown-bottom dropdown-end'
             containerClassName='shrink-0'
+            autoFlip
             buttonClassName={clsx(
               'text-base-content/70 hover:bg-base-300 hover:text-base-content',
               'flex h-6 w-6 items-center justify-center rounded-md transition-colors duration-150',
             )}
             toggleButton={<MdMoreHoriz size={size18} aria-hidden='true' />}
           >
-            <Menu className='dropdown-content no-triangle border-base-300 bg-base-100 z-20 mt-1 min-w-[9rem] rounded-lg border p-1 shadow-lg'>
+            <Menu
+              className='dropdown-content no-triangle border-base-300 bg-base-100 z-20 my-1 min-w-[9rem] rounded-lg border shadow-lg'
+              style={{ padding: '2px 4px' }}
+            >
               {isEditable && (
                 <MenuItem
+                  buttonClass='pt-1! pb-0!'
                   transient
                   label={item.note || item.type === 'bookmark' ? _('Edit') : _('Add Note')}
                   Icon={MdEdit}
@@ -499,9 +504,16 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
                   }
                 />
               )}
-              <MenuItem transient label={_('Copy')} Icon={MdContentCopy} onClick={handleCopyLink} />
-              <hr aria-hidden='true' className='border-base-200 my-1' />
               <MenuItem
+                buttonClass='py-1!'
+                transient
+                label={_('Copy')}
+                Icon={MdContentCopy}
+                onClick={handleCopyLink}
+              />
+              <hr aria-hidden='true' className='border-base-200 mt-0 -mb-px' />
+              <MenuItem
+                buttonClass='py-1!'
                 transient
                 label={_('Delete')}
                 Icon={<MdDelete size={16} className='text-red-500' aria-hidden='true' />}

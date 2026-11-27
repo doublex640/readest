@@ -460,6 +460,18 @@
     transition: none;
   }
 
+  /* L56: daisyUI anchors `.dropdown-top` content to the bottom of the
+     `<details>` box, which sits *after* the toggle button and still occupies a
+     normal-flow row — the menu would therefore stop beside the button, not
+     above it. When the auto-flipped menu opens upward, stretch the details box
+     over the toggle so `bottom: 100%` refers to the toggle's top edge. The
+     summary stays unfocusable and the menu stays in DOM order (#5259 / #L56
+     browser tests). Only `autoFlip` Dropdowns ever get this class. */
+  .dropdown.dropdown-flipped {
+    position: absolute;
+    inset: 0;
+  }
+
   /* daisyUI 4 hid a closed dropdown with `visibility: hidden`; v5 relies on
      `display: none`, which any display utility on the content (`inline`,
      `flex`) overrides, leaving an invisible but clickable menu in place. */

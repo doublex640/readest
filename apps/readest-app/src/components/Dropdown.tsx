@@ -9,6 +9,7 @@ import React, {
   useId,
 } from 'react';
 import { useDropdownContext } from '@/context/DropdownContext';
+import { useThemeStore } from '@/store/themeStore';
 import { Overlay } from './Overlay';
 import MenuItem from './MenuItem';
 
@@ -27,6 +28,11 @@ interface DropdownProps {
   disabled?: boolean;
   onToggle?: (isOpen: boolean) => void;
   showTooltip?: boolean;
+  // L56: opt-in vertical flip for menus anchored near the bottom edge. The
+  // menu stays in place at the trigger when there is room below; otherwise
+  // it flips above. Only the note-card menu opts in — all other Dropdown
+  // consumers keep the existing CSS-anchored bottom placement.
+  autoFlip?: boolean;
 }
 
 type MenuItemProps = {
@@ -80,6 +86,7 @@ const Dropdown: React.FC<DropdownProps> = ({
   disabled,
   onToggle,
   showTooltip = true,
+  autoFlip = false,
 }) => {
   const dropdownId = useId();
   const context = useDropdownContext();
@@ -87,10 +94,15 @@ const Dropdown: React.FC<DropdownProps> = ({
   const containerRef = useRef<HTMLDivElement>(null);
   const detailsRef = useRef<HTMLDetailsElement>(null);
   const [isFocused, setIsFocused] = useState(false);
+  const [flipped, setFlipped] = useState(false);
 
   // The menu stays CSS-anchored next to its toggle (screen readers and Tab
   // traverse it in DOM order), so a menu near a screen edge can stick out of
   // the viewport (#5259). Measure the open menu and shift it back inside.
+  // L56: when `autoFlip` is set, also flip a bottom-anchored menu above the
+  // trigger when there is not enough room below it (safe-area aware). The
+  // measurement runs in a layout effect, before paint, so the direction is
+  // already correct on the first visible frame.
   useLayoutEffect(() => {
     if (!isOpen) return undefined;
     const content = detailsRef.current?.querySelector<HTMLElement>(':scope > :not(summary)');
@@ -99,14 +111,41 @@ const Dropdown: React.FC<DropdownProps> = ({
       content.style.transform = '';
       const rect = content.getBoundingClientRect();
       let dx = 0;
+      let dy = 0;
+
+      if (autoFlip) {
+        const trigger = containerRef.current?.querySelector<HTMLElement>('.dropdown-toggle');
+        if (trigger) {
+          const triggerRect = trigger.getBoundingClientRect();
+          const insets = useThemeStore.getState().safeAreaInsets;
+          const bottomInset = insets?.bottom ?? 0;
+          const topInset = insets?.top ?? 0;
+          // If the menu does not fit below the trigger (with padding and the
+          // device bottom safe area reserved), open it above instead.
+          const roomBelow =
+            window.innerHeight - triggerRect.bottom - bottomInset - MENU_VIEWPORT_PADDING;
+          const shouldFlip = rect.height > roomBelow;
+          if (shouldFlip !== flipped) {
+            setFlipped(shouldFlip);
+            return;
+          }
+          // Fallback: if even the flipped side overflows, pull the menu back
+          // inside the viewport instead of letting it spill off-screen.
+          if (flipped) {
+            const topLimit = topInset + MENU_VIEWPORT_PADDING;
+            if (rect.top < topLimit) dy = topLimit - rect.top;
+          }
+        }
+      }
+
       if (rect.right > window.innerWidth - MENU_VIEWPORT_PADDING) {
         dx = window.innerWidth - MENU_VIEWPORT_PADDING - rect.right;
       }
       if (rect.left + dx < MENU_VIEWPORT_PADDING) {
         dx = MENU_VIEWPORT_PADDING - rect.left;
       }
-      if (dx !== 0) {
-        content.style.transform = `translateX(${dx}px)`;
+      if (dx !== 0 || dy !== 0) {
+        content.style.transform = dy === 0 ? `translateX(${dx}px)` : `translate(${dx}px, ${dy}px)`;
       }
     };
     clamp();
@@ -118,7 +157,7 @@ const Dropdown: React.FC<DropdownProps> = ({
       observer?.disconnect();
       content.style.transform = '';
     };
-  }, [isOpen]);
+  }, [isOpen, autoFlip, flipped]);
 
   const setIsDropdownOpen = (open: boolean) => {
     if (disabled) return;
@@ -185,7 +224,20 @@ const Dropdown: React.FC<DropdownProps> = ({
           ref={detailsRef}
           open={isOpen}
           role='none'
-          className={clsx('dropdown flex items-center justify-center', className)}
+          className={clsx(
+            'dropdown flex items-center justify-center',
+            autoFlip && flipped && 'dropdown-flipped',
+            autoFlip && flipped
+              ? clsx(
+                  className
+                    ?.split(' ')
+                    .filter(
+                      (part) => part && part !== 'dropdown-bottom' && part !== 'dropdown-top',
+                    ),
+                  'dropdown-top',
+                )
+              : className,
+          )}
         >
           <summary aria-hidden='true' tabIndex={-1} className='list-none' />
           {isOpen && childrenWithToggle}

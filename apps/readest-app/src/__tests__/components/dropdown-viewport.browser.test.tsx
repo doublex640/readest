@@ -263,3 +263,136 @@ describe('Dropdown menu viewport layout', () => {
     expect(menu.scrollHeight).toBeGreaterThan(menu.clientHeight);
   });
 });
+
+// L56: opt-in vertical flip for the note-card menu. Only Dropdowns that set
+// `autoFlip` may change side; every other consumer keeps the CSS-anchored
+// bottom placement regardless of where its trigger sits on screen.
+describe('Dropdown autoFlip', () => {
+  const renderFlipMenu = (top: number) =>
+    render(
+      <DropdownProvider>
+        <div data-testid='dropdown-anchor' style={{ position: 'fixed', top, left: 120 }}>
+          <Dropdown
+            label='Flip Menu'
+            className='dropdown-bottom dropdown-end'
+            buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
+            toggleButton={<span>⋯</span>}
+            showTooltip={false}
+            autoFlip
+          >
+            <Menu className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] border p-1 shadow-lg'>
+              {['Edit', 'Copy', 'Delete'].map((label) => (
+                <MenuItem key={label} label={label} buttonClass='py-1!' transient />
+              ))}
+            </Menu>
+          </Dropdown>
+        </div>
+      </DropdownProvider>,
+    );
+
+  const detailsOf = () =>
+    document.querySelector<HTMLDetailsElement>('.dropdown-container details')!;
+
+  it('keeps the menu below the trigger when there is room underneath', async () => {
+    await page.viewport(360, 800);
+    renderFlipMenu(80);
+    fireEvent.click(screen.getByRole('button', { name: 'Flip Menu' }));
+
+    await waitFor(() => {
+      expect(detailsOf().className).toContain('dropdown-bottom');
+    });
+    expect(detailsOf().className).not.toContain('dropdown-top');
+    const menuRect = openMenu().getBoundingClientRect();
+    const triggerRect = screen.getByRole('button', { name: 'Flip Menu' }).getBoundingClientRect();
+    expect(menuRect.top).toBeGreaterThanOrEqual(triggerRect.bottom);
+  });
+
+  it('flips the menu above the trigger when it would overflow the bottom edge', async () => {
+    await page.viewport(360, 800);
+    renderFlipMenu(740);
+    fireEvent.click(screen.getByRole('button', { name: 'Flip Menu' }));
+
+    await waitFor(() => {
+      expect(detailsOf().className).toContain('dropdown-top');
+    });
+    expect(detailsOf().className).not.toContain('dropdown-bottom');
+    const menuRect = openMenu().getBoundingClientRect();
+    const triggerRect = screen.getByRole('button', { name: 'Flip Menu' }).getBoundingClientRect();
+    expect(menuRect.bottom).toBeLessThanOrEqual(triggerRect.top);
+    expect(menuRect.top).toBeGreaterThanOrEqual(0);
+  });
+
+  it('keeps the note-card menu spacing at 6/4/8/6 (L56)', async () => {
+    await page.viewport(360, 800);
+    render(
+      <DropdownProvider>
+        <div data-testid='dropdown-anchor' style={{ position: 'fixed', top: 80, left: 120 }}>
+          <Dropdown
+            label='Note Menu'
+            className='dropdown-bottom dropdown-end'
+            buttonClassName='btn btn-ghost h-6 min-h-6 w-6 p-0'
+            toggleButton={<span>⋯</span>}
+            showTooltip={false}
+            autoFlip
+          >
+            <Menu
+              className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] rounded-lg border shadow-lg'
+              style={{ padding: '2px 4px' }}
+            >
+              <MenuItem label='Edit' buttonClass='pt-1! pb-0!' transient />
+              <MenuItem label='Copy' buttonClass='py-1!' transient />
+              <hr aria-hidden='true' className='border-base-200 mt-0 -mb-px' />
+              <MenuItem label='Delete' buttonClass='py-1!' transient />
+            </Menu>
+          </Dropdown>
+        </div>
+      </DropdownProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Note Menu' }));
+
+    const menu = openMenu();
+    const labelTop = (name: string) => screen.getByText(name).getBoundingClientRect().top;
+    const labelBottom = (name: string) => screen.getByText(name).getBoundingClientRect().bottom;
+    const menuRect = menu.getBoundingClientRect();
+    // `border` sets a width but no style on this utility-only menu, so the
+    // computed border is 0px; measure it instead of assuming 1px.
+    const borderWidth = parseFloat(getComputedStyle(menu).borderTopWidth) || 0;
+    const borderTop = menuRect.top + borderWidth;
+    const borderBottom = menuRect.bottom - borderWidth;
+
+    expect(labelTop('Edit') - borderTop).toBeCloseTo(6, 0);
+    expect(labelTop('Copy') - labelBottom('Edit')).toBeCloseTo(4, 0);
+    expect(labelTop('Delete') - labelBottom('Copy')).toBeCloseTo(8, 0);
+    expect(borderBottom - labelBottom('Delete')).toBeCloseTo(6, 0);
+  });
+
+  it('leaves non-autoFlip menus anchored below even near the bottom edge', async () => {
+    await page.viewport(360, 800);
+    render(
+      <DropdownProvider>
+        <div data-testid='dropdown-anchor' style={{ position: 'fixed', top: 740, left: 120 }}>
+          <Dropdown
+            label='Static Menu'
+            className='dropdown-bottom dropdown-end'
+            buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0'
+            toggleButton={<span>⋯</span>}
+            showTooltip={false}
+          >
+            <Menu className='dropdown-content no-triangle z-20 my-1 min-w-[9rem] border p-1 shadow-lg'>
+              <MenuItem label='Edit' transient />
+              <MenuItem label='Copy' transient />
+              <MenuItem label='Delete' transient />
+            </Menu>
+          </Dropdown>
+        </div>
+      </DropdownProvider>,
+    );
+    fireEvent.click(screen.getByRole('button', { name: 'Static Menu' }));
+
+    await waitFor(() => {
+      expect(openMenu()).not.toBeNull();
+    });
+    expect(detailsOf().className).toContain('dropdown-bottom');
+    expect(detailsOf().className).not.toContain('dropdown-top');
+  });
+});
