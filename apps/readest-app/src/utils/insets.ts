@@ -96,25 +96,27 @@ export const getVerticalChromeBand = (sideInset: number, sideMarginPx: number) =
  * Height (px) of the header bar's hover trigger — the invisible strip along the
  * top of the book cell that reveals the toolbar.
  *
- * The strip is a lid: whatever it covers cannot be selected, long pressed or
- * clicked. Sized to the toolbar it reveals (44px) it matched the default top
- * margin and nothing else, so any smaller margin — the page header off, a
- * reduced margin, vertical writing mode — left it hanging over the first line
- * of text and swallowing presses on it (#4977, #5429). So it stops at the
- * content top instead: the renderer's `margin-top`, see
- * FoliateViewer.applyMarginAndGap, which floors at 16px via moreTopInset while
- * the page header is on and drops the safe-area inset when it is off.
+ * A fixed 4px band along the window's top edge.
+ *
+ * It used to be a lid sized to the toolbar it reveals (44px), then sized to the
+ * content top so it could never cover the first line (#4977, #5429) -- which
+ * made it collapse to 0 whenever the page header was off and the top margin was
+ * 0, leaving the header with no hover target at all (#7006). A fixed height
+ * avoids both ends of that trade-off: the band is thin enough to occupy only the
+ * outermost pixels, and the window border stops the pointer, so it is not a
+ * precision target. Four px also survives a one-pixel hand jitter, which a 1px
+ * band does not.
+ *
+ * What it covers still cannot *start* a selection, so this is a cost paid by the
+ * first line: 4px is at most a fifth of a 20px line, and a selection dragged
+ * from inside the book's iframe up across the strip is not interrupted -- during
+ * that drag the strip receives no `mouseenter` (the events stay with the iframe
+ * document it started in) and the selection still extends to the first line.
  */
-export const getHeaderTriggerHeight = (topInset: number, viewSettings: ViewSettings) => {
-  const maxHeight = 44;
-  const horizontalChrome = !usesVerticalChrome(viewSettings);
-  const marginTopPx = getViewInsets(viewSettings).top;
-  const contentTop =
-    viewSettings.showHeader && horizontalChrome
-      ? Math.max(topInset + marginTopPx, 16)
-      : marginTopPx;
-  return Math.min(maxHeight, Math.max(0, contentTop));
-};
+export const HEADER_HOVER_TRIGGER_PX = 4;
+
+export const getHeaderTriggerHeight = (_topInset?: number, _viewSettings?: ViewSettings) =>
+  HEADER_HOVER_TRIGGER_PX;
 
 /**
  * Physical horizontal padding that keeps an edge-to-edge bar, sheet or panel

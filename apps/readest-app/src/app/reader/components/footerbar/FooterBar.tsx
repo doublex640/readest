@@ -50,6 +50,19 @@ const FooterBar: React.FC<FooterBarProps> = ({
   const view = getView(bookKey);
   const viewState = getViewState(bookKey);
   const viewSettings = getViewSettings(bookKey);
+  // A page that renders a pointer cursor is clickable end to end; a strip laid
+  // over it would swallow those presses (#5429).
+  const docs = view?.renderer?.getContents() ?? [];
+  const pointerInDoc = docs.some(({ doc }) => doc?.body?.style.cursor === 'pointer');
+  // Scrolled horizontal text keeps an 8px scrollbar slot on its right edge. The
+  // strip gives way to it, otherwise the slot's arrow buttons stop being
+  // clickable. Vertical books scroll sideways and have no right-hand slot.
+  const reserveRightSlot = !!(
+    viewSettings?.scrolled &&
+    !viewSettings.vertical &&
+    !viewSettings.writingMode?.includes('vertical') &&
+    !viewSettings.rtl
+  );
 
   const actionTab = hoveredBookKey === bookKey ? bottomBarTab : '';
   const isVisible = hoveredBookKey === bookKey;
@@ -61,8 +74,6 @@ const FooterBar: React.FC<FooterBarProps> = ({
   // transitions there.
   const systemAnimation = settings.systemAnimation;
 
-  const docs = view?.renderer.getContents() ?? [];
-  const pointerInDoc = docs.some(({ doc }) => doc?.body?.style.cursor === 'pointer');
   const isWindowFocusRestore = useWindowFocusRestore();
 
   // A hidden footer keeps the position it last showed and catches up in the
@@ -287,14 +298,20 @@ const FooterBar: React.FC<FooterBarProps> = ({
 
   return (
     <>
-      {/* Hover trigger area */}
+      {/* Hover trigger area: a fixed 4px band along the bottom edge, the same
+          model as the header's (see getHeaderTriggerHeight). It used to be
+          `h-[52px]`, i.e. as tall as the bar itself, which made the whole bar
+          band a lid over the last line of text whenever the footer was off and
+          the bottom margin was 0. It gives way to the right-hand scrollbar slot
+          and lifts with the bar when a sideways scrollbar needs the bottom edge. */}
       <div
         role='none'
         tabIndex={-1}
         className={clsx(
-          'absolute bottom-0 left-0 z-10 flex h-[52px] w-full',
-          needHorizontalScroll && [HORIZONTAL_SCROLLBAR_LIFT, 'sm:h-7!'],
-          isMobile || pointerInDoc ? 'pointer-events-none' : '',
+          'absolute bottom-0 left-0 z-10 flex h-[4px]',
+          reserveRightSlot ? 'right-2' : 'right-0',
+          needHorizontalScroll && HORIZONTAL_SCROLLBAR_LIFT,
+          isMobile || pointerInDoc ? 'pointer-events-none' : 'pointer-events-auto',
         )}
         onMouseEnter={() => !isMobile && setHoveredBookKey(bookKey)}
         onTouchStart={() => !isMobile && setHoveredBookKey(bookKey)}

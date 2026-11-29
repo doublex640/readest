@@ -11,6 +11,7 @@ import {
   getVerticalMargins,
   getViewInsets,
   usesVerticalChrome,
+  HEADER_HOVER_TRIGGER_PX,
 } from '@/utils/insets';
 
 // LOCAL CUSTOMIZATION (not upstream): Keep Header and Footer Horizontal.
@@ -181,11 +182,12 @@ describe('chrome that moved to the bottom', () => {
     expect(footerAtBottom(kept())).toBe(true);
   });
 
-  it('stops the header hover trigger at the band instead of the compact margin', () => {
-    // The trigger is a lid over whatever it covers; sideways it only spans the
-    // 16px side column.
-    expect(getHeaderTriggerHeight(0, settings({}))).toBe(16);
-    expect(getHeaderTriggerHeight(0, kept())).toBe(44);
-    expect(getHeaderTriggerHeight(0, kept({ marginTopPx: 28 }))).toBe(28);
+  it('keeps the header hover trigger a fixed thin band in vertical chrome too', () => {
+    // The trigger is a lid over whatever it covers, so it is a fixed 4px band
+    // everywhere: not the 16px side column, not the toolbar height, not the
+    // margin. See getHeaderTriggerHeight.
+    expect(getHeaderTriggerHeight(0, settings({}))).toBe(HEADER_HOVER_TRIGGER_PX);
+    expect(getHeaderTriggerHeight(0, kept())).toBe(HEADER_HOVER_TRIGGER_PX);
+    expect(getHeaderTriggerHeight(0, kept({ marginTopPx: 28 }))).toBe(HEADER_HOVER_TRIGGER_PX);
   });
 });

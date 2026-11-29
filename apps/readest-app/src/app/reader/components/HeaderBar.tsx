@@ -73,6 +73,20 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const { isSideBarVisible, getIsSideBarVisible } = useSidebarStore();
   const { getView, getViewSettings, setHoveredBookKey } = useReaderStore();
   const viewSettings = getViewSettings(bookKey);
+  const view = getView(bookKey);
+  // A page that renders a pointer cursor is clickable end to end; a strip laid
+  // over it would swallow those clicks (#5429).
+  const docs = view?.renderer.getContents() ?? [];
+  const pointerInDoc = docs.some(({ doc }) => doc?.body?.style.cursor === 'pointer');
+  // Scrolled horizontal text keeps an 8px scrollbar slot on its right edge. The
+  // strip gives way to it, otherwise the slot's arrow buttons stop being
+  // clickable. Vertical books scroll sideways and have no right-hand slot.
+  const reserveRightSlot = !!(
+    viewSettings?.scrolled &&
+    !viewSettings.vertical &&
+    !viewSettings.writingMode?.includes('vertical') &&
+    !viewSettings.rtl
+  );
   // Settings ▸ Behavior ▸ Animation ▸ System Animation. Off (the default),
   // the header snaps with the footer so both land together with the system
   // bars, whose animation the app cannot control. E-ink needs no exemption:
@@ -99,11 +113,8 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
   const [isMetaHashDialogOpen, setIsMetaHashDialogOpen] = useState(false);
   const [headerWidth, setHeaderWidth] = useState(0);
-  const view = getView(bookKey);
   const iconSize18 = useResponsiveSize(18);
 
-  const docs = view?.renderer.getContents() ?? [];
-  const pointerInDoc = docs.some(({ doc }) => doc?.body?.style.cursor === 'pointer');
   const isWindowFocusRestore = useWindowFocusRestore();
 
   const enableAnnotationQuickActions = viewSettings?.enableAnnotationQuickActions;
@@ -202,20 +213,19 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
       }}
     >
       {/*
-        Hover trigger area. Mobile has no hover and toggles the bars by tapping
-        the page (usePagination), so this must not take pointer events there —
-        it used to be a fixed 44px tall, the same as the default page-header
-        margin, so with the page header off (compact 16px margin) it covered the
-        first line of text and swallowed long presses on it (#5429). Mirrors the
-        footer's trigger. Its height now tracks the content top on every
-        platform, so the strip can never reach past where the text starts and
-        block a selection (#4977).
+        Hover trigger area: a fixed 4px band along the top edge of the window
+        (see getHeaderTriggerHeight). Thin on purpose — it is a lid, and anything
+        under it cannot start a selection — but the window border stops the
+        pointer, so it is not a precision target. It gives way to the scrollbar
+        slot on the right, and stays inert on mobile or over a pointer-cursor
+        page, where a press belongs to the book (#5429).
       */}
       <div
         role='none'
         tabIndex={-1}
         className={clsx(
-          'absolute top-0 z-10 w-full',
+          'absolute top-0 left-0 z-10',
+          reserveRightSlot ? 'right-2' : 'right-0',
           isMobile || pointerInDoc ? 'pointer-events-none' : 'pointer-events-auto',
         )}
         style={{ height: `${triggerHeight}px` }}
