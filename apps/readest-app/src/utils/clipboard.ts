@@ -61,14 +61,26 @@ export const writeTextToClipboard = async (text: string): Promise<boolean> => {
   return false;
 };
 
-/** Read on a user gesture; return null when the platform denies clipboard access. */
+/**
+ * Read on a user gesture; return null when the platform denies clipboard access
+ * or the clipboard holds no text.
+ *
+ * On the desktop app there is deliberately **no** `navigator.clipboard` fallback:
+ * WebView2 answers `readText()` with a permission bubble that it anchors to the
+ * window's top-left corner (it has no address bar to hang it from), which looks
+ * like a stray popup over the library. The Tauri plugin reads the OS clipboard
+ * without any prompt, and its failure — an image-only clipboard, another app
+ * holding it open — is reported as "no text" so the caller can offer a paste box
+ * instead of nagging the user.
+ */
 export const readTextFromClipboard = async (): Promise<string | null> => {
   if (isTauriAppPlatform()) {
     try {
       const { readText } = await import('@tauri-apps/plugin-clipboard-manager');
       return await readText();
     } catch (err) {
-      console.warn('[clipboard] tauri readText failed, falling back', err);
+      console.warn('[clipboard] tauri readText failed, no text available', err);
+      return null;
     }
   }
 

@@ -13,6 +13,7 @@ import { useTTSReplaceStore } from '@/store/ttsReplaceStore';
 import type { TTSReplaceGroup, TTSReplaceRule } from '@/types/book';
 import Dialog from '@/components/Dialog';
 import ReplaceTestRow from './ReplaceTestRow';
+import GroupSelect from './GroupSelect';
 import { applyRulesToText, compileReplaceRules } from '@/services/tts/replaceRules';
 
 interface ReplaceRuleListProps {
@@ -170,7 +171,9 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
               onClick={() => toggleCollapsed(group.id)}
               data-setting-id={`settings.tts.replace.groupHeader.${group.id}`}
             >
-              <span className='settings-content truncate font-medium'>{group.name}</span>
+              <span className='settings-content truncate font-medium'>
+                {group.system ? _('Ungrouped') : group.name}
+              </span>
               <span className='text-base-content/50 shrink-0 text-xs'>
                 {enabledCount}/{total}
               </span>
@@ -352,19 +355,12 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
                           />
                         </FormRow>
                         <FormRow label={_('Group')}>
-                          <select
-                            className='select select-sm settings-content w-full rounded-md border-0 bg-base-100'
+                          <GroupSelect
                             value={draft.groupId}
-                            onChange={(event) =>
-                              setDraft({ ...draft, groupId: event.target.value })
-                            }
-                          >
-                            {orderedGroups.map((item) => (
-                              <option key={item.id} value={item.id}>
-                                {item.name}
-                              </option>
-                            ))}
-                          </select>
+                            groups={orderedGroups}
+                            onChange={(nextGroupId) => setDraft({ ...draft, groupId: nextGroupId })}
+                            surface='base-100'
+                          />
                         </FormRow>
                         <FormRow label={_('Find')}>
                           <input

@@ -2,9 +2,14 @@
 import { beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
+// Only the keys this page renders through a lookup rather than its own text.
+const DICT: Record<string, string> = { Ungrouped: '默认分组' };
+
 vi.mock('@/hooks/useTranslation', () => ({
-  useTranslation: () => (value: string, opts?: Record<string, unknown>) =>
-    opts ? value.replace(/{{(\w+)}}/g, (_m, k) => String(opts[k])) : value,
+  useTranslation: () => (value: string, opts?: Record<string, unknown>) => {
+    const text = DICT[value] ?? value;
+    return opts ? text.replace(/{{(\w+)}}/g, (_m, k) => String(opts[k])) : text;
+  },
 }));
 
 vi.mock('@/context/EnvContext', () => ({
@@ -53,6 +58,7 @@ vi.mock('@/utils/clipboard', () => ({
 import TTSReplaceRulesPage from '@/components/settings/ttsReplace/TTSReplaceRulesPage';
 import { useTTSReplaceStore } from '@/store/ttsReplaceStore';
 import { UNGROUPED_GROUP_ID } from '@/services/tts/replaceRules';
+import { DropdownProvider } from '@/context/DropdownContext';
 
 const store = () => useTTSReplaceStore.getState();
 
@@ -66,7 +72,13 @@ beforeEach(() => {
   });
 });
 
-const renderPage = () => render(<TTSReplaceRulesPage onBack={() => {}} />);
+// Dropdown only opens inside its provider (as Providers.tsx does in the app).
+const renderPage = () =>
+  render(
+    <DropdownProvider>
+      <TTSReplaceRulesPage onBack={() => {}} />
+    </DropdownProvider>,
+  );
 
 describe('TTSReplaceRulesPage', () => {
   test('shows the three whole-set actions', () => {
@@ -141,6 +153,33 @@ describe('TTSReplaceRulesPage', () => {
     await waitFor(() => expect(store().rules).toHaveLength(0));
     expect(store().groups).toHaveLength(1);
     expect(store().groups[0]!.id).toBe(UNGROUPED_GROUP_ID);
+  });
+
+  test('names the built-in group in the interface language', async () => {
+    renderPage();
+    // The picker's closed box and the group header both read 默认分组.
+    await waitFor(() => expect(screen.getAllByText('默认分组').length).toBeGreaterThan(0));
+    expect(screen.queryByText('Ungrouped')).toBeNull();
+  });
+
+  test('the group picker is a menu, not a native select, and retargets the form', async () => {
+    store().addGroup(null, '多音字');
+    renderPage();
+
+    expect(document.querySelector('select')).toBeNull();
+
+    const trigger = screen.getByRole('button', { name: 'Group' });
+    fireEvent.click(trigger);
+    const option = await screen.findByRole('menuitem', { name: /多音字/ });
+    fireEvent.click(option);
+
+    await waitFor(() => expect(trigger.textContent).toContain('多音字'));
+    // The form now adds into that group rather than the built-in one.
+    fireEvent.change(screen.getByPlaceholderText('Find...'), { target: { value: 'A' } });
+    fireEvent.change(screen.getByPlaceholderText('Replace with...'), { target: { value: 'B' } });
+    fireEvent.click(screen.getByText('Add Rule'));
+    await waitFor(() => expect(store().rules).toHaveLength(1));
+    expect(store().rules[0]!.groupId).toBe(store().groups[1]!.id);
   });
 
   test('the export menu offers clipboard and file', async () => {

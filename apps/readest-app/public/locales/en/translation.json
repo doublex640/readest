@@ -230,5 +230,6 @@
   "Delete the group and its rules": "Delete the group and its rules",
   "Disable all rules in this group": "Disable all rules in this group",
   "Enable all rules in this group": "Enable all rules in this group",
-  "No rules in this group yet": "No rules in this group yet"
+  "No rules in this group yet": "No rules in this group yet",
+  "No text in the clipboard. Paste the rules JSON here.": "No text in the clipboard. Paste the rules JSON here."
 }

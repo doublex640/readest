@@ -19,6 +19,7 @@ import SubPageHeader from '../SubPageHeader';
 import Dialog from '@/components/Dialog';
 import ReplaceTestRow from './ReplaceTestRow';
 import ReplaceRuleList from './ReplaceRuleList';
+import GroupSelect from './GroupSelect';
 import {
   UNGROUPED_GROUP_ID,
   applyRulesToText,
@@ -299,18 +300,13 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
           />
         </FormRow>
         <FormRow label={_('Group')}>
-          <select
-            className='select select-sm settings-content h-9 w-full rounded-md border-0 bg-base-200'
+          <GroupSelect
             value={groupId}
-            onChange={(event) => setGroupId(event.target.value)}
-            data-setting-id='settings.tts.replace.ruleGroup'
-          >
-            {orderedGroups.map((group) => (
-              <option key={group.id} value={group.id}>
-                {group.name}
-              </option>
-            ))}
-          </select>
+            groups={orderedGroups}
+            onChange={setGroupId}
+            surface='base-200'
+            dataSettingId='settings.tts.replace.ruleGroup'
+          />
         </FormRow>
         <FormRow label={_('Find')}>
           <input
@@ -558,7 +554,7 @@ const ImportView: React.FC<ImportViewProps> = ({ onBack, onImported }) => {
                 className='textarea settings-content bg-base-200 h-24 w-full rounded-md border-0 text-xs'
                 placeholder={
                   manual
-                    ? _('Clipboard access was denied. Paste the rules JSON here.')
+                    ? _('No text in the clipboard. Paste the rules JSON here.')
                     : _('Paste the rules JSON here')
                 }
                 value={raw}
