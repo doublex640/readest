@@ -39,9 +39,17 @@ const FormRow: React.FC<{
   className?: string;
 }> = ({ label, children, className }) => (
   <div className={clsx('flex items-center gap-3 px-4 py-2.5', className)}>
-    <span className='w-[84px] shrink-0 text-sm'>{label}</span>
+    <span className='w-[96px] shrink-0 whitespace-nowrap text-sm'>{label}</span>
     <div className='min-w-0 flex-1'>{children}</div>
   </div>
+);
+
+// The settings dialog fills itself with base-200, so a card has to carry the
+// base-100 fill to read as a card at all -- base-200 controls inside it then get
+// their fill back. Row hairlines use base-300, which is the first step that is
+// visible against the dialog fill in both light and dark.
+const formCardClass = clsx(
+  'bg-base-100 eink-bordered border-base-300 divide-base-300/60 mt-4 divide-y rounded-lg border',
 );
 
 const inputClass = clsx(
@@ -232,7 +240,7 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
           {showExport && (
             <>
               <div className='fixed inset-0 z-10' onClick={() => setShowExport(false)} />
-              <div className='bg-base-100 border-base-200 absolute end-0 top-15 z-20 w-52 overflow-hidden rounded-lg border shadow-lg'>
+              <div className='bg-base-100 border-base-300 absolute end-0 top-15 z-20 w-52 overflow-hidden rounded-lg border shadow-lg'>
                 <button
                   type='button'
                   className='hover:bg-base-200 flex w-full items-center gap-2.5 px-3.5 py-3 text-start text-sm'
@@ -243,7 +251,7 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
                 </button>
                 <button
                   type='button'
-                  className='hover:bg-base-200 border-base-200 flex w-full items-center gap-2.5 border-t px-3.5 py-3 text-start text-sm'
+                  className='hover:bg-base-200 border-base-300/60 flex w-full items-center gap-2.5 border-t px-3.5 py-3 text-start text-sm'
                   onClick={() => void handleExport('file')}
                 >
                   <MdInsertDriveFile className='text-base-content/60 h-4 w-4' />
@@ -264,8 +272,8 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
         </button>
       </div>
 
-      <div className='border-base-200 mt-4 rounded-lg border'>
-        <FormRow label={_('Group Name')} className='py-3'>
+      <div className={formCardClass}>
+        <FormRow label={_('Group Name')}>
           <input
             className={inputClass}
             value={groupName}
@@ -288,7 +296,7 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
         </button>
       </div>
 
-      <div className='border-base-200 mt-4 rounded-lg border'>
+      <div className={formCardClass}>
         <FormRow label={_('Name')}>
           <input
             className={inputClass}
@@ -534,7 +542,7 @@ const ImportView: React.FC<ImportViewProps> = ({ onBack, onImported }) => {
         </div>
       </div>
 
-      <div className='border-base-200 mt-4 rounded-lg border p-3.5'>
+      <div className={clsx(formCardClass, 'block p-3.5')}>
         {source === 'clipboard' && (
           <>
             <div className='mb-2 flex items-center justify-between'>

@@ -17,6 +17,8 @@ interface ReplaceTestRowProps {
   onTextChange: (text: string) => void;
   /** The draft's own rule applied to `text`, computed by the caller. */
   result: string;
+  /** Fill of the input box: matches the surface the row is dropped onto. */
+  surface?: 'base-200' | 'base-300';
   className?: string;
 }
 
@@ -35,6 +37,7 @@ const ReplaceTestRow: React.FC<ReplaceTestRowProps> = ({
   text,
   onTextChange,
   result,
+  surface = 'base-200',
   className,
 }) => {
   const _ = useTranslation();
@@ -88,7 +91,8 @@ const ReplaceTestRow: React.FC<ReplaceTestRowProps> = ({
         <span className='w-[84px] shrink-0 text-sm'>{_('Test')}</span>
         <div
           className={clsx(
-            'flex min-w-0 flex-1 items-center gap-1.5 rounded-md bg-base-200',
+            'flex min-w-0 flex-1 items-center gap-1.5 rounded-md',
+            surface === 'base-300' ? 'bg-base-300' : 'bg-base-200',
             'py-1 pe-1.5 ps-3',
           )}
         >

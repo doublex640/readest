@@ -12,7 +12,7 @@ interface GroupSelectProps {
   groups: TTSReplaceGroup[];
   onChange: (groupId: string) => void;
   /** Surface the closed box sits on, so it reads as the input above/below it. */
-  surface?: 'base-100' | 'base-200';
+  surface?: 'base-100' | 'base-200' | 'base-300';
   dataSettingId?: string;
 }
 
@@ -44,7 +44,9 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
       <Dropdown
         label={_('Group')}
         className='dropdown-bottom w-full'
-        containerClassName='w-full'
+        // Dropdown wraps the trigger in its own `relative` box; both have to be
+        // full width or the control shrinks to its label and the menu with it.
+        containerClassName='w-full [&>div]:w-full'
         buttonClassName={clsx(
           'btn h-9 min-h-9 w-full justify-between gap-2 rounded-md border-0 px-2.5',
           'text-sm font-normal normal-case shadow-none',

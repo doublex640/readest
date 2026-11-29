@@ -28,13 +28,13 @@ const FormRow: React.FC<{
   className?: string;
 }> = ({ label, children, className }) => (
   <div className={clsx('flex items-center gap-3 px-4 py-2.5', className)}>
-    <span className='w-[84px] shrink-0 text-sm'>{label}</span>
+    <span className='w-[96px] shrink-0 whitespace-nowrap text-sm'>{label}</span>
     <div className='min-w-0 flex-1'>{children}</div>
   </div>
 );
 
 const inputClass = clsx(
-  'input settings-content h-9 w-full rounded-md border-0 bg-base-100 px-2.5',
+  'input settings-content h-9 w-full rounded-md border-0 bg-base-300 px-2.5',
   'focus:shadow-none focus:outline-hidden',
 );
 
@@ -160,7 +160,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
         return (
           <div
             key={group.id}
-            className='border-base-200 rounded-lg border p-2.5'
+            className='bg-base-100 eink-bordered border-base-300 rounded-lg border p-2.5'
             data-setting-id={`settings.tts.replace.group.${group.id}`}
           >
             <div
@@ -280,7 +280,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
                     <div
                       className={clsx(
                         'flex items-center gap-3 px-3.5 py-2.5',
-                        'border-base-200 border-b last:border-b-0',
+                        'border-base-300/60 border-b last:border-b-0',
                       )}
                       data-setting-id={`settings.tts.replace.rule.${rule.id}`}
                     >
@@ -344,7 +344,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
                     </div>
 
                     {editingId === rule.id && draft && (
-                      <div className='bg-base-200 mx-3 mb-3 rounded-md'>
+                      <div className='bg-base-200 border-base-300 mx-3 mb-3 rounded-md border'>
                         <FormRow label={_('Name')}>
                           <input
                             className={inputClass}
@@ -359,7 +359,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
                             value={draft.groupId}
                             groups={orderedGroups}
                             onChange={(nextGroupId) => setDraft({ ...draft, groupId: nextGroupId })}
-                            surface='base-100'
+                            surface='base-300'
                           />
                         </FormRow>
                         <FormRow label={_('Find')}>
@@ -411,6 +411,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
                           text={testText}
                           onTextChange={setTestText}
                           result={draftResult}
+                          surface='base-300'
                         />
                         <div className='flex gap-2 px-4 pb-2.5'>
                           <button
