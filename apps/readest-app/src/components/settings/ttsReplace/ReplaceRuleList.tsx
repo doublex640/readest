@@ -349,7 +349,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
                           <input
                             className={inputClass}
                             value={draft.name}
-                            placeholder={_('Optional, e.g. 重的/仲的')}
+                            data-setting-id='settings.tts.replace.editName'
                             spellCheck={false}
                             onChange={(event) => setDraft({ ...draft, name: event.target.value })}
                           />

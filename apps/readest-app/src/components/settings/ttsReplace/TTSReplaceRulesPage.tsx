@@ -277,7 +277,6 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
           <input
             className={inputClass}
             value={groupName}
-            placeholder={_('e.g. Polyphones')}
             spellCheck={false}
             onChange={(event) => setGroupName(event.target.value)}
             onKeyDown={(event) => event.key === 'Enter' && handleAddGroup()}
@@ -301,7 +300,6 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
           <input
             className={inputClass}
             value={name}
-            placeholder={_('Optional, e.g. 重的/仲的')}
             spellCheck={false}
             onChange={(event) => setName(event.target.value)}
             data-setting-id='settings.tts.replace.ruleName'

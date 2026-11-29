@@ -73,6 +73,10 @@ beforeEach(() => {
 });
 
 // Dropdown only opens inside its provider (as Providers.tsx does in the app).
+/** The two name fields carry no placeholder any more; find them by their hook. */
+const field = (settingId: string) =>
+  document.querySelector(`[data-setting-id="${settingId}"]`) as HTMLInputElement;
+
 const renderPage = () =>
   render(
     <DropdownProvider>
@@ -91,18 +95,14 @@ describe('TTSReplaceRulesPage', () => {
   test('adds a group, then a rule into it', async () => {
     renderPage();
 
-    fireEvent.change(screen.getByPlaceholderText('e.g. Polyphones'), {
-      target: { value: '多音字' },
-    });
+    fireEvent.change(field('settings.tts.replace.groupName'), { target: { value: '多音字' } });
     fireEvent.click(screen.getByText('Add Group'));
 
     // The name shows in the group picker and in the group header.
     await waitFor(() => expect(screen.getAllByText('多音字').length).toBeGreaterThan(0));
     expect(store().groups).toHaveLength(2);
 
-    fireEvent.change(screen.getByPlaceholderText('Optional, e.g. 重的/仲的'), {
-      target: { value: '重的/仲的' },
-    });
+    fireEvent.change(field('settings.tts.replace.ruleName'), { target: { value: '重的/仲的' } });
     fireEvent.change(screen.getByPlaceholderText('Find...'), { target: { value: '重的' } });
     fireEvent.change(screen.getByPlaceholderText('Replace with...'), {
       target: { value: '仲的' },
