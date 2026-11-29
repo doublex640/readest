@@ -166,13 +166,36 @@ describe('a mouse release that leaves no selection', () => {
     expect(result.current.isTextSelected.current).toBe(false);
   });
 
-  test('keeps the toolbar when the selection is still there', async () => {
+  // A mouse click on the page away from an active drag dismisses the toolbar
+  // even though the browser leaves the DOM selection alone (a click on a blank
+  // block, an image, or the padding ring around the highlighted rects — that
+  // ring is a touch tolerance, not a mouse one).
+  test('dismisses the toolbar when a mouse click leaves the selection untouched', async () => {
     const { result, handleDismissPopup } = setup();
     selectText();
     result.current.isTextSelected.current = true;
 
     result.current.handlePointerDown(document, 0, mousePointer(500, 500));
     await result.current.handlePointerUp(document, 0, mousePointer(500, 500));
+
+    expect(handleDismissPopup).toHaveBeenCalledOnce();
+    expect(result.current.isTextSelected.current).toBe(false);
+    // The blue highlight must go with the toolbar.
+    expect(h.view.deselect).toHaveBeenCalled();
+  });
+
+  test('keeps the toolbar when a mouse press extends the selection', async () => {
+    const { result, handleDismissPopup } = setup();
+    selectText();
+    const sel = document.getSelection()!;
+    result.current.isTextSelected.current = true;
+
+    result.current.handlePointerDown(document, 0, mousePointer(50, 50));
+    const range = sel.getRangeAt(0);
+    range.setEnd(range.endContainer, 11);
+    sel.removeAllRanges();
+    sel.addRange(range);
+    await result.current.handlePointerUp(document, 0, mousePointer(200, 50));
 
     expect(handleDismissPopup).not.toHaveBeenCalled();
     expect(result.current.isTextSelected.current).toBe(true);
@@ -206,7 +229,13 @@ test('drops a text extraction still pending when a press clears the selection', 
   );
   selectText();
   result.current.handlePointerDown(document, 0, mousePointer(50, 50));
-  await result.current.handlePointerUp(document, 0, mousePointer(50, 50));
+  // Drag the selection wider so the release publishes it.
+  const sel = document.getSelection()!;
+  const dragged = sel.getRangeAt(0);
+  dragged.setEnd(dragged.endContainer, 11);
+  sel.removeAllRanges();
+  sel.addRange(dragged);
+  await result.current.handlePointerUp(document, 0, mousePointer(200, 50));
   expect(getAnnotationText).toHaveBeenCalledOnce();
 
   result.current.handlePointerDown(document, 0, mousePointer(5, 5));

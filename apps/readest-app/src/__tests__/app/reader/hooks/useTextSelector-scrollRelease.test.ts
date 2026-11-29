@@ -6,6 +6,7 @@ import { cleanup, renderHook } from '@testing-library/react';
 const h = vi.hoisted(() => ({
   view: {
     getCFI: vi.fn(() => 'cfi'),
+    deselect: vi.fn(),
     renderer: { containerPosition: 0, scrollLocked: false },
   },
 }));

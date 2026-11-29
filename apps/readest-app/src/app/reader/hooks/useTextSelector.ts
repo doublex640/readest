@@ -1194,9 +1194,34 @@ export const useTextSelector = (
       // iOS no longer needs a special path: the native plugin
       // (ContextMenuSuppressor) suppresses the system selection menu, so
       // iOS selections go through the same path as desktop.
-      if (isPointerInside || changedMouseSelection) {
+      //
+      // A mouse release keeps the toolbar only when its press actually changed
+      // the selection (drag, shift-extend) or it finishes a double-click word
+      // pick. Every other click on the page dismisses the toolbar and clears the
+      // selection, so one click anywhere outside the toolbar is enough. The
+      // padded hit test (isPointerInsideSelection) is a finger tolerance: a
+      // mouse click in the blank ring around the highlighted rects is not
+      // "inside the selection" for this purpose. Touch and pen keep it — a
+      // finger that lifts a few pixels past the last line must not cancel the
+      // selection it just made.
+      const isMouse = ev?.pointerType === 'mouse';
+      const keepsForMouse = changedMouseSelection || (!!mouseDoubleClick && !!isPointerInside);
+      if (isMouse ? keepsForMouse : isPointerInside) {
         isUpToPopup.current = true;
         makeSelection(sel, index, true, false, trimPoint, !!trimPoint || isTouchWordSelection(sel));
+      } else if (isMouse) {
+        // A double-click whose word selection is not in the DOM yet: that
+        // gesture's own selectionchange / double-click handler publishes it, so
+        // leave the release alone.
+        if (!mouseDoubleClick) {
+          selectionPublicationId.current++;
+          handleDismissPopup();
+          isTextSelected.current = false;
+          isUpToPopup.current = false;
+          selectionPosition.current = null;
+          getView(bookKey)?.deselect();
+          if (ev?.button === 0) markSelectionDismissClick(doc);
+        }
       } else if (appService?.isAndroidApp) {
         isUpToPopup.current = false;
       }
