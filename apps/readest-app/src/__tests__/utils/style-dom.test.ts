@@ -28,6 +28,9 @@ import {
   SCROLLBAR_INSET_RIGHT_VAR,
   SCROLLBAR_INSET_TOP_VAR,
   SCROLLBAR_THUMB_HOVER_COLOR,
+  SCROLLBAR_ARROW_BOX_PX,
+  SCROLLBAR_HORIZONTAL_ARROW_BOX_PX,
+  clampScrollbarInset,
   applyTranslationStyle,
   getThemeCode,
   getStyles,
@@ -279,6 +282,107 @@ describe('applyScrollbarStyle', () => {
     expect(inner).not.toContain('scrollbar-reveal-thumb');
   });
 
+  it('paints WorkBuddy-style arrows in the reserved end buttons', () => {
+    applyScrollbarStyle(document, false, host, true);
+    const inner = shadowStyle()!.textContent!;
+    expect(inner).toContain('::-webkit-scrollbar-button:vertical:start:decrement:hover');
+    expect(inner).toContain('::-webkit-scrollbar-button:vertical:end:increment:hover');
+    expect(inner).toContain('data:image/svg+xml');
+    // The reservation itself is unchanged.
+    expect(inner).toContain('height: var(--scrollbar-inset-top');
+
+    applyScrollbarStyle(document, true, host, true);
+    expect(shadowStyle()!.textContent).not.toContain('data:image/svg+xml');
+  });
+
+  it('paints the arrows in the themed ink, 3px off the inner end', () => {
+    // An SVG used as `background-image` is a sealed document: `currentColor`
+    // and `var()` never reach it, so the ink has to be baked into the URI from
+    // the container's computed `color` (the same base-content the thumb is
+    // mixed from). Without this the arrows stayed a fixed grey that reads too
+    // pale on white and too dark on black.
+    const container = document.createElement('div');
+    container.setAttribute('part', 'container');
+    container.style.color = 'rgb(10, 20, 30)';
+    host.shadowRoot!.append(container);
+    try {
+      applyScrollbarStyle(document, false, host, true);
+      const inner = shadowStyle()!.textContent!;
+      expect(inner).toContain('rgb(10%2C%2020%2C%2030)');
+      // The arrow sits 3px off the inner end of each button (plus the 2px
+      // inside the 8px arrow box itself -> 5px to the thumb).
+      expect(inner).toContain('background-position: center bottom 3px');
+      expect(inner).toContain('background-position: center top 3px');
+      expect(inner).toContain('background-size: 8px 8px');
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('paints left and right arrows on the horizontal bar of a vertical book', () => {
+    const container = document.createElement('div');
+    container.setAttribute('part', 'container');
+    container.style.color = 'rgb(10, 20, 30)';
+    host.shadowRoot!.append(container);
+    try {
+      applyScrollbarStyle(document, false, host, true, true);
+      const inner = shadowStyle()!.textContent!;
+      expect(inner).toContain('::-webkit-scrollbar-button:horizontal:start:decrement:hover');
+      expect(inner).toContain('::-webkit-scrollbar-button:horizontal:end:increment:hover');
+      expect(inner).toContain('background-position: center right 3px');
+      expect(inner).toContain('background-position: center left 3px');
+      expect(inner).toContain('background-size: 8px 8px');
+      expect(inner).toContain('M0%205%207%2010%207%200Z');
+      expect(inner).toContain('M10%205%203%200%203%2010Z');
+      // A zero page margin still gets a box wide enough for the whole arrow.
+      expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe(
+        `${SCROLLBAR_HORIZONTAL_ARROW_BOX_PX}px`,
+      );
+      expect(container.style.getPropertyValue(SCROLLBAR_INSET_RIGHT_VAR)).toBe(
+        `${SCROLLBAR_HORIZONTAL_ARROW_BOX_PX}px`,
+      );
+      applyScrollbarStyle(document, true, host, true, true);
+      expect(shadowStyle()!.textContent).not.toContain('data:image/svg+xml');
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('drops the horizontal arrows and their minimum box on touch platforms', () => {
+    const container = document.createElement('div');
+    container.setAttribute('part', 'container');
+    host.shadowRoot!.append(container);
+    try {
+      applyScrollbarStyle(document, false, host, true, true, false);
+      const inner = shadowStyle()!.textContent!;
+      expect(inner).not.toContain('background-position: center right 3px');
+      expect(inner).not.toContain('background-position: center left 3px');
+      expect(inner).not.toContain('data:image/svg+xml');
+      // No arrow -> no minimum: a zero margin stays zero instead of leaving a
+      // blank 12px slot at each end of the bottom bar.
+      expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe('0px');
+      expect(container.style.getPropertyValue(SCROLLBAR_INSET_RIGHT_VAR)).toBe('0px');
+
+      container.style.setProperty('--_margin-left', '40px');
+      container.style.setProperty('--_margin-right', '24px');
+      applyScrollbarStyle(document, false, host, true, true, false);
+      expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe('40px');
+      expect(container.style.getPropertyValue(SCROLLBAR_INSET_RIGHT_VAR)).toBe('24px');
+    } finally {
+      container.remove();
+    }
+  });
+
+  it('keeps an arrow-sized box even when the reservation is zero', () => {
+    // The reservation is `bar depth - page margin`, so a 100px margin computes
+    // 0 and the button box collapsed -- the arrow vanished with it. Clamping to
+    // one arrow height keeps it drawn, hugging the thumb as the native bar does.
+    expect(clampScrollbarInset(0)).toBe(SCROLLBAR_ARROW_BOX_PX);
+    expect(clampScrollbarInset(-56)).toBe(SCROLLBAR_ARROW_BOX_PX);
+    expect(clampScrollbarInset(44)).toBe(44);
+    expect(clampScrollbarInset(52)).toBe(52);
+  });
+
   it('updates existing style element on subsequent calls', () => {
     applyScrollbarStyle(document, true, host, true);
     applyScrollbarStyle(document, true, host, true);
@@ -367,11 +471,12 @@ describe('applyScrollbarStyle', () => {
     applyScrollbarStyle(document, false, host, true, true);
     expect(container.style.getPropertyValue(SCROLLBAR_INSET_TOP_VAR)).toBe('');
     expect(container.style.getPropertyValue(SCROLLBAR_INSET_BOTTOM_VAR)).toBe('');
-    // The horizontal pair is written for a vertical book -- foliate publishes
-    // the margins on `#top`, so the container inherits '0px' here (nothing set
-    // them in this test) -- and a book that goes back to horizontal text must
-    // not keep them.
-    expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe('0px');
+    // The horizontal pair is written for a vertical book, clamped to one full
+    // arrow box even though foliate publishes no margins in this test -- and a
+    // book that goes back to horizontal text must not keep them.
+    expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe(
+      `${SCROLLBAR_HORIZONTAL_ARROW_BOX_PX}px`,
+    );
     applyScrollbarStyle(document, false, host, true);
     expect(container.style.getPropertyValue(SCROLLBAR_INSET_LEFT_VAR)).toBe('');
     expect(container.style.getPropertyValue(SCROLLBAR_INSET_RIGHT_VAR)).toBe('');

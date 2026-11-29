@@ -1,9 +1,13 @@
 import { useEffect } from 'react';
-import { SCROLLBAR_INSET_BOTTOM_VAR, SCROLLBAR_INSET_TOP_VAR } from '@/utils/style';
+import {
+  SCROLLBAR_INSET_BOTTOM_VAR,
+  SCROLLBAR_INSET_TOP_VAR,
+  clampScrollbarInset,
+} from '@/utils/style';
 
 const paint = (container: HTMLElement, topPx: number, bottomPx: number) => {
-  container.style.setProperty(SCROLLBAR_INSET_TOP_VAR, `${Math.max(0, Math.round(topPx))}px`);
-  container.style.setProperty(SCROLLBAR_INSET_BOTTOM_VAR, `${Math.max(0, Math.round(bottomPx))}px`);
+  container.style.setProperty(SCROLLBAR_INSET_TOP_VAR, `${clampScrollbarInset(topPx)}px`);
+  container.style.setProperty(SCROLLBAR_INSET_BOTTOM_VAR, `${clampScrollbarInset(bottomPx)}px`);
 };
 
 const clear = (container: HTMLElement | null) => {
@@ -25,6 +29,12 @@ const clear = (container: HTMLElement | null) => {
  * measured by the caller -- the column may already clear a bar, in which case
  * only the remainder is reserved -- and handed in as two px values, so this
  * hook is the write side only.
+ *
+ * A reservation of 0 would also collapse the arrow box drawn in that same
+ * pseudo-element (a page margin of 100 makes `bar depth - margin` negative), so
+ * every value is clamped to `SCROLLBAR_ARROW_BOX_PX`: the box always keeps room
+ * for its arrow, exactly like the native bar whose arrow occupies the track end
+ * and whose thumb begins just past it.
  *
  * The values travel as custom properties written **inline on the scroll
  * container**, not on the renderer host: Chromium carries a custom property

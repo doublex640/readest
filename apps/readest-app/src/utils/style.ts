@@ -2101,6 +2101,98 @@ export const SCROLLBAR_THUMB_HOVER_COLOR =
   'var(--scrollbar-thumb-hover-color, rgba(128, 128, 128, 0.72))';
 
 /**
+ * WorkBuddy-style arrows for the track ends that the chrome bounds reserve.
+ *
+ * There is only **one** element here, not a button plus a triangle: the
+ * `::-webkit-scrollbar-button` pseudo-element is sized by the reservation
+ * variables (that is what shortens the thumb's travel) and the triangle is
+ * merely its `background-image`. Same box, two properties -- "the arrow" and
+ * "the reserved strip" are the same 8px-wide box.
+ *
+ * The triangle sits near the box's **inner** end, offset 3px from it
+ * (`center bottom 3px` / `center top 3px` for the vertical pair,
+ * `center right 3px` / `center left 3px` for the horizontal pair). The 8px
+ * arrow shape itself ends 2px inside its box, so the visible gap to the thumb
+ * is 5px, matching the official bar's spacing relative to its thumb width.
+ * Painting it flush against the inner end (the previous cut) left only 2px;
+ * painting it at the outer end (the first cut) floated it at the window edge.
+ *
+ * The fill is a plain colour baked into the URI: an SVG used as
+ * `background-image` is a sealed document, so neither `var()` nor
+ * `currentColor` crosses into it. See {@link scrollbarArrowColor} for where the
+ * colour comes from.
+ */
+// `start` means up on the vertical bar and left on the horizontal one.
+const scrollbarArrowImage = (start: boolean, color: string, hover = false, horizontal = false) => {
+  const path = horizontal
+    ? start
+      ? 'M0 5 7 10 7 0Z'
+      : 'M10 5 3 0 3 10Z'
+    : start
+      ? 'M5 0 10 7 0 7Z'
+      : 'M5 10 0 3 10 3Z';
+  const opacity = hover ? '0.85' : '0.5';
+  const fill = color.replace(/"/g, "'");
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 10 10"><path d="${path}" fill="${fill}" fill-opacity="${opacity}"/></svg>`;
+  return `url("data:image/svg+xml,${encodeURIComponent(svg)}")`;
+};
+
+/**
+ * The end box never shrinks below this, so the arrow is always drawn.
+ *
+ * The reservation is `bar depth - page margin`: with a 100px margin it computes
+ * to 0, the button box collapses and the arrow disappeared entirely. The box is
+ * therefore clamped to one arrow's height. The thumb starts one arrow-height
+ * later than the content edge in that case, which is exactly what Chromium's
+ * own bar does -- the arrow occupies the track's very end and the thumb begins
+ * below it.
+ */
+export const SCROLLBAR_ARROW_BOX_PX = 8;
+
+/** Round a computed reservation and keep at least one arrow box. */
+export const clampScrollbarInset = (px: number) => Math.max(SCROLLBAR_ARROW_BOX_PX, Math.round(px));
+
+/**
+ * A horizontal button needs room for the whole triangle plus the 3px offset
+ * that gives the 5px gap; an 8px box clips the arrow to a sliver. The vertical
+ * clamp stays at `SCROLLBAR_ARROW_BOX_PX` so its shipped geometry is unchanged.
+ */
+export const SCROLLBAR_HORIZONTAL_ARROW_BOX_PX = 12;
+
+/** Fallback ink for the arrows when no theme colour can be read. */
+const SCROLLBAR_ARROW_FALLBACK_COLOR = '#808080';
+
+/**
+ * The arrows follow the theme, the way the thumb does.
+ *
+ * The thumb can name `--scrollbar-thumb-color` directly because it is a
+ * `background` declaration; the arrows cannot, because their shape rides in a
+ * `background-image` URI (see above). So the ink is read back from the
+ * container's computed `color` -- the same `--color-base-content` that
+ * `--scrollbar-thumb-color` is mixed from -- and baked into the SVG. Every theme
+ * (light / dark / sepia / gray / black / e-ink) declares its own ink there, and
+ * `applyScrollbarStyle` is re-run from the theme effect, so switching a theme
+ * repaints the arrows along with the thumb.
+ *
+ * A fully transparent `color` would paint nothing, so the neutral grey stays as
+ * the fallback.
+ */
+const scrollbarArrowColor = (document: Document, container: HTMLElement | null | undefined) => {
+  const view = document.defaultView;
+  if (!container || !view) return SCROLLBAR_ARROW_FALLBACK_COLOR;
+  let color = '';
+  try {
+    color = view.getComputedStyle(container).color.trim();
+  } catch {
+    return SCROLLBAR_ARROW_FALLBACK_COLOR;
+  }
+  if (!color || color === 'transparent' || /rgba?\([^)]*,\s*0(?:\.0+)?\s*\)$/.test(color)) {
+    return SCROLLBAR_ARROW_FALLBACK_COLOR;
+  }
+  return color;
+};
+
+/**
  * Custom properties that bound the bar inside the reading area, written inline
  * on the scroll container by `useScrollbarInsets` -- same channel as
  * {@link SCROLLBAR_REVEAL_VAR} and for the same reason (a custom property only
@@ -2173,6 +2265,9 @@ export const SCROLLBAR_INSET_RIGHT_VAR = '--scrollbar-inset-right';
  * @param scrolled reserve the scrollbar slot only in scrolled mode
  * @param vertical the book writes vertically, i.e. its bar runs along the
  *   bottom edge instead of the right one -- see the button rules below
+ * @param showHorizontalArrows draw the left/right triangles on a vertical
+ *   book's bottom bar. Touch platforms pass false: the arrows are too small to
+ *   tap and their 12px boxes only steal travel from the thumb.
  */
 export const applyScrollbarStyle = (
   document: Document,
@@ -2180,6 +2275,7 @@ export const applyScrollbarStyle = (
   renderer?: HTMLElement | null,
   scrolled = false,
   vertical = false,
+  showHorizontalArrows = true,
 ) => {
   const shadow = renderer?.shadowRoot;
   // Paginated mode has no vertical scrollbar to reserve a slot for, and doing
@@ -2222,14 +2318,17 @@ export const applyScrollbarStyle = (
     // document it is styling, and a renderer can live in an iframe whose
     // window is the one that can resolve this element's computed style.
     const computed = document.defaultView?.getComputedStyle(container);
-    container.style.setProperty(
-      SCROLLBAR_INSET_LEFT_VAR,
-      computed?.getPropertyValue('--_margin-left').trim() || '0px',
-    );
-    container.style.setProperty(
-      SCROLLBAR_INSET_RIGHT_VAR,
-      computed?.getPropertyValue('--_margin-right').trim() || '0px',
-    );
+    // Keep a full arrow box even at zero margin; foliate publishes plain px
+    // values here, so a parseFloat is enough (it does the same in paginator.js).
+    // Without arrows the margin is the whole reservation: a minimum here would
+    // leave a blank 12px slot at each end and only shorten the thumb's travel.
+    const horizontalInset = (name: string) => {
+      const px = Number.parseFloat(computed?.getPropertyValue(name).trim() || '0');
+      const floor = showHorizontalArrows ? SCROLLBAR_HORIZONTAL_ARROW_BOX_PX : 0;
+      return `${Math.max(floor, Math.round(Number.isFinite(px) ? px : 0))}px`;
+    };
+    container.style.setProperty(SCROLLBAR_INSET_LEFT_VAR, horizontalInset('--_margin-left'));
+    container.style.setProperty(SCROLLBAR_INSET_RIGHT_VAR, horizontalInset('--_margin-right'));
   }
 
   let styleEl = document.getElementById(SCROLLBAR_STYLE_ID) as HTMLStyleElement;
@@ -2350,6 +2449,34 @@ export const applyScrollbarStyle = (
     );
   }
 
+  if (!hideScrollbar && boundVertEnds) {
+    // Same box as the reservation rules above. The arrow sits near the thumb but
+    // leaves a 5px gap: the 8px arrow's own base already ends 2px short of the
+    // box edge, so a further 3px offset from the inner end (top box's `bottom`,
+    // end box's `top`) makes 5px in total -- see `scrollbarArrowImage`.
+    const arrowColor = scrollbarArrowColor(document, container);
+    rules.push(
+      `[part="container"]::-webkit-scrollbar-button:vertical:start:decrement {`,
+      `  background-image: ${scrollbarArrowImage(true, arrowColor)};`,
+      `  background-repeat: no-repeat;`,
+      `  background-position: center bottom 3px;`,
+      `  background-size: 8px 8px;`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:vertical:start:decrement:hover {`,
+      `  background-image: ${scrollbarArrowImage(true, arrowColor, true)};`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:vertical:end:increment {`,
+      `  background-image: ${scrollbarArrowImage(false, arrowColor)};`,
+      `  background-repeat: no-repeat;`,
+      `  background-position: center top 3px;`,
+      `  background-size: 8px 8px;`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:vertical:end:increment:hover {`,
+      `  background-image: ${scrollbarArrowImage(false, arrowColor, true)};`,
+      `}`,
+    );
+  }
+
   if (boundHorzEnds) {
     rules.push(
       // A vertical book's bar runs along the bottom edge, and there the two
@@ -2368,6 +2495,33 @@ export const applyScrollbarStyle = (
       `  display: block;`,
       `  width: var(${SCROLLBAR_INSET_RIGHT_VAR}, 0px);`,
       `  background: transparent;`,
+      `}`,
+    );
+  }
+
+  if (!hideScrollbar && boundHorzEnds && showHorizontalArrows) {
+    // The horizontal pair is the same box as the reservation above. Only the
+    // axis changes: the start arrow points left and the end arrow points right,
+    // each 3px off the thumb-facing end for the same 5px gap.
+    const arrowColor = scrollbarArrowColor(document, container);
+    rules.push(
+      `[part="container"]::-webkit-scrollbar-button:horizontal:start:decrement {`,
+      `  background-image: ${scrollbarArrowImage(true, arrowColor, false, true)};`,
+      `  background-repeat: no-repeat;`,
+      `  background-position: center right 3px;`,
+      `  background-size: 8px 8px;`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:horizontal:start:decrement:hover {`,
+      `  background-image: ${scrollbarArrowImage(true, arrowColor, true, true)};`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:horizontal:end:increment {`,
+      `  background-image: ${scrollbarArrowImage(false, arrowColor, false, true)};`,
+      `  background-repeat: no-repeat;`,
+      `  background-position: center left 3px;`,
+      `  background-size: 8px 8px;`,
+      `}`,
+      `[part="container"]::-webkit-scrollbar-button:horizontal:end:increment:hover {`,
+      `  background-image: ${scrollbarArrowImage(false, arrowColor, true, true)};`,
       `}`,
     );
   }

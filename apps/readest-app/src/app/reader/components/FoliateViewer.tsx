@@ -739,6 +739,7 @@ const FoliateViewer: React.FC<{
         // A vertical section scrolls sideways, so its bar runs along the
         // bottom edge and the chrome never lands on it.
         newVertical,
+        !appService?.isMobile,
       );
       keepTextAlignment(detail.doc);
       handleA11yNavigation(viewRef.current, detail.doc, {
@@ -1298,6 +1299,7 @@ const FoliateViewer: React.FC<{
       renderer,
       current.scrolled || false,
       !!(current.vertical || current.writingMode?.includes('vertical')),
+      !appService?.isMobile,
     );
   };
 
