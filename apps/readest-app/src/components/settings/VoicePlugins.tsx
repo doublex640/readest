@@ -2,12 +2,14 @@ import clsx from 'clsx';
 import React, { useEffect, useState } from 'react';
 import { MdAdd, MdDelete } from 'react-icons/md';
 import { IoMdCloseCircleOutline } from 'react-icons/io';
+import ModalPortal from '@/components/ModalPortal';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { ensureVoicePluginsLoaded, useVoicePluginStore } from '@/store/voicePluginStore';
 import { eventDispatcher } from '@/utils/event';
 import SubPageHeader from './SubPageHeader';
+import VoicePluginConfigDialog from './VoicePluginConfigDialog';
 import { Tips } from './primitives';
 import type { VoicePluginRecord } from '@/services/tts/voicePlugin/types';
 
@@ -34,6 +36,8 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
   // The engine awaiting confirmation. An in-app modal, not appService.ask:
   // the native dialog is a Windows-style box that breaks the settings surface.
   const [pendingDelete, setPendingDelete] = useState<VoicePluginRecord | null>(null);
+  // The engine whose settings sheet is open (login cookie, API key, ...).
+  const [configuring, setConfiguring] = useState<VoicePluginRecord | null>(null);
 
   const { selectFiles } = useFileSelector(appService, _);
 
@@ -67,6 +71,22 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
     toast('success', _('Deleted "{{name}}"', { name: plugin.name }));
     setPendingDelete(null);
     if (plugins.length <= 1) setIsDeleteMode(false);
+    onChanged();
+  };
+
+  // A saved credential can turn a package that failed to load into a working
+  // engine, so reload instead of trusting the record's current error state.
+  const handleConfigSaved = async () => {
+    setConfiguring(null);
+    toast('success', _('Settings saved'));
+    // Reloading without an app service would mark every engine as failed.
+    if (appService) {
+      try {
+        await useVoicePluginStore.getState().loadVoicePlugins(appService);
+      } catch (error) {
+        console.warn('Failed to reload voice engines', error);
+      }
+    }
     onChanged();
   };
 
@@ -175,6 +195,26 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
                   {plugin.error ? _('Failed to load') : `v${plugin.version}`}
                 </div>
               </div>
+              {!isDeleteMode && (plugin.configFields?.length ?? 0) > 0 && (
+                <button
+                  type='button'
+                  onClick={() => setConfiguring(plugin)}
+                  className='btn btn-ghost btn-xs absolute right-0.5 top-0.5 h-6 min-h-0 w-6 p-0'
+                  title={_('Engine Settings')}
+                  aria-label={_('Engine Settings')}
+                >
+                  {/* The toolbar's 2×2 dot grid, drawn rather than iconed: the
+                      icon sets in use have no four-dot glyph. */}
+                  <span className='grid grid-cols-2 gap-[3px]' aria-hidden='true'>
+                    {[0, 1, 2, 3].map((dot) => (
+                      <span
+                        key={dot}
+                        className='bg-base-content/60 block h-[3px] w-[3px] rounded-full'
+                      />
+                    ))}
+                  </span>
+                </button>
+              )}
               {isDeleteMode && (
                 <button
                   onClick={() => setPendingDelete(plugin)}
@@ -195,40 +235,51 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
         <li>{_('Packages stay on this device; they are never uploaded or synced')}</li>
       </Tips>
 
+      {configuring && (configuring.configFields?.length ?? 0) > 0 && (
+        <VoicePluginConfigDialog
+          plugin={configuring}
+          fields={configuring.configFields ?? []}
+          onClose={() => setConfiguring(null)}
+          onSaved={() => void handleConfigSaved()}
+        />
+      )}
+
       {pendingDelete && (
-        <div className='modal modal-open' role='dialog' aria-modal='true'>
-          <div className='modal-box max-w-md'>
-            <h3 className='text-base font-semibold'>{_('Delete Voice Engine')}</h3>
-            <p className='mt-3 text-sm whitespace-pre-line'>
-              {_(
-                'Delete the "{{name}}" voice engine?\n\nIts cached audio will be removed as well. This cannot be undone.',
-                { name: pendingDelete.name },
-              )}
-            </p>
-            <div className='modal-action'>
-              <button
-                type='button'
-                className='btn btn-ghost btn-sm'
-                onClick={() => setPendingDelete(null)}
-              >
-                {_('Cancel')}
-              </button>
-              <button
-                type='button'
-                className='btn btn-error btn-sm'
-                onClick={() => void handleDelete(pendingDelete)}
-              >
-                {_('Delete')}
-              </button>
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-md'>
+              <h3 className='text-base font-semibold'>{_('Delete Voice Engine')}</h3>
+              <p className='mt-3 text-sm whitespace-pre-line'>
+                {_(
+                  'Delete the "{{name}}" voice engine?\n\nIts cached audio will be removed as well. This cannot be undone.',
+                  { name: pendingDelete.name },
+                )}
+              </p>
+              <div className='modal-action'>
+                <button
+                  type='button'
+                  className='btn btn-ghost btn-sm'
+                  onClick={() => setPendingDelete(null)}
+                >
+                  {_('Cancel')}
+                </button>
+                <button
+                  type='button'
+                  className='btn btn-error btn-sm'
+                  onClick={() => void handleDelete(pendingDelete)}
+                >
+                  {_('Delete')}
+                </button>
+              </div>
             </div>
-          </div>
-          <button
-            type='button'
-            aria-label={_('Close')}
-            className='modal-backdrop'
-            onClick={() => setPendingDelete(null)}
-          />
-        </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setPendingDelete(null)}
+            />
+          </dialog>
+        </ModalPortal>
       )}
     </div>
   );

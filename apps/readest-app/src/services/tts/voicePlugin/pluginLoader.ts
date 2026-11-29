@@ -14,6 +14,8 @@ import {
   RESERVED_VOICE_ENGINE_IDS,
   VOICE_PLUGIN_FORMAT,
   VoicePluginError,
+  type VoicePluginConfigField,
+  type VoicePluginConfigType,
   type VoicePluginManifest,
 } from './types';
 
@@ -21,6 +23,80 @@ export const VOICE_PLUGIN_ENTRY = 'provider.js';
 export const VOICE_PLUGIN_MANIFEST = 'manifest.json';
 
 const ID_PATTERN = /^[a-z][a-z0-9-]{1,40}$/;
+const CONFIG_KEY_PATTERN = /^[A-Za-z][A-Za-z0-9_-]{0,40}$/;
+const CONFIG_TYPES: ReadonlySet<string> = new Set(['text', 'secret', 'number', 'select']);
+const MAX_CONFIG_FIELDS = 12;
+
+/**
+ * The settings a package declares. Rejected rather than repaired: a bad
+ * declaration renders a settings sheet the user cannot use, so it has to fail
+ * at import time when there is still a message to show.
+ */
+const parseConfigFields = (raw: unknown): VoicePluginConfigField[] | undefined => {
+  if (raw === undefined) return undefined;
+  if (!Array.isArray(raw)) throw new VoicePluginError('manifest.json "config" must be an array');
+  if (raw.length > MAX_CONFIG_FIELDS) {
+    throw new VoicePluginError(`manifest.json declares more than ${MAX_CONFIG_FIELDS} settings`);
+  }
+  const seen = new Set<string>();
+  return raw.map((entry, index) => {
+    const field = entry as Partial<VoicePluginConfigField> | null;
+    if (!field || typeof field !== 'object') {
+      throw new VoicePluginError(`config[${index}] is not an object`);
+    }
+    if (typeof field.key !== 'string' || !CONFIG_KEY_PATTERN.test(field.key)) {
+      throw new VoicePluginError(
+        `config[${index}] needs a key of letters, digits, dashes and underscores`,
+      );
+    }
+    if (seen.has(field.key))
+      throw new VoicePluginError(`config key "${field.key}" is declared twice`);
+    seen.add(field.key);
+    if (typeof field.label !== 'string' || !field.label.trim()) {
+      throw new VoicePluginError(`config "${field.key}" needs a label`);
+    }
+    const type = (field.type ?? 'text') as string;
+    if (!CONFIG_TYPES.has(type)) {
+      throw new VoicePluginError(
+        `config "${field.key}" has unsupported type "${type}" (text, secret, number, select)`,
+      );
+    }
+    let options: [string, string][] | undefined;
+    if (type === 'select') {
+      if (!Array.isArray(field.options) || field.options.length === 0) {
+        throw new VoicePluginError(`config "${field.key}" is a select without options`);
+      }
+      options = field.options.map((option) => {
+        if (!Array.isArray(option) || option.length !== 2) {
+          throw new VoicePluginError(`config "${field.key}" options must be [value, label] pairs`);
+        }
+        return [String(option[0]), String(option[1])];
+      });
+    }
+    let loginUrl: string | undefined;
+    if (field.loginUrl !== undefined && field.loginUrl !== '') {
+      try {
+        const url = new URL(String(field.loginUrl));
+        if (url.protocol !== 'http:' && url.protocol !== 'https:') throw new Error('scheme');
+        loginUrl = url.toString();
+      } catch {
+        throw new VoicePluginError(`config "${field.key}" has an invalid loginUrl`);
+      }
+    }
+    return {
+      key: field.key,
+      label: field.label.trim(),
+      type: type as VoicePluginConfigType,
+      hint: typeof field.hint === 'string' ? field.hint : undefined,
+      placeholder: typeof field.placeholder === 'string' ? field.placeholder : undefined,
+      required: field.required === true,
+      multiline: field.multiline === true,
+      default: typeof field.default === 'string' ? field.default : undefined,
+      options,
+      loginUrl,
+    };
+  });
+};
 
 // Numeric semver compare; pre-release tags are ignored (a plugin never needs
 // to distinguish them, and refusing on a tag would be surprising).
@@ -80,6 +156,7 @@ export const parseVoicePluginManifest = (
     version: manifest.version.trim(),
     minAppVersion: manifest.minAppVersion,
     description: manifest.description,
+    config: parseConfigFields(manifest.config),
   };
 };
 
@@ -145,7 +222,7 @@ export const loadVoicePluginPackage = (
   const entryBytes = files[VOICE_PLUGIN_ENTRY];
   if (!entryBytes) throw new VoicePluginError(`The package has no ${VOICE_PLUGIN_ENTRY}`);
 
-  const api: VoicePluginApi = createVoicePluginApi(env);
+  const api: VoicePluginApi = createVoicePluginApi(env, manifest.id, manifest.config ?? []);
   let factory: unknown;
   try {
     // The trailing return keeps the global namespace clean-ish while letting

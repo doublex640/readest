@@ -16,6 +16,8 @@ import {
   SpeechSynthesisFatalError,
   SpeechSynthesisPermanentError,
 } from '../providers/types';
+import { readPluginConfig } from './configStore';
+import type { VoicePluginConfigField } from './types';
 
 export interface PluginWebSocket {
   send(data: string | ArrayBuffer | Uint8Array): Promise<void>;
@@ -58,6 +60,15 @@ export interface VoicePluginApi {
    * the voice was never styled, which every engine reads as "natural".
    */
   getVoiceStyle: (voiceId: string) => { style: string; styleDegree: string } | null;
+  /**
+   * A setting the user filled in for this package, as declared by the
+   * manifest's `config`. Read on every call, not snapshotted at load time, so
+   * a freshly pasted cookie applies to the next sentence without a restart.
+   * Undefined when the user never set it (the field's `default` applies).
+   */
+  getConfig: (key: string) => string | undefined;
+  /** Every declared setting with defaults applied, for engines that want them all. */
+  getAllConfig: () => Record<string, string>;
   SpeechSynthesisPermanentError: typeof SpeechSynthesisPermanentError;
   SpeechSynthesisFatalError: typeof SpeechSynthesisFatalError;
   DAILY_QUOTA_EXCEEDED: string;
@@ -204,18 +215,38 @@ const connectWebSocket = async (
   };
 };
 
-export const createVoicePluginApi = (env: Omit<VoicePluginEnv, 'isTauriApp'>): VoicePluginApi => ({
-  fetch: pluginFetch,
-  hmac: pluginHmac,
-  connectWebSocket,
-  md5: (text) => md5(text),
-  getVoiceStyle: (voiceId) => {
-    const options = getVoiceStyleOptions(voiceId);
-    return options ? { style: options.style, styleDegree: options.styleDegree } : null;
-  },
-  SpeechSynthesisPermanentError,
-  SpeechSynthesisFatalError,
-  DAILY_QUOTA_EXCEEDED,
-  env: { ...env, isTauriApp: isTauriAppPlatform() },
-  log: (message) => console.log('[voice-plugin]', message),
-});
+export const createVoicePluginApi = (
+  env: Omit<VoicePluginEnv, 'isTauriApp'>,
+  pluginId = '',
+  configFields: VoicePluginConfigField[] = [],
+): VoicePluginApi => {
+  // Manifest defaults first, then whatever the user saved. Rebuilt per call:
+  // the stored record is tiny and reading it live is what lets a settings
+  // edit take effect mid-session.
+  const getAllConfig = (): Record<string, string> => {
+    const out: Record<string, string> = {};
+    for (const field of configFields) {
+      if (field.default !== undefined) out[field.key] = field.default;
+    }
+    if (pluginId) Object.assign(out, readPluginConfig(pluginId));
+    return out;
+  };
+
+  return {
+    fetch: pluginFetch,
+    hmac: pluginHmac,
+    connectWebSocket,
+    md5: (text) => md5(text),
+    getVoiceStyle: (voiceId) => {
+      const options = getVoiceStyleOptions(voiceId);
+      return options ? { style: options.style, styleDegree: options.styleDegree } : null;
+    },
+    getConfig: (key) => getAllConfig()[key],
+    getAllConfig,
+    SpeechSynthesisPermanentError,
+    SpeechSynthesisFatalError,
+    DAILY_QUOTA_EXCEEDED,
+    env: { ...env, isTauriApp: isTauriAppPlatform() },
+    log: (message) => console.log('[voice-plugin]', message),
+  };
+};

@@ -18,6 +18,7 @@ import { clearProviderTTSAudio } from '@/services/tts/providers/bookCacheStore';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { asTTSController, ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import { voicePluginRegistry } from '@/services/tts/voicePlugin/pluginRegistry';
+import { clearPluginConfig } from '@/services/tts/voicePlugin/configStore';
 import {
   deleteVoicePluginFile,
   importVoicePluginFile,
@@ -160,6 +161,7 @@ export const useVoicePluginStore = create<VoicePluginState>((set, get) => ({
             version: plugin.manifest.version,
             minAppVersion: plugin.manifest.minAppVersion,
             description: plugin.manifest.description,
+            configFields: plugin.manifest.config,
             error: undefined,
           });
         } catch (error) {
@@ -217,6 +219,9 @@ export const useVoicePluginStore = create<VoicePluginState>((set, get) => ({
     const tombstones = readVoicePluginTombstones();
     tombstones[id] = Date.now();
     writeVoicePluginTombstones(tombstones);
+    // The engine's credentials lived only on this device; deleting the engine
+    // must not leave a login cookie behind.
+    clearPluginConfig(id);
     const plugins = get().plugins.filter((entry) => entry.id !== id);
     writeRecords(plugins);
     set({ plugins });

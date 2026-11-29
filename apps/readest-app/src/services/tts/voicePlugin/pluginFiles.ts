@@ -74,6 +74,9 @@ export const importVoicePluginFile = async (
     version: manifest.version,
     minAppVersion: manifest.minAppVersion,
     description: manifest.description,
+    // Cached so the settings sheet can still list the fields when a later load
+    // fails — the moment those credentials usually need fixing.
+    configFields: manifest.config,
     path,
     importedAt: Date.now(),
   };

@@ -15,6 +15,39 @@ export const VOICE_PLUGIN_EXTENSION = '.rvoice';
 export const VOICE_PLUGIN_BASE: BaseDir = 'Data';
 export const VOICE_PLUGIN_DIR = 'TTSPlugins';
 
+// What the settings sheet can render for one configuration field. Deliberately
+// small: every extra type is another branch the sheet has to get right, and a
+// plugin that needs something exotic can put it in a 'text' field.
+export type VoicePluginConfigType = 'text' | 'secret' | 'number' | 'select';
+
+/**
+ * One user-supplied setting (login cookie, API key, server URL). Declared in
+ * the manifest rather than reported by the engine, so the sheet still works
+ * when the package fails to load — which is exactly when its credentials are
+ * most likely to need fixing.
+ */
+export interface VoicePluginConfigField {
+  /** Identifies the value; `api.getConfig(key)` reads it back. */
+  key: string;
+  label: string;
+  /** `secret` masks the input; `select` needs `options`. */
+  type?: VoicePluginConfigType;
+  hint?: string;
+  placeholder?: string;
+  required?: boolean;
+  /** For cookies and other long values: a textarea instead of one line. */
+  multiline?: boolean;
+  default?: string;
+  /** `select` choices as [value, label]. */
+  options?: [string, string][];
+  /**
+   * When set, the field grows a sign-in button: the sheet opens this page in
+   * the in-app browser and reads the cookie store back into the field after
+   * the user closes it.
+   */
+  loginUrl?: string;
+}
+
 export interface VoicePluginManifest {
   format: number;
   /** Stable engine id. Persisted voice choices and cache keys embed it. */
@@ -25,6 +58,8 @@ export interface VoicePluginManifest {
   /** The app version the package was built for; older readers refuse it. */
   minAppVersion?: string;
   description?: string;
+  /** Settings this package needs before its engine can speak. */
+  config?: VoicePluginConfigField[];
 }
 
 export interface VoicePluginRecord {
@@ -37,6 +72,13 @@ export interface VoicePluginRecord {
   path: string;
   importedAt: number;
   disabled?: boolean;
+  /**
+   * The manifest's `config` as of the last successful read, cached here so the
+   * settings sheet can offer the fields even when the package currently fails
+   * to load (`error` below). Schema only — values live in their own store and
+   * never travel with the record.
+   */
+  configFields?: VoicePluginConfigField[];
   /** Set when the package failed to load; the picker then hides the engine. */
   error?: string;
 }
