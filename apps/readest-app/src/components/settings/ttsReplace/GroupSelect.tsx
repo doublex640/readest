@@ -1,8 +1,7 @@
 import clsx from 'clsx';
 import React, { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
-import { MdKeyboardArrowDown } from 'react-icons/md';
-import MenuItem from '@/components/MenuItem';
+import { MdCheck, MdKeyboardArrowDown } from 'react-icons/md';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSReplaceGroup } from '@/types/book';
 
@@ -23,30 +22,28 @@ type Placement = {
   bottom?: number;
 };
 
+/** Gap between the control and its list, and the list's own padding. */
 const GAP = 4;
-/** Height a menu is allowed to reach before it scrolls. */
-const PREFERRED_HEIGHT = 248;
-/**
- * Room below the trigger below which the menu opens upwards. Smaller than
- * PREFERRED_HEIGHT on purpose: being a few pixels short just makes the menu
- * scroll, which is far less startling than flipping it up mid-screen.
- */
-const FLIP_BELOW_PX = 168;
+const LIST_PADDING = 6;
+const ITEM_HEIGHT = 36;
+/** Room below the control that still counts as "open downward". */
+const MIN_DOWN_PX = 132;
+const MAX_HEIGHT_PX = 300;
 
 /**
- * Group picker for the replace-rule forms.
+ * Group picker for the replace-rule forms, drawn to match the language row in
+ * Settings: a filled control that opens a rounded list, current entry ticked,
+ * scrollbar when the list is long.
  *
- * Two earlier passes failed for reasons worth keeping: a native `<select>`
- * paints its popup at the window's top-left corner here (it is not positioned
- * against the control), and the app's Dropdown anchors its menu inside the
- * settings dialog's scroller — a full-width panel ended up half outside the
- * dialog, and flipping it above a control near the bottom edge left it
- * straddling the control instead.
+ * It is not a native `<select>`. That one does anchor correctly once the
+ * `--settings-select` anchor name is in place, but Chromium opens its list
+ * above the control here regardless of `position-area`, which laid the list
+ * across the name field and the row above it. Nor is it the app's `Dropdown`,
+ * which anchors inside the settings dialog's scroller and gets clipped there.
  *
- * So the menu is positioned by hand and portalled to `document.body`: fixed
- * coordinates taken from the trigger, flipped up when there is no room below,
- * capped to the room on the chosen side so a long list scrolls in place. The
- * dialog's overflow cannot clip it, and it cannot drift onto the control.
+ * So the list is placed here: below the control when there is room, above it
+ * when there is not, capped to the room on that side so a long list scrolls in
+ * place, portalled to `body` so no ancestor can clip it.
  */
 const GroupSelect: React.FC<GroupSelectProps> = ({
   value,
@@ -59,6 +56,7 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
   const [open, setOpen] = useState(false);
   const [placement, setPlacement] = useState<Placement | null>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
+  const listRef = useRef<HTMLDivElement>(null);
 
   const current = groups.find((group) => group.id === value);
   const label = current ? (current.system ? _('Ungrouped') : current.name) : _('Ungrouped');
@@ -67,21 +65,22 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
     const trigger = buttonRef.current;
     if (!trigger) return;
     const rect = trigger.getBoundingClientRect();
-    // Stay inside the settings dialog's box, not just inside the window: a panel
-    // hanging out of a modal looks like it escaped the page it belongs to. The
-    // `<dialog>` itself is full-height, so the visible card is `.modal-box`.
-    const container =
-      trigger.closest('dialog')?.querySelector<HTMLElement>('.modal-box') ?? document.body;
-    const bounds = container.getBoundingClientRect();
-    const top = Math.max(0, bounds.top);
-    const bottom = Math.min(window.innerHeight, bounds.bottom || window.innerHeight);
-    const below = bottom - rect.bottom - GAP - 8;
-    const above = rect.top - top - GAP - 8;
-    const openUp = below < FLIP_BELOW_PX && above > below;
+    // Stay inside the dialog's card, not just the window: a panel hanging out
+    // of a modal looks like it escaped the page it belongs to.
+    const box = trigger.closest('dialog')?.querySelector<HTMLElement>('.modal-box');
+    const bounds = box?.getBoundingClientRect();
+    const top = Math.max(0, bounds?.top ?? 0);
+    const bottom = Math.min(window.innerHeight, bounds?.bottom ?? window.innerHeight);
+    // Leave the card's edge a little air: a list ending flush with the dialog's
+    // bottom border reads as if it ran out of room.
+    const spaceBelow = bottom - rect.bottom - GAP - 8;
+    const spaceAbove = rect.top - top - GAP - 8;
+    const wanted = Math.min(MAX_HEIGHT_PX, groups.length * ITEM_HEIGHT + LIST_PADDING * 2);
+    const openUp = spaceBelow < Math.min(wanted, MIN_DOWN_PX) && spaceAbove > spaceBelow;
     setPlacement({
       left: rect.left,
       width: rect.width,
-      maxHeight: Math.max(120, Math.min(PREFERRED_HEIGHT, openUp ? above : below)),
+      maxHeight: Math.max(88, Math.min(wanted, openUp ? spaceAbove : spaceBelow)),
       ...(openUp ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }),
     });
   }, [groups.length]);
@@ -92,21 +91,25 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
 
   useEffect(() => {
     if (!open) return;
-    // Any scroll moves the trigger out from under a fixed panel, so close
-    // rather than chase it.
-    const dismiss = () => setOpen(false);
+    const close = () => setOpen(false);
+    // A page scroll moves the control out from under a fixed panel; close
+    // rather than chase it. Scrolling inside the list is its own business.
+    const onScroll = (event: Event) => {
+      if (listRef.current?.contains(event.target as Node)) return;
+      close();
+    };
     const onKey = (event: KeyboardEvent) => {
       if (event.key !== 'Escape') return;
       // The settings dialog closes itself on Escape if the key reaches it.
       event.stopPropagation();
-      setOpen(false);
+      close();
     };
-    window.addEventListener('scroll', dismiss, true);
-    window.addEventListener('resize', dismiss);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', close);
     document.addEventListener('keydown', onKey, true);
     return () => {
-      window.removeEventListener('scroll', dismiss, true);
-      window.removeEventListener('resize', dismiss);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', close);
       document.removeEventListener('keydown', onKey, true);
     };
   }, [open]);
@@ -117,7 +120,7 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
   };
 
   return (
-    <div data-setting-id={dataSettingId}>
+    <div data-setting-id={dataSettingId} className='w-full'>
       <button
         ref={buttonRef}
         type='button'
@@ -126,18 +129,18 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
         aria-label={_('Group')}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
         className={clsx(
-          'btn h-9 min-h-9 w-full justify-between gap-2 rounded-md border-0 px-2.5',
-          'text-sm font-normal normal-case shadow-none',
-          surface === 'base-100' && 'bg-base-100 hover:bg-base-100',
-          surface === 'base-200' && 'bg-base-200 hover:bg-base-200',
-          surface === 'base-300' && 'bg-base-300 hover:bg-base-300',
+          'flex h-9 min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5',
+          'text-start text-sm font-normal',
+          surface === 'base-100' && 'bg-base-100',
+          surface === 'base-200' && 'bg-base-200',
+          surface === 'base-300' && 'bg-base-300',
         )}
       >
         <span className='truncate'>{label}</span>
         <MdKeyboardArrowDown
-          role='none'
+          aria-hidden='true'
           className={clsx(
-            'text-base-content/60 h-4 w-4 shrink-0 transition-transform duration-150',
+            'text-base-content/55 h-4 w-4 shrink-0 transition-transform duration-150',
             open && 'rotate-180',
           )}
         />
@@ -149,9 +152,10 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
           <>
             <div className='fixed inset-0 z-[120]' onClick={() => setOpen(false)} />
             <div
+              ref={listRef}
               role='listbox'
               aria-label={_('Group')}
-              className='bg-base-100 border-base-300 fixed z-[130] overflow-y-auto rounded-lg border shadow-lg'
+              className='bg-base-100 border-base-300 fixed z-[130] overflow-y-auto rounded-xl border p-1.5 shadow-xl'
               style={{
                 left: placement.left,
                 width: placement.width,
@@ -160,16 +164,29 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
                 bottom: placement.bottom,
               }}
             >
-              {groups.map((group) => (
-                <MenuItem
-                  key={group.id}
-                  noIcon
-                  transient
-                  label={group.system ? _('Ungrouped') : group.name}
-                  toggled={group.id === value}
-                  onClick={() => pick(group.id)}
-                />
-              ))}
+              {groups.map((group) => {
+                const selected = group.id === value;
+                return (
+                  <button
+                    key={group.id}
+                    type='button'
+                    role='option'
+                    aria-selected={selected}
+                    onClick={() => pick(group.id)}
+                    className={clsx(
+                      'hover:bg-base-200 flex h-9 w-full items-center gap-2 rounded-lg px-2.5',
+                      'text-start text-sm',
+                      selected ? 'text-base-content' : 'text-base-content/80',
+                    )}
+                  >
+                    <MdCheck
+                      aria-hidden='true'
+                      className={clsx('h-4 w-4 shrink-0', selected ? 'opacity-100' : 'opacity-0')}
+                    />
+                    <span className='truncate'>{group.system ? _('Ungrouped') : group.name}</span>
+                  </button>
+                );
+              })}
             </div>
           </>,
           document.body,

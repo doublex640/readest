@@ -162,16 +162,18 @@ describe('TTSReplaceRulesPage', () => {
     expect(screen.queryByText('Ungrouped')).toBeNull();
   });
 
-  test('the group picker is a menu, not a native select, and retargets the form', async () => {
+  test('the group picker lists every group and retargets the form', async () => {
     store().addGroup(null, '多音字');
     renderPage();
 
-    expect(document.querySelector('select')).toBeNull();
-
     const trigger = screen.getByRole('button', { name: 'Group' });
     fireEvent.click(trigger);
-    const option = await screen.findByRole('menuitem', { name: /多音字/ });
-    fireEvent.click(option);
+    const options = await screen.findAllByRole('option');
+    expect(options.map((option) => option.textContent)).toEqual(expect.arrayContaining(['多音字']));
+
+    const target = options.find((option) => option.textContent === '多音字')!;
+    expect(target.getAttribute('aria-selected')).toBe('false');
+    fireEvent.click(target);
 
     await waitFor(() => expect(trigger.textContent).toContain('多音字'));
     // The form now adds into that group rather than the built-in one.

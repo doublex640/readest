@@ -360,6 +360,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
                             groups={orderedGroups}
                             onChange={(nextGroupId) => setDraft({ ...draft, groupId: nextGroupId })}
                             surface='base-300'
+                            dataSettingId='settings.tts.replace.editGroup'
                           />
                         </FormRow>
                         <FormRow label={_('Find')}>
