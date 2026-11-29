@@ -506,7 +506,7 @@ const ImportView: React.FC<ImportViewProps> = ({ onBack, onImported }) => {
 
       <div className='mt-4'>
         <div className='text-base-content/60 mb-2 px-1 text-xs'>{_('Source')}</div>
-        <div className='border-base-200 flex overflow-hidden rounded-lg border'>
+        <div className='bg-base-100 border-base-300 flex overflow-hidden rounded-lg border'>
           <button
             type='button'
             className={clsx(
@@ -525,7 +525,7 @@ const ImportView: React.FC<ImportViewProps> = ({ onBack, onImported }) => {
           <button
             type='button'
             className={clsx(
-              'border-base-200 flex h-10 flex-1 items-center justify-center gap-2 border-s text-sm',
+              'border-base-300 flex h-10 flex-1 items-center justify-center gap-2 border-s text-sm',
               source === 'file' ? 'bg-base-200 text-base-content' : 'text-base-content/60',
             )}
             onClick={() => {

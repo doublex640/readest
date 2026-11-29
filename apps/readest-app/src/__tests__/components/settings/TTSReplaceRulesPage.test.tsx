@@ -134,6 +134,24 @@ describe('TTSReplaceRulesPage', () => {
     expect(screen.getByText('Import Mode')).toBeTruthy();
   });
 
+  test('the import source marks which one is chosen', async () => {
+    renderPage();
+    fireEvent.click(screen.getByText('Import'));
+    await waitFor(() => expect(screen.getByText('Source')).toBeTruthy());
+
+    // The settings dialog paints itself in base-200, so a source button that
+    // carries no fill of its own is indistinguishable from the other one. The
+    // chosen side must take base-200 over a base-100 trough.
+    const clipboard = screen.getByText('Clipboard').closest('button')!;
+    const file = screen.getByText('File').closest('button')!;
+    expect(clipboard.className).toContain('bg-base-200');
+    expect(file.className).not.toContain('bg-base-200');
+
+    fireEvent.click(file);
+    await waitFor(() => expect(file.className).toContain('bg-base-200'));
+    expect(clipboard.className).not.toContain('bg-base-200');
+  });
+
   test('clearing asks first, then leaves one empty group', async () => {
     store().addGroup(null, 'G');
     store().addRule(null, {
