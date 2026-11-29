@@ -37,6 +37,7 @@
     "allow-update-book-presence",
     "allow-clear-book-presence",
     "allow-clip-url",
+    "allow-read-web-browser-cookies",
     "allow-get-media-proxy-base",
     "allow-get-media-file-url",
     "allow-spawn-fresh-browser",

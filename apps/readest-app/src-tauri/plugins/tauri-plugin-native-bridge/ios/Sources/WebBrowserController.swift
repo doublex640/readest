@@ -80,7 +80,7 @@ final class WebBrowserController: UIViewController, WKNavigationDelegate, WKUIDe
   private var capturing = false
 
   var onDownload: ((WebBrowserDownloadEvent) -> Void)?
-  var onFinish: ((String?, WebBrowserPage?, WebBrowserImage?) -> Void)?
+  var onFinish: ((String?, WebBrowserPage?, WebBrowserImage?, String) -> Void)?
 
   init(args: WebBrowserArgs) {
     self.args = args
@@ -443,7 +443,41 @@ final class WebBrowserController: UIViewController, WKNavigationDelegate, WKUIDe
     webView.stopLoading()
     webView.navigationDelegate = nil
     webView.uiDelegate = nil
-    dismiss(animated: true) { [onFinish] in onFinish?(hash, page, image) }
+    // Capture the session before handing control back, mirroring TTSServer's
+    // PluginLoginActivity: it reads CookieManager.getCookie(loginUrl) inside
+    // finished() and returns the value with the activity result. WKWebView's
+    // cookie store is async, so read first, then dismiss and resolve with the
+    // header attached.
+    let url = args.url
+    let store = WKWebsiteDataStore.default().httpCookieStore
+    func requestHost(_ string: String) -> String? {
+      guard let u = URL(string: string) else { return nil }
+      return u.host
+    }
+    func matches(_ cookie: HTTPCookie, _ host: String) -> Bool {
+      let domain = cookie.domain
+      if domain.hasPrefix(".") {
+        return host == String(domain.dropFirst()) || host.hasSuffix(domain)
+      }
+      return domain == host
+    }
+    let resolveCookies: ([HTTPCookie]) -> Void = { [weak self, onFinish] cookies in
+      var header = ""
+      if let host = requestHost(url) {
+        let matching = cookies.filter { matches($0, host) && ($0.expiresDate == nil || $0.expiresDate! > Date()) }
+          .sorted { $0.path.count > $1.path.count }
+        header = matching.map { "\($0.name)=\($0.value)" }.joined(separator: "; ")
+      }
+      DispatchQueue.main.async {
+        guard let self = self else { return }
+        self.dismiss(animated: true) { onFinish?(hash, page, image, header) }
+      }
+    }
+    guard !url.isEmpty else {
+      resolveCookies([])
+      return
+    }
+    store.getAllCookies(resolveCookies)
   }
 
   // MARK: - WKNavigationDelegate

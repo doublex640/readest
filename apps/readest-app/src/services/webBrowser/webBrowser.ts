@@ -32,6 +32,8 @@ export interface WebBrowserStatus {
 
 export interface WebBrowserResult {
   openBookHash?: string;
+  /** Cookie header captured by the native browser as it closed, for web-session engines. */
+  cookies?: string;
   /** Rendered page at the moment the user chooses Clip Page. */
   page?: WebBrowserPage;
   /** Explicitly selected HTTP(S) image and the page displaying it. */

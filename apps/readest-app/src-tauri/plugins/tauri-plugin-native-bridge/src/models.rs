@@ -544,6 +544,11 @@ pub struct WebBrowserResponse {
     pub page: Option<WebBrowserPage>,
     #[serde(default)]
     pub image: Option<WebBrowserImage>,
+    /// Cookie header captured when the browser closed, for engines that
+    /// authenticate with a web session (TTSServer-style login hand-off).
+    /// Read on the native side before the WebView is destroyed.
+    #[serde(default)]
+    pub cookies: Option<String>,
 }
 
 #[derive(Debug, Deserialize, Serialize, Clone, PartialEq)]

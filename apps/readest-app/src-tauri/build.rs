@@ -67,6 +67,7 @@ fn main() {
             "clip_url",
             "open_web_browser",
             "fetch_web_browser_resource",
+            "read_web_browser_cookies",
             "get_media_proxy_base",
             "get_media_file_url",
             "set_web_browser_status",

@@ -315,6 +315,10 @@ interface KeyDownInterceptor {
     fun interceptBackKey(enabled: Boolean)
     fun interceptPageTurnerKeys(enabled: Boolean)
     fun setKeyLearnMode(enabled: Boolean)
+    /// While the in-app browser is on screen, Back must close that dialog
+    /// instead of finishing the whole Activity. The host stores this and
+    /// calls it from its Back callbacks; null when no browser is open.
+    fun setBrowserDismissAction(action: (() -> Unit)?) {}
 }
 
 @TauriPlugin(
@@ -2457,8 +2461,9 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 event.error?.let { payload.put("error", it) }
                 emitOrQueue("web-browser-download", payload)
             },
-            completion = { hash, page, image ->
+            completion = { hash, page, image, cookies ->
                 activeWebBrowser = null
+                (activity as? KeyDownInterceptor)?.setBrowserDismissAction(null)
                 val ret = JSObject()
                 if (hash != null) ret.put("openBookHash", hash)
                 if (page != null) {
@@ -2473,10 +2478,16 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                     selected.put("pageUrl", image.pageUrl)
                     ret.put("image", selected)
                 }
+                // Web-session engines read this to fill their login field, so
+                // the hand-off happens at close time while the session is live.
+                if (!cookies.isNullOrBlank()) ret.put("cookies", cookies)
                 invoke.resolve(ret)
             },
         )
         activeWebBrowser = controller
+        // The host Activity routes Back here while the dialog is open, so it
+        // never finishes the app or backs out of the settings sheet below.
+        (activity as? KeyDownInterceptor)?.setBrowserDismissAction { controller.dismissByBack() }
         controller.show()
     }
 

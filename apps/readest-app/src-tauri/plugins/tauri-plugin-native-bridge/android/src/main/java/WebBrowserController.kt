@@ -85,7 +85,7 @@ class WebBrowserController(
     activity: Activity,
     private val args: WebBrowserArgs,
     private val onDownload: (WebBrowserDownloadEvent) -> Unit,
-    private val completion: (String?, WebBrowserPage?, WebBrowserImage?) -> Unit,
+    private val completion: (String?, WebBrowserPage?, WebBrowserImage?, String) -> Unit,
 ) {
     companion object {
         private const val TAG = "WebBrowser"
@@ -128,12 +128,12 @@ class WebBrowserController(
     fun show() {
         val urlStr = args.url
         if (urlStr.isNullOrBlank() || !(urlStr.startsWith("http://") || urlStr.startsWith("https://"))) {
-            completion(null, null, null)
+            completion(null, null, null, "")
             return
         }
         val act = activityRef.get()
         if (act == null || act.isFinishing || act.isDestroyed) {
-            completion(null, null, null)
+            completion(null, null, null, "")
             return
         }
         mainHandler.post { present(act, urlStr) }
@@ -569,10 +569,30 @@ class WebBrowserController(
 
     // MARK: lifecycle
 
+    /// Called from the host Activity's Back callback while this dialog is on
+    /// screen; finish() is idempotent and also captures the session cookie.
+    fun dismissByBack() {
+        mainHandler.post { finish(null) }
+    }
+
     private fun finish(hash: String?, page: WebBrowserPage? = null, image: WebBrowserImage? = null) {
         if (finished) return
         finished = true
         mainHandler.removeCallbacks(hideBannerRunnable)
+        // Capture the session while the WebView is still alive, the same way
+        // TTSServer's PluginLoginActivity does: its `finished()` reads
+        // CookieManager.getCookie(loginUrl) before finishing the Activity and
+        // returns it through the Activity result. Reading after destroy (or
+        // through Tauri's cookie API, unsupported on Android) yields nothing.
+        var cookies = ""
+        try {
+            val url = args.url
+            if (!url.isNullOrBlank()) {
+                cookies = CookieManager.getInstance().getCookie(url) ?: ""
+            }
+        } catch (e: Exception) {
+            Log.w(TAG, "error capturing browser cookies", e)
+        }
         try {
             // Persist any session the page established so the next visit
             // is already signed in.
@@ -591,7 +611,7 @@ class WebBrowserController(
         }
         dialog = null
         webView = null
-        completion(hash, page, image)
+        completion(hash, page, image, cookies)
     }
 
     private fun isLight(color: Int): Boolean =

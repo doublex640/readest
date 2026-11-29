@@ -246,6 +246,7 @@
     "allow-clip-url",
     "allow-open-web-browser",
     "allow-fetch-web-browser-resource",
+    "allow-read-web-browser-cookies",
     "allow-get-media-proxy-base",
     "allow-get-media-file-url",
     "allow-set-web-browser-status",

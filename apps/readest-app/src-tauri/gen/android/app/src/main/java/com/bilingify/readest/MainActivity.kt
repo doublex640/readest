@@ -42,6 +42,9 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
     private var wv: WebView? = null
     private var interceptVolumeKeysEnabled = false
     private var interceptBackKeyEnabled = false
+    // While the in-app browser dialog is open, Back belongs to that dialog:
+    // MainActivity's callbacks must not finish() the app out from under it.
+    private var browserDismissAction: (() -> Unit)? = null
     private var interceptPageTurnerKeysEnabled = false
     private var keyLearnModeEnabled = false
     // System pen engines (#7875); another vendor's engine is added to this list.
@@ -122,6 +125,10 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
     override fun interceptBackKey(enabled: Boolean) {
         Log.d("MainActivity", "Intercept back key: $enabled")
         interceptBackKeyEnabled = enabled
+    }
+
+    override fun setBrowserDismissAction(action: (() -> Unit)?) {
+        browserDismissAction = action
     }
 
     override fun interceptPageTurnerKeys(enabled: Boolean) {
@@ -226,6 +233,14 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
                 return true
             }
 
+            // With the in-app browser open, Back closes it instead of
+            // forwarding to the JS settings sheet behind it. finish() is
+            // idempotent, so the OnBackInvoked path may also call it.
+            if (keyCode == KeyEvent.KEYCODE_BACK && browserDismissAction != null) {
+                browserDismissAction?.invoke()
+                return true
+            }
+
             val keyName = keyEventMap[keyCode]
             if (keyName != null) {
                 val shouldIntercept = when (keyCode) {
@@ -315,8 +330,13 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
             onBackInvokedDispatcher.registerOnBackInvokedCallback(
                 OnBackInvokedDispatcher.PRIORITY_DEFAULT,
                 OnBackInvokedCallback {
-                    Log.d("MainActivity", "Back invoked callback triggered ${interceptBackKeyEnabled}")
-                    if (interceptBackKeyEnabled) {
+                    // The in-app browser is a Dialog owned by this Activity;
+                    // Back must dismiss it, not forward to the JS underneath
+                    // (which would back out of Settings) nor finish the app.
+                    val dismissBrowser = browserDismissAction
+                    if (dismissBrowser != null) {
+                        dismissBrowser()
+                    } else if (interceptBackKeyEnabled) {
                         Log.d("MainActivity", "Back intercepted (OnBackInvokedCallback)")
                         wv?.evaluateJavascript(
                             """window.onNativeKeyDown("Back", ${KeyEvent.KEYCODE_BACK});""",
@@ -332,7 +352,10 @@ class MainActivity : TauriActivity(), KeyDownInterceptor {
         onBackPressedDispatcher.addCallback(this,
             object : OnBackPressedCallback(true) {
                 override fun handleOnBackPressed() {
-                    if (interceptBackKeyEnabled) {
+                    val dismissBrowser = browserDismissAction
+                    if (dismissBrowser != null) {
+                        dismissBrowser()
+                    } else if (interceptBackKeyEnabled) {
                         Log.d("MainActivity", "Back intercepted (OnBackPressedDispatcher)")
                         wv?.evaluateJavascript(
                             """window.onNativeKeyDown("Back", ${KeyEvent.KEYCODE_BACK});""",

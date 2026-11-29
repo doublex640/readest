@@ -54,6 +54,10 @@ pub struct WebBrowserResult {
     pub page: Option<WebBrowserPage>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub image: Option<WebBrowserImage>,
+    /// Cookie header captured by the native browser as it closed, for
+    /// web-session voice engines that sign in through the in-app browser.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub cookies: Option<String>,
 }
 
 pub const SENTINEL_HOST: &str = "readest-browser.invalid";
@@ -621,6 +625,7 @@ pub async fn open_web_browser(
         image: response
             .image
             .filter(|image| options.select_image == Some(true) && image.is_valid()),
+        cookies: response.cookies,
     })
 }
 

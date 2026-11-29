@@ -310,6 +310,106 @@ where
     .map_err(|_| "Request timed out".to_string())?
 }
 
+/// Reads the in-app browser's cookie header for `url`.
+///
+/// Imported voice engines whose service authenticates a web session instead of
+/// an API key need the cookies a sign-in produced. The settings sheet opens
+/// the login page in the in-app browser, then calls this to hand the resulting
+/// header to the engine. Only the cookie string crosses back — the frontend
+/// stores it as that plugin's own setting and nothing else.
+#[derive(serde::Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct WebBrowserCookies {
+    cookies: String,
+    /// Counts the settings sheet can show when nothing was captured.
+    debug: String,
+}
+
+#[tauri::command]
+pub async fn read_web_browser_cookies<R: tauri::Runtime>(
+    webview: tauri::Webview<R>,
+    url: String,
+) -> Result<WebBrowserCookies, String> {
+    let target = Url::parse(&url).map_err(|_| "Invalid URL")?;
+    if !matches!(target.scheme(), "http" | "https") || target.host_str().is_none() {
+        return Err("Invalid URL".into());
+    }
+    tauri::async_runtime::spawn_blocking(move || {
+        // Tauri's cookie API is unsupported on Android (cookies() always
+        // returns an empty Vec). The native bridge reads the platform cookie
+        // jar instead, the same one the in-app browser writes to. Desktop has
+        // no bridge command, so it keeps using Tauri's own cookie store.
+        #[cfg(mobile)]
+        {
+            use tauri_plugin_native_bridge::{NativeBridgeExt, WebBrowserCookiesRequest};
+            let result = webview
+                .app_handle()
+                .native_bridge()
+                .web_browser_cookies(WebBrowserCookiesRequest {
+                    url: target.to_string(),
+                    set_cookies: vec![],
+                })
+                .map_err(|e| e.to_string())?;
+            return Ok(WebBrowserCookies {
+                cookies: result.cookies,
+                debug: "source=native-bridge".to_string(),
+            });
+        }
+        #[cfg(not(mobile))]
+        {
+        let host = target.host_str().unwrap_or_default().to_string();
+        let scoped = webview.cookies_for_url(target.clone()).unwrap_or_default();
+        let all = webview.cookies().unwrap_or_default();
+
+        let mut domains: Vec<String> = all
+            .iter()
+            .filter_map(|cookie| cookie.domain())
+            .map(|domain| domain.trim_start_matches('.').to_string())
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect();
+        domains.truncate(12);
+
+        let mut parts: Vec<String> = scoped
+            .iter()
+            .map(|cookie| format!("{}={}", cookie.name(), cookie.value()))
+            .collect();
+        if parts.is_empty() {
+            // A browser keys a cookie by the URL that set it, so a sign-in can
+            // write one for a parent domain that the exact-URI query misses.
+            // Fall back to the whole jar and keep what a request to `host`
+            // would carry. Windows strips one leading dot when converting, so
+            // treat a bare domain as a domain cookie here.
+            for cookie in &all {
+                let Some(domain) = cookie.domain() else {
+                    continue;
+                };
+                let bare = domain.trim_start_matches('.');
+                if host == bare || host.ends_with(&format!(".{bare}")) {
+                    parts.push(format!("{}={}", cookie.name(), cookie.value()));
+                }
+            }
+        }
+
+        Ok(WebBrowserCookies {
+            cookies: parts.join("; "),
+            debug: format!(
+                "url={} all={} domains={}",
+                scoped.len(),
+                all.len(),
+                if domains.is_empty() {
+                    "-".to_string()
+                } else {
+                    domains.join(",")
+                }
+            ),
+        })
+        }
+    })
+    .await
+    .map_err(|e| e.to_string())?
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
