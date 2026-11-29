@@ -298,6 +298,20 @@ describe('TTSMiniPlayer', () => {
     expect(width(3599)).toContain('w-14');
   });
 
+  // Android's system font scale grows the glyphs only -- rem and px stay put --
+  // so a shrinkable end box swallowed the transport's overflow and truncated
+  // the countdown to "-3…" on a 360dp phone. Both end boxes are pinned and the
+  // transport pays for them with horizontal-only padding.
+  test('minimal style pins both end boxes and keeps the transport narrow', () => {
+    viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
+    render(<TTSMiniPlayer {...makeProps()} />);
+    expect(screen.getByLabelText('Playback settings').className).toContain('shrink-0');
+    expect(screen.getByLabelText('Open Read Aloud player').className).toContain('shrink-0');
+    const transport = screen.getByLabelText('Previous Sentence');
+    expect(transport.className).toContain('px-0.5');
+    expect(transport.className).not.toContain('p-1');
+  });
+
   test('minimal style shows a bare countdown when there is no playback timeline', () => {
     viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
     render(

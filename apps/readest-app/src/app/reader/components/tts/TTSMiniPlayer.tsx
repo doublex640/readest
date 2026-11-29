@@ -369,7 +369,7 @@ const TTSMiniPlayer = ({
               type='button'
               aria-label={_('Playback settings')}
               onClick={onExpand}
-              className='text-base-content/70 flex w-14 shrink justify-center rounded-full p-1'
+              className='text-base-content/70 flex w-14 shrink-0 justify-center rounded-full px-0.5 py-1'
             >
               <SpeedSettingsIcon
                 size={iconSize26}
@@ -378,7 +378,7 @@ const TTSMiniPlayer = ({
             </button>
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='shrink-0 rounded-full px-0.5 py-1'
               aria-label={audioTransport ? _('Previous Chapter') : _('Previous Paragraph')}
               onClick={() => onBackward(false)}
             >
@@ -390,7 +390,7 @@ const TTSMiniPlayer = ({
             </button>
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='shrink-0 rounded-full px-0.5 py-1'
               aria-label={audioTransport ? _('Back 15 Seconds') : _('Previous Sentence')}
               onClick={() => onBackward(true)}
             >
@@ -402,7 +402,7 @@ const TTSMiniPlayer = ({
             </button>
             <button
               type='button'
-              className='relative shrink-0 rounded-full p-1'
+              className='relative shrink-0 rounded-full px-0.5 py-1'
               aria-label={isPlaying ? _('Pause') : _('Play')}
               aria-busy={buffering}
               onClick={onTogglePlay}
@@ -413,7 +413,7 @@ const TTSMiniPlayer = ({
             </button>
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='shrink-0 rounded-full px-0.5 py-1'
               aria-label={audioTransport ? _('Forward 30 Seconds') : _('Next Sentence')}
               onClick={() => onForward(true)}
             >
@@ -429,7 +429,7 @@ const TTSMiniPlayer = ({
                 started it. */}
             <button
               type='button'
-              className='shrink-0 rounded-full p-1'
+              className='shrink-0 rounded-full px-0.5 py-1'
               aria-label={audioTransport ? _('Next Chapter') : _('Next Paragraph')}
               onClick={() => onForward(false)}
             >
@@ -447,23 +447,26 @@ const TTSMiniPlayer = ({
                 if (e.key === 'Enter' || e.key === ' ') onExpand();
               }}
               aria-label={_('Open Read Aloud player')}
-              className='flex w-14 min-w-0 cursor-pointer flex-col items-center justify-center gap-0.5'
+              className='flex w-14 min-w-0 shrink-0 cursor-pointer flex-col items-center justify-center gap-0.5'
             >
               {/* A fixed 4rem box matching the settings glyph's, not a flexible
                   or content-sized one: the latter would re-position every glyph
                   each time the label changes width ("-9:59" -> "-10:00"), and
                   the mirrored pair is what keeps the play glyph centered.
-                  Scales with the UI font since both the box and the text are
-                  rem-based (#5310). Default shrink is deliberate: on a tiny
-                  card at a large font scale the box gives way and the label
-                  truncates, rather than pushing a transport glyph off the
-                  edge. An armed sleep timer stacks on its own line so it can
-                  never squeeze the time into truncation. */}
+                  The box is shrink-0 because Android's system font scale grows
+                  the glyphs alone -- it leaves rem and px untouched -- so a
+                  flexible box absorbed the overflow and truncated the time to
+                  "-3…" on a 360dp phone (measured: 5 transport buttons at 40.5px
+                  + two 56px boxes overran the 303px row by ~12px). The
+                  transport's px-0.5 pays for the fixed boxes, and the label sits
+                  at text-xs so a 1.3x system font still fits inside 56px. An
+                  armed sleep timer stacks on its own line so it can never
+                  squeeze the time into truncation. */}
               {compactLabel && (
                 // max-w-full is load-bearing: a nowrap span is a flex item in a
                 // column, and without it the cross size resolves to the text's
                 // width and spills over the transport instead of truncating.
-                <span className='text-base-content max-w-full truncate text-sm font-medium tabular-nums'>
+                <span className='text-base-content max-w-full truncate text-xs font-medium tabular-nums'>
                   {compactLabel}
                 </span>
               )}
