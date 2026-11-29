@@ -176,6 +176,7 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
   onPlayFromLyric: vi.fn().mockResolvedValue(undefined),
   downloads: {
     supported: false,
+    engine: null,
     chapters: [],
     statuses: new Map(),
     cacheBytes: 0,
@@ -976,8 +977,12 @@ describe('TTSPlayerSheet', () => {
     expect(props.onSelectTimeout).toHaveBeenCalledWith('b1', 1800);
   });
 
+  // `readest-voice` is Readest's own cloud voices — the only engine the
+  // offline-audio paywall still covers. The device-side engines (edge-tts,
+  // plugin, custom) pass their own id and are exercised below.
   const makeDownloads = (over: Record<string, unknown> = {}) => ({
     supported: true,
+    engine: 'readest-voice' as string | null,
     chapters: [{ key: 'c1', label: 'One', depth: 0, startSection: 0, endSection: 1 }],
     statuses: new Map(),
     cacheBytes: 0,
@@ -1028,6 +1033,33 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(screen.getByLabelText('Offline Audio'));
     expect(routerPush).toHaveBeenCalledWith(expect.stringContaining('/auth?redirect='));
     expect(screen.queryByText('chapters-view')).toBeNull();
+  });
+
+  // LOCAL CUSTOMIZATION (not upstream): offline audio on a device-side engine —
+  // Edge TTS, an imported voice plugin, a custom OpenAI-compatible service —
+  // never touches Readest's servers, so it is a normal feature on any plan and
+  // signed out: no badge, no sign-in, straight to the chapter list.
+  test('offline audio row: a device-side engine stays free on the free plan', () => {
+    mockQuota.userProfilePlan = 'free';
+    const props = makeProps({ downloads: makeDownloads({ engine: 'edge-tts' }) });
+    render(<TTSPlayerSheet {...props} />);
+    expect(screen.queryByText('Premium')).toBeNull();
+    expect(screen.getByText('1 of 1 downloaded')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Offline Audio'));
+    expect(screen.getByText('chapters-view')).toBeTruthy();
+    expect(routerPush).not.toHaveBeenCalled();
+  });
+
+  test('offline audio row: a device-side engine needs no sign-in', () => {
+    mockAuth.user = null;
+    mockQuota.userProfilePlan = undefined;
+    const props = makeProps({ downloads: makeDownloads({ engine: 'edge-tts' }) });
+    render(<TTSPlayerSheet {...props} />);
+    expect(screen.queryByText('Premium')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Offline Audio'));
+    expect(screen.getByText('chapters-view')).toBeTruthy();
+    expect(routerPush).not.toHaveBeenCalled();
+    expect(props.onClose).not.toHaveBeenCalled();
   });
 
   // Books with recorded narration (EPUB 3 Media Overlays) surface the narrator

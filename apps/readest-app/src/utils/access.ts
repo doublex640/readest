@@ -123,6 +123,37 @@ export const isTTSCacheAllowed = (plan: UserPlan, customizationPurchased: boolea
   !TTS_CACHE_REQUIRES_PREMIUM || isTTSCacheInPlan(plan, customizationPurchased);
 
 /**
+ * LOCAL CUSTOMIZATION (not upstream): engines whose offline audio is metered by
+ * Readest. The paywall above is about the synthesis bill, not the download
+ * itself: only Readest's own cloud voices run on Readest's servers and spend
+ * the daily TTS quota, so pre-downloading a whole book on them costs real
+ * backend work. Edge TTS (direct to Microsoft), imported voice plugins (the
+ * user's own keys) and custom OpenAI-compatible services (the user's own
+ * endpoint) synthesize on the device or against somebody else's account, so
+ * their pre-download costs Readest nothing and stays a normal feature.
+ *
+ * This list is the whole switch: {@link isTTSCacheGatedForEngine} is checked
+ * against the engine the download would actually run on
+ * (`TTSController.getDownloadEngine`), never against the plan alone.
+ */
+export const TTS_CACHE_METERED_ENGINES: readonly string[] = ['readest-voice'];
+
+/** Whether offline audio on this engine spends Readest's own synthesis budget. */
+export const isTTSCacheMeteredForEngine = (engine: string): boolean =>
+  TTS_CACHE_METERED_ENGINES.includes(engine);
+
+/**
+ * The offline-audio gate as the player applies it: the paywall only for a
+ * metered engine, never for one that synthesizes off Readest's servers.
+ */
+export const isTTSCacheGatedForEngine = (
+  engine: string,
+  plan: UserPlan,
+  customizationPurchased: boolean,
+): boolean =>
+  isTTSCacheMeteredForEngine(engine) && !isTTSCacheAllowed(plan, customizationPurchased);
+
+/**
  * Offline Audiobookshelf downloads — storing an ABS audiobook's tracks or an
  * ebook-only item's file on the device so it plays and reads without a
  * network — are a premium feature ({@link isCustomizationAllowed}). Free users

@@ -49,6 +49,7 @@ const makeItem = (
 
 const makeDownloads = (overrides: Partial<UseTTSDownloadsResult> = {}): UseTTSDownloadsResult => ({
   supported: true,
+  engine: 'readest-voice',
   chapters,
   statuses: new Map(),
   cacheBytes: 0,

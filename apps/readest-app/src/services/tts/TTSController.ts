@@ -144,6 +144,11 @@ type TTSLoopPoint = { sectionIndex: number; cfi: string };
 // An A-B span as a stretch of one narration file, in seconds of that file.
 export type NarrationLoopSpan = { audioHref: string; clipBegin: number; clipEnd: number };
 export type TTSLoopState = 'off' | 'a' | 'ab';
+// LOCAL CUSTOMIZATION (not upstream): the engines a chapter download can run
+// on, as the offline-audio paywall needs to tell them apart — only
+// `readest-voice` synthesizes on Readest's servers (see
+// TTS_CACHE_METERED_ENGINES in utils/access).
+export type TTSDownloadEngine = 'readest-voice' | 'edge-tts' | 'custom' | 'plugin';
 
 const HIGHLIGHT_KEY = 'tts-highlight';
 // Scrubber-drag preview overlay. A separate key from the playback highlight:
@@ -1222,6 +1227,18 @@ export class TTSController extends EventTarget {
 
   canDownload(): boolean {
     return this.#downloadClient().canDownload();
+  }
+
+  // LOCAL CUSTOMIZATION (not upstream): which engine a chapter download would
+  // run on. The offline-audio paywall only meters Readest's own cloud voices,
+  // whose pre-synthesis is billed against the daily TTS quota; every other
+  // engine here runs on the device or against the user's own key. Mirrors the
+  // #downloadClient() mapping above.
+  getDownloadEngine(): TTSDownloadEngine {
+    const client = this.#downloadClient();
+    if (client === this.ttsReadestClient) return 'readest-voice';
+    if (client === this.ttsCustomClient) return 'custom';
+    return this.ttsPluginClients.includes(client) ? 'plugin' : 'edge-tts';
   }
 
   getTTSDownloader(): TTSDownloader | null {

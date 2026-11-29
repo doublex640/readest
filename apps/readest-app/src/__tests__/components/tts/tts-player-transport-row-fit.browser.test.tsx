@@ -102,6 +102,7 @@ const renderSheet = (width: number, iconScale: number, audioTransport = false) =
       onPlayFromLyric={vi.fn().mockResolvedValue(undefined)}
       downloads={{
         supported: false,
+        engine: null,
         chapters: [],
         statuses: new Map(),
         cacheBytes: 0,

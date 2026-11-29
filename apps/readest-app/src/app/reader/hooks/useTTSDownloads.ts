@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useBookDataStore } from '@/store/bookDataStore';
 import { useTranslation } from '@/hooks/useTranslation';
-import type { TTSController } from '@/services/tts/TTSController';
+import type { TTSController, TTSDownloadEngine } from '@/services/tts/TTSController';
 import {
   chapterDownloadStatus,
   deriveDownloadChapters,
@@ -15,6 +15,11 @@ import { getBookHashFromKey } from '@/services/tts/TTSSessionManager';
 
 export interface UseTTSDownloadsResult {
   supported: boolean;
+  // LOCAL CUSTOMIZATION (not upstream): the engine this book's chapter
+  // downloads would run on (null while no controller is attached), so the
+  // player can meter the offline-audio paywall by engine: only Readest's own
+  // cloud voices synthesize on Readest's servers.
+  engine: TTSDownloadEngine | null;
   chapters: DownloadChapter[];
   statuses: Map<number, SectionCacheStatus>;
   cacheBytes: number;
@@ -56,6 +61,9 @@ export const useTTSDownloads = (
 
   const controller = getController();
   const supported = !!controller?.canDownload();
+  // Read on every render: switching voice/engine re-renders the sheet, so the
+  // gate follows the download that would actually run.
+  const engine = controller?.getDownloadEngine() ?? null;
 
   const allItems = useTTSDownloadStore((state) => state.items);
   const items = useMemo(
@@ -183,6 +191,7 @@ export const useTTSDownloads = (
 
   return {
     supported,
+    engine,
     chapters,
     statuses,
     cacheBytes,

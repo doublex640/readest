@@ -35,7 +35,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
-import { isTTSCacheAllowed } from '@/utils/access';
+import { isTTSCacheGatedForEngine } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import { formatPlaybackTime } from '@/utils/time';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
@@ -242,17 +242,27 @@ const TTSPlayerSheet = ({
   const progress = useBookProgress(bookKey);
   const viewSettings = getViewSettings(bookKey);
 
-  // Offline audio (pre-downloading Read Aloud audio per chapter) is a premium
-  // feature: any paid plan can use it; free / signed-out users see the row with
-  // a Premium badge that routes to the upgrade page instead of the per-chapter
-  // download controls. Mirrors the cloud-sync paywall in IntegrationsPanel.
+  // Offline audio (pre-downloading Read Aloud audio per chapter) is metered only
+  // for Readest's own cloud voices: their pre-synthesis runs on Readest's
+  // servers and is billed against the daily TTS quota, so that engine keeps the
+  // paywall — any paid plan can use it, free / signed-out users see a Premium
+  // badge that routes to the upgrade page instead of the per-chapter controls.
+  // LOCAL CUSTOMIZATION (not upstream): Edge TTS, imported voice plugins and
+  // custom OpenAI-compatible services synthesize on the device or against the
+  // user's own key, so their downloads are a normal feature — no badge, no
+  // sign-in. See TTS_CACHE_METERED_ENGINES in utils/access.
   const { userProfilePlan, customizationPurchased } = useQuotaStats();
-  const isDownloadPremium = isTTSCacheAllowed(userProfilePlan ?? 'free', customizationPurchased);
-  // Only badge users who can't use it yet: signed out (known at once), or a
-  // resolved plan without the feature. Suppress it while a signed-in user's
-  // plan is still loading so it never flashes at an entitled user.
-  const premiumBadge =
-    !user || (userProfilePlan !== undefined && !isDownloadPremium) ? _('Premium') : undefined;
+  const { engine: downloadEngine } = downloads;
+  // While a signed-in user's plan is still loading, gate nothing on a guess —
+  // the chapter list needs no plan of its own.
+  const planLoading = !!user && userProfilePlan === undefined;
+  const downloadGated =
+    downloadEngine != null &&
+    !planLoading &&
+    isTTSCacheGatedForEngine(downloadEngine, userProfilePlan ?? 'free', customizationPurchased);
+  const isDownloadPremium = !downloadGated;
+  // Only badge users who can't use it yet — never an engine that isn't metered.
+  const premiumBadge = downloadGated ? _('Premium') : undefined;
 
   // A book can carry a coverImageUrl that no longer resolves (cover never
   // extracted, file pruned). A broken <img> still occupies its h-32 box, so
