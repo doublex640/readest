@@ -72,6 +72,7 @@ import {
   stripInlineReadingAnnotations,
   stripInlineReadingAnnotationsFromSSML,
 } from './inlineAnnotations';
+import { applyRulesToSSML, type CompiledReplaceRule } from './replaceRules';
 
 // App-wide monotonic sequence for 'tts-position' events. A fresh TTSController
 // is constructed per `tts-speak`, so a per-instance counter would restart at 0
@@ -189,6 +190,10 @@ export class TTSController extends EventTarget {
   isAuthenticated: boolean = false;
   preprocessCallback?: (ssml: string) => Promise<string>;
   onSectionChange?: (sectionIndex: number) => Promise<void>;
+  // TTS-only "find → replace" rules (Settings → Read Aloud → Replace Rules).
+  // A provider, not a snapshot: the list can be edited while a session is
+  // already running, and every paragraph should see the current set.
+  getReplaceRules?: () => CompiledReplaceRule[];
   // When true, the speak loop pauses at the end of the current chapter/section
   // instead of auto-advancing into the next one - driven by TTSSessionManager's
   // "stop at end of chapter" sleep-timer mode. Gates only the loop's own
@@ -490,6 +495,7 @@ export class TTSController extends EventTarget {
     // viewSettings). Severed here, rebound by attachView.
     this.preprocessCallback = undefined;
     this.onSectionChange = undefined;
+    this.getReplaceRules = undefined;
   }
 
   // Adopt a freshly mounted view without touching in-flight audio. Async prep
@@ -916,6 +922,12 @@ export class TTSController extends EventTarget {
     this.#skipInlineAnnotations = enabled;
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
+  }
+
+  // Re-bound whenever the replace-rule set changes, so an edit made while
+  // reading applies from the next paragraph without restarting the session.
+  setReplaceRulesProvider(provider?: () => CompiledReplaceRule[]) {
+    this.getReplaceRules = provider;
   }
 
   // The reader's visible section can intentionally diverge from the section
@@ -1956,6 +1968,15 @@ export class TTSController extends EventTarget {
 
     if (this.preprocessCallback) {
       ssml = await this.preprocessCallback(ssml);
+    }
+
+    // User "replace rules" run after the built-in normalization and after the
+    // proofread callback, so a rule sees the corrected text. They rewrite text
+    // nodes only (see replaceRules.ts) and never touch the marks, so sentence
+    // highlighting still follows the book's own ranges.
+    const replaceRules = this.getReplaceRules?.();
+    if (replaceRules && replaceRules.length > 0) {
+      ssml = applyRulesToSSML(ssml, replaceRules);
     }
 
     if (this.#skipInlineAnnotations) {

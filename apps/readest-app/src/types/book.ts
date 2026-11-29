@@ -498,6 +498,37 @@ export interface TTSConfig {
   ttsSkipInlineAnnotations: boolean;
   // Sentence-by-sentence Read Aloud: pause after every sentence (#5233).
   ttsPauseAfterSentence: boolean;
+  // Text replacement applied to the spoken copy only, before synthesis.
+  ttsReplaceRules?: TTSReplaceRulesConfig;
+}
+
+// A "find → replace" rewrite applied to the text handed to the speech engine.
+// Lives outside ProofreadRule because it is TTS-only by definition, has no CFI
+// anchor, and is grouped so a whole rule set can be switched on and off.
+export interface TTSReplaceRule {
+  id: string;
+  groupId: string;
+  // Shown in the list; falls back to `pattern` when empty.
+  name: string;
+  pattern: string;
+  replacement: string;
+  isRegex: boolean;
+  caseSensitive: boolean;
+  enabled: boolean;
+  order: number;
+}
+
+export interface TTSReplaceGroup {
+  id: string;
+  name: string;
+  order: number;
+  // The built-in "Ungrouped" bucket: cannot be renamed or deleted.
+  system?: boolean;
+}
+
+export interface TTSReplaceRulesConfig {
+  groups: TTSReplaceGroup[];
+  rules: TTSReplaceRule[];
 }
 
 export interface TranslatorConfig {

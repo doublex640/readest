@@ -33,6 +33,7 @@ import { TTS_VOICE_STYLE_CHANGED } from '@/services/tts/voiceStyleSettings';
 import { pageBreakFraction } from '@/utils/ttsPageFollow';
 import { getTextSubRange, rangeTextExcludingInert } from '@/services/tts/wordHighlight';
 import { releaseUnblockAudio, ttsMediaBridge, unblockAudio } from '@/services/tts/ttsMediaBridge';
+import { getCompiledReplaceRules } from '@/store/ttsReplaceStore';
 import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
 import {
   asTTSController,
@@ -431,6 +432,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           preprocessCallback: preprocessSSMLForTTS,
           onSectionChange: handleSectionChange,
         });
+        // Read at speak time, so a rule edited mid-session applies to the next
+        // paragraph. Compiled once per rule-set change inside the store.
+        controller.setReplaceRulesProvider(() => getCompiledReplaceRules());
         const speakingLang = controller.getSpeakingLang();
         if (speakingLang) setTtsLang(speakingLang);
         syncClientCapabilities();

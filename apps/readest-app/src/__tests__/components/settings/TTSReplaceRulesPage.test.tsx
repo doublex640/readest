@@ -1,0 +1,152 @@
+// @vitest-environment happy-dom
+import { beforeEach, describe, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+
+vi.mock('@/hooks/useTranslation', () => ({
+  useTranslation: () => (value: string, opts?: Record<string, unknown>) =>
+    opts ? value.replace(/{{(\w+)}}/g, (_m, k) => String(opts[k])) : value,
+}));
+
+vi.mock('@/context/EnvContext', () => ({
+  useEnv: () => ({
+    envConfig: {},
+    appService: { saveFile: vi.fn().mockResolvedValue(true) },
+  }),
+}));
+
+vi.mock('@/context/AuthContext', () => ({
+  useAuth: () => ({ token: null, user: null }),
+}));
+
+vi.mock('@/store/settingsStore', () => {
+  const store = {
+    settings: { globalViewSettings: {} },
+    setSettings: vi.fn(),
+    saveSettings: vi.fn().mockResolvedValue(undefined),
+  };
+  return { useSettingsStore: Object.assign(() => store, { getState: () => store }) };
+});
+
+vi.mock('@/hooks/useFileSelector', () => ({
+  useFileSelector: () => ({ selectFiles: vi.fn().mockResolvedValue({ files: [] }) }),
+}));
+
+vi.mock('@/services/tts/voiceLibrary', () => ({
+  loadVoiceLibrary: vi.fn().mockResolvedValue({ getVoices: async () => [] }),
+}));
+
+vi.mock('@/hooks/useVoicePreview', () => ({
+  useVoicePreview: () => ({
+    toggle: vi.fn(),
+    stop: vi.fn(),
+    statusOf: () => null,
+    pausedReading: false,
+    clearPausedReading: vi.fn(),
+  }),
+}));
+
+vi.mock('@/utils/clipboard', () => ({
+  readTextFromClipboard: vi.fn().mockResolvedValue(''),
+  writeTextToClipboard: vi.fn().mockResolvedValue(true),
+}));
+
+import TTSReplaceRulesPage from '@/components/settings/ttsReplace/TTSReplaceRulesPage';
+import { useTTSReplaceStore } from '@/store/ttsReplaceStore';
+import { UNGROUPED_GROUP_ID } from '@/services/tts/replaceRules';
+
+const store = () => useTTSReplaceStore.getState();
+
+beforeEach(() => {
+  cleanup();
+  useTTSReplaceStore.setState({
+    groups: [{ id: UNGROUPED_GROUP_ID, name: 'Ungrouped', order: -1, system: true }],
+    rules: [],
+    compiled: [],
+    loaded: true,
+  });
+});
+
+const renderPage = () => render(<TTSReplaceRulesPage onBack={() => {}} />);
+
+describe('TTSReplaceRulesPage', () => {
+  test('shows the three whole-set actions', () => {
+    renderPage();
+    expect(screen.getByText('Import')).toBeTruthy();
+    expect(screen.getByText('Export')).toBeTruthy();
+    expect(screen.getByText('Clear')).toBeTruthy();
+  });
+
+  test('adds a group, then a rule into it', async () => {
+    renderPage();
+
+    fireEvent.change(screen.getByPlaceholderText('e.g. Polyphones'), {
+      target: { value: '多音字' },
+    });
+    fireEvent.click(screen.getByText('Add Group'));
+
+    // The name shows in the group picker and in the group header.
+    await waitFor(() => expect(screen.getAllByText('多音字').length).toBeGreaterThan(0));
+    expect(store().groups).toHaveLength(2);
+
+    fireEvent.change(screen.getByPlaceholderText('Optional, e.g. 重的/仲的'), {
+      target: { value: '重的/仲的' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Find...'), { target: { value: '重的' } });
+    fireEvent.change(screen.getByPlaceholderText('Replace with...'), {
+      target: { value: '仲的' },
+    });
+    fireEvent.click(screen.getByText('Add Rule'));
+
+    await waitFor(() => expect(store().rules).toHaveLength(1));
+    expect(store().rules[0]!.name).toBe('重的/仲的');
+  });
+
+  test('previews the rule under edit while typing a test string', async () => {
+    renderPage();
+
+    fireEvent.change(screen.getByPlaceholderText('Find...'), { target: { value: '重的' } });
+    fireEvent.change(screen.getByPlaceholderText('Replace with...'), {
+      target: { value: '仲的' },
+    });
+    fireEvent.change(screen.getByPlaceholderText('Type something to test...'), {
+      target: { value: '这件行李很重的。' },
+    });
+
+    await waitFor(() => expect(screen.getByText('这件行李很仲的。')).toBeTruthy());
+  });
+
+  test('open import switches to the import view', async () => {
+    renderPage();
+    fireEvent.click(screen.getByText('Import'));
+    await waitFor(() => expect(screen.getByText('Source')).toBeTruthy());
+    expect(screen.getByText('Import Mode')).toBeTruthy();
+  });
+
+  test('clearing asks first, then leaves one empty group', async () => {
+    store().addGroup(null, 'G');
+    store().addRule(null, {
+      groupId: store().groups[1]!.id,
+      name: '',
+      pattern: 'A',
+      replacement: 'B',
+      isRegex: false,
+      caseSensitive: true,
+    });
+    renderPage();
+
+    fireEvent.click(screen.getByText('Clear'));
+    await waitFor(() => expect(screen.getByText('Clear Replacement Rules')).toBeTruthy());
+    fireEvent.click(screen.getByText('Clear All'));
+
+    await waitFor(() => expect(store().rules).toHaveLength(0));
+    expect(store().groups).toHaveLength(1);
+    expect(store().groups[0]!.id).toBe(UNGROUPED_GROUP_ID);
+  });
+
+  test('the export menu offers clipboard and file', async () => {
+    renderPage();
+    fireEvent.click(screen.getByText('Export'));
+    await waitFor(() => expect(screen.getByText('Copy to Clipboard')).toBeTruthy());
+    expect(screen.getByText('Save as JSON File')).toBeTruthy();
+  });
+});

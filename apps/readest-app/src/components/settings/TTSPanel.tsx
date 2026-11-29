@@ -32,6 +32,8 @@ import {
 import CustomTTSServices from './CustomTTSServices';
 import VoicePlugins from './VoicePlugins';
 import TTSVoicesPage from './TTSVoicesPage';
+import TTSReplaceRulesPage from './ttsReplace/TTSReplaceRulesPage';
+import { useTTSReplaceStore } from '@/store/ttsReplaceStore';
 import TTSHighlightStyleEditor, { TTSHighlightStyle } from './theme/TTSHighlightStyleEditor';
 
 // Set when the voice library leaves for sign-in or the plans page, to the
@@ -50,6 +52,13 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   // Imported voice engines: a sub-page of their own, and a counter that
   // rebuilds the voice library when one is imported or deleted.
   const [showVoicePlugins, setShowVoicePlugins] = useState(false);
+  const [showReplaceRules, setShowReplaceRules] = useState(false);
+  // Only the counters are read here (the entry row's status); the page itself
+  // owns the editing state.
+  const replaceGroups = useTTSReplaceStore((state) => state.groups);
+  const replaceRules = useTTSReplaceStore((state) => state.rules);
+  const replaceLoaded = useTTSReplaceStore((state) => state.loaded);
+  const loadReplaceRules = useTTSReplaceStore((state) => state.load);
   const [voiceLibraryVersion, setVoiceLibraryVersion] = useState(0);
   const [returnTo, setReturnTo] = useState(() => returnToVoices);
   const [showVoices, setShowVoices] = useState(returnTo !== null);
@@ -155,6 +164,12 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
 
   // Android Back / Esc steps back to this panel instead of closing Settings:
   // each sub-page header registers itself on the Settings back stack.
+
+  // The replace-rule counters in the entry row come from the store; load it
+  // here so the row is right before the sub-page was ever opened.
+  useEffect(() => {
+    if (!replaceLoaded) loadReplaceRules();
+  }, [replaceLoaded, loadReplaceRules]);
 
   // Every engine's voices, for the Voices page and to name the default here.
   useEffect(() => {
@@ -273,6 +288,14 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
     );
   }
 
+  if (showReplaceRules) {
+    return (
+      <div className='w-full'>
+        <TTSReplaceRulesPage onBack={() => setShowReplaceRules(false)} />
+      </div>
+    );
+  }
+
   return (
     <div className='my-4 w-full space-y-6'>
       <BoxedList title={_('Voices')} cardClassName='overflow-hidden'>
@@ -294,6 +317,22 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           status={_('Import voice engine packages (.rvoice)')}
           onClick={() => setShowVoicePlugins(true)}
           data-setting-id='settings.tts.voicePlugins'
+        />
+        <NavigationRow
+          title={_('Replace Rules')}
+          status={
+            replaceLoaded
+              ? _('{{groups}} groups · {{rules}} rules', {
+                  groups: replaceGroups.length,
+                  rules: replaceRules.length,
+                })
+              : _('Rewrite text before it is spoken')
+          }
+          onClick={() => {
+            if (!replaceLoaded) loadReplaceRules();
+            setShowReplaceRules(true);
+          }}
+          data-setting-id='settings.tts.replaceRules'
         />
       </BoxedList>
 

@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TTSController } from '@/services/tts/TTSController';
+import { compileReplaceRules } from '@/services/tts/replaceRules';
 import { TTSClient, TTSMessageEvent } from '@/services/tts/TTSClient';
 import { TTSGranularity, TTSVoicesGroup } from '@/services/tts/types';
 import { TTSUtils } from '@/services/tts/TTSUtils';
@@ -2606,6 +2607,62 @@ describe('TTSController', () => {
   });
 
   describe('preloadNextSSML', () => {
+    test('applies the user replace rules to the spoken SSML', async () => {
+      mockView.tts = {
+        next: vi
+          .fn()
+          .mockReturnValueOnce('<speak>这件行李很重的。</speak>')
+          .mockReturnValue(undefined),
+        prev: vi.fn(),
+        doc: {},
+        getLastRange: vi.fn(),
+      } as unknown as FoliateView['tts'];
+      controller.setReplaceRulesProvider(() =>
+        compileReplaceRules([
+          {
+            id: 'r1',
+            groupId: 'g1',
+            name: '',
+            pattern: '重的',
+            replacement: '仲的',
+            isRegex: false,
+            caseSensitive: true,
+            enabled: true,
+            order: 0,
+          },
+        ]),
+      );
+
+      await controller.preloadNextSSML(1);
+
+      expect(controller.ttsClient.speak).toHaveBeenCalledWith(
+        expect.stringContaining('很仲的'),
+        expect.anything(),
+        true,
+      );
+    });
+
+    test('speaks the paragraph untouched when no replace rules are set', async () => {
+      mockView.tts = {
+        next: vi
+          .fn()
+          .mockReturnValueOnce('<speak>这件行李很重的。</speak>')
+          .mockReturnValue(undefined),
+        prev: vi.fn(),
+        doc: {},
+        getLastRange: vi.fn(),
+      } as unknown as FoliateView['tts'];
+      controller.setReplaceRulesProvider(() => []);
+
+      await controller.preloadNextSSML(1);
+
+      expect(controller.ttsClient.speak).toHaveBeenCalledWith(
+        expect.stringContaining('很重的'),
+        expect.anything(),
+        true,
+      );
+    });
+
     test('keeps inline readings in synthesized speech when the option is disabled', async () => {
       mockView.tts = {
         next: vi
