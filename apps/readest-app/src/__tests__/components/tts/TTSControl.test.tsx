@@ -73,11 +73,15 @@ vi.mock('@/app/reader/components/tts/TTSPlayerSheet', () => ({
 }));
 
 import TTSControl from '@/app/reader/components/tts/TTSControl';
+import { consumeTTSPlayerResume, markTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
 
 const gridInsets = { top: 0, right: 0, bottom: 0, left: 0 };
 
 describe('TTSControl', () => {
   beforeEach(() => {
+    // The resume marks are module state, so a mark one test leaves behind (or
+    // the sheet suite's own clicks) must not leak into the book used here.
+    consumeTTSPlayerResume('b1');
     Object.assign(ttsState, {
       isPlaying: true,
       buffering: false,
@@ -168,5 +172,49 @@ describe('TTSControl', () => {
     Object.assign(ttsState, { showBackToCurrentTTSLocation: true });
     render(<TTSControl bookKey='b1' gridInsets={gridInsets} />);
     expect(screen.getByText('Back to Read Aloud')).toBeTruthy();
+  });
+
+  // LOCAL CUSTOMIZATION (not upstream): the offline-audio paywall sends the
+  // reader to /auth or /user, which unmounts this route and the open sheet
+  // with it. The player leaves a mark for the book; the returning reader takes
+  // it once and reopens the sheet on the re-adopted session, so the user lands
+  // back on the lyrics instead of the bare page.
+  test('reopens the player that sent the reader to sign in', () => {
+    Object.assign(ttsState, { getController: () => ({}) });
+    markTTSPlayerResume('resumebook');
+    render(<TTSControl bookKey='resumebook' gridInsets={gridInsets} />);
+    expect(screen.getByTestId('player-sheet')).toBeTruthy();
+    expect(screen.queryByTestId('mini-player')).toBeNull();
+    expect(ttsState['refreshTtsLang']).toHaveBeenCalled();
+  });
+
+  test('takes the sign-in mark only once, so it cannot reopen later', () => {
+    Object.assign(ttsState, { getController: () => ({}) });
+    markTTSPlayerResume('resumeonce');
+    const { unmount } = render(<TTSControl bookKey='resumeonce' gridInsets={gridInsets} />);
+    expect(screen.getByTestId('player-sheet')).toBeTruthy();
+    unmount();
+    render(<TTSControl bookKey='resumeonce' gridInsets={gridInsets} />);
+    expect(screen.queryByTestId('player-sheet')).toBeNull();
+    expect(screen.getByTestId('mini-player')).toBeTruthy();
+  });
+
+  test('a sign-in trip whose session ended leaves the reader on the page', () => {
+    // The read-aloud stopped while the user was signing in: no controller is
+    // ever adopted, so there is nothing to open the player on.
+    Object.assign(ttsState, { showIndicator: false, ttsClientsInited: false });
+    markTTSPlayerResume('resumedead');
+    render(<TTSControl bookKey='resumedead' gridInsets={gridInsets} />);
+    expect(screen.queryByTestId('player-sheet')).toBeNull();
+    expect(screen.queryByTestId('mini-player')).toBeNull();
+  });
+
+  test('ignores the mark left by another book', () => {
+    markTTSPlayerResume('resumeother');
+    render(<TTSControl bookKey='resumethis' gridInsets={gridInsets} />);
+    expect(screen.queryByTestId('player-sheet')).toBeNull();
+    expect(screen.getByTestId('mini-player')).toBeTruthy();
+    // Still pending for the book that left it.
+    expect(consumeTTSPlayerResume('resumeother')).toBe(true);
   });
 });

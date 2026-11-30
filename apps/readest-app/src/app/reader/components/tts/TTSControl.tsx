@@ -5,6 +5,8 @@ import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTTSControl } from '@/app/reader/hooks/useTTSControl';
 import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
+import { consumeTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
+import { getBookHashFromKey } from '@/services/tts/TTSSessionManager';
 import { Insets } from '@/types/misc';
 import { eventDispatcher } from '@/utils/event';
 import TTSMiniPlayer from './TTSMiniPlayer';
@@ -25,6 +27,15 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   const backButtonTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [shouldMountBackButton, setShouldMountBackButton] = useState(false);
   const [isBackButtonVisible, setIsBackButtonVisible] = useState(false);
+  // LOCAL CUSTOMIZATION (not upstream): the open sheet and the view it was on
+  // live only in this route, so leaving for /auth or /user (the offline-audio
+  // paywall) threw them away and the back button dropped the reader on the
+  // bare page. The player marks the book before navigating; this mount takes
+  // that mark once and reopens the sheet as soon as the still-playing session
+  // is adopted below. A mark whose session ended meanwhile is dropped with
+  // this mount rather than reopening a player with nothing behind it.
+  const resumeCheckedRef = useRef<string | null>(null);
+  const [resumePlayer, setResumePlayer] = useState(false);
 
   const tts = useTTSControl({
     bookKey,
@@ -52,6 +63,25 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     miniPlayerMounted,
     buffering,
   );
+
+  // Take the mark once per mount, so a player that was left open when the
+  // reader went to sign in cannot pop open later in this reading session.
+  useEffect(() => {
+    if (resumeCheckedRef.current === bookKey) return;
+    resumeCheckedRef.current = bookKey;
+    setResumePlayer(consumeTTSPlayerResume(getBookHashFromKey(bookKey)));
+  }, [bookKey]);
+
+  useEffect(() => {
+    if (!resumePlayer || showPlayerSheet) return;
+    // showIndicator lights up only once the adopted session is attached (see
+    // useTTSControl's adoption effect); opening earlier would show a player
+    // with no controller, no voice and no lyrics.
+    if (!tts.showIndicator || !tts.getController()) return;
+    setResumePlayer(false);
+    tts.refreshTtsLang();
+    setShowPlayerSheet(true);
+  }, [resumePlayer, showPlayerSheet, tts.showIndicator, tts.getController, tts.refreshTtsLang]);
 
   useEffect(() => {
     if (tts.showBackToCurrentTTSLocation) {

@@ -57,8 +57,9 @@ import { TTSLyrics, useTTSLyrics } from './useTTSLyrics';
 import { usePlayerResize } from './usePlayerResize';
 import SpeedRuler, { formatRate } from './SpeedRuler';
 import TTSChaptersView from './TTSChaptersView';
-import { TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
+import { getBookHashFromKey, TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
+import { markTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
 
 type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters';
 
@@ -521,7 +522,12 @@ const TTSPlayerSheet = ({
   // routed to the upgrade page (or sign-in), the sheet closing first so the
   // navigation isn't hidden behind it.
   // Signed in, to the plans on the user page; signed out, to sign in first.
+  // LOCAL CUSTOMIZATION (not upstream): both destinations unmount the reader,
+  // so remember this player while the user is away — TTSControl reopens it
+  // once the returning route has re-adopted the still-playing session, and the
+  // reader lands back on the lyrics instead of the bare page.
   const handleUpgrade = () => {
+    markTTSPlayerResume(getBookHashFromKey(bookKey));
     onClose();
     if (user) navigateToProfile(router);
     else navigateToLogin(router);

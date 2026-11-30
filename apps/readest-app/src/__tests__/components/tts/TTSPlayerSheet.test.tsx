@@ -118,6 +118,7 @@ vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
 }));
 
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
+import { consumeTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { getVoiceStyleOptions } from '@/services/tts/voiceStyleSettings';
 import { voicePluginRegistry } from '@/services/tts/voicePlugin/pluginRegistry';
@@ -1033,6 +1034,28 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(screen.getByLabelText('Offline Audio'));
     expect(routerPush).toHaveBeenCalledWith(expect.stringContaining('/auth?redirect='));
     expect(screen.queryByText('chapters-view')).toBeNull();
+  });
+
+  // LOCAL CUSTOMIZATION (not upstream): the reader unmounts on the way to
+  // /auth, taking this open sheet with it, so the player leaves a mark for the
+  // book and TTSControl reopens it on the way back. Taking the mark here is
+  // what the returning reader does next.
+  test('offline audio row: leaving for sign-in marks the player for reopen', () => {
+    mockAuth.user = null;
+    mockQuota.userProfilePlan = undefined;
+    const props = makeProps({ downloads: makeDownloads() });
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Offline Audio'));
+    expect(consumeTTSPlayerResume('b1')).toBe(true);
+  });
+
+  test('offline audio row: the upgrade route marks the player for reopen too', () => {
+    mockQuota.userProfilePlan = 'free';
+    const props = makeProps({ downloads: makeDownloads() });
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Offline Audio'));
+    expect(routerPush).toHaveBeenCalledWith(expect.stringMatching(/^\/user\?redirect=/));
+    expect(consumeTTSPlayerResume('b1')).toBe(true);
   });
 
   // LOCAL CUSTOMIZATION (not upstream): offline audio on a device-side engine —
