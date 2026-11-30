@@ -8,6 +8,7 @@ const platform = vi.hoisted(() => ({
   isWindowsApp: false,
   isMobileApp: false,
   hasOrientationLock: false,
+  systemDictionary: false,
 }));
 
 /**
@@ -90,6 +91,10 @@ vi.mock('@/utils/share', () => ({
   canShareText: () => true,
 }));
 
+vi.mock('@/services/dictionaries/systemDictionary', () => ({
+  isSystemDictionarySupported: () => platform.systemDictionary,
+}));
+
 vi.mock('@/utils/telemetry', () => ({
   optInTelemetry: vi.fn(),
   optOutTelemetry: vi.fn(),
@@ -130,6 +135,7 @@ afterEach(() => {
   platform.isWindowsApp = false;
   platform.isMobileApp = false;
   platform.hasOrientationLock = false;
+  platform.systemDictionary = false;
   vi.mocked(invoke).mockReset();
 });
 
@@ -277,5 +283,30 @@ describe('Settings > Behavior > Animation > System Animation', () => {
     render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
 
     expect(systemAnimationSwitch().disabled).toBe(true);
+  });
+});
+
+// #8016: the OS dictionary as the quick action, where there is one.
+describe('Settings > Behavior > Annotation Tools > Quick Action', () => {
+  const quickActions = () =>
+    Array.from(
+      document.querySelectorAll<HTMLOptionElement>(
+        '[data-setting-id="settings.control.quickAction"] option',
+      ),
+      (option) => option.textContent,
+    );
+
+  it('offers System Dictionary where the OS has a dictionary', () => {
+    platform.systemDictionary = true;
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+
+    expect(quickActions()).toContain('System Dictionary');
+  });
+
+  it('leaves it out elsewhere', () => {
+    render(<ControlPanel bookKey='test' onRegisterReset={() => {}} />);
+
+    expect(quickActions()).toContain('Dictionary');
+    expect(quickActions()).not.toContain('System Dictionary');
   });
 });
