@@ -23,6 +23,7 @@ import {
 import { RiForward30Line, RiReplay15Line, RiVoiceAiFill } from 'react-icons/ri';
 import { TbArrowBarToRight } from 'react-icons/tb';
 import { useAppRouter } from '@/hooks/useAppRouter';
+import { isTauriAppPlatform } from '@/services/environment';
 import { TTSVoice, TTSVoicesGroup } from '@/services/tts';
 import { MEDIA_OVERLAY_CLIENT_NAME, MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import type { TTSLoopState } from '@/services/tts/TTSController';
@@ -962,23 +963,28 @@ const TTSPlayerSheet = ({
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
             </button>
           )}
-          {!isNarrating && downloads.supported && downloads.chapters.length > 0 && (
-            <button
-              type='button'
-              aria-label={_('Export Audio')}
-              onClick={() => setView('export')}
-              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
-            >
-              <MdOutlineSaveAlt size={iconSize24} className='shrink-0' />
-              <div className='flex min-w-0 flex-1 flex-col items-start'>
-                <span className='text-sm font-semibold'>{_('Export Audio')}</span>
-                <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
-                  {_('Export chapters or the whole book as MP3')}
-                </span>
-              </div>
-              <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
-            </button>
-          )}
+          {/* Export writes real files, so it is app-only: the browser build has
+              neither a native save dialog nor the fs scope the command needs. */}
+          {!isNarrating &&
+            downloads.supported &&
+            downloads.chapters.length > 0 &&
+            isTauriAppPlatform() && (
+              <button
+                type='button'
+                aria-label={_('Export Audio')}
+                onClick={() => setView('export')}
+                className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
+              >
+                <MdOutlineSaveAlt size={iconSize24} className='shrink-0' />
+                <div className='flex min-w-0 flex-1 flex-col items-start'>
+                  <span className='text-sm font-semibold'>{_('Export Audio')}</span>
+                  <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
+                    {_('Export chapters or the whole book as MP3')}
+                  </span>
+                </div>
+                <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
+              </button>
+            )}
         </div>
       )}
       {view === 'chapters' && (
