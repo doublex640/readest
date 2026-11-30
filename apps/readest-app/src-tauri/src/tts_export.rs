@@ -136,6 +136,38 @@ fn wav_payload(bytes: &[u8]) -> Result<(WavParams, Vec<u8>), String> {
     Ok((params.expect("at least one sentence sets params"), pcm))
 }
 
+/// Some sound cards (and foobar2000's exclusive WASAPI path) refuse 24 kHz
+/// playback: "Sample rate of 24000 Hz not supported by this device". Upsample
+/// the common low TTS rates to a device-friendly rate before writing the
+/// WAV. Integer duplication is sample-exact — no filter, no quality loss,
+/// just each 16-bit sample held for two output frames. Returns the new rate.
+fn upsample_for_devices(p: &mut WavParams, pcm: &mut Vec<u8>) -> u32 {
+    if p.bits_per_sample != 16 || p.channels == 0 {
+        return p.sample_rate;
+    }
+    // Only exact integer ratios: duplication keeps every original sample
+    // bit-for-bit. 44.1k-family rates go to 44.1 kHz, the rest to 48 kHz.
+    let target = match p.sample_rate {
+        8_000 | 12_000 | 16_000 | 24_000 => 48_000,
+        11_025 | 22_050 => 44_100,
+        _ => return p.sample_rate,
+    };
+    let factor = (target / p.sample_rate) as usize;
+    if factor <= 1 {
+        return p.sample_rate;
+    }
+    let bytes_per_sample = 2 * p.channels as usize;
+    let mut out = Vec::with_capacity(pcm.len() * factor);
+    for frame in pcm.chunks_exact(bytes_per_sample) {
+        for _ in 0..factor {
+            out.extend_from_slice(frame);
+        }
+    }
+    *pcm = out;
+    p.sample_rate = target;
+    target
+}
+
 /// A canonical 44-byte PCM WAV header for `pcm_len` bytes of payload.
 fn wav_header(p: WavParams, pcm_len: usize) -> Result<Vec<u8>, String> {
     if p.channels == 0 || p.bits_per_sample == 0 {
@@ -229,7 +261,9 @@ fn concat_parts<W: Write>(
                 written = all_pcm.len() as u64;
                 on_part(written, index as u32 + 1);
             }
-            let header = wav_header(params.expect("at least one part"), all_pcm.len())?;
+            let mut params = params.expect("at least one part");
+            upsample_for_devices(&mut params, &mut all_pcm);
+            let header = wav_header(params, all_pcm.len())?;
             writer.write_all(&header).map_err(|e| e.to_string())?;
             writer.write_all(&all_pcm).map_err(|e| e.to_string())?;
             written = (header.len() + all_pcm.len()) as u64;
@@ -412,17 +446,20 @@ mod tests {
         let written = concat_parts(&parts, &mut out, |_, _| {}).expect("concat wav");
         let bytes = out.into_inner();
 
-        // Exactly one RIFF header for the joined file, and the payload is the
-        // two sentences' PCM with no inner headers left behind.
-        assert_eq!(bytes.iter().filter(|b| **b == b'R').count() >= 1, true);
+        // Exactly one RIFF header for the joined file. The 24 kHz source is
+        // upsampled 2x to 48 kHz (each 16-bit sample held for two frames), so
+        // 8 bytes of PCM become 16 and the header's rate/size fields follow.
         assert_eq!(&bytes[..4], b"RIFF");
         assert_eq!(&bytes[8..12], b"WAVE");
-        assert_eq!(bytes.len(), 44 + 8);
-        assert_eq!(&bytes[44..], &[1, 2, 3, 4, 5, 6, 7, 8]);
+        assert_eq!(bytes.len(), 44 + 16);
+        assert_eq!(
+            &bytes[44..],
+            &[1, 2, 1, 2, 3, 4, 3, 4, 5, 6, 5, 6, 7, 8, 7, 8]
+        );
         assert_eq!(written as usize, bytes.len());
-        // data chunk length = 8 bytes of PCM
-        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 8);
-        // ensure the two inner RIFF headers were actually stripped
+        assert_eq!(u32::from_le_bytes(bytes[40..44].try_into().unwrap()), 16);
+        assert_eq!(u32::from_le_bytes(bytes[24..28].try_into().unwrap()), 48_000);
+        assert_eq!(u32::from_le_bytes(bytes[28..32].try_into().unwrap()), 96_000);
         assert_eq!(bytes.windows(4).filter(|w| *w == b"RIFF").count(), 1);
         std::fs::remove_dir_all(&dir).ok();
     }
