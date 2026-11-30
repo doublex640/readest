@@ -218,6 +218,22 @@ describe('TTSDownloader', () => {
     ).rejects.toThrow('DAILY_QUOTA_EXCEEDED');
   });
 
+  test('rekeySections records current-voice keys without synthesizing', async () => {
+    enumerated[3] = [sentence(0, 'A.'), sentence(1, 'B.')];
+    const rekey = vi.fn().mockResolvedValue(undefined);
+    warmer.rekeySectionSentences = rekey;
+    const downloader = new TTSDownloader(enumerator, warmer);
+
+    await downloader.rekeySections([3]);
+
+    expect(warmer.manifests).toEqual([{ section: 3, labels: ['0:s0', '0:s1'] }]);
+    // Every ordinal is re-pointed, including ones cached under another voice.
+    expect(rekey).toHaveBeenCalledWith(3, enumerated[3]);
+    // A re-key only refreshes the manifest; no synthesis and no compaction.
+    expect(warmer.warmSentence).not.toHaveBeenCalled();
+    expect(warmer.compacts).toBe(0);
+  });
+
   test('a fatal synthesis failure (quota) ends the whole download', async () => {
     const { SpeechSynthesisFatalError } = await import('@/services/tts/providers/types');
     enumerated[0] = [sentence(0, 'A.'), sentence(1, 'B.')];

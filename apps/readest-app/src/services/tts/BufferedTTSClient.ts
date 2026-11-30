@@ -853,6 +853,22 @@ export class BufferedTTSClient implements TTSClient {
     return true;
   }
 
+  // Re-point every sentence's manifest mark at the key the voice in use would
+  // synthesize. Unlike cachedSentences (which only re-records hits), this
+  // also rewrites ordinals cached under a different voice: their new keys
+  // have no audio yet, so the section stops looking "packed for this voice"
+  // and the download queue fills the gap. No synthesis, no session state.
+  async rekeySectionSentences(
+    section: number,
+    sentences: { ordinal: number; lang: string; text: string }[],
+  ): Promise<void> {
+    if (!(this.provider instanceof CachingProvider)) return;
+    for (const { ordinal, lang, text } of sentences) {
+      const voice = await this.getVoiceIdFromLang(lang);
+      await this.provider.recordMark(section, ordinal, { lang, text, voice, pitch: this.#pitch });
+    }
+  }
+
   async beginDownloadSections(sections: number[]): Promise<void> {
     if (this.provider instanceof CachingProvider) {
       await this.provider.beginDownloadSections(sections);

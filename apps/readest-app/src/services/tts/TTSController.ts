@@ -1241,6 +1241,12 @@ export class TTSController extends EventTarget {
     return this.ttsPluginClients.includes(client) ? 'plugin' : 'edge-tts';
   }
 
+  // Export: re-key these sections to the voice in use so a chapter that was
+  // partly spoken by another voice is seen as incomplete and re-synthesized.
+  async rekeySectionsForVoice(sections: number[]): Promise<void> {
+    await this.getTTSDownloader()?.rekeySections(sections);
+  }
+
   getTTSDownloader(): TTSDownloader | null {
     const client = this.#downloadClient();
     if (!client.canDownload()) return null;

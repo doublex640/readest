@@ -55,6 +55,8 @@ export interface CacheWarmer {
   // The ordinals of this section's sentences already in the cache, with
   // their marks recorded (in a few queries for the whole section).
   cachedSentences?(section: number, sentences: DownloadableSentence[]): Promise<Set<number>>;
+  // Re-point every ordinal's manifest key at the current voice (no synthesis).
+  rekeySectionSentences?(section: number, sentences: DownloadableSentence[]): Promise<void>;
 }
 
 export interface SectionDownloadProgress {
@@ -79,6 +81,23 @@ export class TTSDownloader {
   constructor(enumerator: SectionEnumerator, warmer: CacheWarmer) {
     this.#enumerator = enumerator;
     this.#warmer = warmer;
+  }
+
+  // Re-record a section's manifest keys against the voice currently in use,
+  // without synthesizing anything. Every ordinal is re-pointed at this
+  // voice's key — including ones cached under a different voice — so a
+  // section that mixed voices stops looking "packed for the current voice"
+  // and the normal download queue fills the gap. No audio, no session state.
+  async rekeySections(sectionIndexes: number[]): Promise<void> {
+    for (const sectionIndex of sectionIndexes) {
+      const sentences = await this.#enumerator.enumerateSection(sectionIndex);
+      if (!sentences) continue;
+      await this.#warmer.registerSectionManifest(
+        sectionIndex,
+        sentences.map((s) => s.label),
+      );
+      await this.#warmer.rekeySectionSentences?.(sectionIndex, sentences);
+    }
   }
 
   async download(

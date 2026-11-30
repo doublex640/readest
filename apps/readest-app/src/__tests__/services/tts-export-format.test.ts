@@ -31,56 +31,35 @@ const makePlan = (key: string, section: number): ExportPlan => ({
   } as ExportPlan['chapter'],
 });
 
+const readyStatus = (section: number) =>
+  [
+    section,
+    { total: 1, recorded: 1, packed: true, currentPacked: true, pinned: true, active: false },
+  ] as const;
+
 const makeController = (formatBySection: Map<number, 'wav' | 'mp3'>) => {
-  const calls: number[] = [];
-  const rekeyed = new Set<number>();
+  const rekeyed: number[] = [];
+  const queued: string[] = [];
+  const directDownload = vi.fn();
   const controller = {
     getPackNames: vi.fn(
       async (sections: number[]) => new Map(sections.map((s) => [s, `sec-${s}.mp3`])),
     ),
     readPackBytes: vi.fn(async (name: string) => {
       const section = Number(name.match(/sec-(\d+)/)?.[1] ?? 0);
-      // After re-synthesis the pack is in the target format.
-      const format = rekeyed.has(section) ? 'wav' : formatBySection.get(section)!;
-      return format === 'wav' ? wavBytes() : mp3Bytes();
+      return formatBySection.get(section) === 'wav' ? wavBytes() : mp3Bytes();
     }),
     getSectionCacheStatuses: vi.fn(
-      async () =>
-        new Map([
-          [
-            0,
-            {
-              total: 1,
-              recorded: 1,
-              packed: true,
-              currentPacked: true,
-              pinned: true,
-              active: false,
-            },
-          ],
-          [
-            1,
-            {
-              total: 1,
-              recorded: 1,
-              packed: true,
-              currentPacked: true,
-              pinned: true,
-              active: false,
-            },
-          ],
-        ]),
+      async () => new Map([readyStatus(0), readyStatus(1), readyStatus(2)]),
     ),
-    getTTSDownloader: vi.fn(() => ({
-      download: vi.fn(async (sections: number[]) => {
-        calls.push(...sections);
-        sections.forEach((s) => rekeyed.add(s));
-        return { completed: sections, skipped: [], synthesized: 1 };
-      }),
-    })),
+    // Re-key is a read-only manifest refresh, no downloader session involved.
+    rekeySectionsForVoice: vi.fn(async (sections: number[]) => {
+      rekeyed.push(...sections);
+    }),
+    getTTSDownloader: vi.fn(() => ({ download: directDownload })),
     getPackPaths: vi.fn(),
   } as unknown as TTSController;
-  return { controller, calls };
+  return { controller, rekeyed, queued, directDownload };
 };
 
 const makeAppService = () => ({
@@ -88,7 +67,7 @@ const makeAppService = () => ({
   isTauriAppPlatform: true,
 });
 
-describe('audio export format normalization', () => {
+describe('audio export follows the selected voice', () => {
   test('detects the format from the pack header', async () => {
     const { controller } = makeController(new Map([[0, 'wav']]));
     expect(await detectExportFormat(controller, [makePlan('a', 0)])).toBe('wav');
@@ -103,18 +82,16 @@ describe('audio export format normalization', () => {
         const b = new Uint8Array(60);
         b.set([0x52, 0x49, 0x46, 0x46], 0);
         b.set([0x57, 0x41, 0x56, 0x45], 8);
-        // RIFF size 40 -> end at 48, then 12 trailing bytes.
-        new DataView(b.buffer).setUint32(4, 40, true);
-        b.set([0xff, 0xf3, 0x64, 0xc4], 48);
+        new DataView(b.buffer).setUint32(4, 40, true); // end at 48
+        b.set([0xff, 0xf3, 0x64, 0xc4], 48); // trailing MPEG frames
         return b.buffer;
       }),
     } as unknown as TTSController;
     expect(await detectExportFormat(controller, [makePlan('a', 0)])).toBe('mp3');
   });
 
-  test('re-synthesizes the minority-format chapter under the current voice', async () => {
-    // Chapter 0 is WAV (xunfei), chapter 1 is MP3 (an old edge section).
-    const { controller, calls } = makeController(
+  test('re-keys every selected section and never calls the downloader directly', async () => {
+    const { controller, rekeyed, directDownload } = makeController(
       new Map([
         [0, 'wav'],
         [1, 'mp3'],
@@ -135,9 +112,11 @@ describe('audio export format normalization', () => {
       onProgress: () => {},
     });
 
-    // The mismatched chapter was re-synthesized, and both packs were written.
-    expect(calls).toContain(1);
-    expect(calls).not.toContain(0);
+    // Both chapters were re-keyed to the current voice; synthesis (when
+    // needed) goes through the normal queue, never the direct downloader
+    // that closed the database underneath the export.
+    expect(rekeyed).toEqual([0, 1]);
+    expect(directDownload).not.toHaveBeenCalled();
     expect(result.failed).toEqual([]);
     expect(invoke).toHaveBeenCalled();
   });
