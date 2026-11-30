@@ -32,11 +32,29 @@ pub struct ExportProgress {
     pub parts_total: u32,
 }
 
+/// Copy every part into `writer`, in order, reporting the running byte total
+/// after each one. Split out from the command so the copy can be tested
+/// without a Tauri app: the parts are ordinary files and the writer is
+/// anything `io::copy` accepts.
+fn concat_parts<W: Write>(
+    parts: &[String],
+    writer: &mut W,
+    mut on_part: impl FnMut(u64, u32),
+) -> Result<u64, String> {
+    let mut written: u64 = 0;
+    for (index, part) in parts.iter().enumerate() {
+        let mut source = File::open(part).map_err(|e| format!("open {part}: {e}"))?;
+        written += io::copy(&mut source, writer).map_err(|e| e.to_string())?;
+        on_part(written, index as u32 + 1);
+    }
+    Ok(written)
+}
+
 /// Concatenate `parts` (pack files, in reading order) into `dest`.
 ///
-/// Returns the number of bytes written. The caller owns the `.part` contract:
-/// it passes a temporary destination and renames it once this resolves, so a
-/// cancelled or failed export never leaves a playable-looking half file.
+/// Returns the number of bytes written. The save dialog grants exactly the
+/// path the user picked, so a cancelled run must delete `dest` rather than
+/// leave a truncated file; that cleanup belongs to the caller.
 #[tauri::command]
 pub async fn concat_audio_files<R: Runtime>(
     app: AppHandle<R>,
@@ -50,16 +68,13 @@ pub async fn concat_audio_files<R: Runtime>(
     let parts_total = parts.len() as u32;
     let result = tauri::async_runtime::spawn_blocking(move || -> Result<u64, String> {
         let mut writer = BufWriter::new(out);
-        let mut written: u64 = 0;
-        for (index, part) in parts.iter().enumerate() {
-            let mut source = File::open(part).map_err(|e| format!("open {part}: {e}"))?;
-            written += io::copy(&mut source, &mut writer).map_err(|e| e.to_string())?;
+        let written = concat_parts(&parts, &mut writer, |written, parts_done| {
             let _ = on_progress.send(ExportProgress {
                 written,
-                parts_done: index as u32 + 1,
+                parts_done,
                 parts_total,
             });
-        }
+        })?;
         writer.flush().map_err(|e| e.to_string())?;
         Ok(written)
     })
@@ -115,4 +130,59 @@ pub async fn zip_audio_files<R: Runtime>(
     .map_err(|e| format!("join error: {e}"));
     release_location(&app, &dest);
     result?
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use std::io::Cursor;
+
+    fn scratch_dir(tag: &str) -> std::path::PathBuf {
+        let dir = std::env::temp_dir().join(format!("readest-tts-export-{tag}-{}", std::process::id()));
+        std::fs::create_dir_all(&dir).expect("scratch dir");
+        dir
+    }
+
+    #[test]
+    fn concatenates_parts_in_the_order_given() {
+        let dir = scratch_dir("order");
+        let first = dir.join("a.mp3");
+        let second = dir.join("b.mp3");
+        // Two frame headers, so a swapped order would be visible in the bytes.
+        std::fs::write(&first, [0xffu8, 0xf3, 0x41]).unwrap();
+        std::fs::write(&second, [0xffu8, 0xf3, 0x42, 0x42]).unwrap();
+        let parts = vec![
+            first.to_string_lossy().to_string(),
+            second.to_string_lossy().to_string(),
+        ];
+
+        let mut out = Cursor::new(Vec::new());
+        let mut reported = Vec::new();
+        let written = concat_parts(&parts, &mut out, |total, done| reported.push((total, done)))
+            .expect("concat");
+
+        assert_eq!(written, 7);
+        assert_eq!(out.into_inner(), vec![0xff, 0xf3, 0x41, 0xff, 0xf3, 0x42, 0x42]);
+        assert_eq!(reported, vec![(3, 1), (7, 2)]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_missing_part_fails_instead_of_silently_shortening() {
+        let mut out = Cursor::new(Vec::new());
+        let result = concat_parts(
+            &["/nonexistent/readest-pack.mp3".to_string()],
+            &mut out,
+            |_, _| {},
+        );
+        assert!(result.is_err());
+        assert!(out.into_inner().is_empty());
+    }
+
+    #[test]
+    fn empty_selection_writes_nothing() {
+        let mut out = Cursor::new(Vec::new());
+        let written = concat_parts(&[], &mut out, |_, _| {}).expect("concat");
+        assert_eq!(written, 0);
+    }
 }
