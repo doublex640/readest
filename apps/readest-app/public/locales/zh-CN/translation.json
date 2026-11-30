@@ -3138,5 +3138,6 @@
   "Synthesizing {{index}} / {{total}}": "正在合成 {{index}} / {{total}}",
   "Writing {{index}} / {{total}}": "正在写入 {{index}} / {{total}}",
   "Reading session is not ready yet": "朗读会话尚未就绪",
-  "Choose folder": "选择文件夹"
+  "Choose folder": "选择文件夹",
+  "Offer every language this device has voices for, not only the book's": "列出本机有音色的所有语言，而不只是这本书的语言"
 }

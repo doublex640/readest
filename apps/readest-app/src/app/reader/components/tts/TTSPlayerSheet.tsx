@@ -40,6 +40,7 @@ import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { isTTSCacheGatedForEngine } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import { formatPlaybackTime } from '@/utils/time';
+import { isSameLang } from '@/utils/lang';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
@@ -48,7 +49,7 @@ import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewTe
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import Dialog from '@/components/Dialog';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
-import VoiceList from '@/components/tts/VoiceList';
+import VoiceList, { getVoiceLanguageName } from '@/components/tts/VoiceList';
 import { PageInfo } from '@/types/book';
 import { TTSPlaybackInfo } from './usePlaybackInfo';
 import { useCountdownLabel } from './useCountdownLabel';
@@ -176,6 +177,15 @@ type TTSPlayerSheetProps = {
   onGetVoices: (lang: string) => Promise<TTSVoicesGroup[]>;
   // `resume`: start reading again with the voice (a preview stopped reading).
   onSetVoice: (voice: string, lang: string, resume?: boolean) => void;
+  // LOCAL CUSTOMIZATION (not upstream): save the voice a language other than
+  // the one being read is spoken with, leaving the reading in progress alone —
+  // the engines resolve each sentence's voice from these preferences, so the
+  // book's other-language paragraphs follow on their own.
+  onSetDefaultVoice?: (engine: string, lang: string, voiceId: string) => void;
+  // LOCAL CUSTOMIZATION (not upstream): every language the open book is
+  // written in, so the picker can offer a voice for each of them. Empty (the
+  // upstream behaviour) leaves only the language being read.
+  languages?: string[];
   onGetVoiceId: () => string;
   // The engine actually in use, so same-id voices from other engines are not
   // also marked selected. Optional for hosts without engine tracking.
@@ -228,6 +238,8 @@ const TTSPlayerSheet = ({
   clientsReady,
   onGetVoices,
   onSetVoice,
+  onSetDefaultVoice,
+  languages,
   onGetVoiceId,
   onGetEngineName,
   voiceId,
@@ -286,6 +298,18 @@ const TTSPlayerSheet = ({
   // engine was last browsed.
   const [browsedSection, setBrowsedSection] = useState<string | null>(null);
   const [voiceQuery, setVoiceQuery] = useState('');
+  // LOCAL CUSTOMIZATION (not upstream): which language the voice list shows.
+  // Starts on the one being read and returns to it whenever the sheet opens or
+  // the reading moves to another language; picking a voice for a different
+  // language only stores that language's default (see handleSelectVoice).
+  const [pickLang, setPickLang] = useState(ttsLang);
+  const [pickedDefault, setPickedDefault] = useState<{
+    engine: string;
+    voiceId: string;
+  } | null>(null);
+  // The book's languages this engine has voices for, probed when the voice view
+  // opens: an engine without any English voice must not offer an empty list.
+  const [offeredLangs, setOfferedLangs] = useState<string[]>([]);
   const [rate, setRate] = useState(viewSettings?.ttsRate ?? 1.0);
   const [selectedVoice, setSelectedVoice] = useState('');
   // The engine of the voice in use. Voice ids are not unique across engines
@@ -295,9 +319,9 @@ const TTSPlayerSheet = ({
   // Previews read the page being read aloud, else a sample in the voice's
   // language; one stops reading first, and picking a voice then resumes it.
   const voicePreview = useVoicePreview((voice) => {
-    const pageText = getPagePreviewText(getBookProgress(bookKey)?.range, ttsLang);
-    if (pageText) return { text: pageText, lang: ttsLang };
-    const lang = voice.lang === MULTILINGUAL_LANG ? ttsLang : voice.lang;
+    const pageText = getPagePreviewText(getBookProgress(bookKey)?.range, pickLang);
+    if (pageText) return { text: pageText, lang: pickLang };
+    const lang = voice.lang === MULTILINGUAL_LANG ? pickLang : voice.lang;
     return { text: getSampleText(lang), lang };
   });
   // Styles for the in-reader picker come from the same engine catalog and
@@ -395,6 +419,9 @@ const TTSPlayerSheet = ({
     setSelectedVoice(onGetVoiceId());
     setSelectedEngine(onGetEngineName?.() ?? '');
     setBrowsedSection(null);
+    // The language row always reopens on the language being read.
+    setPickLang(ttsLang);
+    setPickedDefault(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -415,7 +442,7 @@ const TTSPlayerSheet = ({
     // language changed) must not overwrite its result.
     let current = true;
     const fetchVoices = async () => {
-      const groups = await onGetVoices(ttsLang);
+      const groups = await onGetVoices(pickLang);
       if (current) setVoiceGroups(groups);
     };
     fetchVoices();
@@ -423,12 +450,15 @@ const TTSPlayerSheet = ({
       current = false;
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, ttsLang, clientsReady]);
+  }, [isOpen, pickLang, clientsReady]);
 
   // Each language has its own voice; drop the browsing so the picker reopens
-  // on that voice's engine.
+  // on that voice's engine. The reading moving to another language also brings
+  // the language row back to it.
   useEffect(() => {
     setBrowsedSection(null);
+    setPickLang(ttsLang);
+    setPickedDefault(null);
   }, [ttsLang]);
 
   // A voice the engine has already resolved always wins; otherwise predict
@@ -438,6 +468,9 @@ const TTSPlayerSheet = ({
   // a hand-picked voice, since those leave selectedVoice non-empty.
   useEffect(() => {
     if (!isOpen || !clientsReady || voiceGroups.length === 0 || selectedVoice) return;
+    // Only the language being read has a voice in use; another language's
+    // choice is predicted below instead.
+    if (!isSameLang(pickLang, ttsLang)) return;
     const runningVoice = onGetVoiceId();
     if (runningVoice) {
       setSelectedVoice(runningVoice);
@@ -451,17 +484,68 @@ const TTSPlayerSheet = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [voiceGroups]);
 
+  // LOCAL CUSTOMIZATION (not upstream): the check mark for a language other
+  // than the one being read — its stored voice, else the one the engine would
+  // pick, predicted by the same rules as the reading language's.
+  useEffect(() => {
+    if (!isOpen || voiceGroups.length === 0 || isSameLang(pickLang, ttsLang)) return;
+    const stillListed =
+      !!pickedDefault &&
+      voiceGroups.some(
+        (group) =>
+          group.engine === pickedDefault.engine &&
+          group.voices.some((voice) => voice.id === pickedDefault.voiceId),
+      );
+    if (stillListed) return;
+    setPickedDefault(predictDefaultVoice(voiceGroups, pickLang));
+  }, [isOpen, pickLang, ttsLang, voiceGroups, pickedDefault]);
+
+  // LOCAL CUSTOMIZATION (not upstream): the languages this picker can offer —
+  // the book's, minus the ones this engine has no voices for (a Chinese-only
+  // engine would otherwise show an empty English list). Probed once per
+  // opening of the voice view; the language being read is always kept.
+  useEffect(() => {
+    if (!isOpen || view !== 'voice' || !clientsReady) return;
+    const declared = languages ?? [];
+    if (declared.length < 2) {
+      setOfferedLangs([]);
+      return;
+    }
+    let current = true;
+    void (async () => {
+      const probed = await Promise.all(
+        declared.map(async (code) => ((await onGetVoices(code)).length > 0 ? code : '')),
+      );
+      if (!current) return;
+      const usable = probed.filter((code) => code.length > 0);
+      setOfferedLangs(
+        usable.some((code) => isSameLang(code, ttsLang)) ? usable : [ttsLang, ...usable],
+      );
+    })();
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, view, clientsReady, languages, ttsLang]);
+
+  // The voice the picker marks as chosen: the one in use for the language being
+  // read, or — for another language — its own stored (else predicted) default.
+  const pickSelected = isSameLang(pickLang, ttsLang)
+    ? { engine: selectedEngine, voiceId: selectedVoice }
+    : (pickedDefault ?? { engine: '', voiceId: '' });
+
   // Opens on the engine of the voice currently in use, never on a browsed one.
   const derivedSection = useMemo(() => {
-    if (!selectedVoice) return '';
+    if (!pickSelected.voiceId) return '';
     // Same id can exist in several engines; prefer the one actually in use,
     // then fall back to the first group owning the id.
     const group =
       voiceGroups.find(
-        (g) => g.engine === selectedEngine && g.voices.some((v) => v.id === selectedVoice),
-      ) ?? voiceGroups.find((g) => g.voices.some((v) => v.id === selectedVoice));
+        (g) =>
+          g.engine === pickSelected.engine && g.voices.some((v) => v.id === pickSelected.voiceId),
+      ) ?? voiceGroups.find((g) => g.voices.some((v) => v.id === pickSelected.voiceId));
     return group ? sectionKey(group) : '';
-  }, [voiceGroups, selectedVoice, selectedEngine]);
+  }, [voiceGroups, pickSelected.voiceId, pickSelected.engine]);
   const voiceSection = browsedSection ?? derivedSection;
 
   // The engine picker narrows the list to one section; the text filter (and
@@ -485,6 +569,20 @@ const TTSPlayerSheet = ({
     voicePreview.stop();
     // Browsing an engine is local only: the picker reopens on the voice in use.
     setBrowsedSection(event.target.value);
+  };
+
+  // LOCAL CUSTOMIZATION (not upstream): the language row, offered only when the
+  // book declares more than one language this engine can actually read.
+  const languageOptions = useMemo(
+    () => offeredLangs.map((code) => ({ value: code, label: getVoiceLanguageName(code) })),
+    [offeredLangs],
+  );
+
+  const handlePickLangChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    voicePreview.stop();
+    setBrowsedSection(null);
+    setPickedDefault(null);
+    setPickLang(event.target.value);
   };
 
   const handleSelectRate = (value: number) => {
@@ -519,6 +617,17 @@ const TTSPlayerSheet = ({
   }, [isPlaying, clearPausedReading]);
 
   const handleSelectVoice = (voice: string, lang: string, engine?: string) => {
+    // LOCAL CUSTOMIZATION (not upstream): a voice picked for a language other
+    // than the one being read is that language's default, not a change of the
+    // reading in progress — swapping the running engine's voice would read the
+    // current Chinese page with the English voice. The engine resolves each
+    // sentence's voice from these preferences, so the book's English passages
+    // pick it up on their own.
+    if (!isSameLang(pickLang, ttsLang)) {
+      onSetDefaultVoice?.(engine ?? '', pickLang, voice);
+      setPickedDefault({ engine: engine ?? '', voiceId: voice });
+      return;
+    }
     onSetVoice(voice, lang, voicePreview.pausedReading);
     setSelectedVoice(voice);
     setSelectedEngine(engine ?? '');
@@ -1005,6 +1114,16 @@ const TTSPlayerSheet = ({
       {view === 'voice' && (
         <div className='settings-content flex w-full flex-col gap-4 pb-4 pt-1'>
           <BoxedList>
+            {offeredLangs.length > 1 && (
+              <SettingsRow label={_('Language')}>
+                <SettingsSelect
+                  value={pickLang}
+                  onChange={handlePickLangChange}
+                  ariaLabel={_('Language')}
+                  options={languageOptions}
+                />
+              </SettingsRow>
+            )}
             <SettingsRow label={_('Voice Engine')}>
               <SettingsSelect
                 value={activeSection}
@@ -1048,7 +1167,7 @@ const TTSPlayerSheet = ({
           <VoiceList
             groups={shownGroups}
             query={voiceQuery}
-            selected={{ engine: selectedEngine, voiceId: selectedVoice }}
+            selected={pickSelected}
             onSelect={(group, voice) =>
               handleSelectVoice(voice.id, voice.lang, group.engine ?? group.id)
             }

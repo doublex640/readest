@@ -14,16 +14,20 @@ import type { VoiceLibrary } from '@/services/tts/voiceLibrary';
 import { getPagePreviewText, getSampleText } from '@/services/tts/voicePreviewText';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import VoiceList, { getVoiceLanguageName } from '@/components/tts/VoiceList';
-import { BoxedList, SettingsRow, SettingsSelect } from './primitives';
+import { BoxedList, SettingsRow, SettingsSelect, SettingsSwitchRow } from './primitives';
 import SubPageHeader from './SubPageHeader';
 
 interface TTSVoicesPageProps {
   library: VoiceLibrary | null;
-  // The language to start on: the open book's (then the only one offered), or
-  // the reader's UI language.
+  // The language to start on: the open book's primary language, or the
+  // reader's UI language.
   lang: string;
   // The open book, whose current page the previews read; null from the library.
   bookKey: string | null;
+  // LOCAL CUSTOMIZATION (not upstream): every language the open book is
+  // written in, so a bilingual book can have a voice chosen for each of its
+  // languages. Upstream only ever offered the book's primary language here.
+  bookLanguages?: string[];
   onBack: () => void;
   onDefaultChange: () => void;
   // The engine to show at first ('' for all of them): the one on show before a
@@ -46,6 +50,7 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   library,
   lang: initialLang,
   bookKey,
+  bookLanguages,
   onBack,
   onDefaultChange,
   initialSection,
@@ -55,6 +60,10 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
   const router = useAppRouter();
   const { user } = useAuth();
   const [lang, setLang] = useState(initialLang);
+  // LOCAL CUSTOMIZATION (not upstream): the language row is a picker even with
+  // a book open, narrowed to the book's own languages; this switch widens it
+  // back to every language the device has voices for.
+  const [showAllLanguages, setShowAllLanguages] = useState(false);
   const [groups, setGroups] = useState<TTSVoicesGroup[] | null>(null);
   // What the engine picker shows. `null` means no browsing yet, and the value
   // falls back to a sign-in round trip (initialSection) or — its absence — the
@@ -114,13 +123,32 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
     () => onLeave(activeSection),
   );
 
-  const languages = useMemo(
-    () =>
-      (library?.languages ?? [lang])
-        .map((code) => ({ value: code, label: getVoiceLanguageName(code) }))
-        .sort((a, b) => a.label.localeCompare(b.label)),
-    [library, lang],
-  );
+  // LOCAL CUSTOMIZATION (not upstream): with a book open only the languages it
+  // declares are offered, since a voice is chosen per language and the rest
+  // would never be spoken. A book whose metadata is wrong (or a device without
+  // any voice for those languages) falls back to the full list rather than a
+  // dead picker, and the switch above does the same on demand.
+  const bookLanguageCodes = useMemo(() => {
+    const all = library?.languages ?? [];
+    const declared = (bookLanguages ?? []).filter((code) => all.includes(code));
+    if (!bookKey || showAllLanguages || declared.length === 0) return null;
+    return declared;
+  }, [bookKey, bookLanguages, library, showAllLanguages]);
+
+  const canNarrowLanguages = useMemo(() => {
+    const all = library?.languages ?? [];
+    const declared = (bookLanguages ?? []).filter((code) => all.includes(code));
+    return !!bookKey && declared.length > 0 && declared.length < all.length;
+  }, [bookKey, bookLanguages, library]);
+
+  const languages = useMemo(() => {
+    const codes = bookLanguageCodes ?? library?.languages ?? [lang];
+    // The select must be able to show the value it holds.
+    const offered = codes.includes(lang) ? codes : [lang, ...codes];
+    return offered
+      .map((code) => ({ value: code, label: getVoiceLanguageName(code) }))
+      .sort((a, b) => a.label.localeCompare(b.label));
+  }, [bookLanguageCodes, library, lang]);
 
   const handleSelect = (group: TTSVoicesGroup, voice: TTSVoice) => {
     if (!group.engine) return;
@@ -176,17 +204,21 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
           />
         </SettingsRow>
         <SettingsRow label={_('Language')}>
-          {bookKey ? (
-            <span className='text-base-content/70 truncate'>{getVoiceLanguageName(lang)}</span>
-          ) : (
-            <SettingsSelect
-              value={lang}
-              onChange={handleLangChange}
-              ariaLabel={_('Language')}
-              options={languages}
-            />
-          )}
+          <SettingsSelect
+            value={lang}
+            onChange={handleLangChange}
+            ariaLabel={_('Language')}
+            options={languages}
+          />
         </SettingsRow>
+        {canNarrowLanguages && (
+          <SettingsSwitchRow
+            label={_('All Languages')}
+            description={_("Offer every language this device has voices for, not only the book's")}
+            checked={showAllLanguages}
+            onChange={() => setShowAllLanguages((show) => !show)}
+          />
+        )}
       </BoxedList>
       <div className='flex flex-col gap-4'>
         <div className='eink-bordered bg-base-100 focus-within:ring-base-content/15 eink:focus-within:ring-base-content flex h-9 w-full items-center rounded-lg focus-within:ring-2'>

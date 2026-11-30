@@ -177,7 +177,7 @@ describe('TTSVoicesPage', () => {
     });
   });
 
-  it('with a book open, the language is the book’s and previews read its page', async () => {
+  it('with a book open, the language starts as the book’s and previews read its page', async () => {
     const doc = new DOMParser().parseFromString(
       '<body><p id="p">Call me Ishmael. Some years ago, never mind how long precisely, I went to sea.</p></body>',
       'text/html',
@@ -185,14 +185,43 @@ describe('TTSVoicesPage', () => {
     state.range = doc.createRange();
     state.range.selectNodeContents(doc.getElementById('p')!);
     renderPage({ bookKey: 'book-1' });
-    expect(screen.queryByLabelText('Language')).toBeNull();
-    expect(screen.getByText('English')).toBeTruthy();
+    // The language stays pickable — a voice is chosen per language, and a
+    // bilingual book needs one for each of its languages.
+    expect((screen.getByLabelText('Language') as HTMLSelectElement).value).toBe('en');
     fireEvent.click(await screen.findByLabelText('Preview Heart'));
     await waitFor(() => expect(state.play).toHaveBeenCalled());
     expect(state.play.mock.calls[0]![0]).toMatchObject({
       lang: 'en',
       text: 'Call me Ishmael. Some years ago, never mind how long precisely, I went to sea.',
     });
+  });
+
+  it('with a book open, offers only the languages the book declares', async () => {
+    renderPage({ bookKey: 'book-1', bookLanguages: ['en'] });
+    const langSelect = () => screen.getByLabelText('Language') as HTMLSelectElement;
+    expect([...langSelect().options].map((option) => option.value)).toEqual(['en']);
+
+    // The way out of a book whose metadata is wrong: every language the
+    // device has voices for.
+    fireEvent.click(screen.getByRole('checkbox'));
+    expect([...langSelect().options].map((option) => option.value).sort()).toEqual(['en', 'fr']);
+
+    fireEvent.change(langSelect(), { target: { value: 'fr' } });
+    fireEvent.click(await screen.findByText('Denise'));
+    expect(TTSUtils.getDefaultVoice('fr')?.voiceId).toBe('fr-FR-DeniseNeural');
+    expect(TTSUtils.getDefaultVoice('en')).toBeNull();
+  });
+
+  it('with a bilingual book, offers a voice for each of its languages', async () => {
+    renderPage({ bookKey: 'book-1', bookLanguages: ['en', 'fr'] });
+    const langSelect = screen.getByLabelText('Language') as HTMLSelectElement;
+    expect([...langSelect.options].map((option) => option.value).sort()).toEqual(['en', 'fr']);
+
+    fireEvent.click(await screen.findByText('Ryan'));
+    fireEvent.change(langSelect, { target: { value: 'fr' } });
+    fireEvent.click(await screen.findByText('Denise'));
+    expect(TTSUtils.getDefaultVoice('en')?.voiceId).toBe('en-GB-RyanNeural');
+    expect(TTSUtils.getDefaultVoice('fr')?.voiceId).toBe('fr-FR-DeniseNeural');
   });
 
   it('a signed-out reader is sent to sign in to preview Readest Voice, not other engines', async () => {

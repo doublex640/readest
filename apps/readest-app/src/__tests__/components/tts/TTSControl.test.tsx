@@ -17,6 +17,11 @@ vi.mock('@/store/readerStore', () => ({
   }),
 }));
 
+// The player's voice picker offers the book's languages; no book loaded here.
+vi.mock('@/store/bookDataStore', () => ({
+  useBookData: () => null,
+}));
+
 const ttsState: Record<string, unknown> = {};
 vi.mock('@/app/reader/hooks/useTTSControl', () => ({
   useTTSControl: () => ttsState,

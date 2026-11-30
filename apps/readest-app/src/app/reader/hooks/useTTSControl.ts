@@ -21,6 +21,7 @@ import {
 } from '@/services/tts';
 import { DEFAULT_SENTENCE_GAP_SEC } from '@/services/tts/EdgeTTSClient';
 import { DEFAULT_PARAGRAPH_GAP_SEC, TTSLoopState } from '@/services/tts/TTSController';
+import { TTSUtils } from '@/services/tts/TTSUtils';
 import { scaleGapForRate } from '@/services/tts/gap';
 import { eventDispatcher } from '@/utils/event';
 import { genSSMLRaw, parseSSMLLang } from '@/utils/ssml';
@@ -1504,6 +1505,16 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     };
   }, [handleTTSVoiceStyleChanged]);
 
+  // LOCAL CUSTOMIZATION (not upstream): remember the voice a language other
+  // than the one being read is spoken with, without touching the session.
+  // Stopping and restarting the engine here would read the current page with
+  // the other language's voice; the engines resolve every sentence's voice
+  // from these preferences as they speak, so the book's other-language
+  // passages pick the new voice up on their own.
+  const handleSetDefaultVoice = useCallback((engine: string, lang: string, voiceId: string) => {
+    TTSUtils.setDefaultVoice(engine, lang, voiceId);
+  }, []);
+
   const handleGetVoices = async (lang: string): Promise<TTSVoicesGroup[]> => {
     const ttsController = ttsControllerRef.current;
     if (ttsController) {
@@ -1576,6 +1587,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     handlePause,
     handleSetRate,
     handleSetVoice,
+    handleSetDefaultVoice,
     handleGetVoices,
     handleGetVoiceId,
     handleGetEngineName,

@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
 import { useAppRouter } from '@/hooks/useAppRouter';
@@ -10,6 +10,7 @@ import { useResetViewSettings } from '@/hooks/useResetSettings';
 import { useTranslation } from '@/hooks/useTranslation';
 import { saveViewSettings } from '@/helpers/settings';
 import { getLocale } from '@/utils/misc';
+import { getBookLanguages } from '@/utils/book';
 import { SettingsPanelPanelProp } from './SettingsDialog';
 import {
   TTSHighlightGranularity,
@@ -69,9 +70,16 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const [voiceLibrary, setVoiceLibrary] = useState<VoiceLibrary | null>(null);
   const [defaultVoiceName, setDefaultVoiceName] = useState<string | null>(null);
   const { getBookData } = useBookDataStore();
+  const book = bookKey ? getBookData(bookKey)?.book : null;
   // With a book open, its language; else the UI language.
-  const voiceLang =
-    (bookKey && getBookData(bookKey)?.book?.primaryLanguage) || getLocale().split('-')[0]!;
+  const voiceLang = book?.primaryLanguage || getLocale().split('-')[0]!;
+  // LOCAL CUSTOMIZATION (not upstream): every language the book declares, so
+  // the voice library can offer a voice for each of them (a bilingual book is
+  // read with a Chinese voice and an English one, taking turns by paragraph).
+  const bookLanguages = useMemo(
+    () => getBookLanguages(book?.metadata?.language ?? book?.primaryLanguage),
+    [book],
+  );
   const { getViewSettings } = useReaderStore();
   const { settings, setSettings, saveSettings } = useSettingsStore();
   const viewSettings = getViewSettings(bookKey) || settings.globalViewSettings;
@@ -254,6 +262,7 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           library={voiceLibrary}
           lang={voiceLang}
           bookKey={bookKey || null}
+          bookLanguages={bookLanguages}
           onBack={() => {
             // The restored visit is over: the next one starts on every engine.
             setReturnTo(null);

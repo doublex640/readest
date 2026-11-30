@@ -1,7 +1,9 @@
 import clsx from 'clsx';
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
+import { useBookData } from '@/store/bookDataStore';
+import { getBookLanguages } from '@/utils/book';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTTSControl } from '@/app/reader/hooks/useTTSControl';
 import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
@@ -51,6 +53,14 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   const activeSectionIndex = tts.ttsSectionIndex;
 
   const viewSettings = getViewSettings(bookKey);
+  const book = useBookData(bookKey)?.book;
+  // LOCAL CUSTOMIZATION (not upstream): the languages the book declares, so the
+  // player's voice picker can offer a voice for each of them — a bilingual book
+  // is read by a Chinese voice and an English one, taking turns by paragraph.
+  const bookLanguages = useMemo(
+    () => getBookLanguages(book?.metadata?.language ?? book?.primaryLanguage),
+    [book],
+  );
   const isEink = viewSettings?.isEink ?? false;
   const playerStyle = viewSettings?.ttsPlayerStyle ?? 'full';
   const hasTimeline = tts.ttsClientsInited && tts.handleSupportsPlaybackInfo();
@@ -207,6 +217,8 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           onSetRate={tts.handleSetRate}
           onGetVoices={tts.handleGetVoices}
           onSetVoice={tts.handleSetVoice}
+          onSetDefaultVoice={tts.handleSetDefaultVoice}
+          languages={bookLanguages}
           onGetVoiceId={tts.handleGetVoiceId}
           onGetEngineName={tts.handleGetEngineName}
           voiceId={tts.voiceId}

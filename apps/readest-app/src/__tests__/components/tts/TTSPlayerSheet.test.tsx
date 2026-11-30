@@ -1346,4 +1346,57 @@ describe('TTSPlayerSheet', () => {
     expect(screen.getByLabelText('Previous Paragraph')).toBeTruthy();
     expect(screen.queryByRole('button', { name: 'Guy' })).toBeNull();
   });
+
+  // LOCAL CUSTOMIZATION (not upstream): a book written in more than one
+  // language can have a voice picked for each of them. Choosing the other
+  // language's voice stores that language's default instead of restarting the
+  // reading with a voice that would read this page in the wrong language.
+  test('a bilingual book offers a voice per language and keeps the other one for that language', async () => {
+    const zhGroups = [
+      {
+        id: 'edge',
+        name: 'Edge TTS',
+        engine: 'edge-tts',
+        voices: [{ id: 'yunjian', name: 'Yunjian', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    const onGetVoices = vi.fn(async (lang: string) => (lang === 'zh' ? zhGroups : voiceGroups));
+    const props = makeProps({
+      ttsLang: 'zh',
+      onGetVoices,
+      onSetDefaultVoice: vi.fn(),
+      languages: ['zh', 'en'],
+      onGetVoiceId: vi.fn().mockReturnValue('yunjian'),
+      voiceId: 'yunjian',
+    });
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Voice'));
+
+    const langSelect = (await waitFor(() =>
+      screen.getByLabelText('Language'),
+    )) as HTMLSelectElement;
+    expect(langSelect.value).toBe('zh');
+    expect(await waitFor(() => screen.getByText('Yunjian'))).toBeTruthy();
+
+    fireEvent.change(langSelect, { target: { value: 'en' } });
+    expect(await waitFor(() => screen.getByText('Guy'))).toBeTruthy();
+    expect(screen.queryByText('Yunjian')).toBeNull();
+
+    fireEvent.click(screen.getByText('Guy'));
+    expect(props.onSetDefaultVoice).toHaveBeenCalledWith('edge-tts', 'en', 'guy');
+    // Not a change of the reading in progress: no restart, still in the list.
+    expect(props.onSetVoice).not.toHaveBeenCalled();
+    expect(screen.getByLabelText('Language')).toBeTruthy();
+  });
+
+  test('the language row stays away when only one language has voices here', async () => {
+    const props = makeProps({
+      onGetVoices: vi.fn(async (lang: string) => (lang === 'en' ? voiceGroups : [])),
+      languages: ['en', 'zh'],
+    });
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Voice'));
+    expect(await waitFor(() => screen.getByText('Guy'))).toBeTruthy();
+    expect(screen.queryByLabelText('Language')).toBeNull();
+  });
 });

@@ -292,6 +292,20 @@ export const getPrimaryLanguage = (lang: string | string[] | undefined) => {
   return 'en';
 };
 
+// Every language a book declares, as primary ISO-639-1 codes (`zh-CN` → `zh`,
+// `zho` → `zh`), deduplicated. Used where a picker has to offer exactly the
+// languages the book is written in (the TTS voice library does): an empty list
+// means the metadata says nothing usable and the caller should offer them all.
+export const getBookLanguages = (lang: string | string[] | undefined): string[] => {
+  const declared = Array.isArray(lang) ? lang : lang ? [lang] : [];
+  const codes = declared
+    .flatMap((entry) => String(entry ?? '').split(/[,;]/))
+    .map((entry) => normalizedLangCode(entry.trim()))
+    .map((code) => (isValidLang(code) ? code6392to6391(code) || code : ''))
+    .filter((code) => code.length > 0);
+  return [...new Set(codes)];
+};
+
 /** The group-membership fields resolved together by {@link pickFresherGroup}. */
 export interface BookGroupFields {
   groupId?: string;
