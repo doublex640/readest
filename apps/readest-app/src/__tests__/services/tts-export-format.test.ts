@@ -9,6 +9,7 @@ beforeAll(() => vi.stubEnv('NEXT_PUBLIC_APP_PLATFORM', 'tauri'));
 const wavBytes = () => {
   const h = new Uint8Array(44);
   h.set([0x52, 0x49, 0x46, 0x46], 0); // RIFF
+  new DataView(h.buffer).setUint32(4, 36, true); // RIFF size = 44 - 8
   h.set([0x57, 0x41, 0x56, 0x45], 8); // WAVE
   return h.buffer;
 };
@@ -91,6 +92,24 @@ describe('audio export format normalization', () => {
   test('detects the format from the pack header', async () => {
     const { controller } = makeController(new Map([[0, 'wav']]));
     expect(await detectExportFormat(controller, [makePlan('a', 0)])).toBe('wav');
+  });
+
+  test('a WAV pack with trailing MPEG frames counts as mixed', async () => {
+    const controller = {
+      getPackNames: vi.fn(
+        async (sections: number[]) => new Map(sections.map((s) => [s, `sec-${s}.mp3`])),
+      ),
+      readPackBytes: vi.fn(async () => {
+        const b = new Uint8Array(60);
+        b.set([0x52, 0x49, 0x46, 0x46], 0);
+        b.set([0x57, 0x41, 0x56, 0x45], 8);
+        // RIFF size 40 -> end at 48, then 12 trailing bytes.
+        new DataView(b.buffer).setUint32(4, 40, true);
+        b.set([0xff, 0xf3, 0x64, 0xc4], 48);
+        return b.buffer;
+      }),
+    } as unknown as TTSController;
+    expect(await detectExportFormat(controller, [makePlan('a', 0)])).toBe('mp3');
   });
 
   test('re-synthesizes the minority-format chapter under the current voice', async () => {

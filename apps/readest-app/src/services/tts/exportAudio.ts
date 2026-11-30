@@ -155,10 +155,28 @@ type PackFormat = 'wav' | 'mp3' | 'unknown';
 const packFormat = async (controller: TTSController, name: string): Promise<PackFormat> => {
   const bytes = await controller.readPackBytes(name);
   if (!bytes || bytes.byteLength < 12) return 'unknown';
-  const head = new Uint8Array(bytes, 0, 12);
-  const fourCC = String.fromCharCode(...head.subarray(0, 4));
-  if (fourCC === 'RIFF' && String.fromCharCode(...head.subarray(8, 12)) === 'WAVE') return 'wav';
-  if (head[0] === 0xff && (head[1]! & 0xe0) === 0xe0) return 'mp3';
+  const view = new DataView(bytes);
+  const data = new Uint8Array(bytes);
+  const fourCC = (at: number) => String.fromCharCode(...data.subarray(at, at + 4));
+  if (fourCC(0) === 'RIFF' && fourCC(8) === 'WAVE') {
+    // A pack is a chain of whole WAV sentences. Walk every RIFF chunk: any
+    // trailing bytes (e.g. an edge sentence's MPEG frames after a voice
+    // switch) mean the pack mixes encodings and must be re-synthesized.
+    let pos = 0;
+    while (pos + 8 <= data.length) {
+      if (fourCC(pos) !== 'RIFF' || fourCC(pos + 8) !== 'WAVE') return 'unknown';
+      const size = view.getUint32(pos + 4, true);
+      const end = pos + 8 + size;
+      if (end > data.length) return 'unknown';
+      pos = end;
+    }
+    return pos === data.length ? 'wav' : 'unknown';
+  }
+  if (data[0] === 0xff && (data[1]! & 0xe0) === 0xe0) {
+    // Every MPEG frame starts with a sync word; a WAV sentence in the middle
+    // of an MP3 pack breaks that sequence and is detected by the Rust join.
+    return 'mp3';
+  }
   return 'unknown';
 };
 
