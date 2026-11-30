@@ -6,6 +6,7 @@ import type { TTSController } from '@/services/tts/TTSController';
 import {
   androidExportDir,
   buildExportPlans,
+  detectExportFormat,
   ExportCancelledError,
   exportChapters,
   sanitizeFileSegment,
@@ -160,6 +161,11 @@ export const useTTSExport = ({
       setError(null);
       setOutcome(null);
 
+      // The encoder is fixed by the engine (xunfei = WAV, edge = MP3). Ask
+      // for the matching extension so the saved file opens with a player that
+      // reads its actual bytes, not a .mp3 name over a WAV payload.
+      const format = await detectExportFormat(controller, plans);
+      const ext = format === 'wav' ? 'wav' : 'mp3';
       const isAndroid = !!appService?.isAndroidApp;
       let destination = '';
       if (isAndroid && appService) {
@@ -175,11 +181,11 @@ export const useTTSExport = ({
         const { save } = await import('@tauri-apps/plugin-dialog');
         const defaultName =
           plans.length === 1
-            ? `${sanitizeFileSegment(bookTitle)} - ${sanitizeFileSegment(plans[0]!.label)}.mp3`
-            : `${sanitizeFileSegment(bookTitle)}.mp3`;
+            ? `${sanitizeFileSegment(bookTitle)} - ${sanitizeFileSegment(plans[0]!.label)}.${ext}`
+            : `${sanitizeFileSegment(bookTitle)}.${ext}`;
         const picked = await save({
           defaultPath: defaultName,
-          filters: [{ name: 'MP3', extensions: ['mp3'] }],
+          filters: [{ name: ext.toUpperCase(), extensions: [ext] }],
         });
         if (!picked) return;
         destination = picked;
@@ -197,6 +203,7 @@ export const useTTSExport = ({
           plans,
           mode,
           destination,
+          ext,
           signal: abort.signal,
           onProgress: setProgress,
         });

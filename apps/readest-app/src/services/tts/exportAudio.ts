@@ -145,6 +145,40 @@ const ensureChapterReady = async (
   }
 };
 
+// A pack's encoding, read from its first bytes. Engines are fixed per voice:
+// xunfei writes chained WAV sentences, edge writes MPEG frames. A joined file
+// can only hold one encoding, so a chapter in the minority is re-synthesized
+// under the current voice before export instead of being concatenated into a
+// file players would read as one giant broken frame.
+type PackFormat = 'wav' | 'mp3' | 'unknown';
+
+const packFormat = async (controller: TTSController, name: string): Promise<PackFormat> => {
+  const bytes = await controller.readPackBytes(name);
+  if (!bytes || bytes.byteLength < 12) return 'unknown';
+  const head = new Uint8Array(bytes, 0, 12);
+  const fourCC = String.fromCharCode(...head.subarray(0, 4));
+  if (fourCC === 'RIFF' && String.fromCharCode(...head.subarray(8, 12)) === 'WAVE') return 'wav';
+  if (head[0] === 0xff && (head[1]! & 0xe0) === 0xe0) return 'mp3';
+  return 'unknown';
+};
+
+// Re-synthesize one chapter under the voice in use. The downloader enumerates
+// the section's sentences, computes this voice's keys, keeps the audio it
+// already has under those keys, onboards the rest, then compacts — so a pack
+// that mixed two voices/formats becomes one clean pack for the current voice.
+const resynthesizeChapter = async (
+  controller: TTSController,
+  chapter: DownloadChapter,
+): Promise<void> => {
+  const downloader = controller.getTTSDownloader();
+  if (!downloader) throw new Error('current voice cannot re-synthesize audio');
+  const sections = sectionsOf(chapter);
+  const result = await downloader.download(sections);
+  if (result.skipped.length) {
+    throw new Error(`re-synthesis failed for section ${result.skipped.join(', ')}`);
+  }
+};
+
 // Absolute paths of the packs backing one chapter, in reading order.
 const packPathsFor = async (
   appService: AppService,
@@ -201,6 +235,8 @@ export interface ExportOptions {
   mode: ExportMode;
   // A single file (merge / one chapter) or a directory (per-chapter files).
   destination: string;
+  // Extension matching the packs' actual encoding, from detectExportFormat.
+  ext: 'mp3' | 'wav';
   signal: AbortSignal;
   onProgress: (progress: ExportProgress) => void;
 }
@@ -245,8 +281,83 @@ const forEachChapterParts = async (
   }
 };
 
+// Bring every selected chapter up to one encoding before the write. Engines
+// fix the encoding (xunfei = WAV, edge = MP3), and a voice switch can leave a
+// chapter holding another voice's audio. Re-synthesizing those chapters under
+// the voice in use gives one clean format for the whole export.
+const normalizeFormats = async (options: ExportOptions, outcome: ExportOutcome): Promise<void> => {
+  const { controller, bookHash, plans, signal, onProgress } = options;
+  const detected = new Map<number, { plan: (typeof plans)[number]; format: PackFormat }>();
+
+  for (let index = 0; index < plans.length; index++) {
+    const plan = plans[index]!;
+    if (signal.aborted) throw new ExportCancelledError();
+    try {
+      onProgress({
+        phase: 'prepare',
+        chapterIndex: index + 1,
+        chapterTotal: plans.length,
+        label: plan.label,
+        bytes: 0,
+      });
+      await ensureChapterReady(controller, bookHash, plan.chapter, signal, () => {});
+      const names = await controller.getPackNames(sectionsOf(plan.chapter));
+      const formats = new Set<PackFormat>();
+      for (const name of names.values()) formats.add(await packFormat(controller, name));
+      // A chapter with no single usable format is treated as unknown so the
+      // majority pass below can decide what to re-synthesize.
+      detected.set(index, {
+        plan,
+        format: formats.size === 1 ? formats.values().next().value! : 'unknown',
+      });
+    } catch (error) {
+      if (error instanceof ExportCancelledError) throw error;
+      outcome.failed.push({
+        label: plan.label,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+
+  // Pick the encoding of the majority of readable chapters. Mixed chapters
+  // count against it: if two WAV chapters and one mixed chapter exist, the
+  // mixed one is re-synthesized under the current voice.
+  const counts = new Map<PackFormat, number>();
+  for (const { format } of detected.values()) counts.set(format, (counts.get(format) ?? 0) + 1);
+  const target = [...counts.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? 'unknown';
+  if (target === 'unknown') return;
+
+  for (const [index, entry] of detected) {
+    if (signal.aborted) throw new ExportCancelledError();
+    if (entry.format === target) continue;
+    onProgress({
+      phase: 'synthesize',
+      chapterIndex: index + 1,
+      chapterTotal: plans.length,
+      label: entry.plan.label,
+      bytes: 0,
+    });
+    try {
+      await resynthesizeChapter(controller, entry.plan.chapter);
+      const names = await controller.getPackNames(sectionsOf(entry.plan.chapter));
+      for (const name of names.values()) {
+        if ((await packFormat(controller, name)) !== target) {
+          throw new Error('chapter is still in a different audio format after re-synthesis');
+        }
+      }
+      entry.format = target;
+    } catch (error) {
+      if (error instanceof ExportCancelledError) throw error;
+      outcome.failed.push({
+        label: entry.plan.label,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+};
+
 export const exportChapters = async (options: ExportOptions): Promise<ExportOutcome> => {
-  const { plans, mode, destination, signal, onProgress } = options;
+  const { plans, mode, destination, ext, signal, onProgress } = options;
   const outcome: ExportOutcome = { cancelled: false, files: [], failed: [] };
   if (!plans.length) return outcome;
 
@@ -257,6 +368,19 @@ export const exportChapters = async (options: ExportOptions): Promise<ExportOutc
   const written: string[] = [];
 
   try {
+    // One encoding across the whole run: re-synthesize any chapter that still
+    // holds another voice's (or another engine's) audio before writing.
+    // Separate exports keep per-chapter files, but normalizing keeps each
+    // file internally playable and consistent with the current voice.
+    await normalizeFormats(options, outcome);
+    if (outcome.failed.length && mode === 'merge') {
+      const failure = outcome.failed[0]!;
+      throw new Error(`${failure.label}: ${failure.error}`);
+    }
+
+    // `appService` is intentionally left to the per-chapter path below: a
+    // re-synthesized chapter may have a different pack name, which
+    // packPathsFor re-reads from the controller at that point.
     if (mode === 'merge') {
       const collected: string[] = [];
       // Merge waits for every chapter before writing a byte: a merged file
@@ -303,7 +427,7 @@ export const exportChapters = async (options: ExportOptions): Promise<ExportOutc
     await forEachChapterParts(
       options,
       async (plan, parts, index) => {
-        const target = `${destination}/${plan.fileName}`;
+        const target = `${destination}/${plan.fileName.replace(/\.mp3$/, `.${ext}`)}`;
         written.push(target);
         await concatParts(parts, {
           path: target,
@@ -336,6 +460,22 @@ export const exportChapters = async (options: ExportOptions): Promise<ExportOutc
   }
 };
 
+// Guess the export extension from the first ready pack, so a WAV book gets a
+// .wav save dialog and the file the player opens matches what we write.
+export const detectExportFormat = async (
+  controller: TTSController,
+  plans: ExportPlan[],
+): Promise<'mp3' | 'wav'> => {
+  for (const plan of plans) {
+    const names = await controller.getPackNames(sectionsOf(plan.chapter));
+    for (const name of names.values()) {
+      const format = await packFormat(controller, name);
+      if (format === 'wav' || format === 'mp3') return format;
+    }
+  }
+  return 'mp3';
+};
+
 // Absolute path of the app-private directory Android exports land in before
 // the share sheet copies them out (mobile has no folder picker).
 export const androidExportDir = async (appService: AppService): Promise<string> => {
@@ -355,9 +495,10 @@ export const shareExportedAudio = async (
   const { shareFile } = await import('@choochmeque/tauri-plugin-sharekit-api');
   const baseName = (path: string) => path.split(/[\\/]/).pop() || 'audio';
   if (files.length === 1) {
+    const name = baseName(files[0]!);
     await shareFile(files[0]!, {
-      mimeType: 'audio/mpeg',
-      title: baseName(files[0]!),
+      mimeType: name.toLowerCase().endsWith('.wav') ? 'audio/wav' : 'audio/mpeg',
+      title: name,
     });
     return;
   }
