@@ -309,6 +309,20 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
           checked={stored.syncBooks ?? false}
           onChange={handleToggleSyncBooks}
         />
+        {/*
+          Fonts have their own switch on every backend (#7967). Backends with the
+          full option set expose it down in the asset group; the rest, which keep
+          the historical short form, get it here — otherwise the font pass, gated
+          on this same backend switch, could not be turned off at all.
+        */}
+        {!categoryOptions && (
+          <SettingsSwitchRow
+            label={_('Sync Custom Fonts')}
+            description={_('Syncs custom font files with this provider')}
+            checked={stored.syncFonts ?? true}
+            onChange={handleToggleSyncFonts}
+          />
+        )}
         {categoryOptions && (
           <>
             <SettingsSwitchRow

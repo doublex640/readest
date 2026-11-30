@@ -180,14 +180,15 @@ test('renders Sync Custom Fonts checked by default and persists toggle changes',
   expect(persist).toHaveBeenCalledWith({ syncFonts: false });
 });
 
+// LOCAL CUSTOMIZATION (not upstream): the pass is gated on the backend's switch
+// in the settings store (isFileAssetSyncEnabled) rather than on the `stored`
+// prop alone — see verify_localmods.py L33 — so the test has to flip that too.
 test('Sync now skips custom font sync when syncFonts is false', async () => {
-  render(
-    <FileSyncForm
-      kind='webdav'
-      stored={{ ...stored, syncFonts: false }}
-      persist={vi.fn(async () => {})}
-    />,
-  );
+  // The pass reads the backend's switch out of the settings store, which is
+  // what the row persists into; flip both to mirror the user turning it off.
+  const off = { ...stored, syncFonts: false };
+  useSettingsStore.setState({ settings: { webdav: off } as unknown as SystemSettings } as never);
+  render(<FileSyncForm kind='webdav' stored={off} persist={vi.fn(async () => {})} />);
 
   fireEvent.click(screen.getByRole('button', { name: 'Sync now' }));
 
