@@ -896,6 +896,20 @@ export class BufferedTTSClient implements TTSClient {
     return this.provider.totalCacheBytes();
   }
 
+  // Offline-audio export: the pack file backing each section under the voice
+  // in use. Sections without a complete pack are absent from the map.
+  async getPackNames(sections: number[]): Promise<Map<number, string>> {
+    if (!(this.provider instanceof CachingProvider)) return new Map();
+    return this.provider.packNamesForSections(sections);
+  }
+
+  // Browser builds keep packs in OPFS, where no path can be handed to the
+  // export command: the bytes have to come back through JS instead.
+  async readPackBytes(name: string): Promise<ArrayBuffer | null> {
+    if (!(this.provider instanceof CachingProvider)) return null;
+    return this.provider.readPackBytes(name);
+  }
+
   async getAllVoices(): Promise<TTSVoice[]> {
     // Initialized, each voice keeps the provider's own flag (a voice the plan
     // lacks stays disabled); otherwise none is usable.

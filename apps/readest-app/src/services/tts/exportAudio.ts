@@ -1,0 +1,369 @@
+// Offline-audio export: turn a chapter's synthesized packs into MP3 files the
+// user can keep. Nothing is re-synthesized that the cache already holds, and
+// nothing is re-encoded — a pack is a plain MP3 frame stream, so an export is
+// file concatenation (see src-tauri/src/tts_export.rs).
+//
+// Two things this module owns that are easy to get wrong:
+//  * A chapter must be COMPLETE before its pack exists. Missing sentences are
+//    synthesized first through the normal download queue (same voice, same
+//    keys), so an exported file never has a hole in the middle.
+//  * The pack is keyed by the sentence keys of the voice in use. A chapter
+//    downloaded under another voice is not "ready" and is re-synthesized
+//    rather than exported in the wrong voice.
+
+import type { AppService } from '@/types/system';
+import { isTauriAppPlatform } from '@/services/environment';
+import type { TTSController } from '@/services/tts/TTSController';
+import { chapterDownloadStatus, type DownloadChapter } from '@/services/tts/downloadChapters';
+import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
+import { useTTSDownloadStore } from '@/store/ttsDownloadStore';
+
+export type ExportMode = 'separate' | 'merge';
+
+export interface ExportPlan {
+  key: string;
+  label: string;
+  chapter: DownloadChapter;
+  // Suggested file name for this chapter on its own (never contains a path).
+  fileName: string;
+}
+
+export interface ExportProgress {
+  // 'synthesize' covers both waiting for a running download and its own
+  // sentence progress; 'write' is the byte copy.
+  phase: 'prepare' | 'synthesize' | 'write';
+  chapterIndex: number;
+  chapterTotal: number;
+  label: string;
+  bytes: number;
+  sentenceDone?: number;
+  sentenceTotal?: number;
+}
+
+export interface ExportOutcome {
+  cancelled: boolean;
+  files: string[];
+  failed: { label: string; error: string }[];
+}
+
+export class ExportCancelledError extends Error {
+  constructor() {
+    super('export cancelled');
+    this.name = 'ExportCancelledError';
+  }
+}
+
+// Long enough for a UI paint, short enough that progress feels live.
+const POLL_MS = 600;
+// A chapter whose download reports no progress for this long is treated as
+// stalled instead of waiting forever on a queue that will never move.
+const STALL_TICKS = 60;
+
+const sleep = (ms: number, signal: AbortSignal): Promise<void> =>
+  new Promise((resolve, reject) => {
+    const onAbort = () => {
+      clearTimeout(timer);
+      reject(new ExportCancelledError());
+    };
+    const timer = setTimeout(() => {
+      signal.removeEventListener('abort', onAbort);
+      resolve();
+    }, ms);
+    signal.addEventListener('abort', onAbort, { once: true });
+  });
+
+// Characters Windows, macOS and Android all refuse in a file name, plus
+// control codes from titles with stray line breaks.
+export const sanitizeFileSegment = (raw: string, maxLength = 80): string => {
+  const cleaned = raw
+    // eslint-disable-next-line no-control-regex
+    .replace(/[\\/:*?"<>|\u0000-\u001f]/g, ' ')
+    .replace(/\s+/g, ' ')
+    .trim();
+  return cleaned.slice(0, maxLength).trim() || 'audio';
+};
+
+export const buildExportPlans = (
+  chapters: DownloadChapter[],
+  selectedKeys: Set<string>,
+): ExportPlan[] => {
+  const picked = chapters.filter((chapter) => selectedKeys.has(chapter.key));
+  const width = String(picked.length).length;
+  return picked.map((chapter, index) => ({
+    key: chapter.key,
+    label: chapter.label,
+    chapter,
+    fileName: `${String(index + 1).padStart(width, '0')} - ${sanitizeFileSegment(
+      chapter.label,
+    )}.mp3`,
+  }));
+};
+
+const sectionsOf = (chapter: DownloadChapter): number[] =>
+  Array.from(
+    { length: Math.max(0, chapter.endSection - chapter.startSection) },
+    (_, i) => chapter.startSection + i,
+  );
+
+// Synthesize whatever this chapter is missing, through the same queue the
+// offline-audio download uses, and resolve once every section has a pack.
+const ensureChapterReady = async (
+  controller: TTSController,
+  bookHash: string,
+  chapter: DownloadChapter,
+  signal: AbortSignal,
+  onTick: (done: number, total: number) => void,
+): Promise<void> => {
+  const isReady = async (): Promise<boolean> => {
+    const statuses = await controller.getSectionCacheStatuses();
+    return chapterDownloadStatus(chapter, statuses) === 'complete';
+  };
+
+  if (await isReady()) return;
+
+  ttsDownloadManager.queueChapter(bookHash, chapter);
+
+  let idle = 0;
+  let previous = '';
+  for (;;) {
+    if (signal.aborted) throw new ExportCancelledError();
+    await sleep(POLL_MS, signal);
+
+    const item = useTTSDownloadStore.getState().itemForChapter(bookHash, chapter.key);
+    onTick(item?.done ?? 0, item?.total ?? 0);
+    if (item?.status === 'failed') {
+      throw new Error(item.error || 'synthesis failed');
+    }
+    if (await isReady()) return;
+
+    // The queue drops a finished chapter from `items`, so a vanished row with
+    // no pack means the run ended without covering the section.
+    const snapshot = `${item?.status ?? 'none'}:${item?.done ?? 0}`;
+    idle = snapshot === previous ? idle + 1 : 0;
+    previous = snapshot;
+    if (idle > STALL_TICKS) throw new Error('synthesis stalled');
+  }
+};
+
+// Absolute paths of the packs backing one chapter, in reading order.
+const packPathsFor = async (
+  appService: AppService,
+  controller: TTSController,
+  bookHash: string,
+  sectionIndexes: number[],
+): Promise<string[]> => {
+  const names = await controller.getPackNames(sectionIndexes);
+  const missing = sectionIndexes.filter((section) => !names.has(section));
+  if (missing.length) {
+    throw new Error(`missing pack for section ${missing.join(', ')}`);
+  }
+  const paths: string[] = [];
+  for (const section of sectionIndexes) {
+    const name = names.get(section)!;
+    paths.push(await appService.resolveFilePath(`tts-cache/${bookHash}/packs/${name}`, 'Cache'));
+  }
+  return paths;
+};
+
+interface ConcatTarget {
+  // Absolute path the audio is written to, overwriting an existing file the
+  // user already agreed to replace in the save dialog.
+  path: string;
+  onBytes: (written: number) => void;
+}
+
+const concatParts = async (parts: string[], target: ConcatTarget): Promise<void> => {
+  if (!parts.length) throw new Error('nothing to export');
+  if (!isTauriAppPlatform()) {
+    throw new Error('audio export requires the desktop or mobile app');
+  }
+  const { Channel, invoke } = await import('@tauri-apps/api/core');
+  const channel = new Channel<{ written: number; partsDone: number; partsTotal: number }>();
+  channel.onmessage = (message) => target.onBytes(message.written);
+  await invoke('concat_audio_files', {
+    dest: target.path,
+    parts,
+    onProgress: channel,
+  });
+};
+
+const removeFile = async (path: string): Promise<void> => {
+  if (!isTauriAppPlatform()) return;
+  const { remove } = await import('@tauri-apps/plugin-fs');
+  await remove(path).catch(() => {});
+};
+
+export interface ExportOptions {
+  appService: AppService;
+  controller: TTSController;
+  bookHash: string;
+  plans: ExportPlan[];
+  mode: ExportMode;
+  // A single file (merge / one chapter) or a directory (per-chapter files).
+  destination: string;
+  signal: AbortSignal;
+  onProgress: (progress: ExportProgress) => void;
+}
+
+// Walk the selection in reading order, bringing each chapter up to a complete
+// pack and emitting `onParts` with its pack paths. Shared by both modes so a
+// failed chapter is reported the same way in either.
+const forEachChapterParts = async (
+  options: ExportOptions,
+  onParts: (plan: ExportPlan, parts: string[], index: number) => Promise<void>,
+  outcome: ExportOutcome,
+): Promise<void> => {
+  const { appService, controller, bookHash, plans, signal, onProgress } = options;
+  for (let index = 0; index < plans.length; index++) {
+    const plan = plans[index]!;
+    if (signal.aborted) throw new ExportCancelledError();
+    const report = (progress: Partial<ExportProgress>) =>
+      onProgress({
+        phase: 'prepare',
+        chapterIndex: index + 1,
+        chapterTotal: plans.length,
+        label: plan.label,
+        bytes: 0,
+        ...progress,
+      });
+    try {
+      report({ phase: 'synthesize' });
+      await ensureChapterReady(controller, bookHash, plan.chapter, signal, (done, total) =>
+        report({ phase: 'synthesize', sentenceDone: done, sentenceTotal: total }),
+      );
+      const parts = await packPathsFor(appService, controller, bookHash, sectionsOf(plan.chapter));
+      await onParts(plan, parts, index);
+    } catch (error) {
+      if (error instanceof ExportCancelledError) throw error;
+      // One unreadable chapter must not sink a 200-chapter run; it is listed
+      // in the result so the user can retry just those.
+      outcome.failed.push({
+        label: plan.label,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+};
+
+export const exportChapters = async (options: ExportOptions): Promise<ExportOutcome> => {
+  const { plans, mode, destination, signal, onProgress } = options;
+  const outcome: ExportOutcome = { cancelled: false, files: [], failed: [] };
+  if (!plans.length) return outcome;
+
+  // The save dialog already asked about overwriting, and a sibling temp file
+  // is not writable — the dialog grants the chosen path, not its directory.
+  // So a failed or cancelled export deletes the target it wrote instead of
+  // leaving a truncated file that looks complete.
+  const written: string[] = [];
+
+  try {
+    if (mode === 'merge') {
+      const collected: string[] = [];
+      // Merge waits for every chapter before writing a byte: a merged file
+      // that silently misses a chapter reads as complete.
+      await forEachChapterParts(
+        options,
+        async (plan, parts, index) => {
+          collected.push(...parts);
+          onProgress({
+            phase: 'synthesize',
+            chapterIndex: index + 1,
+            chapterTotal: plans.length,
+            label: plan.label,
+            bytes: 0,
+          });
+        },
+        outcome,
+      );
+      if (signal.aborted) throw new ExportCancelledError();
+      if (!collected.length) throw new Error('nothing to export');
+      written.push(destination);
+      await concatParts(collected, {
+        path: destination,
+        onBytes: (bytes) =>
+          onProgress({
+            phase: 'write',
+            chapterIndex: plans.length,
+            chapterTotal: plans.length,
+            label: plans[plans.length - 1]!.label,
+            bytes,
+          }),
+      });
+      outcome.files.push(destination);
+      return outcome;
+    }
+
+    // Per-chapter files: one target each, so cancelling mid-run keeps the
+    // chapters already written.
+    await forEachChapterParts(
+      options,
+      async (plan, parts, index) => {
+        const target = `${destination}/${plan.fileName}`;
+        written.push(target);
+        await concatParts(parts, {
+          path: target,
+          onBytes: (bytes) =>
+            onProgress({
+              phase: 'write',
+              chapterIndex: index + 1,
+              chapterTotal: plans.length,
+              label: plan.label,
+              bytes,
+            }),
+        });
+        outcome.files.push(target);
+      },
+      outcome,
+    );
+    return outcome;
+  } catch (error) {
+    // Anything this run wrote is untrustworthy: the file may be half a
+    // chapter. Deleting it is what the user asked for on cancel, and it is
+    // the honest outcome on a mid-write failure too.
+    for (const path of written) {
+      if (!outcome.files.includes(path)) await removeFile(path);
+    }
+    if (error instanceof ExportCancelledError) {
+      outcome.cancelled = true;
+      return outcome;
+    }
+    throw error;
+  }
+};
+
+// Absolute path of the app-private directory Android exports land in before
+// the share sheet copies them out (mobile has no folder picker).
+export const androidExportDir = async (appService: AppService): Promise<string> => {
+  const dir = 'exports';
+  await appService.createDir(dir, 'Temp', true);
+  return appService.resolveFilePath(dir, 'Temp');
+};
+
+// Android's stand-in for a folder picker: the share sheet delivers the files,
+// one item at a time — so a batch goes out as a single zip.
+export const shareExportedAudio = async (
+  files: string[],
+  dir: string,
+  onProgress?: (written: number) => void,
+): Promise<void> => {
+  if (!files.length) return;
+  const { shareFile } = await import('@choochmeque/tauri-plugin-sharekit-api');
+  const baseName = (path: string) => path.split(/[\\/]/).pop() || 'audio';
+  if (files.length === 1) {
+    await shareFile(files[0]!, {
+      mimeType: 'audio/mpeg',
+      title: baseName(files[0]!),
+    });
+    return;
+  }
+  const { Channel, invoke } = await import('@tauri-apps/api/core');
+  const zipPath = `${dir}/Readest-Audio-${Date.now()}.zip`;
+  const channel = new Channel<{ written: number }>();
+  channel.onmessage = (message) => onProgress?.(message.written);
+  await invoke('zip_audio_files', {
+    dest: zipPath,
+    entries: files.map((path) => ({ name: baseName(path), path })),
+    onProgress: channel,
+  });
+  await shareFile(zipPath, { mimeType: 'application/zip' });
+};

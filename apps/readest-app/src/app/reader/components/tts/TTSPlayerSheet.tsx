@@ -12,6 +12,7 @@ import {
   MdOutlinePause,
   MdPlayArrow,
   MdOutlineFileDownload,
+  MdOutlineSaveAlt,
   MdChevronRight,
   MdSearch,
   MdSkipNext,
@@ -57,11 +58,18 @@ import { TTSLyrics, useTTSLyrics } from './useTTSLyrics';
 import { usePlayerResize } from './usePlayerResize';
 import SpeedRuler, { formatRate } from './SpeedRuler';
 import TTSChaptersView from './TTSChaptersView';
-import { getBookHashFromKey, TTS_STOP_AT_CHAPTER_END } from '@/services/tts/TTSSessionManager';
+import TTSExportView from './TTSExportView';
+import { useTTSExport } from '@/app/reader/hooks/useTTSExport';
+import {
+  asTTSController,
+  getBookHashFromKey,
+  ttsSessionManager,
+  TTS_STOP_AT_CHAPTER_END,
+} from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 import { markTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
 
-type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters';
+type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters' | 'export';
 
 // One section of the voice list: an engine, or one custom service / system
 // engine within it (those share an engine id). Mirrors the Settings voice
@@ -302,6 +310,18 @@ const TTSPlayerSheet = ({
   const iconSize32 = useResponsiveSize(32);
 
   const book = useBookData(bookKey)?.book;
+  // Export shares the chapter list with offline audio but not its paywall:
+  // exporting audio already on the device costs Readest nothing, so this row
+  // never carries a Premium badge. Selection and progress live in the view,
+  // and are cleared when the sheet closes.
+  const bookHash = getBookHashFromKey(bookKey);
+  const exporter = useTTSExport({
+    bookTitle: book?.title ?? '',
+    bookHash,
+    downloads,
+    getController: () => asTTSController(ttsSessionManager.getSessionByHash(bookHash)?.controller),
+    isOpen,
+  });
   const sectionLabel = useMemo(() => {
     if (activeSectionIndex === null || activeSectionIndex < 0) {
       return progress?.sectionLabel;
@@ -620,7 +640,9 @@ const TTSPlayerSheet = ({
                 ? _('Select Voice')
                 : view === 'chapters'
                   ? _('Offline Audio')
-                  : _('Set Timeout')}
+                  : view === 'export'
+                    ? _('Export Audio')
+                    : _('Set Timeout')}
           </span>
         </div>
       </div>
@@ -940,6 +962,23 @@ const TTSPlayerSheet = ({
               <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
             </button>
           )}
+          {!isNarrating && downloads.supported && downloads.chapters.length > 0 && (
+            <button
+              type='button'
+              aria-label={_('Export Audio')}
+              onClick={() => setView('export')}
+              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
+            >
+              <MdOutlineSaveAlt size={iconSize24} className='shrink-0' />
+              <div className='flex min-w-0 flex-1 flex-col items-start'>
+                <span className='text-sm font-semibold'>{_('Export Audio')}</span>
+                <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
+                  {_('Export chapters or the whole book as MP3')}
+                </span>
+              </div>
+              <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
+            </button>
+          )}
         </div>
       )}
       {view === 'chapters' && (
@@ -948,6 +987,9 @@ const TTSPlayerSheet = ({
           activeSectionIndex={activeSectionIndex}
           isEink={isEink}
         />
+      )}
+      {view === 'export' && (
+        <TTSExportView downloads={downloads} exporter={exporter} isEink={isEink} />
       )}
       {view === 'speed' && (
         <div className='flex w-full flex-col items-center pb-4 pt-2'>

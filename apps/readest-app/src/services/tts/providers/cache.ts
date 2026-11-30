@@ -56,6 +56,14 @@ export interface TTSCacheStore {
   // on), rather than waiting for the debounced timer. Used by downloads.
   // Returns the pack count (SqliteTTSCacheStore) or void (BookTTSCacheStore).
   compact?(): Promise<number | void>;
+  // File name (relative to the pack directory) of the pack holding one
+  // section under the sentence keys currently recorded for it — i.e. the
+  // voice in use — or null when the section has no complete pack. Offline-
+  // audio export concatenates these files directly, so no audio is read here.
+  packNameForSection?(section: number): Promise<string | null>;
+  // Bytes of a named pack file, for exports that cannot pass a file path
+  // (browser builds, where the pack lives in OPFS).
+  readPackBytes?(name: string): Promise<ArrayBuffer | null>;
   // Per-section download status + total size, for the podcast UI.
   getSectionStatuses?(): Promise<
     Map<
@@ -382,6 +390,30 @@ export class CachingProvider implements SpeechProvider {
     >
   > {
     return (await this.#store.getSectionStatuses?.()) ?? new Map();
+  }
+
+  // Offline-audio export: the pack file backing each of these sections, keyed
+  // by section. Sections whose pack is missing (not downloaded, or downloaded
+  // under another voice) are simply absent, so the caller can report them.
+  async packNamesForSections(sections: number[]): Promise<Map<number, string>> {
+    const out = new Map<number, string>();
+    const lookup = this.#store.packNameForSection;
+    if (!lookup) return out;
+    for (const section of sections) {
+      try {
+        const name = await lookup.call(this.#store, section);
+        if (name) out.set(section, name);
+      } catch (err) {
+        console.warn('TTS pack lookup failed', section, err);
+      }
+    }
+    return out;
+  }
+
+  // The pack's bytes, for the browser build where the pack lives in OPFS and
+  // cannot be handed to the export command as a path.
+  async readPackBytes(name: string): Promise<ArrayBuffer | null> {
+    return (await this.#store.readPackBytes?.(name)) ?? null;
   }
 
   async getSectionDurations(section: number, voice: string): Promise<Map<number, number>> {

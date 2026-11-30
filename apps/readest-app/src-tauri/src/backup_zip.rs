@@ -56,7 +56,7 @@ pub struct ZipProgress {
 /// its picks to the fs scope) or an Android `content://` document, which only
 /// the system picker can hand out. The original `FilePath` goes to the fs
 /// plugin so an iOS security-scoped URL keeps working.
-fn open_location<R: Runtime>(
+pub(crate) fn open_location<R: Runtime>(
     app: &AppHandle<R>,
     location: &str,
     opts: OpenOptions,
@@ -81,7 +81,7 @@ fn open_location<R: Runtime>(
 }
 
 /// `Fs::open` starts security-scoped access on an iOS picker URL; hand it back.
-fn release_location<R: Runtime>(app: &AppHandle<R>, location: &str) {
+pub(crate) fn release_location<R: Runtime>(app: &AppHandle<R>, location: &str) {
     #[cfg(target_os = "ios")]
     if let Ok(file_path @ FilePath::Url(_)) = FilePath::from_str(location) {
         let _ = app.fs().stop_accessing_security_scoped_resource(file_path);

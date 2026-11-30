@@ -1319,6 +1319,16 @@ export class TTSController extends EventTarget {
     return this.#downloadClient().getCacheBytes();
   }
 
+  // Offline-audio export: pack file names for these sections under the voice
+  // in use (absent = no complete pack for it).
+  async getPackNames(sections: number[]): Promise<Map<number, string>> {
+    return this.#downloadClient().getPackNames(sections);
+  }
+
+  async readPackBytes(name: string): Promise<ArrayBuffer | null> {
+    return this.#downloadClient().readPackBytes(name);
+  }
+
   async beginDownloadSections(sections: number[]) {
     await this.#downloadClient().beginDownloadSections(sections);
   }

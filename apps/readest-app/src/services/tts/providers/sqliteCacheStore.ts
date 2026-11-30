@@ -1021,6 +1021,25 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
     return rows.length > 0;
   }
 
+  // The pack file holding this section under the sentence keys currently
+  // recorded for it, or null when no complete pack exists for them. Keyed by
+  // fingerprint rather than by section alone: one section can hold packs from
+  // several voices, and only the one matching the keys in use has audio for
+  // the reader's voice.
+  async packNameForSection(section: number): Promise<string | null> {
+    await this.#ensureSchema();
+    const marks = await this.#db.select<DatabaseRow & { key: string }>(
+      'SELECT key FROM manifest_marks WHERE section = ? ORDER BY ordinal ASC',
+      [section],
+    );
+    if (!marks.length) return null;
+    const rows = await this.#db.select<DatabaseRow & { path: string }>(
+      'SELECT path FROM packs WHERE keys_fingerprint = ? LIMIT 1',
+      [md5(JSON.stringify(marks.map((row) => row.key)))],
+    );
+    return rows[0]?.path ?? null;
+  }
+
   async readPackBytes(name: string): Promise<ArrayBuffer | null> {
     if (!this.#packFs) return null;
     await this.#ensureSchema();
