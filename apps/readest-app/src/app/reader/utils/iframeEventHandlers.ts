@@ -122,6 +122,7 @@ const autoscrollArmedBooks = new Set<string>();
 // Whether an autoscroll session is running; gates mousemove forwarding so the
 // stream costs nothing while idle.
 let autoscrollTracking = false;
+let lastEdgeHoverPost = 0;
 
 export const setAutoscrollArmed = (bookKey: string, armed: boolean) => {
   if (armed) autoscrollArmedBooks.add(bookKey);
@@ -433,6 +434,20 @@ export const handleAuxclick = (bookKey: string, event: MouseEvent) => {
 };
 
 export const handleMousemove = (bookKey: string, event: MouseEvent) => {
+  // Near the page's bottom edge, mirror the pointer into main-window
+  // coordinates so the footer's edge trigger can see moves the iframe owns.
+  // Gated to the last 16px of the iframe and throttled to one per frame:
+  // ordinary reading moves post nothing. The footer ignores samples that
+  // aren't near the window edge, so a bottom inset never causes a false show.
+  const view = event.view;
+  if (view && event.clientY >= view.innerHeight - 16) {
+    const now = performance.now();
+    if (now - lastEdgeHoverPost >= 16) {
+      lastEdgeHoverPost = now;
+      const { windowX, windowY } = getWindowPoint(event);
+      window.postMessage({ type: 'iframe-edge-hover', bookKey, windowX, windowY }, '*');
+    }
+  }
   if (!autoscrollTracking) return;
   window.postMessage(
     {

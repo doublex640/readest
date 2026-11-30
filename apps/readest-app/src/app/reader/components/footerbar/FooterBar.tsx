@@ -1,5 +1,12 @@
 import clsx from 'clsx';
-import React, { useCallback, useMemo, useRef, useState, useSyncExternalStore } from 'react';
+import React, {
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  useSyncExternalStore,
+} from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useSpatialNavigation } from '@/app/reader/hooks/useSpatialNavigation';
 import { useWindowFocusRestore } from '@/app/reader/hooks/useWindowFocusRestore';
@@ -26,6 +33,16 @@ import {
   HORIZONTAL_SCROLLBAR_LIFT,
 } from './position';
 import TTSControl from '../tts/TTSControl';
+
+// How far above the viewport's bottom edge a pointer still counts as reaching
+// for the footer. Wider than the 4px DOM strip: an undecorated Windows window
+// hands the lowest few physical pixels to the native resize hit test, so the
+// strip alone is not a reliable target once the window is restored from
+// maximized. No DOM strip is widened — the last line of text stays selectable.
+const EDGE_HOVER_PX = 12;
+// The reading page lives in section iframes, whose mousemove never bubbles to
+// the main document. The iframe handler forwards a near-bottom sample here.
+const IFRAME_EDGE_HOVER = 'iframe-edge-hover';
 
 const FooterBar: React.FC<FooterBarProps> = ({
   bookKey,
@@ -275,6 +292,37 @@ const FooterBar: React.FC<FooterBarProps> = ({
   );
 
   const isMobile = appService?.isMobile || window.innerWidth < 640;
+
+  // An undecorated Windows window gives the lowest physical pixels to the
+  // native resize hit test, so the 4px DOM strip alone is not a reliable target
+  // after Restore. Reveal on a near-bottom pointer sample instead: no wider
+  // pointer-catching DOM is laid over the last line, so selection still works.
+  // Idempotent — a move that already found this book writes nothing.
+  useEffect(() => {
+    if (isMobile) return;
+    const reveal = (clientX: number, clientY: number) => {
+      if (pointerInDoc || clientY < window.innerHeight - EDGE_HOVER_PX) return;
+      const cell = document.getElementById(`gridcell-${bookKey}`);
+      if (!cell) return;
+      const rect = cell.getBoundingClientRect();
+      if (clientX < rect.left || clientX >= rect.right) return;
+      if (useReaderStore.getState().hoveredBookKey === bookKey) return;
+      setHoveredBookKey(bookKey);
+    };
+    const onMouseMove = (e: MouseEvent) => reveal(e.clientX, e.clientY);
+    const onMessage = (e: MessageEvent) => {
+      const data = e.data;
+      if (data?.type === IFRAME_EDGE_HOVER && data.bookKey === bookKey) {
+        reveal(data.windowX, data.windowY);
+      }
+    };
+    window.addEventListener('mousemove', onMouseMove);
+    window.addEventListener('message', onMessage);
+    return () => {
+      window.removeEventListener('mousemove', onMouseMove);
+      window.removeEventListener('message', onMessage);
+    };
+  }, [bookKey, isMobile, pointerInDoc, setHoveredBookKey]);
 
   // With "Keep Button Layout Horizontal" on, a vertical-rl book keeps the
   // horizontal book's button order on both layouts: the mobile chrome is not
