@@ -1361,10 +1361,11 @@ describe('TTSPlayerSheet', () => {
       },
     ];
     const onGetVoices = vi.fn(async (lang: string) => (lang === 'zh' ? zhGroups : voiceGroups));
+    const onSetDefaultVoice = vi.fn();
     const props = makeProps({
       ttsLang: 'zh',
       onGetVoices,
-      onSetDefaultVoice: vi.fn(),
+      onSetDefaultVoice,
       languages: ['zh', 'en'],
       onGetVoiceId: vi.fn().mockReturnValue('yunjian'),
       voiceId: 'yunjian',
@@ -1383,7 +1384,7 @@ describe('TTSPlayerSheet', () => {
     expect(screen.queryByText('Yunjian')).toBeNull();
 
     fireEvent.click(screen.getByText('Guy'));
-    expect(props.onSetDefaultVoice).toHaveBeenCalledWith('edge-tts', 'en', 'guy');
+    expect(onSetDefaultVoice).toHaveBeenCalledWith('edge-tts', 'en', 'guy');
     // Not a change of the reading in progress: no restart, still in the list.
     expect(props.onSetVoice).not.toHaveBeenCalled();
     expect(screen.getByLabelText('Language')).toBeTruthy();
