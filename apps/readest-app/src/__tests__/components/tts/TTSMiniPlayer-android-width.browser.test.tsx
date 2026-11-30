@@ -137,10 +137,6 @@ describe('minimal mini player on a 360dp Android phone', () => {
     // for the largest Android system font size while the row keeps 16px spare.
     if (factor < 1.5) expect(box).toBeCloseTo(56, 0);
     else expect(box).toBeGreaterThan(60);
-    expect(box).toBeGreaterThanOrEqual(55.9);
-    // Up to 1.35x the label still fits the 56px floor, so nothing moves: the
-    // box only grows where not growing would clip the digits.
-    if (factor < 1.5) expect(box).toBeCloseTo(56, 0);
   });
 
   test('the row still ends inside the card at the largest font size', async () => {
