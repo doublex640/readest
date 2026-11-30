@@ -276,6 +276,11 @@ export const exportChapters = async (options: ExportOptions): Promise<ExportOutc
         outcome,
       );
       if (signal.aborted) throw new ExportCancelledError();
+      // A merged file that silently misses a chapter reads as complete, so the
+      // first failure aborts the write — and its reason is what the user sees,
+      // not a generic "nothing to export".
+      const failure = outcome.failed[0];
+      if (failure) throw new Error(`${failure.label}: ${failure.error}`);
       if (!collected.length) throw new Error('nothing to export');
       written.push(destination);
       await concatParts(collected, {

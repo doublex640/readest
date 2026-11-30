@@ -326,6 +326,19 @@ export class BookTTSCacheStore implements TTSCacheStore {
     return opened ? opened.store.getSectionStatuses() : new Map();
   }
 
+  // Offline-audio export reads packs through this wrapper, so it has to forward
+  // both lookups: the provider only ever holds the per-book wrapper, and an
+  // absent method here would silently look like "no pack at all".
+  async packNameForSection(section: number): Promise<string | null> {
+    const opened = await this.#open();
+    return opened ? opened.store.packNameForSection(section) : null;
+  }
+
+  async readPackBytes(name: string): Promise<ArrayBuffer | null> {
+    const opened = await this.#open();
+    return opened ? opened.store.readPackBytes(name) : null;
+  }
+
   async getSectionDurations(section: number, voice: string): Promise<Map<number, number>> {
     const opened = await this.#open();
     return opened ? opened.store.getSectionDurations(section, voice) : new Map();

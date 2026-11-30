@@ -99,6 +99,8 @@ import {
   setTTSCacheConfig,
 } from '@/services/tts/providers/bookCacheStore';
 import { SqliteTTSCacheStore } from '@/services/tts/providers/sqliteCacheStore';
+import { CachingProvider } from '@/services/tts/providers/cache';
+import type { SpeechProvider } from '@/services/tts/providers/types';
 import type { AppService } from '@/types/system';
 
 const BOUNDARIES = [{ offset: 0, duration: 1_000_000, text: 'word' }];
@@ -731,6 +733,39 @@ describe('BookTTSCacheStore', () => {
     expect(await sqliteStore.get('k1')).toBeNull();
     expect(packState.files.size).toBe(0);
     expect(deleteFile).toHaveBeenCalledWith('tts-cache/hash123/downloads.json', 'Cache');
+  });
+
+  // The export goes through this wrapper, never through the raw store: a
+  // method missing here reads as "this section has no pack", which surfaces as
+  // an empty export rather than an error.
+  test('forwards pack lookups so a downloaded section can be exported', async () => {
+    const store = new BookTTSCacheStore(appService, () => 'hash123', 1024 * 1024);
+    await store.beginDownloadSections([7]);
+    await store.registerSectionMarks(7, ['0:a', '0:b']);
+    await store.put('k1', entry());
+    await store.put('k2', entry());
+    await store.recordMarkKey(7, 0, 'k1');
+    await store.recordMarkKey(7, 1, 'k2');
+    await store.compact();
+
+    const name = await store.packNameForSection(7);
+    expect(name).toMatch(/\.mp3$/);
+    expect(packState.files.has(name!)).toBe(true);
+    const bytes = await store.readPackBytes(name!);
+    expect(bytes?.byteLength).toBe(32);
+
+    // ...and through the provider the export actually calls.
+    const provider = new CachingProvider({} as SpeechProvider, store);
+    const names = await provider.packNamesForSections([7, 8]);
+    expect(names.get(7)).toBe(name);
+    expect(names.has(8)).toBe(false);
+  });
+
+  test('reports no pack for a section that was never packed', async () => {
+    const store = new BookTTSCacheStore(appService, () => 'hash123', 1024 * 1024);
+    await store.open();
+    expect(await store.packNameForSection(3)).toBeNull();
+    expect(await store.readPackBytes('3-missing.mp3')).toBeNull();
   });
 });
 
