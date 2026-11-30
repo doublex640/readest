@@ -20,6 +20,9 @@ export const markTTSPlayerResume = (bookHash: string) => {
   pending.add(bookHash);
 };
 
+/** Whether this book's player is waiting to be reopened. Read-only. */
+export const hasTTSPlayerResume = (bookHash: string): boolean => pending.has(bookHash);
+
 /**
  * Take, and clear, the mark for this book. A mark for another book is left
  * alone: two panes can each be on their way to a sign-in.

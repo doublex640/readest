@@ -5,7 +5,7 @@ import { useReaderStore } from '@/store/readerStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTTSControl } from '@/app/reader/hooks/useTTSControl';
 import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
-import { consumeTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
+import { consumeTTSPlayerResume, hasTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
 import { getBookHashFromKey } from '@/services/tts/TTSSessionManager';
 import { Insets } from '@/types/misc';
 import { eventDispatcher } from '@/utils/event';
@@ -30,11 +30,11 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   // LOCAL CUSTOMIZATION (not upstream): the open sheet and the view it was on
   // live only in this route, so leaving for /auth or /user (the offline-audio
   // paywall) threw them away and the back button dropped the reader on the
-  // bare page. The player marks the book before navigating; this mount takes
-  // that mark once and reopens the sheet as soon as the still-playing session
-  // is adopted below. A mark whose session ended meanwhile is dropped with
-  // this mount rather than reopening a player with nothing behind it.
-  const resumeCheckedRef = useRef<string | null>(null);
+  // bare page. The player leaves a mark for the book before navigating; the
+  // pane that re-adopts the still-playing session takes it and reopens the
+  // sheet. Taking it only on a successful adoption also keeps a split-view
+  // pane from swallowing the mark it could never use.
+  const resumePeekedRef = useRef<string | null>(null);
   const [resumePlayer, setResumePlayer] = useState(false);
 
   const tts = useTTSControl({
@@ -64,24 +64,48 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     buffering,
   );
 
-  // Take the mark once per mount, so a player that was left open when the
-  // reader went to sign in cannot pop open later in this reading session.
+  // Peek once per mount: reading is side-effect free, so the mark survives for
+  // the pane that actually adopts the session.
   useEffect(() => {
-    if (resumeCheckedRef.current === bookKey) return;
-    resumeCheckedRef.current = bookKey;
-    setResumePlayer(consumeTTSPlayerResume(getBookHashFromKey(bookKey)));
+    if (resumePeekedRef.current === bookKey) return;
+    resumePeekedRef.current = bookKey;
+    setResumePlayer(hasTTSPlayerResume(getBookHashFromKey(bookKey)));
   }, [bookKey]);
 
+  // An unanswered mark is a leftover from a session that ended while the user
+  // was away: drop it rather than let it reopen the player later in this run.
+  useEffect(() => {
+    if (!resumePlayer) return;
+    const timer = setTimeout(() => {
+      setResumePlayer(false);
+      consumeTTSPlayerResume(getBookHashFromKey(bookKey));
+    }, 8000);
+    return () => clearTimeout(timer);
+  }, [resumePlayer, bookKey]);
+
+  // Show indicator lights up only once the adopted session is attached (see
+  // useTTSControl's adoption effect); opening earlier would show a player with
+  // no controller, no voice and no lyrics.
   useEffect(() => {
     if (!resumePlayer || showPlayerSheet) return;
-    // showIndicator lights up only once the adopted session is attached (see
-    // useTTSControl's adoption effect); opening earlier would show a player
-    // with no controller, no voice and no lyrics.
     if (!tts.showIndicator || !tts.getController()) return;
+    const bookHash = getBookHashFromKey(bookKey);
+    if (!consumeTTSPlayerResume(bookHash)) {
+      // Another pane took the mark; this one has nothing to do.
+      setResumePlayer(false);
+      return;
+    }
     setResumePlayer(false);
     tts.refreshTtsLang();
     setShowPlayerSheet(true);
-  }, [resumePlayer, showPlayerSheet, tts.showIndicator, tts.getController, tts.refreshTtsLang]);
+  }, [
+    resumePlayer,
+    showPlayerSheet,
+    bookKey,
+    tts.showIndicator,
+    tts.getController,
+    tts.refreshTtsLang,
+  ]);
 
   useEffect(() => {
     if (tts.showBackToCurrentTTSLocation) {
