@@ -1073,6 +1073,10 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         );
         ttsController.setSkipInlineAnnotations(viewSettings.ttsSkipInlineAnnotations ?? false);
         ttsController.setCustomTTSServices(getEnabledCustomTTSServices);
+        // Fresh sessions need the same rule provider as the adoption path (see
+        // below): without it #preprocessSSML skips every user replace rule.
+        // Read at speak time so edits apply to the next paragraph.
+        ttsController.setReplaceRulesProvider(() => getCompiledReplaceRules());
         // The constructor takes the view directly (attachView, which also binds
         // this, only runs on the background-session reattach path), so set the
         // book key here or the per-book audio cache never gets a hash to open.
