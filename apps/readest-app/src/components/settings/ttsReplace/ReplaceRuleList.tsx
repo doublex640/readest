@@ -29,13 +29,25 @@ const FormRow: React.FC<{
 }> = ({ label, children, className }) => (
   <div className={clsx('flex items-center gap-3 px-4 py-2.5', className)}>
     <span className='w-[96px] shrink-0 whitespace-nowrap text-sm'>{label}</span>
-    <div className='min-w-0 flex-1'>{children}</div>
+    <div className='flex min-w-0 flex-1 justify-end'>{children}</div>
   </div>
 );
 
+// Inline editor sits on a base-200 trough, so the hover wash steps up to
+// base-300/60 to stay visible -- same chromeless rule as SettingsInput.
 const inputClass = clsx(
-  'input settings-content h-9 w-full rounded-md border-0 bg-base-300 px-2.5',
-  'focus:shadow-none focus:outline-hidden',
+  'input settings-content h-9 max-w-[60%] rounded-md',
+  'border-0! bg-transparent! pe-0! ps-2! text-end',
+  'hover:bg-base-300/60! focus:bg-base-300/60!',
+  'focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0!',
+);
+
+// The rename dialog body is base-100, so its wash uses base-200/60.
+const renameInputClass = clsx(
+  'input settings-content h-9 w-full rounded-md',
+  'border-0! bg-transparent! px-2.5',
+  'hover:bg-base-200/60! focus:bg-base-200/60!',
+  'focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0!',
 );
 
 interface RuleDraft {
@@ -449,7 +461,7 @@ const ReplaceRuleList: React.FC<ReplaceRuleListProps> = ({ groups, rules, lang }
       >
         <div className='p-4'>
           <input
-            className={clsx(inputClass, 'bg-base-200 mb-3')}
+            className={clsx(renameInputClass, 'mb-3')}
             value={renameValue}
             spellCheck={false}
             onChange={(event) => setRenameValue(event.target.value)}

@@ -31,6 +31,11 @@ import {
 
 interface TTSReplaceRulesPageProps {
   onBack: () => void;
+  // LOCAL CUSTOMIZATION (not upstream): the read-aloud player embeds this page
+  // inside its own sheet, whose header already names the page and offers the
+  // way back. The breadcrumb and its description would repeat both, so the
+  // player drops them. The import sub-view keeps its own header either way.
+  hideHeader?: boolean;
 }
 
 const FormRow: React.FC<{
@@ -40,7 +45,7 @@ const FormRow: React.FC<{
 }> = ({ label, children, className }) => (
   <div className={clsx('flex items-center gap-3 px-4 py-2.5', className)}>
     <span className='w-[96px] shrink-0 whitespace-nowrap text-sm'>{label}</span>
-    <div className='min-w-0 flex-1'>{children}</div>
+    <div className='flex min-w-0 flex-1 justify-end'>{children}</div>
   </div>
 );
 
@@ -52,9 +57,14 @@ const formCardClass = clsx(
   'bg-base-100 eink-bordered border-base-300 divide-base-300/60 mt-4 divide-y rounded-lg border',
 );
 
+// Same chromeless treatment as SettingsInput (the proofread page uses it):
+// transparent at rest, a base-200 wash only on hover/focus, text hugging the
+// trailing edge. The form card is base-100, so base-200/60 reads as the wash.
 const inputClass = clsx(
-  'input settings-content h-9 w-full rounded-md border-0 bg-base-200 px-2.5',
-  'focus:shadow-none focus:outline-hidden',
+  'input settings-content h-9 max-w-[60%] rounded-md',
+  'border-0! bg-transparent! pe-0! ps-2! text-end',
+  'hover:bg-base-200/60! focus:bg-base-200/60!',
+  'focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0!',
 );
 
 const actionButtonClass = clsx(
@@ -65,7 +75,10 @@ const actionButtonClass = clsx(
   'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
 );
 
-const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => {
+const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({
+  onBack,
+  hideHeader = false,
+}) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
   const { groups, rules, loaded, load, addGroup, addRule, clearAll } = useTTSReplaceStore();
@@ -208,16 +221,18 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({ onBack }) => 
 
   return (
     <div className='w-full'>
-      <SubPageHeader
-        parentLabel={_('TTS')}
-        currentLabel={_('Replace Rules')}
-        description={_(
-          'Rewrite the text handed to the speech engine, in order, before it is spoken. The page text and highlights never change.',
-        )}
-        onBack={onBack}
-      />
+      {!hideHeader && (
+        <SubPageHeader
+          parentLabel={_('TTS')}
+          currentLabel={_('Replace Rules')}
+          description={_(
+            'Rewrite the text handed to the speech engine, in order, before it is spoken. The page text and highlights never change.',
+          )}
+          onBack={onBack}
+        />
+      )}
 
-      <div className='mt-4 flex gap-2.5'>
+      <div className={clsx('flex gap-2.5', hideHeader ? 'mt-1' : 'mt-4')}>
         <button
           type='button'
           className={actionButtonClass}

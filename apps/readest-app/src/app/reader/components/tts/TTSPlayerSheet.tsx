@@ -5,6 +5,7 @@ import {
   MdArrowBackIosNew,
   MdCheck,
   MdClose,
+  MdFindReplace,
   MdKeyboardArrowLeft,
   MdKeyboardArrowRight,
   MdKeyboardDoubleArrowLeft,
@@ -61,6 +62,7 @@ import { usePlayerResize } from './usePlayerResize';
 import SpeedRuler, { formatRate } from './SpeedRuler';
 import TTSChaptersView from './TTSChaptersView';
 import TTSExportView from './TTSExportView';
+import TTSReplaceRulesPage from '@/components/settings/ttsReplace/TTSReplaceRulesPage';
 import { useTTSExport } from '@/app/reader/hooks/useTTSExport';
 import {
   asTTSController,
@@ -71,7 +73,10 @@ import {
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 import { markTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
 
-type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters' | 'export';
+// LOCAL CUSTOMIZATION (not upstream): 'replace' reaches the same replace-rules
+// page the settings dialog opens, embedded in the sheet so a rule can be fixed
+// without leaving the player.
+type SheetView = 'main' | 'speed' | 'voice' | 'timer' | 'chapters' | 'export' | 'replace';
 
 // One section of the voice list: an engine, or one custom service / system
 // engine within it (those share an engine id). Mirrors the Settings voice
@@ -410,6 +415,12 @@ const TTSPlayerSheet = ({
     group.voices.some((voice) => voice.id === MEDIA_OVERLAY_VOICE_ID),
   );
   const isNarrating = selectedVoice === MEDIA_OVERLAY_VOICE_ID;
+  // LOCAL CUSTOMIZATION (not upstream): offline audio and export share one row,
+  // so both entries answer to the same pair of flags. Export writes real files,
+  // so it is app-only: the browser build has neither a native save dialog nor
+  // the fs scope the command needs.
+  const canShowDownloads = !isNarrating && downloads.supported && downloads.chapters.length > 0;
+  const showExportEntry = canShowDownloads && isTauriAppPlatform();
 
   // Fresh open: land on the main view with current rate/voice.
   useEffect(() => {
@@ -752,7 +763,9 @@ const TTSPlayerSheet = ({
                   ? _('Offline Audio')
                   : view === 'export'
                     ? _('Export Audio')
-                    : _('Set Timeout')}
+                    : view === 'replace'
+                      ? _('Replace Rules')
+                      : _('Set Timeout')}
           </span>
         </div>
       </div>
@@ -775,7 +788,14 @@ const TTSPlayerSheet = ({
       // corner grip (usePlayerResize) overrides both, up to the whole window.
       boxClassName={clsx(
         'sm:max-h-[min(var(--tts-player-h,85%),100%)]! sm:w-[var(--tts-player-w,420px)]! sm:min-w-0! sm:max-w-full!',
-        view === 'voice' ? 'sm:h-[var(--tts-player-h,85%)]!' : 'sm:h-[var(--tts-player-h,auto)]!',
+        view === 'voice' || view === 'replace'
+          ? 'sm:h-[var(--tts-player-h,85%)]!'
+          : 'sm:h-[var(--tts-player-h,auto)]!',
+        // LOCAL CUSTOMIZATION (not upstream): the replace-rules page draws its
+        // cards as base-100 on a base-200 page, the way the settings dialog
+        // fills itself. Without the fill the cards would vanish into the
+        // sheet's own base-100.
+        view === 'replace' && 'not-eink:bg-base-200!',
       )}
       contentClassName='px-4! sm:px-4! mt-[-4px]'
       onClose={onClose}
@@ -1046,17 +1066,39 @@ const TTSPlayerSheet = ({
               </span>
             </button>
           </div>
-          {!isNarrating && downloads.supported && downloads.chapters.length > 0 && (
-            <button
-              type='button'
-              aria-label={_('Offline Audio')}
-              onClick={handleOpenDownloads}
-              className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
-            >
-              <MdOutlineFileDownload size={iconSize24} className='shrink-0' />
-              <div className='flex min-w-0 flex-1 flex-col items-start'>
-                <span className='text-sm font-semibold'>{_('Offline Audio')}</span>
-                <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
+          {/* LOCAL CUSTOMIZATION (not upstream): the replace rules get an entry
+              in the player itself, above the downloads. */}
+          <button
+            type='button'
+            aria-label={_('Replace Rules')}
+            onClick={() => setView('replace')}
+            className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
+          >
+            <MdFindReplace size={iconSize24} className='shrink-0' />
+            <span className='flex-1 text-start text-sm font-semibold'>{_('Replace Rules')}</span>
+            <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
+          </button>
+          {/* LOCAL CUSTOMIZATION (not upstream): offline audio and export sit
+              side by side. Half the width leaves no room for a trailing
+              chevron, so the caption stacks under the title instead. */}
+          {canShowDownloads && (
+            <div className='flex w-full gap-2'>
+              <button
+                type='button'
+                aria-label={_('Offline Audio')}
+                onClick={handleOpenDownloads}
+                className='not-eink:bg-base-200 eink-bordered flex min-w-0 flex-1 flex-col items-start rounded-xl px-3 py-2.5'
+              >
+                <div className='flex w-full min-w-0 items-center gap-1.5'>
+                  <MdOutlineFileDownload size={iconSize18} className='shrink-0' />
+                  <span className='truncate text-sm font-semibold'>{_('Offline Audio')}</span>
+                  {premiumBadge && (
+                    <span className='badge badge-sm badge-ghost ms-auto shrink-0'>
+                      {premiumBadge}
+                    </span>
+                  )}
+                </div>
+                <span className='text-base-content/60 mt-0.5 w-full truncate text-start text-xs'>
                   {premiumBadge
                     ? _('Download chapters for offline playback')
                     : _('{{done}} of {{total}} downloaded', {
@@ -1065,35 +1107,25 @@ const TTSPlayerSheet = ({
                         total: downloads.chapters.length,
                       })}
                 </span>
-              </div>
-              {premiumBadge && (
-                <span className='badge badge-sm badge-ghost shrink-0'>{premiumBadge}</span>
-              )}
-              <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
-            </button>
-          )}
-          {/* Export writes real files, so it is app-only: the browser build has
-              neither a native save dialog nor the fs scope the command needs. */}
-          {!isNarrating &&
-            downloads.supported &&
-            downloads.chapters.length > 0 &&
-            isTauriAppPlatform() && (
-              <button
-                type='button'
-                aria-label={_('Export Audio')}
-                onClick={() => setView('export')}
-                className='not-eink:bg-base-200 eink-bordered flex w-full items-center gap-3 rounded-xl px-3 py-2.5'
-              >
-                <MdOutlineSaveAlt size={iconSize24} className='shrink-0' />
-                <div className='flex min-w-0 flex-1 flex-col items-start'>
-                  <span className='text-sm font-semibold'>{_('Export Audio')}</span>
-                  <span className='text-base-content/60 line-clamp-1 text-start text-xs'>
+              </button>
+              {showExportEntry && (
+                <button
+                  type='button'
+                  aria-label={_('Export Audio')}
+                  onClick={() => setView('export')}
+                  className='not-eink:bg-base-200 eink-bordered flex min-w-0 flex-1 flex-col items-start rounded-xl px-3 py-2.5'
+                >
+                  <div className='flex w-full min-w-0 items-center gap-1.5'>
+                    <MdOutlineSaveAlt size={iconSize18} className='shrink-0' />
+                    <span className='truncate text-sm font-semibold'>{_('Export Audio')}</span>
+                  </div>
+                  <span className='text-base-content/60 mt-0.5 w-full truncate text-start text-xs'>
                     {_('Export chapters or the whole book as MP3')}
                   </span>
-                </div>
-                <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
-              </button>
-            )}
+                </button>
+              )}
+            </div>
+          )}
         </div>
       )}
       {view === 'chapters' && (
@@ -1105,6 +1137,12 @@ const TTSPlayerSheet = ({
       )}
       {view === 'export' && (
         <TTSExportView downloads={downloads} exporter={exporter} isEink={isEink} />
+      )}
+      {view === 'replace' && (
+        // LOCAL CUSTOMIZATION (not upstream): the settings page embedded here
+        // drops its breadcrumb (the sheet header names it) and keeps the
+        // import sub-view's own header, which has nothing above it otherwise.
+        <TTSReplaceRulesPage hideHeader onBack={() => setView('main')} />
       )}
       {view === 'speed' && (
         <div className='flex w-full flex-col items-center pb-4 pt-2'>

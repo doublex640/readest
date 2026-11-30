@@ -77,9 +77,14 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
     const spaceAbove = rect.top - top - GAP - 8;
     const wanted = Math.min(MAX_HEIGHT_PX, groups.length * ITEM_HEIGHT + LIST_PADDING * 2);
     const openUp = spaceBelow < Math.min(wanted, MIN_DOWN_PX) && spaceAbove > spaceBelow;
+    // The trigger now hugs its label (like SettingsSelect), so keep the list
+    // wide enough to read a long group name even when the trigger is short.
+    const width = Math.max(rect.width, 160);
+    const minLeft = (bounds?.left ?? 0) + 8;
+    const maxLeft = Math.max(minLeft, Math.min(rect.right - width, window.innerWidth - width - 8));
     setPlacement({
-      left: rect.left,
-      width: rect.width,
+      left: maxLeft,
+      width,
       maxHeight: Math.max(88, Math.min(wanted, openUp ? spaceAbove : spaceBelow)),
       ...(openUp ? { bottom: window.innerHeight - rect.top + GAP } : { top: rect.bottom + GAP }),
     });
@@ -120,7 +125,7 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
   };
 
   return (
-    <div data-setting-id={dataSettingId} className='w-full'>
+    <div data-setting-id={dataSettingId} className='flex max-w-[60%] justify-end'>
       <button
         ref={buttonRef}
         type='button'
@@ -129,11 +134,16 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
         aria-label={_('Group')}
         onClick={() => setOpen((wasOpen) => !wasOpen)}
         className={clsx(
-          'flex h-9 min-h-9 w-full items-center justify-between gap-2 rounded-md px-2.5',
+          'flex h-9 min-h-9 max-w-full items-center justify-between gap-2 rounded-md px-2.5',
           'text-start text-sm font-normal',
-          surface === 'base-100' && 'bg-base-100',
-          surface === 'base-200' && 'bg-base-200',
-          surface === 'base-300' && 'bg-base-300',
+          // Chromeless at rest, same as SettingsInput/SettingsSelect: the wash
+          // appears only on hover/focus. `surface` names the fill that used to
+          // sit here, so reuse its shade for the wash against that backdrop.
+          'bg-transparent!',
+          surface === 'base-100' && 'hover:bg-base-200/60! focus:bg-base-200/60!',
+          surface === 'base-200' && 'hover:bg-base-200/60! focus:bg-base-200/60!',
+          surface === 'base-300' && 'hover:bg-base-300/60! focus:bg-base-300/60!',
+          'focus:shadow-none! focus:outline-hidden! focus:ring-0!',
         )}
       >
         <span className='truncate'>{label}</span>

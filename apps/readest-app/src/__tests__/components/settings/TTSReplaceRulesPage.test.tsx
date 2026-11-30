@@ -85,6 +85,23 @@ const renderPage = () =>
   );
 
 describe('TTSReplaceRulesPage', () => {
+  test('keeps the breadcrumb by default and drops it when the player embeds the page', () => {
+    const { unmount } = renderPage();
+    expect(screen.getByText('TTS')).toBeTruthy();
+    expect(screen.getByText(/Rewrite the text handed to the speech engine/)).toBeTruthy();
+    unmount();
+
+    render(
+      <DropdownProvider>
+        <TTSReplaceRulesPage hideHeader onBack={() => {}} />
+      </DropdownProvider>,
+    );
+    expect(screen.queryByText('TTS')).toBeNull();
+    expect(screen.queryByText(/Rewrite the text handed to the speech engine/)).toBeNull();
+    // The page still arrives at its actions, just without the header.
+    expect(screen.getByText('Import')).toBeTruthy();
+  });
+
   test('shows the three whole-set actions', () => {
     renderPage();
     expect(screen.getByText('Import')).toBeTruthy();

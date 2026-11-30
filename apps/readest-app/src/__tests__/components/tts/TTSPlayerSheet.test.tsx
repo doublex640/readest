@@ -116,6 +116,11 @@ vi.mock('@/hooks/useQuotaStats', () => ({
 vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
   default: () => <div>chapters-view</div>,
 }));
+vi.mock('@/components/settings/ttsReplace/TTSReplaceRulesPage', () => ({
+  default: ({ hideHeader }: { hideHeader?: boolean }) => (
+    <div>replace-rules-view:{String(hideHeader)}</div>
+  ),
+}));
 
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
 import { consumeTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
@@ -978,6 +983,16 @@ describe('TTSPlayerSheet', () => {
     expect(props.onSelectTimeout).toHaveBeenCalledWith('b1', 1800);
   });
 
+  test('the replace-rules entry opens the embedded page and comes back', () => {
+    render(<TTSPlayerSheet {...makeProps()} />);
+    fireEvent.click(screen.getByLabelText('Replace Rules'));
+    // The player drops the page's own breadcrumb; the sheet header names it.
+    expect(screen.getByText('replace-rules-view:true')).toBeTruthy();
+    expect(screen.getByText('Replace Rules')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Go Back'));
+    expect(screen.queryByText('replace-rules-view:true')).toBeNull();
+  });
+
   // `readest-voice` is Readest's own cloud voices — the only engine the
   // offline-audio paywall still covers. The device-side engines (edge-tts,
   // plugin, custom) pass their own id and are exercised below.
@@ -998,6 +1013,28 @@ describe('TTSPlayerSheet', () => {
     statusOf: vi.fn().mockReturnValue('complete'),
     refresh: vi.fn().mockResolvedValue(undefined),
     ...over,
+  });
+
+  test('offline audio and export share one row, each stacked without a chevron', () => {
+    const before = process.env['NEXT_PUBLIC_APP_PLATFORM'];
+    process.env['NEXT_PUBLIC_APP_PLATFORM'] = 'tauri';
+    mockQuota.userProfilePlan = 'pro';
+    try {
+      const props = makeProps({ downloads: makeDownloads() });
+      render(<TTSPlayerSheet {...props} />);
+      const offline = screen.getByLabelText('Offline Audio');
+      const exportRow = screen.getByLabelText('Export Audio');
+      // Siblings under the one flex row that replaced the two stacked entries.
+      expect(offline.parentElement).toBe(exportRow.parentElement);
+      expect(offline.parentElement?.className).toContain('flex');
+      // Half the width: icon and title on one line, the caption under them.
+      expect(offline.className).toContain('flex-col');
+      expect(offline.className).toContain('flex-1');
+      expect(exportRow.className).toContain('flex-col');
+    } finally {
+      if (before === undefined) delete process.env['NEXT_PUBLIC_APP_PLATFORM'];
+      else process.env['NEXT_PUBLIC_APP_PLATFORM'] = before;
+    }
   });
 
   test('offline audio row: a premium user has no badge and opens the chapters view', () => {
