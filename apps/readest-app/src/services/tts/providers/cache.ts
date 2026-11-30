@@ -68,7 +68,14 @@ export interface TTSCacheStore {
   getSectionStatuses?(): Promise<
     Map<
       number,
-      { total: number; recorded: number; packed: boolean; pinned: boolean; active: boolean }
+      {
+        total: number;
+        recorded: number;
+        packed: boolean;
+        currentPacked: boolean;
+        pinned: boolean;
+        active: boolean;
+      }
     >
   >;
   // Per-ordinal audio durations (seconds) of a section's cached sentences for
@@ -386,7 +393,14 @@ export class CachingProvider implements SpeechProvider {
   async getSectionStatuses(): Promise<
     Map<
       number,
-      { total: number; recorded: number; packed: boolean; pinned: boolean; active: boolean }
+      {
+        total: number;
+        recorded: number;
+        packed: boolean;
+        currentPacked: boolean;
+        pinned: boolean;
+        active: boolean;
+      }
     >
   > {
     return (await this.#store.getSectionStatuses?.()) ?? new Map();

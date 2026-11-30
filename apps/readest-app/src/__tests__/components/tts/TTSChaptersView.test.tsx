@@ -151,7 +151,10 @@ describe('TTSChaptersView', () => {
   test('clear downloads removes all explicitly downloaded chapters at once', () => {
     const downloads = makeDownloads({
       statuses: new Map([
-        [0, { total: 1, recorded: 1, packed: true, pinned: true, active: false }],
+        [
+          0,
+          { total: 1, recorded: 1, packed: true, currentPacked: true, pinned: true, active: false },
+        ],
       ]),
       statusOf: vi
         .fn()
@@ -188,7 +191,10 @@ describe('TTSChaptersView', () => {
     const downloads = makeDownloads({
       clearing: true,
       statuses: new Map([
-        [0, { total: 1, recorded: 1, packed: true, pinned: true, active: false }],
+        [
+          0,
+          { total: 1, recorded: 1, packed: true, currentPacked: true, pinned: true, active: false },
+        ],
       ]),
       statusOf: vi
         .fn()
@@ -208,7 +214,17 @@ describe('TTSChaptersView', () => {
   test('keeps Clear all available for an orphaned active pin', () => {
     const downloads = makeDownloads({
       statuses: new Map([
-        [0, { total: 0, recorded: 0, packed: false, pinned: false, active: true }],
+        [
+          0,
+          {
+            total: 0,
+            recorded: 0,
+            packed: false,
+            currentPacked: false,
+            pinned: false,
+            active: true,
+          },
+        ],
       ]),
     });
     render(<TTSChaptersView downloads={downloads} activeSectionIndex={null} isEink={false} />);

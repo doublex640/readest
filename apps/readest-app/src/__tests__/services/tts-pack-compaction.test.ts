@@ -160,7 +160,19 @@ describe('SqliteTTSCacheStore pack compaction', () => {
     await store.registerSectionMarks(6, []);
     expect(await store.compact()).toBe(1);
     expect(await store.getSectionStatuses()).toEqual(
-      new Map([[6, { total: 0, recorded: 0, packed: true, pinned: false, active: false }]]),
+      new Map([
+        [
+          6,
+          {
+            total: 0,
+            recorded: 0,
+            packed: true,
+            currentPacked: true,
+            pinned: false,
+            active: false,
+          },
+        ],
+      ]),
     );
   });
 
@@ -187,6 +199,7 @@ describe('SqliteTTSCacheStore pack compaction', () => {
       total: 3,
       recorded: 0,
       packed: false,
+      currentPacked: false,
       pinned: false,
       active: false,
     });
@@ -204,6 +217,7 @@ describe('SqliteTTSCacheStore pack compaction', () => {
       total: 2,
       recorded: 1,
       packed: false,
+      currentPacked: false,
       pinned: false,
       active: false,
     });
@@ -326,7 +340,7 @@ describe('SqliteTTSCacheStore pack compaction', () => {
     });
   });
 
-  test('a stale pack of a pinned section is evictable after a manifest rebuild', async () => {
+  test('a manifest rebuild replaces the pinned pack instead of keeping both', async () => {
     // v1 manifest + pack for section 1.
     await store.registerSectionMarks(1, ['m1', 'm2']);
     await store.put('k1', sentence(1));
@@ -334,31 +348,61 @@ describe('SqliteTTSCacheStore pack compaction', () => {
     await store.put('k2', sentence(2));
     await store.recordMarkKey(1, 1, 'k2');
     await store.compact();
-    expect((await packFs.list()).filter((n) => n.endsWith('.mp3'))).toHaveLength(1);
+    const v1 = (await packFs.list()).filter((n) => n.endsWith('.mp3'));
+    expect(v1).toHaveLength(1);
 
-    // Rebuild the manifest to v2, pack v2 (v1 pack is now stale).
+    // Pin section 1, then rebuild the manifest to v2 (a voice or text change
+    // makes the v1 keys stale) and pack again.
+    await store.beginDownloadSections([1]);
+    await store.completeDownloadSections([1]);
     await store.registerSectionMarks(1, ['m1', 'm2', 'm3']);
     await store.put('k3', sentence(3));
     await store.recordMarkKey(1, 2, 'k3');
-    await store.compact();
-    expect((await packFs.list()).filter((n) => n.endsWith('.mp3'))).toHaveLength(2);
+    expect(await store.compact()).toBe(1);
 
-    // Pin section 1 and mark it complete.
-    await store.beginDownloadSections([1]);
-    await store.completeDownloadSections([1]);
-
-    // Force eviction: the stale v1 pack must be evictable despite the pin.
-    const tight = new SqliteTTSCacheStore(db, {
-      budgetBytes: 100,
-      now: () => clock.t++,
-      packFs,
-    });
-    await tight.put('oversize', sentence(9, 80));
-
-    const surviving = (await packFs.list()).filter((n) => n.endsWith('.mp3'));
-    expect(surviving).toHaveLength(1);
+    // One pack per section: the pack the current keys cannot use is dropped,
+    // file and rows included, rather than lingering until an eviction pass.
+    const v2 = (await packFs.list()).filter((n) => n.endsWith('.mp3'));
+    expect(v2).toHaveLength(1);
+    expect(v2).not.toEqual(v1);
+    expect(await store.packNameForSection(1)).toBe(v2[0]);
     expect((await store.getSectionStatuses()).get(1)).toMatchObject({
       packed: true,
+      currentPacked: true,
+      pinned: true,
+    });
+  });
+
+  test('a voice switch unpacks the section for the new keys and repacks on demand', async () => {
+    await store.beginDownloadSections([1]);
+    await cacheSection(1, ['m1', 'm2'], ['k1', 'k2']);
+    await store.compact();
+    await store.completeDownloadSections([1]);
+    const first = await store.packNameForSection(1);
+    expect(first).toMatch(/^1-.*\.mp3$/);
+
+    // Same sentences, another voice: the keys change and the marks follow, so
+    // the existing pack can never serve this voice.
+    await store.put('v2k1', sentence(11));
+    await store.put('v2k2', sentence(12));
+    await store.recordMarkKey(1, 0, 'v2k1');
+    await store.recordMarkKey(1, 1, 'v2k2');
+    expect(await store.packNameForSection(1)).toBeNull();
+    expect((await store.getSectionStatuses()).get(1)).toMatchObject({
+      packed: true,
+      currentPacked: false,
+      pinned: true,
+    });
+
+    // Re-downloading for the new voice packs it again and drops the old file.
+    expect(await store.compact()).toBe(1);
+    const second = await store.packNameForSection(1);
+    expect(second).toMatch(/^1-.*\.mp3$/);
+    expect(second).not.toBe(first);
+    expect((await packFs.list()).filter((n) => n.endsWith('.mp3'))).toEqual([second]);
+    expect((await store.getSectionStatuses()).get(1)).toMatchObject({
+      packed: true,
+      currentPacked: true,
       pinned: true,
     });
   });
@@ -812,6 +856,34 @@ describe('SqliteTTSCacheStore pack portability', () => {
     expect([...otherFs.files.keys()].sort()).toEqual(files);
   });
 
+  test('a local repack never drops a synced pack of the same section', async () => {
+    const sidecar = await readSidecar();
+    const bytes = packFs.files.get(await packName())!;
+    const otherDb = await NodeDatabaseService.open(':memory:');
+    const otherFs = new FakePackFs();
+    const other = new SqliteTTSCacheStore(otherDb, {
+      budgetBytes: 1024 * 1024,
+      now: () => clock.t++,
+      packFs: otherFs,
+    });
+    await other.importPack(bytes.slice().buffer as ArrayBuffer, sidecar);
+
+    // The same section packed again locally, under another voice's keys:
+    // the synced pack survives so the next pull does not fetch it back.
+    await other.registerSectionMarks(3, ['m1', 'm2']);
+    await other.put('v2k1', sentence(1));
+    await other.recordMarkKey(3, 0, 'v2k1');
+    await other.put('v2k2', sentence(2));
+    await other.recordMarkKey(3, 1, 'v2k2');
+    expect(await other.compact()).toBe(1);
+
+    const mp3s = [...otherFs.files.keys()].filter((n) => n.endsWith('.mp3')).sort();
+    expect(mp3s).toHaveLength(2);
+    expect(await other.packNameForSection(3)).not.toBeNull();
+    expect(await other.packNameForSection(3)).not.toContain('imported-');
+    // The synced pack's sentences are still readable through their pack.
+    expect(await other.cachedKeys(['k1', 'k2'])).toEqual(new Set(['k1', 'k2']));
+  });
   test('a packed sentence counts as cached only while its pack file is there', async () => {
     const sidecar = await readSidecar();
     const bytes = packFs.files.get(await packName())!;
@@ -859,6 +931,7 @@ describe('SqliteTTSCacheStore pack portability', () => {
       total: 2,
       recorded: 2,
       packed: true,
+      currentPacked: true,
       pinned: false,
       active: false,
     });
@@ -866,6 +939,7 @@ describe('SqliteTTSCacheStore pack portability', () => {
       total: 3,
       recorded: 1,
       packed: false,
+      currentPacked: false,
       pinned: false,
       active: false,
     });

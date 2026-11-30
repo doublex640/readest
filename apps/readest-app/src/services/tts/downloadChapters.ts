@@ -21,7 +21,11 @@ export type ChapterDownloadStatus = 'none' | 'partial' | 'complete';
 export interface SectionCacheStatus {
   total: number;
   recorded: number;
+  // Some pack exists for the section (text-level: survives a voice switch).
   packed: boolean;
+  // A pack built from the keys recorded for the section now — the voice in
+  // use. This is what "downloaded" has to mean for the queue and the export.
+  currentPacked: boolean;
   pinned: boolean;
   active: boolean;
 }
@@ -94,7 +98,10 @@ export const chapterDownloadStatus = (
   let anyRecorded = false;
   for (let section = chapter.startSection; section < chapter.endSection; section++) {
     const status = statuses.get(section);
-    if (!status?.packed || !status.pinned) allDownloaded = false;
+    // Per voice, not per text: after a voice switch the section still has a
+    // pack (and entries under the old keys), but nothing this voice can play
+    // or export, so it must read as not downloaded and be re-synthesized.
+    if (!status?.currentPacked || !status.pinned) allDownloaded = false;
     if (status && (status.packed || status.recorded > 0)) anyRecorded = true;
   }
   if (allDownloaded) return 'complete';

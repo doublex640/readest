@@ -884,7 +884,14 @@ export class BufferedTTSClient implements TTSClient {
   async getSectionCacheStatuses(): Promise<
     Map<
       number,
-      { total: number; recorded: number; packed: boolean; pinned: boolean; active: boolean }
+      {
+        total: number;
+        recorded: number;
+        packed: boolean;
+        currentPacked: boolean;
+        pinned: boolean;
+        active: boolean;
+      }
     >
   > {
     if (!(this.provider instanceof CachingProvider)) return new Map();

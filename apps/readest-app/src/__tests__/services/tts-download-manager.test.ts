@@ -39,17 +39,22 @@ const makeController = () => {
   };
   const controller = {
     getTTSDownloader: () => downloader,
-    getSectionCacheStatuses: vi
-      .fn()
-      .mockImplementation(
-        async () =>
-          new Map(
-            [...packed].map((section) => [
-              section,
-              { total: 1, recorded: 1, packed: true, pinned: true, active: false },
-            ]),
-          ),
-      ),
+    getSectionCacheStatuses: vi.fn().mockImplementation(
+      async () =>
+        new Map(
+          [...packed].map((section) => [
+            section,
+            {
+              total: 1,
+              recorded: 1,
+              packed: true,
+              currentPacked: true,
+              pinned: true,
+              active: false,
+            },
+          ]),
+        ),
+    ),
     beginDownloadSections,
     completeDownloadSections,
     cancelDownloadSections,
@@ -187,7 +192,19 @@ describe('TTSDownloadManager', () => {
     statuses.mockImplementationOnce(async () => {
       await new Promise<void>((resolve) => (releaseStatuses = resolve));
       // The old voice already had this section packed.
-      return new Map([[0, { total: 1, recorded: 1, packed: true, pinned: true, active: false }]]);
+      return new Map([
+        [
+          0,
+          {
+            total: 1,
+            recorded: 1,
+            packed: true,
+            currentPacked: false,
+            pinned: true,
+            active: false,
+          },
+        ],
+      ]);
     });
     downloader.download.mockImplementation(async (sections: number[]) => {
       for (const section of sections) packed.add(section);
@@ -326,7 +343,14 @@ describe('TTSDownloadManager', () => {
         new Map(
           [...packed].map((section) => [
             section,
-            { total: 1, recorded: 1, packed: true, pinned: true, active: false },
+            {
+              total: 1,
+              recorded: 1,
+              packed: true,
+              currentPacked: true,
+              pinned: true,
+              active: false,
+            },
           ]),
         ),
     );
@@ -539,9 +563,33 @@ describe('TTSDownloadManager', () => {
     const { downloader, controller, packed } = makeController();
     vi.mocked(controller.getSectionCacheStatuses).mockImplementation(async () => {
       if (packed.has(0)) {
-        return new Map([[0, { total: 1, recorded: 1, packed: true, pinned: true, active: false }]]);
+        return new Map([
+          [
+            0,
+            {
+              total: 1,
+              recorded: 1,
+              packed: true,
+              currentPacked: true,
+              pinned: true,
+              active: false,
+            },
+          ],
+        ]);
       }
-      return new Map([[0, { total: 1, recorded: 1, packed: false, pinned: true, active: false }]]);
+      return new Map([
+        [
+          0,
+          {
+            total: 1,
+            recorded: 1,
+            packed: false,
+            currentPacked: false,
+            pinned: true,
+            active: false,
+          },
+        ],
+      ]);
     });
     const manager = new TTSDownloadManager();
     manager.attachController('book', () => controller);

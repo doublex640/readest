@@ -215,7 +215,12 @@ describe('useTTSDownloads', () => {
     await waitFor(() => expect(result.current.chapters).toHaveLength(1));
     expect(result.current.statusOf(result.current.chapters[0]!)).toBe('none');
 
-    statuses = new Map([[0, { total: 1, recorded: 1, packed: true, pinned: true, active: false }]]);
+    statuses = new Map([
+      [
+        0,
+        { total: 1, recorded: 1, packed: true, currentPacked: true, pinned: true, active: false },
+      ],
+    ]);
     act(() => useTTSDownloadStore.getState().removeItem('bookhash:section-0'));
 
     await waitFor(() =>
@@ -249,7 +254,12 @@ describe('useTTSDownloads', () => {
       newer = result.current.refresh();
     });
     resolveNewer(
-      new Map([[0, { total: 1, recorded: 1, packed: true, pinned: true, active: false }]]),
+      new Map([
+        [
+          0,
+          { total: 1, recorded: 1, packed: true, currentPacked: true, pinned: true, active: false },
+        ],
+      ]),
     );
     await act(async () => newer);
     expect(result.current.statusOf(result.current.chapters[0]!)).toBe('complete');

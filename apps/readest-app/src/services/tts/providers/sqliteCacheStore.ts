@@ -628,14 +628,16 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
   async #compact(): Promise<number> {
     if (!this.#packFs) return 0;
     await this.#ensureSchema();
+    // Deliberately not filtered by "already packed": a pack only ever holds
+    // the keys of one voice, and the manifest fingerprint is text-level, so a
+    // section downloaded before a voice switch would otherwise never be packed
+    // for the new one. #packSection's own keyed check keeps this cheap — it
+    // returns after one lookup when the current keys are already packed.
     const completable = await this.#db.select<
       DatabaseRow & { section: number; fingerprint: string }
     >(
       `SELECT m.section, m.fingerprint FROM manifests m
         WHERE NOT EXISTS (
-          SELECT 1 FROM packs p
-           WHERE p.section = m.section AND p.fingerprint = m.fingerprint)
-          AND NOT EXISTS (
           SELECT 1 FROM manifest_marks mm WHERE mm.section = m.section AND mm.key IS NULL)
           AND NOT EXISTS (
           SELECT 1 FROM manifest_marks mm
@@ -743,7 +745,32 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
       totalSize,
       entries: sidecarEntries,
     };
-    return this.#adoptPack(merged, sidecar, fingerprint);
+    const adopted = await this.#adoptPack(merged, sidecar, fingerprint);
+    if (adopted) await this.#dropSupersededPacks(section, sidecar.keysFingerprint);
+    return adopted;
+  }
+
+  // One pack per section: keys encode provider/voice/pitch, so a pack built
+  // for another voice can never serve the one in use. Left behind it is audio
+  // nothing will read, and it keeps the section looking downloaded under a
+  // voice that has no audio at all. Imported packs (`imported-…`) are kept:
+  // they belong to another device's sync, and dropping one only makes the
+  // next pull download it again.
+  async #dropSupersededPacks(section: number, keepKeysFingerprint: string): Promise<void> {
+    const stale = await this.#db.select<DatabaseRow & { id: number; path: string }>(
+      `SELECT id, path FROM packs
+        WHERE section = ? AND keys_fingerprint IS NOT ?
+          AND fingerprint NOT LIKE '${IMPORTED_FINGERPRINT_PREFIX}%'`,
+      [section, keepKeysFingerprint],
+    );
+    for (const pack of stale) {
+      // The new pack re-pointed every key it shares; what is left points at
+      // this pack alone, so the rows go with it.
+      await this.#db.execute('DELETE FROM entries WHERE pack_id = ?', [pack.id]);
+      await this.#db.execute('DELETE FROM packs WHERE id = ?', [pack.id]);
+      await this.#packFs?.remove(pack.path).catch(() => {});
+      await this.#packFs?.remove(packSidecarName(pack.path)).catch(() => {});
+    }
   }
 
   // Write the pack + sidecar files and flip/insert the entry rows in one
@@ -889,29 +916,46 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
 
   // Per-section download status for the podcast UI. `recorded` is the count
   // of manifest sentences that have a cached key; `total` is the manifest
-  // size; `packed` means the whole section compacted into a pack file.
+  // size; `packed` means the whole section compacted into a pack file, and
+  // `currentPacked` that the pack was built from the keys recorded for the
+  // section now — i.e. the voice in use, not just some earlier one.
   async getSectionStatuses(): Promise<
     Map<
       number,
-      { total: number; recorded: number; packed: boolean; pinned: boolean; active: boolean }
+      {
+        total: number;
+        recorded: number;
+        packed: boolean;
+        currentPacked: boolean;
+        pinned: boolean;
+        active: boolean;
+      }
     >
   > {
     await this.#ensureSchema();
     const out = new Map<
       number,
-      { total: number; recorded: number; packed: boolean; pinned: boolean; active: boolean }
+      {
+        total: number;
+        recorded: number;
+        packed: boolean;
+        currentPacked: boolean;
+        pinned: boolean;
+        active: boolean;
+      }
     >();
+    const blank = () => ({
+      total: 0,
+      recorded: 0,
+      packed: false,
+      currentPacked: false,
+      pinned: false,
+      active: false,
+    });
     const totals = await this.#db.select<DatabaseRow & { section: number; total: number }>(
       'SELECT section, COUNT(*) AS total FROM manifest_marks GROUP BY section',
     );
-    for (const row of totals)
-      out.set(row.section, {
-        total: row.total,
-        recorded: 0,
-        packed: false,
-        pinned: false,
-        active: false,
-      });
+    for (const row of totals) out.set(row.section, { ...blank(), total: row.total });
     const recorded = await this.#db.select<DatabaseRow & { section: number; recorded: number }>(
       `SELECT mm.section, COUNT(*) AS recorded FROM manifest_marks mm
          JOIN entries e ON e.key = mm.key
@@ -926,27 +970,49 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
         JOIN manifests m ON m.section = p.section AND ${CURRENT_PACK_PREDICATE}`,
     );
     for (const row of packed) {
-      const entry = out.get(row.section) ?? {
-        total: 0,
-        recorded: 0,
-        packed: false,
-        pinned: false,
-        active: false,
-      };
+      const entry = out.get(row.section) ?? blank();
       entry.packed = true;
       out.set(row.section, entry);
+    }
+    // `packed` is a text-level answer (the manifest fingerprint covers the
+    // sentence labels), so it survives a voice switch. The keys are what
+    // encodes provider/voice/pitch, so this is the per-voice answer the
+    // download queue and the export need: no pack for these keys means the
+    // section has to be synthesized (or at least re-packed) for this voice.
+    const keyFingerprints = new Set(
+      (
+        await this.#db.select<DatabaseRow & { keys_fingerprint: string | null }>(
+          'SELECT DISTINCT keys_fingerprint FROM packs WHERE keys_fingerprint IS NOT NULL',
+        )
+      ).map((row) => row.keys_fingerprint),
+    );
+    const keysBySection = new Map<number, (string | null)[]>();
+    const marks = await this.#db.select<DatabaseRow & { section: number; key: string | null }>(
+      'SELECT section, key FROM manifest_marks ORDER BY section ASC, ordinal ASC',
+    );
+    for (const row of marks) {
+      const keys = keysBySection.get(row.section);
+      if (keys) keys.push(row.key);
+      else keysBySection.set(row.section, [row.key]);
+    }
+    for (const [section, keys] of keysBySection) {
+      // A section whose keys are not all recorded has nothing to match: the
+      // pack cannot exist yet, and compaction skips it too.
+      if (keys.some((key) => key === null)) continue;
+      const entry = out.get(section);
+      if (entry) entry.currentPacked = keyFingerprints.has(md5(JSON.stringify(keys)));
+    }
+    // An image-only section has no marks, so no keys to compare: an (empty)
+    // pack is all it can hold, and blocking it would leave every chapter that
+    // spans it permanently "not downloaded".
+    for (const entry of out.values()) {
+      if (entry.total === 0) entry.currentPacked = entry.packed;
     }
     const pins = await this.#db.select<
       DatabaseRow & { section: number; active: number; pinned: number }
     >('SELECT section, active, pinned FROM pinned_sections WHERE active > 0 OR pinned = 1');
     for (const row of pins) {
-      const entry = out.get(row.section) ?? {
-        total: 0,
-        recorded: 0,
-        packed: false,
-        pinned: false,
-        active: false,
-      };
+      const entry = out.get(row.section) ?? blank();
       entry.pinned = row.pinned === 1;
       entry.active = row.active > 0;
       out.set(row.section, entry);
@@ -1032,7 +1098,18 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
       'SELECT key FROM manifest_marks WHERE section = ? ORDER BY ordinal ASC',
       [section],
     );
-    if (!marks.length) return null;
+    if (!marks.length) {
+      // An image-only section packs as an empty file and has no keys to key it
+      // by; the section's current pack is the only answer, and concatenating
+      // its zero bytes is what keeps a whole chapter exportable.
+      const empty = await this.#db.select<DatabaseRow & { path: string }>(
+        `SELECT p.path FROM packs p
+           JOIN manifests m ON m.section = p.section AND ${CURRENT_PACK_PREDICATE}
+          WHERE p.section = ? LIMIT 1`,
+        [section],
+      );
+      return empty[0]?.path ?? null;
+    }
     const rows = await this.#db.select<DatabaseRow & { path: string }>(
       'SELECT path FROM packs WHERE keys_fingerprint = ? LIMIT 1',
       [md5(JSON.stringify(marks.map((row) => row.key)))],

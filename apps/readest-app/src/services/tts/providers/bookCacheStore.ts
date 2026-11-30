@@ -319,7 +319,14 @@ export class BookTTSCacheStore implements TTSCacheStore {
   async getSectionStatuses(): Promise<
     Map<
       number,
-      { total: number; recorded: number; packed: boolean; pinned: boolean; active: boolean }
+      {
+        total: number;
+        recorded: number;
+        packed: boolean;
+        currentPacked: boolean;
+        pinned: boolean;
+        active: boolean;
+      }
     >
   > {
     const opened = await this.#open();

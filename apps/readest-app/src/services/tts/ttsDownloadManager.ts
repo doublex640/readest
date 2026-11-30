@@ -212,7 +212,7 @@ export class TTSDownloadManager {
         (_, i) => item.startSection + i,
       ).filter((section) => {
         const status = statuses.get(section);
-        return !status?.pinned || !status.packed;
+        return !status?.pinned || !status.currentPacked;
       });
       if (sections.length === 0) {
         // Everything already packed while queued: nothing to download.
@@ -293,11 +293,11 @@ export class TTSDownloadManager {
         await this.#cancelActive(active);
         return true;
       }
-      const incomplete = sections.some((section) => !finalStatuses.get(section)?.packed);
+      const incomplete = sections.some((section) => !finalStatuses.get(section)?.currentPacked);
       if (incomplete) {
         console.warn(
           `[TTS] download FAIL item=${item.id}` +
-            ` incompleteSections=[${sections.filter((s) => !finalStatuses.get(s)?.packed).join(',')}]`,
+            ` incompleteSections=[${sections.filter((s) => !finalStatuses.get(s)?.currentPacked).join(',')}]`,
         );
         await this.#cancelActive(active);
         finish('Download incomplete');

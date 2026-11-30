@@ -90,26 +90,57 @@ describe('chapterDownloadStatus', () => {
 
   test('complete only when every span section is explicitly downloaded', () => {
     const statuses = new Map([
-      [1, { total: 3, recorded: 3, packed: true, pinned: true, active: false }],
-      [2, { total: 2, recorded: 2, packed: true, pinned: true, active: false }],
-      [3, { total: 4, recorded: 4, packed: true, pinned: true, active: false }],
+      [
+        1,
+        { total: 3, recorded: 3, packed: true, currentPacked: true, pinned: true, active: false },
+      ],
+      [
+        2,
+        { total: 2, recorded: 2, packed: true, currentPacked: true, pinned: true, active: false },
+      ],
+      [
+        3,
+        { total: 4, recorded: 4, packed: true, currentPacked: true, pinned: true, active: false },
+      ],
     ]);
     expect(chapterDownloadStatus(chapter, statuses)).toBe('complete');
   });
 
   test('a fully warm-cached but unpinned chapter remains downloadable', () => {
     const statuses = new Map([
-      [1, { total: 3, recorded: 3, packed: true, pinned: false, active: false }],
-      [2, { total: 2, recorded: 2, packed: true, pinned: false, active: false }],
-      [3, { total: 4, recorded: 4, packed: true, pinned: false, active: false }],
+      [
+        1,
+        { total: 3, recorded: 3, packed: true, currentPacked: true, pinned: false, active: false },
+      ],
+      [
+        2,
+        { total: 2, recorded: 2, packed: true, currentPacked: true, pinned: false, active: false },
+      ],
+      [
+        3,
+        { total: 4, recorded: 4, packed: true, currentPacked: true, pinned: false, active: false },
+      ],
     ]);
     expect(chapterDownloadStatus(chapter, statuses)).toBe('partial');
   });
 
   test('partial when some section has recorded audio but not all are packed', () => {
     const statuses = new Map([
-      [1, { total: 3, recorded: 3, packed: true, pinned: true, active: false }],
-      [2, { total: 2, recorded: 1, packed: false, pinned: false, active: false }],
+      [
+        1,
+        { total: 3, recorded: 3, packed: true, currentPacked: true, pinned: true, active: false },
+      ],
+      [
+        2,
+        {
+          total: 2,
+          recorded: 1,
+          packed: false,
+          currentPacked: false,
+          pinned: false,
+          active: false,
+        },
+      ],
     ]);
     expect(chapterDownloadStatus(chapter, statuses)).toBe('partial');
   });
