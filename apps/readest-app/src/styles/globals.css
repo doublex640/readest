@@ -646,6 +646,13 @@
     @apply line-clamp-2;
   }
 
+  /* The 2×2 dot grid on the engine-settings button (VoicePlugins.tsx). It has
+     its own class instead of the generic `grid grid-cols-2 gap-[3px]`
+     utilities, so no other `.grid` rule can stretch the dots apart. */
+  .voice-engine-dots {
+    @apply grid grid-cols-2 gap-[3px];
+  }
+
   .collapse-arrow > .collapse-title:after {
     top: var(--top-override, default-value);
     inset-inline-end: var(--end-override, default-value);

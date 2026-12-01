@@ -88,6 +88,22 @@ describe('VoicePlugins configured badge', () => {
     }
   });
 
+  it('draws the four dots with a dedicated class, not the generic grid utility', () => {
+    render(<VoicePlugins onBack={vi.fn()} onChanged={vi.fn()} />);
+
+    for (const button of screen.getAllByTitle('Engine Settings')) {
+      const dots = button.querySelector('.voice-engine-dots') as HTMLElement;
+      expect(dots).not.toBeNull();
+      expect(dots.className).not.toContain('grid-cols-2');
+      expect(dots.className).not.toContain('gap-[3px]');
+      expect(dots.children).toHaveLength(4);
+      for (const dot of Array.from(dots.children)) {
+        expect(dot.className).toContain('h-[3px]');
+        expect(dot.className).toContain('w-[3px]');
+      }
+    }
+  });
+
   it('keeps the card to two rows with the button on the version row', () => {
     const { container } = render(<VoicePlugins onBack={vi.fn()} onChanged={vi.fn()} />);
 
@@ -101,6 +117,7 @@ describe('VoicePlugins configured badge', () => {
 
     const versionRow = screen.getByText('v1.0.2').parentElement as HTMLElement;
     expect(versionRow.className).toContain('justify-center');
+    expect(versionRow.className).toContain('relative');
     expect(versionRow.querySelector('button')).not.toBeNull();
   });
 });

@@ -206,7 +206,7 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
               >
                 {plugin.name}
               </div>
-              <div className='text-base-content/50 flex w-full items-center justify-center gap-1 text-[11px]'>
+              <div className='text-base-content/50 relative flex w-full items-center justify-center gap-1 text-[11px]'>
                 <span className='min-w-0 truncate'>
                   {plugin.error ? _('Failed to load') : `v${plugin.version}`}
                 </span>
@@ -224,8 +224,9 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
                     aria-label={_('Engine Settings')}
                   >
                     {/* The toolbar's 2×2 dot grid, drawn rather than iconed: the
-                        icon sets in use have no four-dot glyph. */}
-                    <span className='grid grid-cols-2 gap-[3px]' aria-hidden='true'>
+                        icon sets in use have no four-dot glyph. The dedicated
+                        class keeps the dots off the generic `.grid` utility. */}
+                    <span className='voice-engine-dots' aria-hidden='true'>
                       {[0, 1, 2, 3].map((dot) => (
                         <span
                           key={dot}
