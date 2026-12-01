@@ -11,7 +11,8 @@ import { Overlayer } from 'foliate-js/overlayer.js';
 // tall box, already the accumulated strip, swallow the line rect), and the
 // union painted the second line from the margin up to the first line's right
 // edge. The overlayer now keeps the tall box off the strips and tints that box
-// whole, so the letter keeps the same margin above and below at any font-size.
+// whole — its top level with the first line beside it — so the letter keeps the
+// same margin above and below at any font-size.
 const DROP_EPUB_URL = new URL('../fixtures/data/repro-dropcap-highlight.epub', import.meta.url)
   .href;
 
@@ -160,9 +161,10 @@ describe('Overlayer drop-cap highlight (browser)', () => {
 
     const lineRect = shapes.reduce((a, b) => (b.width > a.width ? b : a));
     const capStrip = shapes.find((s) => s !== lineRect)!;
-    // tinted whole: top at the box top, bottom at the box bottom, whichever
-    // font-size the book gives the letter
-    expect(capStrip.y).toBeCloseTo(floatBox.top, 0);
+    // tinted whole, and starting with the line beside it: top level with the
+    // first line's rects, bottom at the box bottom, whichever font-size the
+    // book gives the letter
+    expect(capStrip.y).toBeCloseTo(minTop, 0);
     expect(capStrip.y + capStrip.height).toBeCloseTo(floatBox.bottom, 0);
     // and still the tall box, not a line-sized strip
     expect(capStrip.height).toBeGreaterThan(lineRect.height * 1.5);

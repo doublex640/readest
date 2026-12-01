@@ -73,7 +73,7 @@ describe('VoicePlugins configured badge', () => {
 
     const badges = screen.getAllByText('Configured');
     expect(badges).toHaveLength(1);
-    expect(badges[0].className).toContain('text-warning');
+    expect(badges[0]!.className).toContain('text-warning');
   });
 
   it('keeps the settings button in the card bottom-right corner', () => {
