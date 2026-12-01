@@ -10,8 +10,8 @@ import { Overlayer } from 'foliate-js/overlayer.js';
 // fold the first line into that box (the one-directional size check let the
 // tall box, already the accumulated strip, swallow the line rect), and the
 // union painted the second line from the margin up to the first line's right
-// edge. The overlayer now keeps the tall box off the strips and clips it to
-// the glyph's ink, level with the first line's own rects.
+// edge. The overlayer now keeps the tall box off the strips and tints that box
+// whole, so the letter keeps the same margin above and below at any font-size.
 const DROP_EPUB_URL = new URL('../fixtures/data/repro-dropcap-highlight.epub', import.meta.url)
   .href;
 
@@ -149,20 +149,23 @@ describe('Overlayer drop-cap highlight (browser)', () => {
     const range = doc.createRange();
     range.setStart(text, start);
     range.setEnd(text, end);
-    const rawLineTops = Array.from(range.getClientRects()).map((r) => r.top);
-    const minTop = Math.min(...rawLineTops);
+    const rawRects = Array.from(range.getClientRects());
+    const minTop = Math.min(...rawRects.map((r) => r.top));
+    // the letter's own rect: the float box it reserves, two lines tall
+    const floatBox = rawRects[0]!;
 
     const shapes = drawSentence(overlayer, range);
-    // the drop cap's ink strip and the first line's strip, not one union
+    // the drop cap's box and the first line's strip, not one union
     expect(shapes).toHaveLength(2);
 
-    // the drop cap's strip no longer reaches two lines down
     const lineRect = shapes.reduce((a, b) => (b.width > a.width ? b : a));
     const capStrip = shapes.find((s) => s !== lineRect)!;
-    expect(capStrip.height).toBeLessThan((lineRect.height + 4) * 2);
-
-    // level with the first line's own rects
-    expect(capStrip.y).toBeCloseTo(minTop, 0);
+    // tinted whole: top at the box top, bottom at the box bottom, whichever
+    // font-size the book gives the letter
+    expect(capStrip.y).toBeCloseTo(floatBox.top, 0);
+    expect(capStrip.y + capStrip.height).toBeCloseTo(floatBox.bottom, 0);
+    // and still the tall box, not a line-sized strip
+    expect(capStrip.height).toBeGreaterThan(lineRect.height * 1.5);
 
     const probe = lineTwoProbe(doc, text, end, minTop, parseFloat(getComputedStyle(p).lineHeight));
     expect(probe).not.toBeNull();
@@ -174,7 +177,7 @@ describe('Overlayer drop-cap highlight (browser)', () => {
     }
   };
 
-  it('paints an English drop cap as its ink strip plus the first line only', async () => {
+  it('paints an English drop cap as its box plus the first line only', async () => {
     const { doc, overlayer } = await open(dropBook, 0);
     expectCleanDropCap(
       doc,
@@ -185,7 +188,7 @@ describe('Overlayer drop-cap highlight (browser)', () => {
     );
   });
 
-  it('paints a Chinese drop cap as its ink strip plus the first line only', async () => {
+  it('paints a Chinese drop cap as its box plus the first line only', async () => {
     const { doc, overlayer } = await open(dropBook, 0);
     expectCleanDropCap(doc, overlayer, 'zh', '哈利差一点儿叫出声来。', '叫出声来。');
   });
