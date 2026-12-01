@@ -101,4 +101,47 @@ describe('Overlayer.highlight merges rects on the same line (#6578)', () => {
     const column = shapes(g).find((shape) => Number(shape.getAttribute('x')) === 100);
     expect(Number(column?.getAttribute('height'))).toBeCloseTo(72);
   });
+
+  // A drop cap's float box spans the lines it floats beside (#getRects marks
+  // it `tall`). Measured on HP2 ch2: the H box is [8, 7 → 58, 54], the first
+  // line [57, 9 → 483, 28]; the one-directional size check used to let the
+  // box (already the accumulated strip) swallow the line rect, and the union
+  // painted the second line up to the first line's right edge.
+  it('keeps a drop cap float box off the line strips it floats beside', () => {
+    const g = Overlayer.highlight(
+      [
+        { left: 8, top: 7, right: 58, bottom: 54, width: 50, height: 47, tall: true },
+        { left: 57, top: 9, right: 483, bottom: 28, width: 426, height: 19 },
+      ],
+      { radius: 0, radiusPadding: 0 },
+    );
+    expect(shapes(g)).toHaveLength(2);
+  });
+
+  it('keeps a line strip off a drop cap float box that comes later', () => {
+    const g = Overlayer.highlight(
+      [
+        { left: 57, top: 9, right: 483, bottom: 28, width: 426, height: 19 },
+        { left: 8, top: 7, right: 58, bottom: 54, width: 50, height: 47, tall: true },
+      ],
+      { radius: 0, radiusPadding: 0 },
+    );
+    expect(shapes(g)).toHaveLength(2);
+  });
+
+  it('still joins small marks into a strip that a drop cap did not touch', () => {
+    // the comma case of #6578, with the drop cap strip drawn before the line
+    const g = Overlayer.highlight(
+      [
+        { left: 8, top: 7, right: 58, bottom: 54, width: 50, height: 47, tall: true },
+        { left: 555, top: 60, right: 594, bottom: 76.4, width: 39, height: 16.4 },
+        { left: 607, top: 55.1, right: 650, bottom: 73, width: 43, height: 17.9 },
+        { left: 653, top: 61.9, right: 656, bottom: 67.7, width: 3, height: 5.8 },
+      ],
+      { radius: 0, radiusPadding: 0 },
+    );
+    expect(shapes(g)).toHaveLength(2);
+    const line = shapes(g).at(-1)!;
+    expect(Number(line.getAttribute('width'))).toBeCloseTo(101);
+  });
 });
