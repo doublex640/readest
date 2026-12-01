@@ -52,6 +52,26 @@ export const compileReplaceRules = (rules: TTSReplaceRule[]): CompiledReplaceRul
     .map(compileReplaceRule)
     .filter((rule): rule is CompiledReplaceRule => rule !== null);
 
+// The spoken sequence must match what the settings page shows: groups sorted
+// with the system bucket last regardless of its order value, then each group's
+// rules by their order field. The stored rules array is merely insertion order
+// (and TTSServer merges can interleave groups), so compile from this canonical
+// sequence rather than the raw array.
+export const sortRulesForCompile = (
+  groups: TTSReplaceGroup[],
+  rules: TTSReplaceRule[],
+): TTSReplaceRule[] => {
+  if (rules.length === 0) return rules;
+  const orderedGroups = [...groups].sort((a, b) => {
+    if (!!a.system !== !!b.system) return a.system ? 1 : -1;
+    return a.order - b.order;
+  });
+  const rank = new Map(orderedGroups.map((group, index) => [group.id, index]));
+  const groupRank = (rule: TTSReplaceRule): number =>
+    rank.get(rule.groupId) ?? orderedGroups.length;
+  return [...rules].sort((a, b) => groupRank(a) - groupRank(b) || a.order - b.order);
+};
+
 export const applyRulesToText = (text: string, rules: CompiledReplaceRule[]): string => {
   let out = text;
   for (const rule of rules) {

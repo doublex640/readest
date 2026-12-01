@@ -13,6 +13,7 @@ vi.mock('@/store/settingsStore', () => {
 });
 
 import { useTTSReplaceStore } from '@/store/ttsReplaceStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { UNGROUPED_GROUP_ID } from '@/services/tts/replaceRules';
 import type { TTSReplaceRulesConfig } from '@/types/book';
 
@@ -100,6 +101,59 @@ describe('groups and rules', () => {
     expect(store().compiled).toHaveLength(2);
     store().toggleRule(null, b.id);
     expect(store().compiled).toHaveLength(1);
+  });
+
+  test('reorderRules rewrites the order field inside one group', () => {
+    const group = store().addGroup(null, 'G')!;
+    const a = addRule({ groupId: group.id, pattern: 'A' })!;
+    const b = addRule({ groupId: group.id, pattern: 'B' })!;
+    store().reorderRules(null, group.id, [b.id, a.id]);
+    const orders = new Map(store().rules.map((rule) => [rule.id, rule.order]));
+    expect(orders.get(b.id)!).toBeLessThan(orders.get(a.id)!);
+    expect(store().rules.find((rule) => rule.pattern === 'B')!.order).toBe(0);
+  });
+
+  test('the compiled list follows (group order, rule order), not the stored array', () => {
+    useSettingsStore.getState().settings = {
+      globalViewSettings: {
+        ttsReplaceRules: {
+          groups: [
+            { id: 'gB', name: 'B', order: 0 },
+            { id: 'gA', name: 'A', order: 1 },
+            { id: UNGROUPED_GROUP_ID, name: 'Ungrouped', order: -1, system: true },
+          ],
+          rules: [
+            {
+              id: 'rA',
+              groupId: 'gA',
+              name: '',
+              pattern: '重的',
+              replacement: '轻的',
+              isRegex: false,
+              caseSensitive: true,
+              enabled: true,
+              order: 0,
+            },
+            {
+              id: 'rB',
+              groupId: 'gB',
+              name: '',
+              pattern: '重的 仲的',
+              replacement: '重的仲的',
+              isRegex: false,
+              caseSensitive: true,
+              enabled: true,
+              order: 0,
+            },
+          ],
+        },
+      },
+      setSettings: () => {},
+      saveSettings: async () => {},
+    } as never;
+    store().load();
+    // gB (order 0) speaks first even though rA sits first in the stored array.
+    expect(store().compiled.map((item) => item.replacement)).toEqual(['重的仲的', '轻的']);
   });
 });
 

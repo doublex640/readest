@@ -7,6 +7,7 @@ import {
   compileReplaceRules,
   createEmptyConfig,
   normalizeReplaceConfig,
+  sortRulesForCompile,
   type CompiledReplaceRule,
 } from '@/services/tts/replaceRules';
 
@@ -88,7 +89,9 @@ const apply = (
   set({
     groups: config.groups,
     rules: config.rules,
-    compiled: compileReplaceRules(config.rules),
+    // Compile in the canonical (group order, rule order) sequence the settings
+    // page displays, not the raw insertion order of the stored array.
+    compiled: compileReplaceRules(sortRulesForCompile(config.groups, config.rules)),
     loaded: true,
   });
   if (save) persist(envConfig, config);
@@ -105,7 +108,7 @@ export const useTTSReplaceStore = create<TTSReplaceState>((set, get) => ({
     set({
       groups: config.groups,
       rules: config.rules,
-      compiled: compileReplaceRules(config.rules),
+      compiled: compileReplaceRules(sortRulesForCompile(config.groups, config.rules)),
       loaded: true,
     });
   },

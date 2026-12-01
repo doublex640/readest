@@ -7,9 +7,10 @@ import {
   normalizeReplaceConfig,
   parseReplaceRulesJson,
   serializeReplaceRules,
+  sortRulesForCompile,
   UNGROUPED_GROUP_ID,
 } from '@/services/tts/replaceRules';
-import type { TTSReplaceRule } from '@/types/book';
+import type { TTSReplaceGroup, TTSReplaceRule } from '@/types/book';
 
 const rule = (patch: Partial<TTSReplaceRule> = {}): TTSReplaceRule => ({
   id: 'r1',
@@ -186,6 +187,63 @@ describe('serializeReplaceRules', () => {
     expect(parsed.config.ruleCount).toBe(2);
     const patterns = parsed.config.rules.map((item) => item.pattern).sort();
     expect(patterns).toEqual(['哈哈', '重的']);
+  });
+});
+
+describe('sortRulesForCompile', () => {
+  const group = (id: string, order: number, system = false): TTSReplaceGroup => ({
+    id,
+    name: id,
+    order,
+    ...(system ? { system: true } : {}),
+  });
+
+  test('orders rules by (group order, rule order), ignoring the stored array order', () => {
+    const groups = [group('gA', 0), group('gB', 1), group(UNGROUPED_GROUP_ID, -1, true)];
+    // Stored array interleaves the groups; the spoken sequence must not.
+    const rules = [
+      rule({ id: 'r1', groupId: 'gB', order: 1 }),
+      rule({ id: 'r2', groupId: 'gA', order: 1 }),
+      rule({ id: 'r3', groupId: 'gB', order: 0 }),
+      rule({ id: 'r4', groupId: 'gA', order: 0 }),
+    ];
+    expect(sortRulesForCompile(groups, rules).map((item) => item.id)).toEqual([
+      'r4',
+      'r2',
+      'r3',
+      'r1',
+    ]);
+  });
+
+  test('the system bucket runs last regardless of its order value', () => {
+    const groups = [group(UNGROUPED_GROUP_ID, -1, true), group('gA', 0)];
+    const rules = [
+      rule({ id: 'rU', groupId: UNGROUPED_GROUP_ID, order: 0 }),
+      rule({ id: 'rA', groupId: 'gA', order: 0 }),
+    ];
+    expect(sortRulesForCompile(groups, rules).map((item) => item.id)).toEqual(['rA', 'rU']);
+  });
+
+  test('rules from an unknown group fall after every known group', () => {
+    const groups = [group('gA', 0)];
+    const rules = [
+      rule({ id: 'rX', groupId: 'gone', order: 0 }),
+      rule({ id: 'rA', groupId: 'gA', order: 0 }),
+    ];
+    expect(sortRulesForCompile(groups, rules).map((item) => item.id)).toEqual(['rA', 'rX']);
+  });
+
+  test('compiling the sorted sequence makes each rule see the previous output', () => {
+    const groups = [group('gB', 0), group('gA', 1)];
+    const rules = [
+      // gA's rule would corrupt gB's pattern if it ran first, so the sorted
+      // order (group B before group A) is what makes the chain work.
+      rule({ id: 'rB', groupId: 'gB', order: 0, pattern: '重的 仲的', replacement: '重的仲的' }),
+      rule({ id: 'rA', groupId: 'gA', order: 0, pattern: '重的', replacement: '轻的' }),
+    ];
+    const sorted = sortRulesForCompile(groups, rules);
+    expect(sorted[0]!.id).toBe('rB');
+    expect(run('重的 仲的', sorted)).toBe('轻的仲的');
   });
 });
 
