@@ -1975,7 +1975,10 @@ export class TTSController extends EventTarget {
     // so the next paragraph doesn't open on decode + time-stretch latency.
     const { signal } = this.#preloadAbort;
     for (const ssml of ssmls) {
-      const scope = languageScope(parseSSMLLang(ssml, this.ttsLang) || this.ttsLang);
+      // Same rule as #speak: read the paragraph's declared language without
+      // this.ttsLang as primaryLang, or an English paragraph in a Chinese book
+      // is rewritten to zh and preloaded on the wrong engine.
+      const scope = languageScope(this.#paragraphLang(ssml));
       const target = this.narrationActive ? this.ttsClient : this.#clientForScope(scope);
       await this.preloadSSML(ssml, signal, target ?? undefined, scope);
     }
@@ -2102,7 +2105,13 @@ export class TTSController extends EventTarget {
         // the client is switched here, before speak(), and the voice is then
         // resolved per mark from that engine's own preferences (see #5414).
         if (ssml) {
-          const paraLang = parseSSMLLang(ssml, this.ttsLang) || this.ttsLang;
+          // Read the paragraph's own declared language, never with this.ttsLang
+          // as primaryLang: parseSSMLLang() rewrites any declared `en` to the
+          // primary language (the Word `<body lang="EN-US">` workaround,
+          // ssml.ts:90-93), which would pin an English paragraph in a Chinese
+          // book onto the Chinese engine. Undeclared paragraphs inherit the
+          // session language instead (see #paragraphLang).
+          const paraLang = this.#paragraphLang(ssml);
           if (paraLang) this.#applyVoiceScope(languageScope(paraLang));
         }
         if (!ssml) {
@@ -2607,6 +2616,15 @@ export class TTSController extends EventTarget {
     } else {
       await this.#handleNavigationWithSSML(ssml, isPlaying);
     }
+  }
+
+  // LOCAL CUSTOMIZATION (L77): the language a paragraph is read in. A paragraph
+  // that declares xml:lang owns its language; one that doesn't inherits the
+  // book/session language. parseSSMLLang() defaults an undeclared paragraph to
+  // `en`, which would wrongly pull a Chinese book's unlabelled paragraphs onto
+  // the English engine — so only call it when a declaration exists.
+  #paragraphLang(ssml: string): string {
+    return /xml:lang\s*=/i.test(ssml) ? parseSSMLLang(ssml) || this.ttsLang : this.ttsLang;
   }
 
   // LOCAL CUSTOMIZATION (L77): resolve the client that should speak a scope.

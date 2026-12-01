@@ -36,6 +36,23 @@ describe('parseSSMLLang', () => {
     expect(parseSSMLLang(ssml, 'es')).toBe('es');
   });
 
+  // L77 regression: paragraph-level engine routing must read the paragraph's
+  // own language without the book's primary language. Passing primaryLang here
+  // is what made every English paragraph in a Chinese book read as `zh` and
+  // stay on the Chinese engine.
+  it('L77 keeps a declared English paragraph as en when no primaryLang is passed', () => {
+    const enParagraph = ssmlWithLang('en', '<mark name="0"/>It was a dark and stormy night.');
+    expect(parseSSMLLang(enParagraph)).toBe('en');
+    // The old, buggy call shape rewrote it to zh and pinned the wrong engine.
+    expect(parseSSMLLang(enParagraph, 'zh-CN')).toBe('zh');
+  });
+
+  it('L77 keeps a declared Chinese paragraph as zh with or without primaryLang', () => {
+    const zhParagraph = ssmlWithLang('zh-CN', '<mark name="0"/>那是一个风雨交加的夜晚。');
+    expect(parseSSMLLang(zhParagraph)).toBe('zh-CN');
+    expect(parseSSMLLang(zhParagraph, 'en')).toBe('zh-CN');
+  });
+
   // Word-converted EPUBs carry `<body lang="EN-US">` from the authoring tool
   // even when the book declares another language on <html>. foliate's getLang
   // stops at that nearest ancestor, so the SSML says EN-US for a Vietnamese

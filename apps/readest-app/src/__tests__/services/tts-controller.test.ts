@@ -96,9 +96,16 @@ vi.mock('foliate-js/overlayer.js', () => ({
 vi.mock('@/utils/ssml', () => ({
   filterSSMLWithLang: vi.fn((ssml: string) => ssml),
   parseSSMLLang: vi.fn((ssml: string, primary?: string) => {
-    // L77: enough to drive paragraph-language client routing in tests.
+    // L77: mirror the real ssml.ts behaviour, including the "declared en is
+    // rewritten to primaryLang" rule (ssml.ts:90-93). This is what catches a
+    // regression where L77 passes this.ttsLang as primaryLang and every
+    // English paragraph in a Chinese book is misread as zh.
     const m = ssml.match(/xml:lang="([^"]+)"/);
-    return m?.[1] ?? primary ?? 'en';
+    let lang = m?.[1] ?? primary ?? 'en';
+    if (lang.split('-')[0]?.toLowerCase() === 'en' && primary && !primary.startsWith('en')) {
+      lang = primary.split('-')[0]!.toLowerCase();
+    }
+    return lang;
   }),
   parseSSMLMarks: vi.fn((ssml: string) => ({
     plainText: ssml ? 'hello' : '',
@@ -3192,6 +3199,24 @@ describe('TTSController', () => {
       await settle();
       expect(controller.ttsClient).toBe(controller.ttsWebClient);
       expect(controller.ttsLang).toBe('zh-CN');
+    });
+
+    test('an English paragraph in a Chinese book still switches to the English engine (L77 fix)', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      // The book's primary language is Chinese; setLang() mirrors what the
+      // reader does at session start in useTTSControl.
+      await controller.setLang('zh-CN');
+      expect(controller.ttsClient).toBe(controller.ttsWebClient);
+
+      // The English paragraph declares its own xml:lang="en". It must NOT be
+      // rewritten to zh by the book's primary language — that was the bug:
+      // passing this.ttsLang as primaryLang to parseSSMLLang() pinned it on
+      // the Chinese engine.
+      await controller.speak('<speak xml:lang="en">It was a dark night.</speak>');
+      await settle();
+      expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
+      expect(controller.ttsLang).toBe('en');
     });
 
     test('falls back to the default engine when no language preference exists', async () => {
