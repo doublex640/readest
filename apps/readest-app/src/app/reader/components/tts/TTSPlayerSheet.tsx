@@ -304,6 +304,12 @@ const TTSPlayerSheet = ({
   // sheet's single Back handler can step out of Import before leaving Rules.
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [voiceGroups, setVoiceGroups] = useState<TTSVoicesGroup[]>([]);
+  // LOCAL CUSTOMIZATION (L77): the catalog of the language actually being read.
+  // The caption and the "voice in use" resolve against these, never against the
+  // list the user is browsing: in a bilingual book those differ, and reading a
+  // Chinese paragraph while the picker browses English used to caption the
+  // English voice.
+  const [readingGroups, setReadingGroups] = useState<TTSVoicesGroup[]>([]);
   // What the engine picker shows. `null` means no browsing yet, and the value
   // falls back to the engine of the voice currently in use — not on whatever
   // engine was last browsed.
@@ -443,16 +449,11 @@ const TTSPlayerSheet = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
-  // Opened before the engine resolved its voice (on the first utterance, after
-  // the clients are ready): pick it up then, without leaving the view the user
-  // is on. A voice already shown stays.
-  useEffect(() => {
-    if (isOpen && clientsReady && voiceId) {
-      setSelectedVoice((prev) => prev || voiceId);
-      setSelectedEngine(onGetEngineName?.() ?? '');
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voiceId]);
+  // LOCAL CUSTOMIZATION (L77): whether a voice id exists in the reading
+  // language's catalog. An id left over from another engine or paragraph would
+  // otherwise block the prediction and caption a voice this list cannot resolve.
+  const resolvableVoice = (id: string) =>
+    !!id && readingGroups.some((group) => group.voices.some((voice) => voice.id === id));
 
   useEffect(() => {
     if (!isOpen) return;
@@ -469,6 +470,26 @@ const TTSPlayerSheet = ({
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen, pickLang, clientsReady]);
+
+  // LOCAL CUSTOMIZATION (L77): the reading language's own catalog. Same list as
+  // the picker when the reader is looking at that language, fetched separately
+  // when they browse another one — the caption must describe what is playing,
+  // not what is being browsed.
+  useEffect(() => {
+    if (!isOpen || !clientsReady) return;
+    if (isSameLang(pickLang, ttsLang)) {
+      setReadingGroups(voiceGroups);
+      return;
+    }
+    let current = true;
+    void onGetVoices(ttsLang).then((groups) => {
+      if (current) setReadingGroups(groups);
+    });
+    return () => {
+      current = false;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isOpen, clientsReady, pickLang, ttsLang, voiceGroups]);
 
   // Each language has its own voice; drop the browsing so the picker reopens
   // on that voice's engine. The reading moving to another language also brings
@@ -492,28 +513,43 @@ const TTSPlayerSheet = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ttsLang]);
 
-  // A voice the engine has already resolved always wins; otherwise predict
-  // the default (see predictDefaultVoice) so the caption and the picker's
-  // check mark are right from the first render. Runs whenever the voice list
-  // (re)loads, which also covers the clients-ready flip; it never overwrites
-  // a hand-picked voice, since those leave selectedVoice non-empty.
+  // LOCAL CUSTOMIZATION (L77): resolve the voice in use against the *reading*
+  // language (readingGroups), never the one being browsed. Order of truth:
+  // the voice the engine reports (if it belongs to this language) → the voice
+  // already on screen (if it still resolves) → the predicted default. This is
+  // what lets the caption follow an engine switch at a paragraph boundary and
+  // still name a voice before the first utterance.
   useEffect(() => {
-    if (!isOpen || !clientsReady || voiceGroups.length === 0 || selectedVoice) return;
-    // Only the language being read has a voice in use; another language's
-    // choice is predicted below instead.
-    if (!isSameLang(pickLang, ttsLang)) return;
+    if (!isOpen || !clientsReady || readingGroups.length === 0) return;
     const runningVoice = onGetVoiceId();
-    if (runningVoice) {
+    const runningEngine = onGetEngineName?.() ?? '';
+    const engineChanged = !!runningEngine && !!selectedEngine && runningEngine !== selectedEngine;
+    // Follow the engine when it switched, or when what we show no longer
+    // resolves here. A hand-picked voice inside the same engine is kept — the
+    // engine keeps reporting the old one for a moment while it restarts.
+    if (
+      runningVoice &&
+      runningVoice !== selectedVoice &&
+      resolvableVoice(runningVoice) &&
+      (!resolvableVoice(selectedVoice) || engineChanged)
+    ) {
       setSelectedVoice(runningVoice);
-      setSelectedEngine(onGetEngineName?.() ?? '');
+      setSelectedEngine(runningEngine);
       return;
     }
-    const predicted = predictDefaultVoice(voiceGroups, ttsLang);
-    if (!predicted) return;
+    if (resolvableVoice(selectedVoice)) {
+      if (runningEngine && runningEngine !== selectedEngine) setSelectedEngine(runningEngine);
+      return;
+    }
+    const predicted = predictDefaultVoice(readingGroups, ttsLang);
+    if (!predicted) {
+      if (selectedVoice) setSelectedVoice('');
+      return;
+    }
     setSelectedVoice(predicted.voiceId);
     setSelectedEngine(predicted.engine);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [voiceGroups]);
+  }, [readingGroups, selectedVoice, selectedEngine, ttsLang, voiceId]);
 
   // LOCAL CUSTOMIZATION (not upstream): the check mark for a language other
   // than the one being read — its stored voice, else the one the engine would
@@ -719,14 +755,16 @@ const TTSPlayerSheet = ({
   // Voice ids are not unique across engines (Edge's Yunjian and mstrans'
   // 云健 share one), and the engine actually in use may not be the first
   // group owning the id — resolve within it before falling back to any.
+  // LOCAL CUSTOMIZATION (L77): resolved from the reading language's catalog, so
+  // browsing another language in the picker cannot rename the voice in use.
   const currentVoice =
-    voiceGroups
+    readingGroups
       .find(
         (group) =>
           group.engine === selectedEngine && group.voices.some((v) => v.id === selectedVoice),
       )
       ?.voices.find((voice) => voice.id === selectedVoice) ??
-    voiceGroups.flatMap((group) => group.voices).find((voice) => voice.id === selectedVoice);
+    readingGroups.flatMap((group) => group.voices).find((voice) => voice.id === selectedVoice);
   // Armed timer shows its live countdown on the button; the chapter-end mode
   // has no countdown so it just names itself; otherwise the button falls
   // back to naming the feature (the alarm icon already carries the

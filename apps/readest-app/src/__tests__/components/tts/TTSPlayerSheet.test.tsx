@@ -309,6 +309,49 @@ describe('TTSPlayerSheet', () => {
     expect(screen.queryByText('Guy')).toBeNull();
   });
 
+  // L77: a voice id left over from another engine (or another paragraph's
+  // engine) is not in this language's catalog. It must not block the caption.
+  test('predicts the voice when the reported id is not in the reading list', async () => {
+    const props = makeProps({
+      onGetVoiceId: vi.fn().mockReturnValue('zh-1'),
+      voiceId: 'zh-1',
+    });
+    render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('Ava'))).toBeTruthy();
+  });
+
+  // L77: crossing a paragraph boundary switches the engine; the caption must
+  // adopt that engine's voice instead of sticking to the previous one.
+  test('follows the voice of a newly switched engine', async () => {
+    const twoEngines = [
+      ...voiceGroups,
+      {
+        id: 'xf',
+        name: 'Xunfei',
+        engine: 'xfpeiyin',
+        voices: [{ id: 'amanda', name: 'Amanda', lang: 'en-US', disabled: false }],
+      },
+    ];
+    const props = makeProps({
+      onGetVoices: vi.fn().mockResolvedValue(twoEngines),
+      onGetEngineName: vi.fn().mockReturnValue('edge-tts'),
+      voiceId: 'ava',
+    });
+    const { rerender } = render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('Ava'))).toBeTruthy();
+
+    rerender(
+      <TTSPlayerSheet
+        {...props}
+        onGetVoiceId={vi.fn().mockReturnValue('amanda')}
+        onGetEngineName={vi.fn().mockReturnValue('xfpeiyin')}
+        voiceId='amanda'
+      />,
+    );
+    expect(await waitFor(() => screen.getByText('Amanda'))).toBeTruthy();
+    expect(screen.queryByText('Ava')).toBeNull();
+  });
+
   // L77: a bilingual book switches engines per paragraph, so the sheet must
   // re-resolve the voice in use when the reading language changes — otherwise
   // the caption keeps the previous language's voice (which its own list cannot

@@ -107,10 +107,17 @@ vi.mock('@/utils/ssml', () => ({
     }
     return lang;
   }),
-  parseSSMLMarks: vi.fn((ssml: string) => ({
-    plainText: ssml ? 'hello' : '',
-    marks: ssml ? [{ offset: 0, name: '0', text: 'hello', language: 'en' }] : [],
-  })),
+  parseSSMLMarks: vi.fn((ssml: string) => {
+    // Mirror the real parser's language scoping closely enough for routing
+    // tests: a paragraph's own inner <lang> wins over the block's root xs:lang.
+    const inner = ssml.match(/<lang[^>]*xml:lang="([^"]+)"/);
+    const root = ssml.match(/<speak[^>]*xml:lang="([^"]+)"/);
+    const language = inner?.[1] ?? root?.[1] ?? 'en';
+    return {
+      plainText: ssml ? 'hello' : '',
+      marks: ssml ? [{ offset: 0, name: '0', text: 'hello', language }] : [],
+    };
+  }),
   truncateSSMLAfterMark: vi.fn((ssml: string, mark: string) => `first(${mark}):${ssml}`),
 }));
 
@@ -3201,6 +3208,23 @@ describe('TTSController', () => {
       await settle();
       expect(controller.ttsClient).toBe(controller.ttsWebClient);
       expect(controller.ttsLang).toBe('zh-CN');
+    });
+
+    test('reads a paragraph inside a Chinese block by its own inner language', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      // foliate puts the block language on the root and the paragraph's own on
+      // an inner <lang>: the paragraph must follow the inner one, or every
+      // English paragraph of a Chinese block stays on the Chinese engine.
+      await controller.setLang('zh-CN');
+      expect(controller.ttsClient).toBe(controller.ttsWebClient);
+
+      await controller.speak(
+        '<speak xml:lang="zh-CN"><lang xml:lang="en">It was a dark night.</lang></speak>',
+      );
+      await settle();
+      expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
+      expect(controller.ttsLang).toBe('en');
     });
 
     test('updates ttsLang and notifies the reader even when the engine stays the same', async () => {

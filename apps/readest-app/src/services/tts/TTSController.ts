@@ -4,12 +4,7 @@ import type { PageInfo, PairedAudiobook } from '@/types/book';
 import { SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
-import {
-  filterSSMLWithLang,
-  parseSSMLLang,
-  parseSSMLMarks,
-  truncateSSMLAfterMark,
-} from '@/utils/ssml';
+import { filterSSMLWithLang, parseSSMLMarks, truncateSSMLAfterMark } from '@/utils/ssml';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { startInNextText } from '@/utils/cfi';
 import { Overlayer } from 'foliate-js/overlayer.js';
@@ -2105,21 +2100,6 @@ export class TTSController extends EventTarget {
 
         ssml = await this.#preprocessSSML(await ssml);
         if (signal.aborted) return;
-        // LOCAL CUSTOMIZATION (L77): pick the engine for this paragraph's
-        // language. A bilingual book can read one paragraph in English with
-        // its English engine and the next in Chinese with the Chinese one;
-        // the client is switched here, before speak(), and the voice is then
-        // resolved per mark from that engine's own preferences (see #5414).
-        if (ssml) {
-          // Read the paragraph's own declared language, never with this.ttsLang
-          // as primaryLang: parseSSMLLang() rewrites any declared `en` to the
-          // primary language (the Word `<body lang="EN-US">` workaround,
-          // ssml.ts:90-93), which would pin an English paragraph in a Chinese
-          // book onto the Chinese engine. Undeclared paragraphs inherit the
-          // session language instead (see #paragraphLang).
-          const paraLang = this.#paragraphLang(ssml);
-          if (paraLang) this.#applyVoiceScope(languageScope(paraLang));
-        }
         if (!ssml) {
           this.#nossmlCnt++;
           // FIXME: in case we are at the end of the book, need a better way to handle this
@@ -2149,6 +2129,12 @@ export class TTSController extends EventTarget {
         }
 
         const { plainText, marks } = parseSSMLMarks(ssml);
+        // LOCAL CUSTOMIZATION (L77): pick the engine for this paragraph's
+        // language, read from the marks (the same per-sentence languages the
+        // engine resolves voices from). Switching happens before speak(), and
+        // each mark's voice is then resolved from that engine's preferences.
+        const paraLang = this.#paragraphLangOf(ssml, marks);
+        if (paraLang) this.#applyVoiceScope(languageScope(paraLang));
         // A step mode speaks one sentence per utterance, so the engine stops
         // exactly where the sentence does.
         const stepped = !oneTime && this.#stepsBySentence();
@@ -2624,13 +2610,40 @@ export class TTSController extends EventTarget {
     }
   }
 
-  // LOCAL CUSTOMIZATION (L77): the language a paragraph is read in. A paragraph
-  // that declares xml:lang owns its language; one that doesn't inherits the
-  // book/session language. parseSSMLLang() defaults an undeclared paragraph to
-  // `en`, which would wrongly pull a Chinese book's unlabelled paragraphs onto
-  // the English engine — so only call it when a declaration exists.
+  // LOCAL CUSTOMIZATION (L77): the language a paragraph is read in. Read it
+  // from the marks, not from the first xml:lang: foliate puts the *block's*
+  // inherited language on the root <speak> and a paragraph's own <p lang> as an
+  // inner <lang xml:lang>, so parseSSMLLang() sees the block language for every
+  // paragraph. In a zh block with English paragraphs that made every English
+  // paragraph read as zh, keeping it on the Chinese engine. Marks are what the
+  // engine actually picks a voice from, so they are the source of truth; the
+  // majority wins for a paragraph that mixes languages.
+  #languageOfMarks(marks: readonly TTSMark[]): string {
+    const counts = new Map<string, number>();
+    for (const mark of marks) {
+      if (mark.language) counts.set(mark.language, (counts.get(mark.language) ?? 0) + 1);
+    }
+    let best = '';
+    let bestCount = 0;
+    for (const [lang, count] of counts) {
+      if (count > bestCount) {
+        best = lang;
+        bestCount = count;
+      }
+    }
+    return best;
+  }
+
+  // A paragraph that declares no language at all inherits the session language.
+  // Without this gate the marks' default (`en`) would pull the rest of a Chinese
+  // book onto the English engine after the first unlabelled chunk.
+  #paragraphLangOf(ssml: string, marks: readonly TTSMark[]): string {
+    if (!/xml:lang\s*=/i.test(ssml)) return this.ttsLang;
+    return this.#languageOfMarks(marks) || this.ttsLang;
+  }
+
   #paragraphLang(ssml: string): string {
-    return /xml:lang\s*=/i.test(ssml) ? parseSSMLLang(ssml) || this.ttsLang : this.ttsLang;
+    return this.#paragraphLangOf(ssml, parseSSMLMarks(ssml).marks);
   }
 
   // LOCAL CUSTOMIZATION (L77): resolve the client that should speak a scope.
