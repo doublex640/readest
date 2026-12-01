@@ -76,29 +76,31 @@ describe('VoicePlugins configured badge', () => {
     expect(badges[0]!.className).toContain('text-warning');
   });
 
-  it('keeps the settings button in the card bottom-right corner', () => {
+  it('puts the settings button on the version row at the card right edge', () => {
     render(<VoicePlugins onBack={vi.fn()} onChanged={vi.fn()} />);
 
     const buttons = screen.getAllByTitle('Engine Settings');
     expect(buttons).toHaveLength(2);
     for (const button of buttons) {
-      expect(button.className).toContain('bottom-1');
-      expect(button.className).not.toContain('top-0.5');
+      expect(button.className).toContain('right-0');
+      expect(button.className).toContain('top-1/2');
+      expect(button.className).not.toContain('bottom-1');
     }
   });
 
-  it('centers the version row and leaves bottom padding for the button', () => {
+  it('keeps the card to two rows with the button on the version row', () => {
     const { container } = render(<VoicePlugins onBack={vi.fn()} onChanged={vi.fn()} />);
 
     const card = container.querySelector('[title="configured-plugin"]') as HTMLElement;
     expect(card).not.toBeNull();
-    expect(card.className).toContain('relative');
-    expect(card.className).toContain('min-h-20');
+    expect(card.className).toContain('min-h-16');
 
     const body = card.querySelector('.card-body') as HTMLElement;
-    expect(body.className).toContain('pb-8');
+    expect(body.className).toContain('p-2');
+    expect(body.className).not.toContain('pb-8');
 
     const versionRow = screen.getByText('v1.0.2').parentElement as HTMLElement;
     expect(versionRow.className).toContain('justify-center');
+    expect(versionRow.querySelector('button')).not.toBeNull();
   });
 });

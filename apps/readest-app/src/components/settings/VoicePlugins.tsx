@@ -192,12 +192,12 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
             role='none'
             key={plugin.id}
             className={clsx(
-              'card relative min-h-20 border shadow-xs',
+              'card relative min-h-16 border shadow-xs',
               plugin.error ? 'border-error/50 bg-base-100' : 'border-base-200 bg-base-100',
             )}
             title={plugin.error || plugin.description || plugin.id}
           >
-            <div className='card-body flex flex-col items-center justify-center gap-0.5 p-2 pb-8'>
+            <div className='card-body flex flex-col items-center justify-center gap-0.5 p-2'>
               <div
                 className={clsx(
                   'w-full truncate text-center text-sm',
@@ -215,27 +215,27 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
                     {_('Configured')}
                   </span>
                 )}
+                {!isDeleteMode && (plugin.configFields?.length ?? 0) > 0 && (
+                  <button
+                    type='button'
+                    onClick={() => setConfiguring(plugin)}
+                    className='btn btn-ghost btn-xs z-10 absolute right-0 top-1/2 h-6 min-h-0 w-6 -translate-y-1/2 p-0'
+                    title={_('Engine Settings')}
+                    aria-label={_('Engine Settings')}
+                  >
+                    {/* The toolbar's 2×2 dot grid, drawn rather than iconed: the
+                        icon sets in use have no four-dot glyph. */}
+                    <span className='grid grid-cols-2 gap-[3px]' aria-hidden='true'>
+                      {[0, 1, 2, 3].map((dot) => (
+                        <span
+                          key={dot}
+                          className='bg-base-content/60 block h-[3px] w-[3px] rounded-full'
+                        />
+                      ))}
+                    </span>
+                  </button>
+                )}
               </div>
-              {!isDeleteMode && (plugin.configFields?.length ?? 0) > 0 && (
-                <button
-                  type='button'
-                  onClick={() => setConfiguring(plugin)}
-                  className='btn btn-ghost btn-xs absolute right-1 bottom-1 h-6 min-h-0 w-6 p-0'
-                  title={_('Engine Settings')}
-                  aria-label={_('Engine Settings')}
-                >
-                  {/* The toolbar's 2×2 dot grid, drawn rather than iconed: the
-                      icon sets in use have no four-dot glyph. */}
-                  <span className='grid grid-cols-2 gap-[3px]' aria-hidden='true'>
-                    {[0, 1, 2, 3].map((dot) => (
-                      <span
-                        key={dot}
-                        className='bg-base-content/60 block h-[3px] w-[3px] rounded-full'
-                      />
-                    ))}
-                  </span>
-                </button>
-              )}
               {isDeleteMode && (
                 <button
                   onClick={() => setPendingDelete(plugin)}
