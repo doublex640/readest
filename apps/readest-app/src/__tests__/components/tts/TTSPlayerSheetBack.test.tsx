@@ -134,6 +134,7 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
   voiceId: '',
   onSelectTimeout: vi.fn(),
   onSeek: vi.fn().mockResolvedValue(undefined),
+  onSeekRelative: vi.fn().mockResolvedValue(undefined),
   onSeekPreview: vi.fn(),
   onGetPlaybackInfo: vi.fn().mockReturnValue({
     position: 0,
@@ -164,6 +165,7 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
     refresh: vi.fn().mockResolvedValue(undefined),
   },
   activeSectionIndex: null,
+  supportsNarrationTimeSkip: false,
   ...overrides,
 });
 
