@@ -4,7 +4,12 @@ import type { PageInfo, PairedAudiobook } from '@/types/book';
 import { SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
-import { filterSSMLWithLang, parseSSMLMarks, truncateSSMLAfterMark } from '@/utils/ssml';
+import {
+  filterSSMLWithLang,
+  parseSSMLLang,
+  parseSSMLMarks,
+  truncateSSMLAfterMark,
+} from '@/utils/ssml';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { startInNextText } from '@/utils/cfi';
 import { Overlayer } from 'foliate-js/overlayer.js';
@@ -141,6 +146,17 @@ type TTSState =
   | 'forward-paused'
   | 'setrate-paused'
   | 'setvoice-paused';
+
+// LOCAL CUSTOMIZATION (L77): which voice preference a client lookup resolves.
+// Only `language` is implemented now; `role` is reserved for the multi-role
+// work and currently falls back to the language branch. Keeping the two in one
+// scope type means switching engine at a paragraph boundary needs no rewrite
+// when per-book role assignments arrive.
+export type VoiceScope =
+  | { kind: 'language'; lang: string }
+  | { kind: 'role'; roleId: string; lang: string };
+
+export const languageScope = (lang: string): VoiceScope => ({ kind: 'language', lang });
 
 // A sentence position for A-B repeat. A CFI rather than a Range: the section's
 // document is replaced on re-attach and section changes.
@@ -1855,9 +1871,20 @@ export class TTSController extends EventTarget {
     }
   }
 
-  async preloadSSML(ssml: string | undefined, signal: AbortSignal) {
+  // LOCAL CUSTOMIZATION (L77): `client` and `scope` are optional so existing
+  // callers keep speaking through the active client. When routing a bilingual
+  // book's preloads, the caller passes the client chosen for the paragraph's
+  // language, so the audio (and its warmed #preparedChunks) lands in the engine
+  // that will actually read it — otherwise the cache key's providerId would
+  // differ and playback would still wait for a fresh synthesis.
+  async preloadSSML(
+    ssml: string | undefined,
+    signal: AbortSignal,
+    client?: TTSClient,
+    _scope?: VoiceScope,
+  ) {
     if (!ssml) return;
-    const iter = await this.ttsClient.speak(ssml, signal, true);
+    const iter = await (client ?? this.ttsClient).speak(ssml, signal, true);
     for await (const _ of iter);
   }
 
@@ -1942,9 +1969,15 @@ export class TTSController extends EventTarget {
     }
     // In reading order, one after another: a windowed provider queues preloads
     // as they arrive, so the paragraph read next must reach it first.
+    // LOCAL CUSTOMIZATION (L77): route each preload to the engine preferred for
+    // that paragraph's language, matching what #speak will switch to when it
+    // actually reads it. This pre-warms the target client's own #preparedChunks
+    // so the next paragraph doesn't open on decode + time-stretch latency.
     const { signal } = this.#preloadAbort;
     for (const ssml of ssmls) {
-      await this.preloadSSML(ssml, signal);
+      const scope = languageScope(parseSSMLLang(ssml, this.ttsLang) || this.ttsLang);
+      const target = this.narrationActive ? this.ttsClient : this.#clientForScope(scope);
+      await this.preloadSSML(ssml, signal, target ?? undefined, scope);
     }
   }
 
@@ -2063,6 +2096,15 @@ export class TTSController extends EventTarget {
 
         ssml = await this.#preprocessSSML(await ssml);
         if (signal.aborted) return;
+        // LOCAL CUSTOMIZATION (L77): pick the engine for this paragraph's
+        // language. A bilingual book can read one paragraph in English with
+        // its English engine and the next in Chinese with the Chinese one;
+        // the client is switched here, before speak(), and the voice is then
+        // resolved per mark from that engine's own preferences (see #5414).
+        if (ssml) {
+          const paraLang = parseSSMLLang(ssml, this.ttsLang) || this.ttsLang;
+          if (paraLang) this.#applyVoiceScope(languageScope(paraLang));
+        }
         if (!ssml) {
           this.#nossmlCnt++;
           // FIXME: in case we are at the end of the book, need a better way to handle this
@@ -2565,6 +2607,56 @@ export class TTSController extends EventTarget {
     } else {
       await this.#handleNavigationWithSSML(ssml, isPlaying);
     }
+  }
+
+  // LOCAL CUSTOMIZATION (L77): resolve the client that should speak a scope.
+  // Language scopes read the global per-language engine preference. The role
+  // branch is reserved for multi-role narration (per-book role → engine/voice);
+  // until those assignments exist it deliberately falls back to the language
+  // preference so a role scope still lands on a usable client.
+  #clientForScope(scope: VoiceScope): TTSClient | null {
+    const lang = scope.lang;
+    // TODO: multi-role — when per-book role assignments land, read
+    // `viewSettings.ttsRoleVoices.assignments[scope.roleId]` here and prefer its
+    // engine; the language branch stays as the fallback.
+    const preferred = TTSUtils.getPreferredClientForLang(lang);
+    const client = preferred
+      ? this.#availableClients.find((candidate) => candidate.name === preferred)
+      : undefined;
+    if (!client) return null;
+    // Same fallback as setLang(): a remembered engine (Readest Voice, a custom
+    // service, or an imported plugin) that has no voice for this language
+    // yields to the default engine. Mirrored here so a preload routed by scope
+    // cannot land on a client that will refuse the paragraph at speak time.
+    const speaks = (voices: TTSVoice[]) =>
+      voices.some(
+        (voice) =>
+          !voice.disabled && (voice.lang === MULTILINGUAL_LANG || isSameLang(voice.lang, lang)),
+      );
+    const rememberedButCannotSpeak =
+      (client === this.ttsReadestClient && !speaks(this.ttsReadestVoices)) ||
+      (client === this.ttsCustomClient && !speaks(this.ttsCustomVoices)) ||
+      (this.ttsPluginClients.some((candidate) => candidate === client) &&
+        !speaks(this.ttsPluginVoices.get(client.name) ?? []));
+    if (rememberedButCannotSpeak) {
+      return this.ttsEdgeClient.initialized ? this.ttsEdgeClient : this.ttsWebClient;
+    }
+    return client;
+  }
+
+  // LOCAL CUSTOMIZATION (L77): switch the client at a paragraph boundary when
+  // the engine preferred for this paragraph's language differs from the one
+  // currently speaking. `setLang` stays the single owner of language → client;
+  // this only reuses it. Rate is per-client, so re-apply it after a switch (the
+  // gap setters already broadcast to every client).
+  #applyVoiceScope(scope: VoiceScope): void {
+    if (this.narrationActive) return;
+    const target = this.#clientForScope(scope);
+    if (!target || target === this.ttsClient) return;
+    this.ttsLang = scope.lang;
+    this.ttsClient = target;
+    void this.ttsClient.setRate(this.ttsRate);
+    this.setPrimaryLang(scope.lang);
   }
 
   async setLang(lang: string) {

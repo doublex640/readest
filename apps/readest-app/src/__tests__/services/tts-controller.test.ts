@@ -95,6 +95,11 @@ vi.mock('foliate-js/overlayer.js', () => ({
 
 vi.mock('@/utils/ssml', () => ({
   filterSSMLWithLang: vi.fn((ssml: string) => ssml),
+  parseSSMLLang: vi.fn((ssml: string, primary?: string) => {
+    // L77: enough to drive paragraph-language client routing in tests.
+    const m = ssml.match(/xml:lang="([^"]+)"/);
+    return m?.[1] ?? primary ?? 'en';
+  }),
   parseSSMLMarks: vi.fn((ssml: string) => ({
     plainText: ssml ? 'hello' : '',
     marks: ssml ? [{ offset: 0, name: '0', text: 'hello', language: 'en' }] : [],
@@ -3157,6 +3162,84 @@ describe('TTSController', () => {
       controller.state = 'paused';
       controller.reapplyCurrentHighlight();
       expect(content.overlayer.add).toHaveBeenCalled();
+    });
+  });
+
+  // LOCAL CUSTOMIZATION (L77): per-paragraph language → engine routing.
+  describe('L77 multi-engine by paragraph language', () => {
+    // speak() runs #speak detached, so let its async prelude (stop → preprocess
+    // → scope switch) settle before asserting on the active client.
+    const settle = async () => {
+      await new Promise((resolve) => setTimeout(resolve, 0));
+    };
+
+    beforeEach(() => {
+      // `web` and `edge` are always in #availableClients under these mocks;
+      // using them keeps the test about the routing logic, not plugin loading.
+      vi.mocked(TTSUtils.getPreferredClientForLang).mockImplementation((lang: string) =>
+        lang.startsWith('zh') ? 'web' : 'edge',
+      );
+    });
+
+    test('switches the client to the engine preferred for the paragraph language', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
+
+      // A Chinese paragraph (xml:lang=zh-CN) must be spoken by the engine
+      // remembered for Chinese, not the one that started the session.
+      await controller.speak('<speak><lang xml:lang="zh-CN">你好</lang></speak>');
+      await settle();
+      expect(controller.ttsClient).toBe(controller.ttsWebClient);
+      expect(controller.ttsLang).toBe('zh-CN');
+    });
+
+    test('falls back to the default engine when no language preference exists', async () => {
+      vi.mocked(TTSUtils.getPreferredClientForLang).mockReturnValue(null);
+      await controller.init();
+      await controller.initViewTTS(0);
+      const before = controller.ttsClient;
+
+      await controller.speak('<speak><lang xml:lang="fr-FR">bonjour</lang></speak>');
+      await settle();
+      expect(controller.ttsClient).toBe(before);
+    });
+
+    test('re-applies the playback rate after switching engines', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      await controller.setRate(1.5);
+
+      await controller.speak('<speak><lang xml:lang="zh-CN">你好</lang></speak>');
+      await settle();
+      const switched = controller.ttsClient;
+      expect(switched).toBe(controller.ttsWebClient);
+      expect(switched.setRate).toHaveBeenCalledWith(1.5);
+    });
+
+    test('preloadSSML uses an explicitly routed client when one is given', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      // The caller passes the engine chosen for the upcoming paragraph; the
+      // preload must go through that client, not the active one.
+      const target = controller.ttsWebClient;
+      await controller.preloadSSML('<speak>hi</speak>', new AbortController().signal, target);
+      expect(target.speak).toHaveBeenCalledWith('<speak>hi</speak>', expect.anything(), true);
+      expect(controller.ttsEdgeClient.speak).not.toHaveBeenCalled();
+    });
+
+    test('does not switch engines while narration is active', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      Object.defineProperty(controller, 'narrationActive', {
+        configurable: true,
+        get: () => true,
+      });
+      const before = controller.ttsClient;
+
+      await controller.speak('<speak><lang xml:lang="zh-CN">你好</lang></speak>');
+      await settle();
+      expect(controller.ttsClient).toBe(before);
     });
   });
 });

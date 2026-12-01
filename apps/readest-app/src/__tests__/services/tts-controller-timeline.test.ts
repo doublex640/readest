@@ -70,6 +70,7 @@ vi.mock('@/services/tts/NativeTTSClient', () => ({
 vi.mock('@/services/tts/TTSUtils', () => ({
   TTSUtils: {
     getPreferredClient: vi.fn().mockReturnValue('edge-tts'),
+    getPreferredClientForLang: vi.fn().mockReturnValue(null),
     setPreferredClient: vi.fn(),
     setPreferredVoice: vi.fn(),
     getPreferredVoice: vi.fn().mockReturnValue(null),
@@ -144,6 +145,7 @@ vi.mock('foliate-js/text-walker.js', () => ({ textWalker: vi.fn() }));
 
 vi.mock('@/utils/ssml', () => ({
   filterSSMLWithLang: vi.fn((ssml: string) => ssml),
+  parseSSMLLang: vi.fn((_ssml: string, primary?: string) => primary ?? 'en'),
   parseSSMLMarks: vi.fn(() => ({
     plainText: 'hello',
     marks: [{ offset: 0, name: '0', text: 'hello', language: 'en' }],
