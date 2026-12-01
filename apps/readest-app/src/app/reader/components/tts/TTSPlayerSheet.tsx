@@ -473,10 +473,23 @@ const TTSPlayerSheet = ({
   // Each language has its own voice; drop the browsing so the picker reopens
   // on that voice's engine. The reading moving to another language also brings
   // the language row back to it.
+  //
+  // The voice in use changed with the language (a bilingual book switches
+  // engines per paragraph), so refresh the caption/check mark from the engine.
+  // An empty id means the new engine has not spoken yet — clearing lets the
+  // prediction below fill it from the new language's preferences instead of
+  // keeping the previous language's voice, which its voice list cannot resolve.
   useEffect(() => {
     setBrowsedSection(null);
     setPickLang(ttsLang);
     setPickedDefault(null);
+    // Cleared rather than read: getVoiceId() can still name the voice this
+    // engine used for the previous paragraph until it speaks again. The
+    // prediction below fills the new language's default, and the voiceId poll
+    // replaces it once the engine actually resolves one.
+    setSelectedVoice('');
+    setSelectedEngine('');
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ttsLang]);
 
   // A voice the engine has already resolved always wins; otherwise predict

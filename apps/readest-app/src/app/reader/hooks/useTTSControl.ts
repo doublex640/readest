@@ -20,7 +20,11 @@ import {
   TTSVoicesGroup,
 } from '@/services/tts';
 import { DEFAULT_SENTENCE_GAP_SEC } from '@/services/tts/EdgeTTSClient';
-import { DEFAULT_PARAGRAPH_GAP_SEC, TTSLoopState } from '@/services/tts/TTSController';
+import {
+  DEFAULT_PARAGRAPH_GAP_SEC,
+  TTS_LANGUAGE_CHANGED,
+  TTSLoopState,
+} from '@/services/tts/TTSController';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { scaleGapForRate } from '@/services/tts/gap';
 import { eventDispatcher } from '@/utils/event';
@@ -734,6 +738,15 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       setTtsSectionIndex(sectionIndex);
     };
 
+    // LOCAL CUSTOMIZATION (L77): follow the paragraph language. A bilingual
+    // book switches engines per paragraph; the player derives its voice list,
+    // language row and caption from this state, so it must track the paragraph
+    // actually being spoken rather than the session's opening language.
+    const handleLanguageChange = (e: Event) => {
+      const { lang } = (e as CustomEvent<{ lang: string }>).detail;
+      if (lang) setTtsLang(lang);
+    };
+
     ttsController.addEventListener('tts-need-auth', handleNeedAuth);
     ttsController.addEventListener('tts-quota-exceeded', handleQuotaExceeded);
     ttsController.addEventListener('tts-highlight-mark', handleHighlightMark);
@@ -741,6 +754,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     ttsController.addEventListener('tts-position', handlePosition);
     ttsController.addEventListener('tts-state-change', handleStateChange);
     ttsController.addEventListener('tts-section-change', handleSectionIndexChange);
+    ttsController.addEventListener(TTS_LANGUAGE_CHANGED, handleLanguageChange);
     // The controller may have initialized its section before this effect was
     // registered, so hydrate from the same canonical source as the event.
     setTtsSectionIndex(ttsController.getSectionIndex());
@@ -753,6 +767,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       ttsController.removeEventListener('tts-position', handlePosition);
       ttsController.removeEventListener('tts-state-change', handleStateChange);
       ttsController.removeEventListener('tts-section-change', handleSectionIndexChange);
+      ttsController.removeEventListener(TTS_LANGUAGE_CHANGED, handleLanguageChange);
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [ttsController, bookKey]);

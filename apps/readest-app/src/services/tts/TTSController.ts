@@ -158,6 +158,12 @@ export type VoiceScope =
 
 export const languageScope = (lang: string): VoiceScope => ({ kind: 'language', lang });
 
+// LOCAL CUSTOMIZATION (L77): fired when the language a paragraph is spoken in
+// changes (a bilingual book crossing a paragraph boundary). The reader hook
+// mirrors it into its own ttsLang state so the player's voice list, language
+// row and voice caption follow the paragraph actually being read.
+export const TTS_LANGUAGE_CHANGED = 'tts-language-change';
+
 // A sentence position for A-B repeat. A CFI rather than a Range: the section's
 // document is replaced on re-attach and section changes.
 type TTSLoopPoint = { sectionIndex: number; cfi: string };
@@ -2667,14 +2673,25 @@ export class TTSController extends EventTarget {
   // currently speaking. `setLang` stays the single owner of language → client;
   // this only reuses it. Rate is per-client, so re-apply it after a switch (the
   // gap setters already broadcast to every client).
+  //
+  // ttsLang is updated unconditionally, not only when the client changes: the
+  // reader UI derives the voice list, the language row and the voice caption
+  // from it, and with a bilingual book the paragraph language changes even when
+  // the engine happens to stay the same. Leaving it stale is what made the
+  // player show no voice name and treat a voice pick as another language's.
   #applyVoiceScope(scope: VoiceScope): void {
     if (this.narrationActive) return;
-    const target = this.#clientForScope(scope);
-    if (!target || target === this.ttsClient) return;
+    const langChanged = this.ttsLang !== scope.lang;
     this.ttsLang = scope.lang;
-    this.ttsClient = target;
-    void this.ttsClient.setRate(this.ttsRate);
-    this.setPrimaryLang(scope.lang);
+    const target = this.#clientForScope(scope);
+    if (target && target !== this.ttsClient) {
+      this.ttsClient = target;
+      void this.ttsClient.setRate(this.ttsRate);
+      this.setPrimaryLang(scope.lang);
+    }
+    if (langChanged) {
+      this.dispatchEvent(new CustomEvent(TTS_LANGUAGE_CHANGED, { detail: { lang: scope.lang } }));
+    }
   }
 
   async setLang(lang: string) {
@@ -2849,12 +2866,18 @@ export class TTSController extends EventTarget {
       this.ttsClient = this.ttsWebClient;
       await this.ttsClient.setRate(this.ttsRate);
     }
-    // Remembered for the book's language too, so it reads that language next time.
-    TTSUtils.setPreferredClient(this.ttsClient.name, this.ttsLang);
+    // Remembered for the language the voice speaks, so that language reads with
+    // it next time. Keying this off this.ttsLang (the paragraph being read) is
+    // wrong once a picker can choose for another language: picking a Chinese
+    // voice while an English paragraph plays would repoint the English engine.
+    // A multilingual voice speaks every language, so it is remembered under the
+    // language being read — its own `mul` key is never looked up for a book.
+    const prefLang = lang === MULTILINGUAL_LANG ? this.ttsLang : lang;
+    TTSUtils.setPreferredClient(this.ttsClient.name, prefLang);
     TTSUtils.setPreferredVoice(this.ttsClient.name, lang, voiceId);
     // A multilingual voice reads any language, but a voice picked earlier for
     // the book's language comes first: replace that one too (#7430).
-    if (lang === MULTILINGUAL_LANG) {
+    if (lang === MULTILINGUAL_LANG && this.ttsLang) {
       TTSUtils.setPreferredVoice(this.ttsClient.name, this.ttsLang, voiceId);
     }
     await this.ttsClient.setVoice(voiceId);

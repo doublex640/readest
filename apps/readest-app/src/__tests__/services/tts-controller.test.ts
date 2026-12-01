@@ -588,7 +588,9 @@ describe('TTSController', () => {
 
       expect(controller.ttsClient.name).toBe('edge');
       expect(controller.state).toBe('setvoice-paused');
-      expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('edge', '');
+      // L77: keyed by the voice's language, not the (possibly empty) reading
+      // language. normalizeLanguage folds en-US/en-GB onto the same `en` key.
+      expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('edge', 'en');
       expect(TTSUtils.setPreferredVoice).toHaveBeenCalledWith('edge', 'en', 'edge-voice-1');
     });
 
@@ -3201,6 +3203,27 @@ describe('TTSController', () => {
       expect(controller.ttsLang).toBe('zh-CN');
     });
 
+    test('updates ttsLang and notifies the reader even when the engine stays the same', async () => {
+      // Same language for the current client: no switch, but the UI still has
+      // to learn which language is being read (voice list / caption).
+      vi.mocked(TTSUtils.getPreferredClientForLang).mockReturnValue('edge');
+      await controller.init();
+      await controller.initViewTTS(0);
+      expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
+
+      const events: string[] = [];
+      controller.addEventListener('tts-language-change', (e) => {
+        events.push((e as CustomEvent<{ lang: string }>).detail.lang);
+      });
+
+      await controller.speak('<speak xml:lang="ja">こんにちは</speak>');
+      await settle();
+
+      expect(controller.ttsClient).toBe(controller.ttsEdgeClient);
+      expect(controller.ttsLang).toBe('ja');
+      expect(events).toContain('ja');
+    });
+
     test('an English paragraph in a Chinese book still switches to the English engine (L77 fix)', async () => {
       await controller.init();
       await controller.initViewTTS(0);
@@ -3240,6 +3263,19 @@ describe('TTSController', () => {
       const switched = controller.ttsClient;
       expect(switched).toBe(controller.ttsWebClient);
       expect(switched.setRate).toHaveBeenCalledWith(1.5);
+    });
+
+    test('remembers the engine under the picked voice language, not the reading one', async () => {
+      await controller.init();
+      await controller.initViewTTS(0);
+      // Reading English, but the picker chose a Chinese voice: the engine must
+      // be remembered for Chinese, or the English preference is repointed.
+      controller.ttsLang = 'en';
+      vi.mocked(TTSUtils.setPreferredClient).mockClear();
+
+      await controller.setVoice('', 'zh-CN');
+
+      expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith(controller.ttsClient.name, 'zh-CN');
     });
 
     test('preloadSSML uses an explicitly routed client when one is given', async () => {

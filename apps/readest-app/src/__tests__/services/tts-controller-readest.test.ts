@@ -355,11 +355,14 @@ describe('default voice per language', () => {
     expect(controller.ttsClient.name).toBe('edge-tts');
   });
 
-  test("picking a voice remembers its engine for the book's language", async () => {
+  test("picking a voice remembers its engine for the voice's language", async () => {
     await controller.init();
     await controller.setLang('en-GB');
+    // L77: keyed by the picked voice's own language. normalizeLanguage folds
+    // en-US and en-GB onto the same `en` key, so the stored preference is
+    // unchanged for a picker choosing within the reading language.
     await controller.setVoice('kokoro:af_heart', 'en-US');
-    expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('readest-tts', 'en-GB');
+    expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('readest-tts', 'en-US');
   });
 });
 
@@ -374,7 +377,7 @@ describe('setVoice', () => {
     await controller.init();
     await controller.setVoice('kokoro:af_heart', 'en');
     expect(controller.ttsClient).toBe(readest());
-    expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('readest-tts', '');
+    expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('readest-tts', 'en');
     expect(readest().setVoice).toHaveBeenCalledWith('kokoro:af_heart');
   });
 
@@ -454,7 +457,7 @@ describe('custom TTS services', () => {
     await controller.init();
     await controller.setVoice('svc:nova', 'en');
     expect(controller.ttsClient).toBe(custom());
-    expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('custom-tts', '');
+    expect(TTSUtils.setPreferredClient).toHaveBeenCalledWith('custom-tts', 'en');
     expect(custom().setVoice).toHaveBeenCalledWith('svc:nova');
     await controller.setLang('ja');
     expect(controller.ttsClient).toBe(custom());

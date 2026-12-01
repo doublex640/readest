@@ -309,6 +309,45 @@ describe('TTSPlayerSheet', () => {
     expect(screen.queryByText('Guy')).toBeNull();
   });
 
+  // L77: a bilingual book switches engines per paragraph, so the sheet must
+  // re-resolve the voice in use when the reading language changes — otherwise
+  // the caption keeps the previous language's voice (which its own list cannot
+  // even resolve) and reads as no voice at all.
+  test('follows the paragraph language and refreshes the voice caption', async () => {
+    const zhGroups = [
+      {
+        id: 'xf',
+        name: 'Xunfei',
+        engine: 'xfpeiyin',
+        voices: [{ id: 'zh-1', name: '小燕', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    const onGetVoices = vi.fn((lang: string) =>
+      Promise.resolve(lang.startsWith('zh') ? zhGroups : voiceGroups),
+    );
+    const props = makeProps({
+      ttsLang: 'zh',
+      onGetVoices,
+      onGetVoiceId: vi.fn().mockReturnValue('zh-1'),
+      voiceId: 'zh-1',
+    });
+    const { rerender } = render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('小燕'))).toBeTruthy();
+
+    // The reading crossed into an English paragraph; the English engine
+    // resolved its own voice. The caption must follow it.
+    rerender(
+      <TTSPlayerSheet
+        {...props}
+        ttsLang='en'
+        onGetVoiceId={vi.fn().mockReturnValue('ava')}
+        voiceId='ava'
+      />,
+    );
+    expect(await waitFor(() => screen.getByText('Ava'))).toBeTruthy();
+    expect(screen.queryByText('小燕')).toBeNull();
+  });
+
   test('a voice list that arrives after a newer one is discarded', async () => {
     let answerEarly: (groups: typeof voiceGroups) => void = () => {};
     const props = makeProps({
