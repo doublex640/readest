@@ -1,0 +1,233 @@
+// @vitest-environment happy-dom
+import React from 'react';
+import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+
+// Focused harness for the player's one-step-at-a-time Back chain. The main
+// TTSPlayerSheet suite mocks Dialog down to a plain div, so it cannot exercise
+// the onBack prop the real Dialog reads for Escape and Android Back. Here the
+// mock exposes that prop as a button, which stands in for both keys, and the
+// replace-rules page is exposed as a controllable sub-view.
+
+vi.mock('@/hooks/useTranslation', () => ({
+  useTranslation: () => (key: string) => key,
+}));
+
+vi.mock('@/hooks/useResponsiveSize', () => ({
+  useResponsiveSize: (size: number) => size,
+  useDefaultIconSize: () => 24,
+}));
+
+vi.mock('@/components/Dialog', () => ({
+  default: ({
+    isOpen,
+    header,
+    children,
+    onBack,
+  }: {
+    isOpen: boolean;
+    header?: React.ReactNode;
+    children: React.ReactNode;
+    onClose: () => void;
+    onBack?: () => void;
+  }) =>
+    isOpen ? (
+      <div role='dialog'>
+        <button type='button' aria-label='Sheet Back' onClick={onBack} />
+        {header}
+        {children}
+      </div>
+    ) : null,
+}));
+
+const viewState: Record<string, unknown> = {};
+vi.mock('@/store/readerStore', () => ({
+  useReaderStore: () => ({
+    getViewSettings: () => viewState,
+    setViewSettings: vi.fn(),
+  }),
+}));
+
+vi.mock('@/context/EnvContext', () => ({
+  useEnv: () => ({ envConfig: {}, appService: { hasHaptics: false } }),
+}));
+
+vi.mock('@/store/settingsStore', () => ({
+  useSettingsStore: () => ({
+    settings: { globalViewSettings: { ttsRate: 1.0, ttsSentenceGap: 0.15 } },
+  }),
+}));
+
+vi.mock('@/store/bookDataStore', () => ({
+  useBookData: () => ({ book: { title: 'Test', coverImageUrl: null } }),
+}));
+
+vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
+
+vi.mock('@/store/readerProgressStore', () => ({
+  useBookProgress: () => ({ sectionLabel: 'Chapter 1' }),
+  getBookProgress: () => null,
+}));
+
+vi.mock('@/services/tts/voicePreview', () => ({
+  canPreviewEngine: () => false,
+  primeVoicePreview: vi.fn(),
+  suspendReadingForPreview: vi.fn().mockResolvedValue(false),
+  playVoicePreview: vi.fn(),
+  READEST_TTS_ENGINE: 'readest-tts',
+}));
+
+vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
+vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: { id: 'u' } }) }));
+vi.mock('@/hooks/useQuotaStats', () => ({
+  useQuotaStats: () => ({ userProfilePlan: 'pro', customizationPurchased: false }),
+}));
+vi.mock('@/hooks/useAppRouter', () => ({
+  useAppRouter: () => ({ push: vi.fn(), replace: vi.fn(), back: vi.fn() }),
+}));
+vi.mock('@/app/reader/components/tts/TTSChaptersView', () => ({
+  default: () => <div>chapters</div>,
+}));
+vi.mock('@/app/reader/components/tts/TTSExportView', () => ({
+  default: () => <div>export</div>,
+}));
+
+vi.mock('@/components/settings/ttsReplace/TTSReplaceRulesPage', () => ({
+  default: ({
+    subView,
+    onSubViewChange,
+  }: {
+    subView: 'list' | 'import';
+    onSubViewChange?: (view: 'list' | 'import') => void;
+  }) => (
+    <div data-testid='replace-rules'>
+      <span data-testid='replace-subview'>{subView}</span>
+      <button type='button' aria-label='Open Import' onClick={() => onSubViewChange?.('import')} />
+    </div>
+  ),
+}));
+
+import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
+
+const makeProps = (overrides: Record<string, unknown> = {}) => ({
+  bookKey: 'b1',
+  isOpen: true,
+  ttsLang: 'en',
+  isPlaying: false,
+  hasTimeline: true,
+  audioTransport: false,
+  timeoutOption: 0,
+  timeoutTimestamp: 0,
+  chapterRemainingSec: null,
+  onClose: vi.fn(),
+  onTogglePlay: vi.fn(),
+  onBackward: vi.fn(),
+  onForward: vi.fn(),
+  loopState: 'off' as const,
+  onToggleLoop: vi.fn(),
+  onGetLyricLoopRange: vi.fn().mockReturnValue(null),
+  onSetRate: vi.fn(),
+  clientsReady: true,
+  onGetVoices: vi.fn().mockResolvedValue([]),
+  onSetVoice: vi.fn(),
+  onGetVoiceId: vi.fn().mockReturnValue(''),
+  voiceId: '',
+  onSelectTimeout: vi.fn(),
+  onSeek: vi.fn().mockResolvedValue(undefined),
+  onSeekPreview: vi.fn(),
+  onGetPlaybackInfo: vi.fn().mockReturnValue({
+    position: 0,
+    duration: 100,
+    measuredFraction: 0,
+  }),
+  supportsLyrics: false,
+  buffering: false,
+  onGetLyrics: vi.fn().mockResolvedValue(null),
+  onGetActiveIndex: vi.fn().mockReturnValue(-1),
+  onGetLyricPage: vi.fn().mockResolvedValue(null),
+  onPlayFromLyric: vi.fn().mockResolvedValue(undefined),
+  downloads: {
+    supported: false,
+    engine: null,
+    chapters: [],
+    statuses: new Map(),
+    cacheBytes: 0,
+    clearing: false,
+    items: [],
+    itemFor: () => undefined,
+    downloadChapter: vi.fn(),
+    downloadAll: vi.fn(),
+    cancelChapter: vi.fn(),
+    cancelAll: vi.fn(),
+    clearDownloads: vi.fn().mockResolvedValue(undefined),
+    statusOf: vi.fn().mockReturnValue('none'),
+    refresh: vi.fn().mockResolvedValue(undefined),
+  },
+  activeSectionIndex: null,
+  ...overrides,
+});
+
+describe('TTSPlayerSheet back chain', () => {
+  beforeEach(() => {
+    Object.keys(viewState).forEach((key) => delete viewState[key]);
+  });
+  afterEach(() => cleanup());
+
+  test.each([
+    ['Speed', '语速'],
+    ['Voice', '选音色'],
+    ['Sleep Timer', '定时'],
+    ['Replace Rules', '替换规则'],
+  ])('%s sub-view steps back to the lyrics page without closing the sheet', (label) => {
+    const props = makeProps();
+    render(<TTSPlayerSheet {...props} />);
+
+    fireEvent.click(screen.getByLabelText(label));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Sheet Back'));
+
+    // Back once lands on the main player, not the reader behind it.
+    expect(screen.getByLabelText('Previous Paragraph')).toBeTruthy();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  test('Escape/Android Back from Import steps out one level at a time', () => {
+    const props = makeProps();
+    render(<TTSPlayerSheet {...props} />);
+
+    fireEvent.click(screen.getByLabelText('Replace Rules'));
+    expect(screen.getByTestId('replace-subview').textContent).toBe('list');
+    fireEvent.click(screen.getByLabelText('Open Import'));
+    expect(screen.getByTestId('replace-subview').textContent).toBe('import');
+
+    // Import -> Rules list.
+    fireEvent.click(screen.getByLabelText('Sheet Back'));
+    expect(screen.getByTestId('replace-subview').textContent).toBe('list');
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    // Rules -> lyrics page.
+    fireEvent.click(screen.getByLabelText('Sheet Back'));
+    expect(screen.getByLabelText('Previous Paragraph')).toBeTruthy();
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    // Lyrics -> close the sheet.
+    fireEvent.click(screen.getByLabelText('Sheet Back'));
+    expect(props.onClose).toHaveBeenCalledTimes(1);
+  });
+
+  test('the top arrow follows the same one-step chain from Import', () => {
+    const props = makeProps();
+    render(<TTSPlayerSheet {...props} />);
+
+    fireEvent.click(screen.getByLabelText('Replace Rules'));
+    fireEvent.click(screen.getByLabelText('Open Import'));
+
+    fireEvent.click(screen.getByLabelText('Go Back'));
+    expect(screen.getByTestId('replace-subview').textContent).toBe('list');
+    expect(props.onClose).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByLabelText('Go Back'));
+    expect(screen.getByLabelText('Previous Paragraph')).toBeTruthy();
+    expect(props.onClose).not.toHaveBeenCalled();
+  });
+});

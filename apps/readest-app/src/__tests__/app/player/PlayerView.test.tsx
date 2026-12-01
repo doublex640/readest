@@ -603,3 +603,40 @@ describe('PlayerView desktop window chrome', () => {
     expect(container.querySelector('.window-buttons')).toBeNull();
   });
 });
+
+// The route listens for Escape on window too. PlayerView publishes whether a
+// picker owns it so the route can let the Dialog step back instead of leaving
+// /player on the same key. Android Back is unaffected: the Dialog consumes it
+// before the route's sync listener sees it.
+describe('PlayerView picker open state', () => {
+  afterEach(() => cleanup());
+
+  it('publishes picker open/closed to the route and clears it on unmount', () => {
+    const pickerOpenRef = { current: false };
+    const { unmount } = render(
+      <PlayerView
+        book={book}
+        bookKey='h1'
+        controller={asController(new FakeController(undefined))}
+        onGoBack={vi.fn()}
+        onSelectEpisode={vi.fn()}
+        pendingEpisodeId={null}
+        pickerOpenRef={pickerOpenRef}
+      />,
+    );
+    expect(pickerOpenRef.current).toBe(false);
+
+    fireEvent.click(screen.getByLabelText('Speed'));
+    expect(screen.getByRole('dialog')).toBeTruthy();
+    expect(pickerOpenRef.current).toBe(true);
+
+    fireEvent.click(screen.getAllByLabelText('Close')[0]!);
+    expect(screen.queryByRole('dialog')).toBeNull();
+    expect(pickerOpenRef.current).toBe(false);
+
+    fireEvent.click(screen.getByLabelText('Sleep Timer'));
+    expect(pickerOpenRef.current).toBe(true);
+    unmount();
+    expect(pickerOpenRef.current).toBe(false);
+  });
+});

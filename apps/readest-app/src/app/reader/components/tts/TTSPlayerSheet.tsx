@@ -300,6 +300,9 @@ const TTSPlayerSheet = ({
   // the title.
   const [coverFailed, setCoverFailed] = useState(false);
   const [view, setView] = useState<SheetView>('main');
+  // The replace-rules page has its own Import sub-view. Track it here so the
+  // sheet's single Back handler can step out of Import before leaving Rules.
+  const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [voiceGroups, setVoiceGroups] = useState<TTSVoicesGroup[]>([]);
   // What the engine picker shows. `null` means no browsing yet, and the value
   // falls back to the engine of the voice currently in use — not on whatever
@@ -429,6 +432,7 @@ const TTSPlayerSheet = ({
   useEffect(() => {
     if (!isOpen) return;
     setView('main');
+    setReplaceSubView('list');
     setRate(getViewSettings(bookKey)?.ttsRate ?? 1.0);
     setSelectedVoice(onGetVoiceId());
     setSelectedEngine(onGetEngineName?.() ?? '');
@@ -682,6 +686,19 @@ const TTSPlayerSheet = ({
     else handleUpgrade();
   };
 
+  // One way back for the top arrow, Escape and Android Back alike: step out of
+  // the nested Import page first, then out of the current sub-view, and only
+  // close the sheet once the lyrics page itself is on screen.
+  const handleBack = () => {
+    if (view === 'replace' && replaceSubView === 'import') {
+      setReplaceSubView('list');
+    } else if (view !== 'main') {
+      setView('main');
+    } else {
+      onClose();
+    }
+  };
+
   const timeoutOptions = getTTSTimeoutOptions(_);
   // A name a user's own service gave is shown as is; built-in names are UI strings.
   const voiceName = (item: TTSVoice | TTSVoicesGroup) =>
@@ -751,7 +768,7 @@ const TTSPlayerSheet = ({
         <button
           type='button'
           aria-label={_('Go Back')}
-          onClick={() => setView('main')}
+          onClick={handleBack}
           className='btn btn-ghost btn-circle z-10 flex h-8 min-h-8 w-8 hover:bg-transparent focus:outline-hidden'
         >
           <MdArrowBackIosNew size={iconSize24 * 0.8} className='rtl:rotate-180' />
@@ -802,6 +819,7 @@ const TTSPlayerSheet = ({
       )}
       contentClassName='px-4! sm:px-4! mt-[-4px]'
       onClose={onClose}
+      onBack={handleBack}
     >
       {view === 'main' && (
         // sm:pt-4 keeps the cover clear of the box's rounded top edge on
@@ -1158,7 +1176,12 @@ const TTSPlayerSheet = ({
         // LOCAL CUSTOMIZATION (not upstream): the settings page embedded here
         // drops its breadcrumb (the sheet header names it) and keeps the
         // import sub-view's own header, which has nothing above it otherwise.
-        <TTSReplaceRulesPage hideHeader onBack={() => setView('main')} />
+        <TTSReplaceRulesPage
+          hideHeader
+          onBack={() => setView('main')}
+          subView={replaceSubView}
+          onSubViewChange={setReplaceSubView}
+        />
       )}
       {view === 'speed' && (
         <div className='flex w-full flex-col items-center pb-4 pt-2'>

@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type MutableRefObject } from 'react';
 import {
   MdAlarm,
   MdCheck,
@@ -52,6 +52,13 @@ interface PlayerViewProps {
    * subview and to relay it to EpisodesView for the row's busy indicator.
    */
   pendingEpisodeId: string | null;
+  /**
+   * Lets the route know whether a picker sheet is open so its own Escape
+   * handler can step back one level instead of leaving /player underneath it.
+   * Android Back is untouched: the sheet consumes that event before the route
+   * sees it. Only the desktop's two window-level Escape listeners need this.
+   */
+  pickerOpenRef?: MutableRefObject<boolean>;
 }
 
 const PlayerView = ({
@@ -61,6 +68,7 @@ const PlayerView = ({
   onGoBack,
   onSelectEpisode,
   pendingEpisodeId,
+  pickerOpenRef,
 }: PlayerViewProps) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -72,6 +80,14 @@ const PlayerView = ({
   const iconSize32 = useResponsiveSize(32);
 
   const [view, setView] = useState<PlayerSubView>('main');
+  // Shared with the route so a desktop Escape closes this picker first rather
+  // than also running the route's onGoBack on the same key (see page.tsx).
+  useEffect(() => {
+    if (pickerOpenRef) pickerOpenRef.current = view !== 'main';
+    return () => {
+      if (pickerOpenRef) pickerOpenRef.current = false;
+    };
+  }, [view, pickerOpenRef]);
   const [episodesData, setEpisodesData] = useState<{
     episodes: ABSEpisode[];
     progressByEpisodeId: Map<string, ABSMediaProgress>;

@@ -295,6 +295,13 @@ const PlayerRoute = () => {
     return () => ttsSessionManager.removeEventListener('session-changed', onSessionChanged);
   }, [book, session, appService, envConfig, router]);
 
+  // PlayerView publishes whether one of its picker sheets is open. On desktop,
+  // Escape reaches both the sheet's Dialog and this route's keydown handler;
+  // without this guard the sheet closes AND the route leaves /player on the
+  // same key. Android Back is consumed by the sheet first, so unaffected.
+  // The guard sits on the key path only - the header arrow calls handleGoBack
+  // directly and must keep leaving the route even while a picker is open.
+  const pickerOpenRef = useRef(false);
   const handleGoBack = () => {
     // A direct deep link (external share, cold app start) has nowhere for
     // router.back() to land - it would either no-op or exit the app/webview.
@@ -305,6 +312,10 @@ const PlayerRoute = () => {
       navigateToLibrary(router);
     }
   };
+  const handleCancel = () => {
+    if (pickerOpenRef.current) return;
+    handleGoBack();
+  };
 
   // Without this, the Android system Back button falls through to Kotlin's
   // default handler, which finishes the whole activity instead of navigating
@@ -313,8 +324,8 @@ const PlayerRoute = () => {
   // Back to be routed through JS). Reuses the same shared hook the reader and
   // the OPDS browser route already rely on for this, and the same
   // handleGoBack the header back button uses, so Back and the header button
-  // always agree.
-  useKeyDownActions({ onCancel: handleGoBack });
+  // always agree. Escape goes through handleCancel, which defers to the sheet.
+  useKeyDownActions({ onCancel: handleCancel });
 
   // Guards against a double tap (or a tap on a second row before the first
   // claim lands) putting two full claims in flight at once - two
@@ -410,6 +421,7 @@ const PlayerRoute = () => {
           onGoBack={handleGoBack}
           onSelectEpisode={handleSelectEpisode}
           pendingEpisodeId={pendingEpisodeId}
+          pickerOpenRef={pickerOpenRef}
         />
       ) : libraryLoaded && book && isAudiobook(book) && !session && episodes ? (
         <div className='bg-base-100 flex h-full w-full flex-col overflow-hidden'>

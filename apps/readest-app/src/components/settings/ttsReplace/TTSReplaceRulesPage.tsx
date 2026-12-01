@@ -36,6 +36,11 @@ interface TTSReplaceRulesPageProps {
   // way back. The breadcrumb and its description would repeat both, so the
   // player drops them. The import sub-view keeps its own header either way.
   hideHeader?: boolean;
+  // The player owns the back chain of the sheet it embeds this page in, so it
+  // needs to step out of the import sub-view before leaving the rules page.
+  // Controlled only there; the settings dialog keeps the page self-controlled.
+  subView?: 'list' | 'import';
+  onSubViewChange?: (view: 'list' | 'import') => void;
 }
 
 const FormRow: React.FC<{
@@ -78,6 +83,8 @@ const actionButtonClass = clsx(
 const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({
   onBack,
   hideHeader = false,
+  subView,
+  onSubViewChange,
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -85,7 +92,14 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({
 
   const lang = getLocale().split('-')[0]!;
 
-  const [view, setView] = useState<'list' | 'import'>('list');
+  const [localView, setLocalView] = useState<'list' | 'import'>('list');
+  // Controlled from the player so its one back handler can step out of Import
+  // first; uncontrolled in Settings, where the sub-page back stack does it.
+  const view = subView ?? localView;
+  const setView = (next: 'list' | 'import') => {
+    if (subView === undefined) setLocalView(next);
+    onSubViewChange?.(next);
+  };
   const [groupName, setGroupName] = useState('');
   const [name, setName] = useState('');
   const [groupId, setGroupId] = useState(UNGROUPED_GROUP_ID);

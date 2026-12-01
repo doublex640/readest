@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, render, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import type { Book } from '@/types/book';
 
 // Defect A (see the pause-investigation report's "unrelated defects" section):
@@ -89,7 +89,31 @@ vi.mock('@/components/Spinner', () => ({
   default: ({ loading }: { loading: boolean }) => (loading ? <div data-testid='spinner' /> : null),
 }));
 vi.mock('@/app/player/components/PlayerView', () => ({
-  default: ({ bookKey }: { bookKey: string }) => <div data-testid='player-view'>{bookKey}</div>,
+  default: ({
+    bookKey,
+    pickerOpenRef,
+  }: {
+    bookKey: string;
+    pickerOpenRef?: { current: boolean };
+  }) => (
+    <div data-testid='player-view'>
+      {bookKey}
+      <button
+        type='button'
+        data-testid='open-picker'
+        onClick={() => {
+          if (pickerOpenRef) pickerOpenRef.current = true;
+        }}
+      />
+      <button
+        type='button'
+        data-testid='close-picker'
+        onClick={() => {
+          if (pickerOpenRef) pickerOpenRef.current = false;
+        }}
+      />
+    </div>
+  ),
 }));
 
 import { useLibraryStore } from '@/store/libraryStore';
@@ -159,5 +183,22 @@ describe('PlayerPage — Android system Back', () => {
     await waitFor(() => expect(mocks.openAudiobookSession).toHaveBeenCalledTimes(1));
 
     expect(mocks.acquireBackKeyInterception).not.toHaveBeenCalled();
+  });
+
+  it('defers desktop Escape to an open picker instead of leaving /player', async () => {
+    appService.isAndroidApp = false;
+    render(<PlayerPage />);
+    await waitFor(() => expect(mocks.openAudiobookSession).toHaveBeenCalledTimes(1));
+
+    fireEvent.click(screen.getByTestId('open-picker'));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    // The Dialog handles the same key by closing the picker; the route must not
+    // also navigate on it (the two window listeners both see Escape).
+    expect(navigateToLibrary).not.toHaveBeenCalled();
+    expect(routerBack).not.toHaveBeenCalled();
+
+    fireEvent.click(screen.getByTestId('close-picker'));
+    fireEvent.keyDown(window, { key: 'Escape' });
+    expect(navigateToLibrary).toHaveBeenCalledTimes(1);
   });
 });
