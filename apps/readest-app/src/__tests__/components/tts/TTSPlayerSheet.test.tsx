@@ -1530,4 +1530,106 @@ describe('TTSPlayerSheet', () => {
     expect(await waitFor(() => screen.getByText('Guy'))).toBeTruthy();
     expect(screen.queryByLabelText('Language')).toBeNull();
   });
+
+  // LOCAL CUSTOMIZATION (L79): the list is a chooser. A bilingual book switches
+  // engines at a paragraph boundary, and that switch used to swap the language
+  // row, the engine filter and the whole list out from under the reader.
+  test('keeps the voice list on the reader choice while the reading switches language', async () => {
+    const zhGroups = [
+      {
+        id: 'xf',
+        name: 'Xunfei',
+        engine: 'xfpeiyin',
+        voices: [{ id: 'zh-1', name: '小燕', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    const onGetVoices = vi.fn((lang: string) =>
+      Promise.resolve(lang.startsWith('zh') ? zhGroups : voiceGroups),
+    );
+    const props = makeProps({
+      ttsLang: 'zh',
+      onGetVoices,
+      languages: ['zh', 'en'],
+      onGetVoiceId: vi.fn().mockReturnValue('zh-1'),
+      voiceId: 'zh-1',
+    });
+    const { rerender } = render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('小燕'))).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Voice'));
+    const langSelect = (await waitFor(() =>
+      screen.getByLabelText('Language'),
+    )) as HTMLSelectElement;
+    expect(langSelect.value).toBe('zh');
+    const engineSelect = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
+    expect(engineSelect.options[engineSelect.selectedIndex]?.text).toBe('Xunfei');
+
+    // The reading crossed into an English paragraph and its engine resolved
+    // Ava, while the reader is still choosing a Chinese voice.
+    rerender(
+      <TTSPlayerSheet
+        {...props}
+        ttsLang='en'
+        onGetVoiceId={vi.fn().mockReturnValue('ava')}
+        voiceId='ava'
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+
+    expect((screen.getByLabelText('Language') as HTMLSelectElement).value).toBe('zh');
+    const engineAfter = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
+    expect(engineAfter.options[engineAfter.selectedIndex]?.text).toBe('Xunfei');
+    expect(screen.getByText('小燕')).toBeTruthy();
+    expect(screen.queryByText('Ava')).toBeNull();
+    const chosenRow = screen
+      .getAllByText('小燕')
+      .map((el) => el.closest('button'))
+      .find(Boolean)!;
+    expect(chosenRow.getAttribute('aria-current')).toBe('true');
+  });
+
+  // The freeze is scoped to the visit: back on the lyric view the caption names
+  // the voice the reading is actually on now.
+  test('the caption follows the reading again once the list is left', async () => {
+    const zhGroups = [
+      {
+        id: 'xf',
+        name: 'Xunfei',
+        engine: 'xfpeiyin',
+        voices: [{ id: 'zh-1', name: '小燕', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    const props = makeProps({
+      ttsLang: 'zh',
+      onGetVoices: vi.fn((lang: string) =>
+        Promise.resolve(lang.startsWith('zh') ? zhGroups : voiceGroups),
+      ),
+      languages: ['zh', 'en'],
+      onGetVoiceId: vi.fn().mockReturnValue('zh-1'),
+      voiceId: 'zh-1',
+    });
+    const { rerender } = render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('小燕'))).toBeTruthy();
+    fireEvent.click(screen.getByLabelText('Voice'));
+    await waitFor(() => screen.getByLabelText('Language'));
+
+    rerender(
+      <TTSPlayerSheet
+        {...props}
+        ttsLang='en'
+        onGetVoiceId={vi.fn().mockReturnValue('ava')}
+        voiceId='ava'
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(screen.getByText('小燕')).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Go Back'));
+    expect(await waitFor(() => screen.getByText('Ava'))).toBeTruthy();
+    expect(screen.queryByText('小燕')).toBeNull();
+  });
 });

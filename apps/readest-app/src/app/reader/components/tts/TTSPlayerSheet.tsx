@@ -495,12 +495,19 @@ const TTSPlayerSheet = ({
   // on that voice's engine. The reading moving to another language also brings
   // the language row back to it.
   //
+  // LOCAL CUSTOMIZATION (L79): not while the list is open. The reader is
+  // mid-choice there, and a bilingual book switching paragraphs under it used
+  // to swap the language row, the engine filter and the whole list to the
+  // other engine before the choice was made. Leaving the view re-runs this,
+  // so the next visit still opens on the language being read.
+  //
   // The voice in use changed with the language (a bilingual book switches
   // engines per paragraph), so refresh the caption/check mark from the engine.
   // An empty id means the new engine has not spoken yet — clearing lets the
   // prediction below fill it from the new language's preferences instead of
   // keeping the previous language's voice, which its voice list cannot resolve.
   useEffect(() => {
+    if (view === 'voice') return;
     setBrowsedSection(null);
     setPickLang(ttsLang);
     setPickedDefault(null);
@@ -511,7 +518,7 @@ const TTSPlayerSheet = ({
     setSelectedVoice('');
     setSelectedEngine('');
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [ttsLang]);
+  }, [ttsLang, view]);
 
   // LOCAL CUSTOMIZATION (L77): resolve the voice in use against the *reading*
   // language (readingGroups), never the one being browsed. Order of truth:
@@ -519,8 +526,14 @@ const TTSPlayerSheet = ({
   // already on screen (if it still resolves) → the predicted default. This is
   // what lets the caption follow an engine switch at a paragraph boundary and
   // still name a voice before the first utterance.
+  //
+  // LOCAL CUSTOMIZATION (L79): frozen while the list is open — the check mark
+  // and the engine filter stay on what the reader was shown when they entered,
+  // even if the reading crossed into another paragraph's engine meanwhile.
+  // Leaving the view re-runs this and the caption catches up with the reading.
   useEffect(() => {
     if (!isOpen || !clientsReady || readingGroups.length === 0) return;
+    if (view === 'voice') return;
     const runningVoice = onGetVoiceId();
     const runningEngine = onGetEngineName?.() ?? '';
     const engineChanged = !!runningEngine && !!selectedEngine && runningEngine !== selectedEngine;
@@ -549,7 +562,7 @@ const TTSPlayerSheet = ({
     setSelectedVoice(predicted.voiceId);
     setSelectedEngine(predicted.engine);
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [readingGroups, selectedVoice, selectedEngine, ttsLang, voiceId]);
+  }, [readingGroups, selectedVoice, selectedEngine, ttsLang, voiceId, view]);
 
   // LOCAL CUSTOMIZATION (not upstream): the check mark for a language other
   // than the one being read — its stored voice, else the one the engine would
