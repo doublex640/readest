@@ -169,16 +169,13 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   // Bumped on every click so a slow cross-chapter jump cannot flash its target
   // after a later click has already moved the reader elsewhere.
   const navigateTokenRef = useRef(0);
-  const { handlers: longPressHandlers } = useLongPress(
-    {
-      onLongPress: () => {
-        longPressedRef.current = true;
-        itemRef.current?.focus({ preventScroll: true });
-      },
-      threshold: 300,
+  const { handlers: longPressHandlers } = useLongPress({
+    onLongPress: () => {
+      longPressedRef.current = true;
+      itemRef.current?.focus({ preventScroll: true });
     },
-    [],
-  );
+    threshold: 300,
+  });
 
   const handleClickItem = (event: React.MouseEvent | React.KeyboardEvent) => {
     event.preventDefault();

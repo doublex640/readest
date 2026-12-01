@@ -203,6 +203,7 @@ vi.mock('@/services/tts', () => ({
       getSectionIndex: vi.fn().mockReturnValue(0),
       usesAudioTransport: vi.fn().mockReturnValue(false),
       supportsLyrics: vi.fn().mockReturnValue(false),
+      supportsNarrationTimeSkip: vi.fn().mockReturnValue(false),
       reapplyCurrentHighlight: vi.fn(),
       drawLoopRange: vi.fn(),
       kind: 'tts',
@@ -1829,6 +1830,7 @@ describe('useTTSControl background session lifecycle', () => {
     redispatchPosition: vi.fn(),
     usesAudioTransport: vi.fn().mockReturnValue(false),
     supportsLyrics: vi.fn().mockReturnValue(true),
+    supportsNarrationTimeSkip: vi.fn().mockReturnValue(false),
     isBuffering: vi.fn().mockReturnValue(false),
   });
 

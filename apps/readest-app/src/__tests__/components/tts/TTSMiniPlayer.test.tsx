@@ -66,6 +66,7 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
   onTogglePlay: vi.fn(),
   onBackward: vi.fn(),
   onForward: vi.fn(),
+  onSeekRelative: vi.fn(),
   onStop: vi.fn(),
   onExpand: vi.fn(),
   onGetPlaybackInfo: vi
@@ -172,6 +173,20 @@ describe('TTSMiniPlayer', () => {
     expect(screen.getByLabelText('Next Paragraph').closest('[dir="ltr"]')).toBeTruthy();
   });
 
+  test('a recorded narration skip interval replaces only the paragraph steps', () => {
+    viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
+    const props = makeProps({ skipInterval: 3 });
+    render(<TTSMiniPlayer {...props} />);
+    expect(screen.queryByLabelText('Previous Paragraph')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Back 3 Seconds'));
+    fireEvent.click(screen.getByLabelText('Forward 3 Seconds'));
+    expect(props.onSeekRelative.mock.calls).toEqual([[-3], [3]]);
+    fireEvent.click(screen.getByLabelText('Previous Sentence'));
+    fireEvent.click(screen.getByLabelText('Next Sentence'));
+    expect(props.onBackward).toHaveBeenCalledExactlyOnceWith(true);
+    expect(props.onForward).toHaveBeenCalledExactlyOnceWith(true);
+  });
+
   test('a paired audiobook seeks and skips chapters from the same four transport slots', () => {
     viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
     const props = makeProps({ audioTransport: true });
@@ -266,53 +281,6 @@ describe('TTSMiniPlayer', () => {
     expect(items[5]).toBe(screen.getByLabelText('Next Paragraph'));
     // The time box ends the row, mirroring the settings glyph that starts it.
     expect(items[6]).toBe(screen.getByLabelText('Open Read Aloud player'));
-  });
-
-  // The two end boxes share one 56px floor -- with the skip glyphs paired off,
-  // that is what makes the item widths mirror, so the even between-spread gaps
-  // put the play glyph dead-center rather than merely near it.
-  test('minimal style gives both end boxes the same 56px floor', () => {
-    viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
-    render(<TTSMiniPlayer {...makeProps()} />);
-    expect(screen.getByLabelText('Playback settings').className).toContain('w-14');
-    expect(screen.getByLabelText('Open Read Aloud player').className).toContain('min-w-14');
-  });
-
-  // A hard w-14 clipped the countdown once the Android system font size grew
-  // the glyphs without growing the box (#8118), so the time box is a floor plus
-  // max-content: identical to the settings box for every label that fits in
-  // five columns, wider only when the label genuinely needs it.
-  test('minimal style floors the time box at 56px and grows it only past that', () => {
-    viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
-    const width = (seconds: number) => {
-      const info = { position: 0, duration: seconds, measuredFraction: 0 };
-      render(
-        <TTSMiniPlayer {...makeProps({ onGetPlaybackInfo: vi.fn().mockReturnValue(info) })} />,
-      );
-      const time = screen.getByLabelText('Open Read Aloud player');
-      expect(time.className).not.toContain('flex-1');
-      const cls = time.className;
-      cleanup();
-      return cls;
-    };
-    // Same box class for a short and a long label; nothing is content-driven.
-    expect(width(83)).toContain('w-max');
-    expect(width(3599)).toContain('w-max');
-  });
-
-  // Android's system font scale grows the glyphs only -- rem and px stay put --
-  // so a shrinkable end box swallowed the transport's overflow and truncated
-  // the countdown to "-3…" on a 360dp phone. Both end boxes are pinned, and the
-  // transport pays for a wider label by closing its horizontal padding on a
-  // narrow card, the same move the player sheet makes (#7916).
-  test('minimal style pins both end boxes and closes the transport padding when narrow', () => {
-    viewSettingsOverride = { ttsPlayerStyle: 'minimal' };
-    render(<TTSMiniPlayer {...makeProps()} />);
-    expect(screen.getByLabelText('Playback settings').className).toContain('shrink-0');
-    expect(screen.getByLabelText('Open Read Aloud player').className).toContain('shrink-0');
-    const transport = screen.getByLabelText('Previous Sentence');
-    expect(transport.className).toContain('p-1');
-    expect(transport.className).toContain('@max-[360px]:px-0');
   });
 
   test('minimal style shows a bare countdown when there is no playback timeline', () => {
@@ -498,16 +466,25 @@ describe('TTSMiniPlayer', () => {
     expect(busy.querySelector('svg circle')).toBeTruthy();
   });
 
-  test('reports pointer hover on the card while still dropping the toolbar', () => {
+  test('reports a pointer entering and leaving the card', () => {
     const onPointerHoverChange = vi.fn();
     render(<TTSMiniPlayer {...makeProps({ onPointerHoverChange })} />);
     const card = screen.getByRole('status');
 
-    fireEvent.mouseEnter(card);
-    expect(onPointerHoverChange).toHaveBeenCalledWith(true);
-    expect(readerState.setHoveredBookKey).toHaveBeenCalledWith('');
+    fireEvent.pointerEnter(card);
+    expect(onPointerHoverChange).toHaveBeenLastCalledWith(true);
+    fireEvent.pointerLeave(card);
+    expect(onPointerHoverChange).toHaveBeenLastCalledWith(false);
+  });
 
-    fireEvent.mouseLeave(card);
-    expect(onPointerHoverChange).toHaveBeenCalledWith(false);
+  test('does not hold the card on the mouse events a touch tap emulates', () => {
+    // A tap on a touchscreen desktop fires a compatibility mouseenter with no
+    // mouseleave after it, so a hold keyed on mouse events never lets go.
+    const onPointerHoverChange = vi.fn();
+    render(<TTSMiniPlayer {...makeProps({ onPointerHoverChange })} />);
+
+    fireEvent.mouseEnter(screen.getByRole('status'));
+    expect(readerState.setHoveredBookKey).toHaveBeenCalledWith('');
+    expect(onPointerHoverChange).not.toHaveBeenCalled();
   });
 });

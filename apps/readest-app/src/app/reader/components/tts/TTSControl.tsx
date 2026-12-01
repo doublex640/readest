@@ -4,6 +4,7 @@ import { useThemeStore } from '@/store/themeStore';
 import { useReaderStore } from '@/store/readerStore';
 import { useBookData } from '@/store/bookDataStore';
 import { getBookLanguages } from '@/utils/book';
+import { useSettingsStore } from '@/store/settingsStore';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useTTSControl } from '@/app/reader/hooks/useTTSControl';
 import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
@@ -24,12 +25,9 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   const _ = useTranslation();
   const { safeAreaInsets } = useThemeStore();
   const { getViewSettings } = useReaderStore();
+  const { settings } = useSettingsStore();
 
   const [showPlayerSheet, setShowPlayerSheet] = useState(false);
-  // LOCAL CUSTOMIZATION (not upstream): whether the pointer is over the mini
-  // player card. Entering the card clears hoveredBookKey to drop the toolbar,
-  // which would otherwise arm the 5s auto-hide mid-interaction; holding it here
-  // keeps the card up while its transport buttons are in use.
   const [miniPlayerHovered, setMiniPlayerHovered] = useState(false);
   const backButtonTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [shouldMountBackButton, setShouldMountBackButton] = useState(false);
@@ -70,6 +68,17 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   const playerStyle = viewSettings?.ttsPlayerStyle ?? 'full';
   const hasTimeline = tts.ttsClientsInited && tts.handleSupportsPlaybackInfo();
   const audioTransport = tts.ttsClientsInited && tts.audioTransport;
+  // Recorded narration can trade the paragraph steps for a time skip, in both
+  // players, once the reader has set an interval (#8083).
+  const savedSkip = settings.ttsNarrationSkipSeconds;
+  const skipInterval =
+    tts.ttsClientsInited &&
+    tts.supportsNarrationTimeSkip &&
+    savedSkip &&
+    Number.isSafeInteger(savedSkip) &&
+    savedSkip >= 1
+      ? savedSkip
+      : undefined;
   const miniPlayerMounted = tts.showIndicator && !showPlayerSheet;
   const buffering = !tts.ttsClientsInited || tts.buffering;
   const miniPlayerVisible = useMiniPlayerAutoHide(
@@ -79,9 +88,8 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     buffering,
     miniPlayerHovered,
   );
-  // The sheet replaces the card, so no mouseleave ever fires on it: drop the
-  // hover hold when it unmounts or closing the sheet would leave a stale pointer
-  // state that keeps the card up indefinitely.
+  // A card unmounted under the pointer (the sheet replaced it) never reports
+  // pointerleave: drop the hold, or the card would never auto-hide again.
   useEffect(() => {
     if (!miniPlayerMounted) setMiniPlayerHovered(false);
   }, [miniPlayerMounted]);
@@ -202,6 +210,8 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           onTogglePlay={tts.handleTogglePlay}
           onBackward={tts.handleBackward}
           onForward={tts.handleForward}
+          skipInterval={skipInterval}
+          onSeekRelative={tts.handleSeekRelative}
           onStop={handleStop}
           onExpand={handleExpand}
           onGetPlaybackInfo={tts.handleGetPlaybackInfo}
@@ -240,9 +250,12 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
           voiceId={tts.voiceId}
           onSelectTimeout={tts.handleSelectTimeout}
           onSeek={tts.handleSeekTo}
+          onSeekRelative={tts.handleSeekRelative}
           onSeekPreview={tts.handleSeekPreview}
           onGetPlaybackInfo={tts.handleGetPlaybackInfo}
           supportsLyrics={tts.supportsLyrics}
+          supportsNarrationTimeSkip={tts.supportsNarrationTimeSkip}
+          skipInterval={skipInterval}
           buffering={tts.buffering}
           onGetLyrics={tts.handleGetLyrics}
           onGetActiveIndex={tts.handleGetLyricActiveIndex}
