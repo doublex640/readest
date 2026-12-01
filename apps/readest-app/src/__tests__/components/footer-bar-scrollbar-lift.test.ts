@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vitest';
 import {
   HORIZONTAL_SCROLLBAR_FILL,
   HORIZONTAL_SCROLLBAR_LIFT,
+  HORIZONTAL_SCROLLBAR_LIFT_PX,
 } from '@/app/reader/components/footerbar/position';
 
 // Tailwind's `bottom-N` is N * 4px; `bottom-[Npx]` is N px.
@@ -41,5 +42,13 @@ describe('HORIZONTAL_SCROLLBAR_LIFT', () => {
   // the time/page text stays visible no matter how tall the filler is.
   it('outstacks the progress strip (z-10) it is meant to cover', () => {
     expect(zIndex(HORIZONTAL_SCROLLBAR_FILL)).toBeGreaterThan(10);
+  });
+
+  // The footer's bottom-edge reveal gate (LOCAL CUSTOMIZATION) drops pointer
+  // samples at or below this height over a visible horizontal scrollbar. If the
+  // number drifts from the class the bar would sit inside the scrollbar again.
+  it('keeps the numeric lift in step with the class literals', () => {
+    expect(HORIZONTAL_SCROLLBAR_LIFT_PX).toBe(liftPx(HORIZONTAL_SCROLLBAR_LIFT));
+    expect(HORIZONTAL_SCROLLBAR_LIFT_PX).toBe(fillPx(HORIZONTAL_SCROLLBAR_FILL));
   });
 });

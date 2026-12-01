@@ -20,6 +20,7 @@ vi.mock('@/context/EnvContext', () => ({
 const readerState = vi.hoisted(() => ({
   hoveredBookKey: null as string | null,
   pointerDoc: false,
+  viewSettings: null as Record<string, unknown> | null,
 }));
 const setHoveredBookKey = vi.hoisted(() => vi.fn());
 vi.mock('@/store/readerStore', () => {
@@ -39,7 +40,7 @@ vi.mock('@/store/readerStore', () => {
           : null,
       getViewState: () => null,
       getProgress: () => null,
-      getViewSettings: () => null,
+      getViewSettings: () => readerState.viewSettings,
     }),
     { getState: () => ({ hoveredBookKey: readerState.hoveredBookKey }) },
   );
@@ -98,6 +99,7 @@ describe('FooterBar near-edge reveal', () => {
     cleanup();
     document.body.innerHTML = '';
     readerState.pointerDoc = false;
+    readerState.viewSettings = null;
     setHoveredBookKey.mockReset();
   });
 
@@ -148,5 +150,35 @@ describe('FooterBar near-edge reveal', () => {
       }),
     );
     expect(setHoveredBookKey).not.toHaveBeenCalled();
+  });
+
+  // A vertical scrolled book keeps a visible horizontal scrollbar in the bottom
+  // 17px the edge band samples. Reaching for the thumb crosses the band, and on
+  // the native bar itself no event ever arrives again -- so the band must not
+  // re-summon the bar there, or the thumb stays covered for good (LOCAL).
+  it('ignores the band while the book shows a horizontal scrollbar', () => {
+    cleanup();
+    readerState.viewSettings = { vertical: true, scrolled: true, hideScrollbar: false };
+    render(
+      <FooterBar bookKey='book-1' bookFormat='EPUB' isHoveredAnim={false} gridInsets={insets} />,
+    );
+    fireEvent.mouseMove(window, { clientX: 400, clientY: 895 });
+    expect(setHoveredBookKey).not.toHaveBeenCalled();
+    window.dispatchEvent(
+      new MessageEvent('message', {
+        data: { type: 'iframe-edge-hover', bookKey: 'book-1', windowX: 400, windowY: 895 },
+      }),
+    );
+    expect(setHoveredBookKey).not.toHaveBeenCalled();
+  });
+
+  it('keeps the band alive when the scrollbar is hidden by setting', () => {
+    cleanup();
+    readerState.viewSettings = { vertical: true, scrolled: true, hideScrollbar: true };
+    render(
+      <FooterBar bookKey='book-1' bookFormat='EPUB' isHoveredAnim={false} gridInsets={insets} />,
+    );
+    fireEvent.mouseMove(window, { clientX: 400, clientY: 895 });
+    expect(setHoveredBookKey).toHaveBeenCalledWith('book-1');
   });
 });

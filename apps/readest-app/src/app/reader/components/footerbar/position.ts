@@ -22,6 +22,16 @@ export const getFooterBarPosition = (
 export const HORIZONTAL_SCROLLBAR_LIFT = 'sm:bottom-[17px]!';
 
 /**
+ * The pixel height behind HORIZONTAL_SCROLLBAR_LIFT and HORIZONTAL_SCROLLBAR_FILL:
+ * the footer bar, its hover strip and the opaque filler all stand on this
+ * number, and so does the footer's bottom-edge reveal gate (LOCAL CUSTOMIZATION,
+ * not upstream): with the horizontal scrollbar visible, pointer samples at or
+ * below this line belong to the scrollbar and must never summon the bar.
+ * Kept in step with the class literals by footer-bar-scrollbar-lift.test.ts.
+ */
+export const HORIZONTAL_SCROLLBAR_LIFT_PX = 17;
+
+/**
  * LOCAL CUSTOMIZATION (not upstream): the opaque filler that closes the gap
  * the lift above opens at the bottom edge. It must match
  * HORIZONTAL_SCROLLBAR_LIFT in height: a footer raised by 17px with only a

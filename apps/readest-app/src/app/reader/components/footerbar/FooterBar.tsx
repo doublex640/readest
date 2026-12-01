@@ -31,6 +31,7 @@ import {
   getFooterBarPosition,
   HORIZONTAL_SCROLLBAR_FILL,
   HORIZONTAL_SCROLLBAR_LIFT,
+  HORIZONTAL_SCROLLBAR_LIFT_PX,
 } from './position';
 import TTSControl from '../tts/TTSControl';
 
@@ -272,6 +273,15 @@ const FooterBar: React.FC<FooterBarProps> = ({
   const needHorizontalScroll =
     (viewSettings?.vertical && viewSettings?.scrolled) ||
     (isFixedLayout && viewSettings?.zoomLevel && viewSettings.zoomLevel > 100);
+  // LOCAL CUSTOMIZATION (not upstream): when the book scrolls horizontally and
+  // its scrollbar is actually visible, the bottom HORIZONTAL_SCROLLBAR_LIFT_PX
+  // belong to that scrollbar. Reaching for the thumb means moving through the
+  // edge band, and once the pointer sits on the native bar no event ever
+  // arrives again -- so a reveal fired there would cover the thumb and keep it
+  // covered for good. With "Hide Scrollbar" on the slot is only a transparent
+  // reservation and the thumb is never shown, so the edge reveal keeps its
+  // original undecorated-window job.
+  const bottomScrollbarVisible = needHorizontalScroll && !(viewSettings?.hideScrollbar ?? false);
 
   const containerClasses = clsx(
     'footer-bar shadow-xs bottom-0 left-0 z-10 flex w-full flex-col',
@@ -302,6 +312,13 @@ const FooterBar: React.FC<FooterBarProps> = ({
     if (isMobile) return;
     const reveal = (clientX: number, clientY: number) => {
       if (pointerInDoc || clientY < window.innerHeight - EDGE_HOVER_PX) return;
+      // LOCAL CUSTOMIZATION (not upstream): over a visible horizontal scrollbar
+      // the edge band is the scrollbar's own travel -- a sample there (window
+      // mousemove or the iframe bridge alike) must not re-summon the bar the
+      // reader just escaped, or the thumb stays covered with no way out.
+      if (bottomScrollbarVisible && clientY >= window.innerHeight - HORIZONTAL_SCROLLBAR_LIFT_PX) {
+        return;
+      }
       const cell = document.getElementById(`gridcell-${bookKey}`);
       if (!cell) return;
       const rect = cell.getBoundingClientRect();
@@ -322,7 +339,7 @@ const FooterBar: React.FC<FooterBarProps> = ({
       window.removeEventListener('mousemove', onMouseMove);
       window.removeEventListener('message', onMessage);
     };
-  }, [bookKey, isMobile, pointerInDoc, setHoveredBookKey]);
+  }, [bookKey, isMobile, pointerInDoc, bottomScrollbarVisible, setHoveredBookKey]);
 
   // With "Keep Button Layout Horizontal" on, a vertical-rl book keeps the
   // horizontal book's button order on both layouts: the mobile chrome is not
