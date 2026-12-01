@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { MdAdd, MdDelete } from 'react-icons/md';
 import { IoMdCloseCircleOutline } from 'react-icons/io';
 import ModalPortal from '@/components/ModalPortal';
@@ -7,6 +7,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { ensureVoicePluginsLoaded, useVoicePluginStore } from '@/store/voicePluginStore';
+import { readPluginConfig } from '@/services/tts/voicePlugin/configStore';
 import { eventDispatcher } from '@/utils/event';
 import SubPageHeader from './SubPageHeader';
 import VoicePluginConfigDialog from './VoicePluginConfigDialog';
@@ -38,6 +39,21 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
   const [pendingDelete, setPendingDelete] = useState<VoicePluginRecord | null>(null);
   // The engine whose settings sheet is open (login cookie, API key, ...).
   const [configuring, setConfiguring] = useState<VoicePluginRecord | null>(null);
+  // Values live in their own localStorage record (configStore), so a saved
+  // sheet has to be re-read rather than trusting the engine record. `configuring`
+  // is in the deps on purpose: closing the sheet is the refresh signal.
+  const configuredIds = useMemo(() => {
+    const ids = new Set<string>();
+    for (const record of plugins) {
+      if (
+        (record.configFields?.length ?? 0) > 0 &&
+        Object.keys(readPluginConfig(record.id)).length > 0
+      ) {
+        ids.add(record.id);
+      }
+    }
+    return ids;
+  }, [plugins, configuring]);
 
   const { selectFiles } = useFileSelector(appService, _);
 
@@ -176,30 +192,35 @@ const VoicePlugins: React.FC<VoicePluginsProps> = ({ onBack, onChanged }) => {
             role='none'
             key={plugin.id}
             className={clsx(
-              'card min-h-12 border shadow-xs',
+              'card relative min-h-20 border shadow-xs',
               plugin.error ? 'border-error/50 bg-base-100' : 'border-base-200 bg-base-100',
             )}
             title={plugin.error || plugin.description || plugin.id}
           >
-            <div className='card-body flex flex-row items-center justify-center gap-2 p-2'>
-              <div className='min-w-0 text-center'>
-                <div
-                  className={clsx(
-                    'truncate text-sm',
-                    plugin.error ? 'text-error' : 'text-base-content',
-                  )}
-                >
-                  {plugin.name}
-                </div>
-                <div className='text-base-content/50 line-clamp-1 text-[11px]'>
+            <div className='card-body flex flex-col items-center justify-center gap-0.5 p-2 pb-8'>
+              <div
+                className={clsx(
+                  'w-full truncate text-center text-sm',
+                  plugin.error ? 'text-error' : 'text-base-content',
+                )}
+              >
+                {plugin.name}
+              </div>
+              <div className='text-base-content/50 flex w-full items-center justify-center gap-1 text-[11px]'>
+                <span className='min-w-0 truncate'>
                   {plugin.error ? _('Failed to load') : `v${plugin.version}`}
-                </div>
+                </span>
+                {configuredIds.has(plugin.id) && (
+                  <span className='border-warning/50 text-warning shrink-0 rounded border px-1 leading-tight'>
+                    {_('Configured')}
+                  </span>
+                )}
               </div>
               {!isDeleteMode && (plugin.configFields?.length ?? 0) > 0 && (
                 <button
                   type='button'
                   onClick={() => setConfiguring(plugin)}
-                  className='btn btn-ghost btn-xs absolute right-0.5 top-0.5 h-6 min-h-0 w-6 p-0'
+                  className='btn btn-ghost btn-xs absolute right-1 bottom-1 h-6 min-h-0 w-6 p-0'
                   title={_('Engine Settings')}
                   aria-label={_('Engine Settings')}
                 >
