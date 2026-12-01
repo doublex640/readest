@@ -11,8 +11,9 @@ import { Overlayer } from 'foliate-js/overlayer.js';
 // tall box, already the accumulated strip, swallow the line rect), and the
 // union painted the second line from the margin up to the first line's right
 // edge. The overlayer now keeps the tall box off the strips and tints that box
-// whole — its top level with the first line beside it — so the letter keeps the
-// same margin above and below at any font-size.
+// whole — its top level with the first line beside it, its bottom on the first
+// body-line bottom that still holds the glyph — so the tint ends flush with a
+// line of text instead of running into the one below it at any font-size.
 const DROP_EPUB_URL = new URL('../fixtures/data/repro-dropcap-highlight.epub', import.meta.url)
   .href;
 
@@ -193,5 +194,46 @@ describe('Overlayer drop-cap highlight (browser)', () => {
   it('paints a Chinese drop cap as its box plus the first line only', async () => {
     const { doc, overlayer } = await open(dropBook, 0);
     expectCleanDropCap(doc, overlayer, 'zh', '哈利差一点儿叫出声来。', '叫出声来。');
+  });
+
+  // A larger letter reserves a box that runs past the line the body text
+  // actually ends on. The tint stops at a body-line bottom that still holds
+  // the glyph, so it never reaches into the following line.
+  it('ends an oversized drop cap on a body line, not at the float box bottom', async () => {
+    const { doc, overlayer } = await open(dropBook, 0);
+    const p = doc.getElementById('en')!;
+    const style = doc.createElementNS('http://www.w3.org/1999/xhtml', 'style');
+    style.textContent = '#en::first-letter { font-size: 3.5em }';
+    doc.head.append(style);
+
+    const text = p.firstChild as Text;
+    const end = text.textContent!.indexOf('close thing.') + 'close thing.'.length;
+    const range = doc.createRange();
+    range.setStart(text, 0);
+    range.setEnd(text, end);
+    const rects = Array.from(range.getClientRects());
+    const floatBox = rects[0]!;
+    const lines = rects.slice(1);
+
+    const shapes = drawSentence(overlayer, range);
+    const lineRect = shapes.reduce((a, b) => (b.width > a.width ? b : a));
+    const capStrip = shapes.find((s) => s !== lineRect)!;
+    const bottom = capStrip.y + capStrip.height;
+
+    expect(bottom).toBeLessThan(floatBox.bottom - 1);
+    const lineHeight =
+      lines.length > 1 ? lines[1]!.top - lines[0]!.top : (lines[0]!.bottom - lines[0]!.top) * 1.28;
+    const lineBottoms = Array.from({ length: 12 }, (_, k) => lines[0]!.bottom + k * lineHeight);
+    expect(lineBottoms.some((b) => Math.abs(b - bottom) < 0.6)).toBe(true);
+
+    // the glyph itself is still inside the strip
+    const fl = getComputedStyle(p, '::first-letter');
+    const ctx = doc.createElement('canvas').getContext('2d')!;
+    ctx.font = `${fl.fontStyle} ${fl.fontWeight} ${fl.fontSize} ${fl.fontFamily}`;
+    const m = ctx.measureText(text.textContent!.trimStart()[0]!);
+    const halfLeading =
+      (floatBox.height - (m.fontBoundingBoxAscent + m.fontBoundingBoxDescent)) / 2;
+    const baseline = floatBox.top + halfLeading + m.fontBoundingBoxAscent;
+    expect(bottom).toBeGreaterThanOrEqual(baseline + m.actualBoundingBoxDescent - 0.6);
   });
 });
