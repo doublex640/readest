@@ -36,7 +36,7 @@ const FormRow: React.FC<{
 // Inline editor sits on a base-200 trough, so the hover wash steps up to
 // base-300/60 to stay visible -- same chromeless rule as SettingsInput.
 const inputClass = clsx(
-  'input settings-content h-9 max-w-[60%] rounded-md',
+  'input settings-content h-9 w-full min-w-0 rounded-md',
   'border-0! bg-transparent! pe-0! ps-2! text-end',
   'hover:bg-base-300/60! focus:bg-base-300/60!',
   'focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0!',

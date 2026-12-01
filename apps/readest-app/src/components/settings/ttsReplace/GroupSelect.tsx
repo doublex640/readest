@@ -125,7 +125,7 @@ const GroupSelect: React.FC<GroupSelectProps> = ({
   };
 
   return (
-    <div data-setting-id={dataSettingId} className='flex max-w-[60%] justify-end'>
+    <div data-setting-id={dataSettingId} className='flex w-full min-w-0 justify-end'>
       <button
         ref={buttonRef}
         type='button'

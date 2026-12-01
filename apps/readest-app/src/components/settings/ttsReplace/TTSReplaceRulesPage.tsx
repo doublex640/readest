@@ -66,7 +66,7 @@ const formCardClass = clsx(
 // transparent at rest, a base-200 wash only on hover/focus, text hugging the
 // trailing edge. The form card is base-100, so base-200/60 reads as the wash.
 const inputClass = clsx(
-  'input settings-content h-9 max-w-[60%] rounded-md',
+  'input settings-content h-9 w-full min-w-0 rounded-md',
   'border-0! bg-transparent! pe-0! ps-2! text-end',
   'hover:bg-base-200/60! focus:bg-base-200/60!',
   'focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0!',
