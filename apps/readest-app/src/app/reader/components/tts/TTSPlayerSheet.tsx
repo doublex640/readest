@@ -333,10 +333,14 @@ const TTSPlayerSheet = ({
   // the reading moves to another language; picking a voice for a different
   // language only stores that language's default (see handleSelectVoice).
   const [pickLang, setPickLang] = useState(ttsLang);
-  const [pickedDefault, setPickedDefault] = useState<{
-    engine: string;
-    voiceId: string;
-  } | null>(null);
+  // LOCAL CUSTOMIZATION (L80): the engine/voice pair the picker marks as
+  // chosen. Snapshotted from the voice in use when the list opens and then
+  // owned by the picker alone: the reading crosses into other languages and
+  // engines underneath, and neither the engine row nor the check mark may
+  // follow it while the reader is still choosing. Switching the language row
+  // by hand loads that language's own engine instead, so a book read with
+  // engine A in Chinese and engine B in English reopens on each when picked.
+  const [browsePick, setBrowsePick] = useState<{ engine: string; voiceId: string } | null>(null);
   // The book's languages this engine has voices for, probed when the voice view
   // opens: an engine without any English voice must not offer an empty list.
   const [offeredLangs, setOfferedLangs] = useState<string[]>([]);
@@ -460,6 +464,24 @@ const TTSPlayerSheet = ({
     if (next !== current) void saveSysSettings(envConfig, 'ttsNarrationSkipSeconds', next);
   };
 
+  // LOCAL CUSTOMIZATION (L80): what the picker should open on for a language.
+  // The language being read opens on the voice actually in use (what the
+  // caption names); any other language opens on the engine the reader picked
+  // for it — its stored default, never a prediction, so the row does not drift
+  // to another engine while the list is being browsed.
+  const pickForLang = (lang: string) => {
+    if (isSameLang(lang, ttsLang)) {
+      return selectedVoice ? { engine: selectedEngine, voiceId: selectedVoice } : null;
+    }
+    const engine = TTSUtils.getPreferredClientForLang(lang) ?? '';
+    if (!engine) return null;
+    const voiceId =
+      TTSUtils.getPreferredVoice(engine, lang) ??
+      TTSUtils.getPreferredVoice(engine, MULTILINGUAL_LANG) ??
+      '';
+    return { engine, voiceId };
+  };
+
   // Fresh open: land on the main view with current rate/voice.
   useEffect(() => {
     if (!isOpen) return;
@@ -471,7 +493,7 @@ const TTSPlayerSheet = ({
     setBrowsedSection(null);
     // The language row always reopens on the language being read.
     setPickLang(ttsLang);
-    setPickedDefault(null);
+    setBrowsePick(null);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [isOpen]);
 
@@ -536,7 +558,7 @@ const TTSPlayerSheet = ({
     if (view === 'voice') return;
     setBrowsedSection(null);
     setPickLang(ttsLang);
-    setPickedDefault(null);
+    setBrowsePick(null);
     // Cleared rather than read: getVoiceId() can still name the voice this
     // engine used for the previous paragraph until it speaks again. The
     // prediction below fills the new language's default, and the voiceId poll
@@ -590,23 +612,7 @@ const TTSPlayerSheet = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [readingGroups, selectedVoice, selectedEngine, ttsLang, voiceId, view]);
 
-  // LOCAL CUSTOMIZATION (not upstream): the check mark for a language other
-  // than the one being read — its stored voice, else the one the engine would
-  // pick, predicted by the same rules as the reading language's.
-  useEffect(() => {
-    if (!isOpen || voiceGroups.length === 0 || isSameLang(pickLang, ttsLang)) return;
-    const stillListed =
-      !!pickedDefault &&
-      voiceGroups.some(
-        (group) =>
-          group.engine === pickedDefault.engine &&
-          group.voices.some((voice) => voice.id === pickedDefault.voiceId),
-      );
-    if (stillListed) return;
-    setPickedDefault(predictDefaultVoice(voiceGroups, pickLang));
-  }, [isOpen, pickLang, ttsLang, voiceGroups, pickedDefault]);
-
-  // LOCAL CUSTOMIZATION (not upstream): the languages this picker can offer —
+  // LOCAL CUSTOMIZATION (L80): the languages this picker can offer —
   // the book's, minus the ones this engine has no voices for (a Chinese-only
   // engine would otherwise show an empty English list). Probed once per
   // opening of the voice view; the language being read is always kept.
@@ -631,18 +637,25 @@ const TTSPlayerSheet = ({
     return () => {
       current = false;
     };
+    // LOCAL CUSTOMIZATION (L80): probed once per opening of the view. ttsLang
+    // is read but deliberately not a dependency: the reading switching language
+    // must not re-probe and re-order the frozen language options.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isOpen, view, clientsReady, languages, ttsLang]);
+  }, [isOpen, view, clientsReady, languages]);
 
-  // The voice the picker marks as chosen: the one in use for the language being
-  // read, or — for another language — its own stored (else predicted) default.
-  const pickSelected = isSameLang(pickLang, ttsLang)
-    ? { engine: selectedEngine, voiceId: selectedVoice }
-    : (pickedDefault ?? { engine: '', voiceId: '' });
+  // The voice the picker marks as chosen. LOCAL CUSTOMIZATION (L80): it comes
+  // from the browsing snapshot alone — deriving it from the reading made a
+  // paragraph boundary swap the engine row to another engine mid-choice.
+  const pickSelected = browsePick ?? { engine: '', voiceId: '' };
 
-  // Opens on the engine of the voice currently in use, never on a browsed one.
+  // Opens on the engine of the marked pair, never on a browsed one. An engine
+  // picked for a language whose voice is not stored yet still shows the row.
   const derivedSection = useMemo(() => {
-    if (!pickSelected.voiceId) return '';
+    if (!pickSelected.engine && !pickSelected.voiceId) return '';
+    if (!pickSelected.voiceId) {
+      const group = voiceGroups.find((g) => g.engine === pickSelected.engine);
+      return group ? sectionKey(group) : '';
+    }
     // Same id can exist in several engines; prefer the one actually in use,
     // then fall back to the first group owning the id.
     const group =
@@ -686,9 +699,12 @@ const TTSPlayerSheet = ({
 
   const handlePickLangChange = (event: ChangeEvent<HTMLSelectElement>) => {
     voicePreview.stop();
+    const lang = event.target.value;
     setBrowsedSection(null);
-    setPickedDefault(null);
-    setPickLang(event.target.value);
+    setPickLang(lang);
+    // LOCAL CUSTOMIZATION (L80): land on the engine picked for that language
+    // (Chinese A, English B), not on whatever the reading happens to run.
+    setBrowsePick(pickForLang(lang));
   };
 
   const handleSelectRate = (value: number) => {
@@ -716,6 +732,9 @@ const TTSPlayerSheet = ({
     if (!isOpen || view !== 'voice') {
       stopPreview();
       setBrowsedSection(null);
+      // LOCAL CUSTOMIZATION (L80): the snapshot lives for one visit; the next
+      // one opens on whatever is being read by then.
+      setBrowsePick(null);
     }
   }, [isOpen, view, stopPreview]);
   useEffect(() => {
@@ -731,7 +750,7 @@ const TTSPlayerSheet = ({
     // pick it up on their own.
     if (!isSameLang(pickLang, ttsLang)) {
       onSetDefaultVoice?.(engine ?? '', pickLang, voice);
-      setPickedDefault({ engine: engine ?? '', voiceId: voice });
+      setBrowsePick({ engine: engine ?? '', voiceId: voice });
       return;
     }
     onSetVoice(voice, lang, voicePreview.pausedReading);
@@ -1176,6 +1195,10 @@ const TTSPlayerSheet = ({
                 // Clear the filter; the engine re-derives from the voice in use.
                 setBrowsedSection(null);
                 setVoiceQuery('');
+                // LOCAL CUSTOMIZATION (L80): freeze what the caption shows for
+                // the whole visit.
+                setPickLang(ttsLang);
+                setBrowsePick(pickForLang(ttsLang));
                 setView('voice');
               }}
               className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
