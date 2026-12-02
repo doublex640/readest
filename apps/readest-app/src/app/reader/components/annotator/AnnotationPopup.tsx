@@ -118,7 +118,7 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
             className={clsx(
               'selection-buttons h-full w-full p-2',
               toolbarColumns
-                ? 'grid place-content-center place-items-center gap-x-2'
+                ? 'grid place-content-center place-items-center gap-2'
                 : [
                     // The buttons ride a fixed 8px pitch shared with the popup
                     // width and the wrap calculation (L84); the popup is sized

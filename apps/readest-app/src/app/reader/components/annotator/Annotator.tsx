@@ -450,7 +450,16 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
           Math.max(toolbarGrid.columns - 1, 0) * TOOL_BUTTON_GAP_PIX,
         annotPopupMaxWidth,
       );
-  const annotPopupHeight = useResponsiveSize(44) * toolbarGrid.rows;
+  // Single rows keep the original 44px slot (55px on a phone); many rows use
+  // the very same button/gap budget as the width (L87). The old 44px-per-row
+  // slot left ~26px of dead space above and below the grid: the 32px buttons
+  // were packed tight by place-content-center inside an over-tall box.
+  const annotPopupHeight =
+    toolbarGrid.rows > 1
+      ? TOOLBAR_INLINE_PADDING_PIX +
+        toolbarGrid.rows * TOOL_BUTTON_SIZE_PIX +
+        (toolbarGrid.rows - 1) * TOOL_BUTTON_GAP_PIX
+      : useResponsiveSize(44);
   // The style/color strip that rides on the toolbar's far side, with its gap.
   const highlightOptionsBlock = useResponsiveSize(28 + 16);
   // Set while the toolbar shares its side with the footnote popup because the
