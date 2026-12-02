@@ -264,6 +264,14 @@ export class TTSController extends EventTarget {
   // re-prices only when this changes, so polling stays free while an
   // asynchronously resolved voice still gets followed.
   #timelineVoice: string = '';
+  // LOCAL CUSTOMIZATION (L82): bookkeeping start (seconds at the current rate)
+  // of the sentence that is sounding, snapshotted when that sentence begins.
+  // Mid-sentence re-pricing — measured durations landing, the engine/script
+  // calibration drifting — shifts the timeline's own prefix, which used to
+  // pull the reported position backwards between polls; the UI's monotonic
+  // clamp then froze the countdown until real playback caught up. Reporting
+  // anchor + chunk position keeps the sounding sentence's start fixed.
+  #speakAnchorSec: number | null = null;
   #currentSentenceIndex: number = -1;
   #seekByQueue: Promise<void> = Promise.resolve();
   // Set while an utterance has been handed to the client but no audio has been
@@ -632,6 +640,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#speakAnchorSec = null;
     this.reapplyCurrentHighlight();
     this.redispatchPosition();
   }
@@ -1082,6 +1091,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#speakAnchorSec = null;
     if (this.#ttsDoc !== doc) this.#ttsDocSheet++;
     this.#ttsDoc = doc;
 
@@ -1152,6 +1162,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#speakAnchorSec = null;
     if (!(await this.#initTTSForSection(sectionIndex))) return;
     if (!lastRange) return;
     try {
@@ -1212,6 +1223,9 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = timeline;
     this.#timelineSectionIndex = sectionIndex;
     this.#timelineVoice = this.ttsClient.getVoiceId();
+    // A fresh timeline prices sentences from scratch; any anchor from the old
+    // one is meaningless.
+    this.#speakAnchorSec = null;
     // Tell the cache which sentences make up this section (ordinal-keyed);
     // once every ordinal has a recorded synthesis key, the section can be
     // compacted into one pack file.
@@ -1624,8 +1638,12 @@ export class TTSController extends EventTarget {
     }
     if (index < 0) return null;
     const within = this.ttsClient.getChunkPosition?.() ?? 0;
+    // LOCAL CUSTOMIZATION (L82): report from the sentence-start anchor frozen
+    // when this sentence began, not from the live (re-pricing) prefix; a
+    // missing anchor (no mark dispatched yet) falls back to the live one.
+    const anchor = this.#speakAnchorSec ?? timeline.positionAt(index, 0);
     return {
-      position: timeline.positionAt(index, within),
+      position: anchor + within / this.ttsRate,
       duration,
       // The buffer bar: how far synthesized audio reaches past this sentence.
       measuredFraction: timeline.getBufferedFraction(index),
@@ -3090,6 +3108,11 @@ export class TTSController extends EventTarget {
           // audible sentence for position reporting.
           this.#sectionTimeline.refresh();
           this.#currentSentenceIndex = this.#sectionTimeline.indexOfRange(range);
+          // LOCAL CUSTOMIZATION (L82): freeze this sentence's bookkeeping
+          // start for position reporting; the re-price above may have moved
+          // it, and following the moving prefix stalls the UI countdown.
+          if (this.#currentSentenceIndex >= 0)
+            this.#speakAnchorSec = this.#sectionTimeline.positionAt(this.#currentSentenceIndex, 0);
           if (this.#currentSentenceIndex >= 0) {
             located = {
               sectionIndex: this.#ttsSectionIndex,
@@ -3342,6 +3365,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#speakAnchorSec = null;
     this.#ttsDoc = null;
     this.#tts = null;
     this.#mediaOverlaySection = null;

@@ -36,22 +36,58 @@ describe('usePlaybackInfo', () => {
     expect(result.current.position).toBe(12);
   });
 
-  test('holds position monotonic against small backward drift, follows big jumps', () => {
+  test('keeps walking when the bookkeeping steps back, rejoins without a jump', () => {
     const get = vi.fn().mockReturnValue(info(20));
     const { result } = renderHook(() =>
       usePlaybackInfo({ bookKey: 'b1', isEink: false, onGetPlaybackInfo: get }),
     );
-    get.mockReturnValue(info(18.5)); // < 3s drift: estimate refinement
+    expect(result.current.position).toBe(20);
+    // (L82) A correction shorter than the estimate: the poll reports a small
+    // backward step. The countdown keeps walking at real seconds instead of
+    // freezing on the held value.
+    get.mockReturnValue(info(18.5)); // < 3s drift
     act(() => {
       vi.advanceTimersByTime(1000);
     });
-    expect(result.current.position).toBe(20);
-
-    get.mockReturnValue(info(5)); // > 3s jump: deliberate (seek / chapter)
+    expect(result.current.position).toBe(21); // 20 + 1s chase
+    // The bookkeeping advances; the display rejoins it without a jump back.
+    get.mockReturnValue(info(21.4));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.position).toBe(21.4);
+    // > 3s jump is still deliberate (seek / chapter): follow it.
+    get.mockReturnValue(info(5));
     act(() => {
       vi.advanceTimersByTime(1000);
     });
     expect(result.current.position).toBe(5);
+  });
+
+  test('chase is capped at 3s ahead of the bookkeeping and holds through pauses', () => {
+    const get = vi.fn().mockReturnValue(info(97, 100));
+    const { result } = renderHook(() =>
+      usePlaybackInfo({ bookKey: 'b1', isEink: false, onGetPlaybackInfo: get }),
+    );
+    get.mockReturnValue(info(95)); // < 3s drift near the end
+    act(() => {
+      vi.advanceTimersByTime(5000); // a throttled tab: big gap, clamped step
+    });
+    // 97 + clamped 2s step, capped at 95 + 3s of slack — never past 98.
+    expect(result.current.position).toBe(98);
+
+    // Paused time neither walks nor snaps back: the display holds its value.
+    act(() => {
+      result.current.setRefreshPaused(true);
+    });
+    act(() => {
+      result.current.setRefreshPaused(false);
+    });
+    get.mockReturnValue(info(96.5));
+    act(() => {
+      vi.advanceTimersByTime(1000);
+    });
+    expect(result.current.position).toBe(98);
   });
 
   test('quantizes the displayed total: follows only >2% moves', () => {

@@ -212,6 +212,26 @@ describe('TTSController section timeline', () => {
     expect(info!.measuredFraction).toBeGreaterThan(0);
   });
 
+  test('getPlaybackInfo holds the sentence anchor while the timeline re-prices mid-sentence', async () => {
+    // (L82) Measurements and calibration re-price the timeline while a
+    // sentence sounds; the reported position must not follow the moving
+    // prefix, or the UI countdown steps back and stalls on its clamp.
+    recordMeasuredDuration('timeline-ctrl-voice', S0, 4);
+    recordMeasuredDuration('timeline-ctrl-voice', S1, 6);
+    await controller.ensureTimeline();
+    const tts = controller.view.tts as unknown as { setMark: ReturnType<typeof vi.fn> };
+    tts.setMark.mockImplementation(() => sentenceRanges[1]!.cloneRange());
+    controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'hello', language: 'en' });
+    const info = controller.getPlaybackInfo();
+    expect(info).not.toBeNull();
+    // Sentence 1 starts at sentence 0's bookkeeping length (4s) + 0.5s chunk.
+    expect(info!.position).toBeCloseTo(4.5, 5);
+    // A later measurement shortens sentence 0; the live prefix moves.
+    recordMeasuredDuration('timeline-ctrl-voice', S0, 2);
+    (await controller.ensureTimeline())!.refresh();
+    expect(controller.getPlaybackInfo()!.position).toBeCloseTo(4.5, 5);
+  });
+
   test('getPlaybackInfo follows a voice the client resolved after the timeline was built', async () => {
     // A client whose voices load asynchronously reports no voice until its
     // first sentence plays; durations are recorded under the resolved one.
