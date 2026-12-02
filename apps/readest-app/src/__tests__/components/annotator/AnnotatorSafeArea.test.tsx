@@ -47,7 +47,18 @@ vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ envConfig: {}, appService: { isMobile: true } }),
 }));
 vi.mock('@/hooks/useTranslation', () => ({ useTranslation: () => (value: string) => value }));
-vi.mock('@/hooks/useResponsiveSize', () => ({ useResponsiveSize: (value: number) => value }));
+// The real hook runs two media queries, so calling it from a branch reorders
+// the caller's hooks. Keep that shape (one hook) here: a plain constant would
+// hide exactly the bug this file now guards (L88).
+vi.mock('@/hooks/useResponsiveSize', async () => {
+  const React = await import('react');
+  return {
+    useResponsiveSize: (value: number) => {
+      const [scale] = React.useState(1);
+      return value * scale;
+    },
+  };
+});
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: Object.assign(
     () => ({
@@ -297,4 +308,74 @@ test.each([
 
   expect(h.rendered).toEqual(size);
   expect(h.placedSizes[0]).toEqual([size.width, size.height]);
+});
+
+// L88: the single-row height came from `useResponsiveSize`, called from the
+// single-row branch of a ternary. Wrapping the toolbar past one row (or back)
+// therefore skipped a hook and React blew up on the next render — in the
+// packaged reader a drag in Customize Toolbar could land there and raised the
+// Oops! page ("Cannot read properties of undefined (reading 'length')").
+test('wraps between one row and many without changing the hook order', () => {
+  // Five tools plus the fixed settings button: one row of six at 32/8px.
+  h.viewSettings.annotationToolbarItems = ['copy', 'copylink', 'annotate', 'search', 'dictionary'];
+  const gridCell = document.createElement('div');
+  gridCell.id = 'gridcell-book-1';
+  gridCell.getBoundingClientRect = () =>
+    ({ left: 0, top: 0, right: 360, bottom: 780, width: 360, height: 780 }) as DOMRect;
+  document.body.appendChild(gridCell);
+
+  const props = {
+    bookKey: 'book-1',
+    contentInsets: { top: 0, right: 0, bottom: 0, left: 0 },
+  };
+  const { rerender } = render(<Annotator {...props} />);
+  // React reports a hook-order change through console.error before it throws
+  // on a later render; collect those here (L88).
+  const consoleErrors: string[] = [];
+  const errorSpy = vi.spyOn(console, 'error').mockImplementation((...args: unknown[]) => {
+    consoleErrors.push(args.map((arg) => String(arg)).join(' '));
+  });
+  const doc = document.implementation.createHTMLDocument('page');
+  doc.body.innerHTML = '<p>a passage</p>';
+  const range = doc.createRange();
+  range.selectNodeContents(doc.body.firstChild!);
+  act(() =>
+    h.setSelection!({
+      key: 'book-1',
+      text: 'a passage',
+      page: 1,
+      range,
+      index: 2,
+      cfi: 'epubcfi(/6/4!/4/2,/1:0,/1:9)',
+    }),
+  );
+  // One row -> three rows: the live toolbar wraps once it holds every tool.
+  h.viewSettings.annotationToolbarItems = [
+    'copy',
+    'copylink',
+    'highlight',
+    'annotate',
+    'search',
+    'dictionary',
+    'contextdictionary',
+    'xray',
+    'vocabulary',
+    'translate',
+    'tts',
+    'ttsfromhere',
+    'proofread',
+    'share',
+    'shareqr',
+    'quotecard',
+  ];
+  expect(() => rerender(<Annotator {...props} />)).not.toThrow();
+
+  // And back to a single row — the render that used to blow up.
+  h.viewSettings.annotationToolbarItems = ['copy', 'copylink', 'annotate', 'search', 'dictionary'];
+  expect(() => rerender(<Annotator {...props} />)).not.toThrow();
+  const hookOrderComplaints = consoleErrors.filter((message) =>
+    /order of Hooks|Rendered (more|fewer) hooks/.test(message),
+  );
+  errorSpy.mockRestore();
+  expect(hookOrderComplaints).toEqual([]);
 });
