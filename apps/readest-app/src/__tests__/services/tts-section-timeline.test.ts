@@ -3,7 +3,7 @@ import { textWalker } from 'foliate-js/text-walker.js';
 import { getSentences } from 'foliate-js/tts.js';
 
 import { SectionTimeline, type TimelineSentence } from '@/services/tts/SectionTimeline';
-import { recordMeasuredDuration } from '@/services/tts/ttsDuration';
+import { getMeasuredDuration, recordMeasuredDuration } from '@/services/tts/ttsDuration';
 
 // Note: foliate's segmenter merges sentences ending in short (<=3 letter)
 // words as suspected abbreviations, so every fixture sentence ends long.
@@ -108,6 +108,32 @@ describe('SectionTimeline', () => {
     expect(timeline.positionAt(1, 0)).toBeCloseTo(4 / 2, 5);
     timeline.setRate(0.5);
     expect(timeline.getDuration()).toBeCloseTo(at1 * 2, 5);
+  });
+
+  test('pinMeasured overrides the estimate and survives re-pricing', () => {
+    const voice = 'timeline-voice-pin';
+    const sentences = enumerate(makeDoc());
+    const timeline = new SectionTimeline(sentences, 'en', voice);
+    timeline.pinMeasured(0, 2.5);
+    // The next boundary's anchor reads the pinned prefix, not the estimate.
+    expect(timeline.positionAt(1, 0)).toBeCloseTo(2.5, 5);
+    expect(timeline.getMeasuredFraction()).toBeGreaterThan(0);
+    // A re-price (measurements landing elsewhere) keeps the pin.
+    recordMeasuredDuration(voice, SENTENCE_B0, 10);
+    timeline.refresh();
+    expect(timeline.positionAt(1, 0)).toBeCloseTo(2.5, 5);
+    // The pin also lands in the duration store, so a rebuild keeps it.
+    expect(getMeasuredDuration(voice, SENTENCE_A0)).toBe(2.5);
+    // Real exact timings (Media Overlays) still outrank a pin, and invalid
+    // pins are ignored.
+    const narrated = enumerate(makeDoc());
+    narrated[0] = { ...narrated[0]!, duration: 7 };
+    const narratedTimeline = new SectionTimeline(narrated, 'en', voice);
+    narratedTimeline.pinMeasured(0, 2.5);
+    expect(narratedTimeline.positionAt(1, 0)).toBeCloseTo(7, 5);
+    const beforeInvalid = timeline.positionAt(2, 0);
+    timeline.pinMeasured(1, 0);
+    expect(timeline.positionAt(2, 0)).toBeCloseTo(beforeInvalid, 5);
   });
 
   test('sentenceAtTime maps seconds to the sentence, clamping past the end', () => {

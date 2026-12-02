@@ -3079,7 +3079,12 @@ export class TTSController extends EventTarget {
     return tts.getLastRange();
   }
 
-  dispatchSpeakMark(mark?: TTSMark): { sectionIndex: number; sentenceIndex: number } | null {
+  dispatchSpeakMark(
+    mark?: TTSMark,
+    // LOCAL CUSTOMIZATION: the sounding chunk's decoded length, passed by
+    // clients that know it. Pinned to the timeline before the anchor snapshot.
+    chunkDurationSec?: number,
+  ): { sectionIndex: number; sentenceIndex: number } | null {
     let located: { sectionIndex: number; sentenceIndex: number } | null = null;
     this.#resetSpeakWords();
     this.dispatchEvent(new CustomEvent('tts-speak-mark', { detail: mark || { text: '' } }));
@@ -3108,9 +3113,15 @@ export class TTSController extends EventTarget {
           // audible sentence for position reporting.
           this.#sectionTimeline.refresh();
           this.#currentSentenceIndex = this.#sectionTimeline.indexOfRange(range);
-          // LOCAL CUSTOMIZATION (L82): freeze this sentence's bookkeeping
-          // start for position reporting; the re-price above may have moved
-          // it, and following the moving prefix stalls the UI countdown.
+          // LOCAL CUSTOMIZATION: the sounding sentence's audio is decoded, so
+          // its real duration is known — pin it before snapshotting the
+          // anchor. An estimate here (a mixed-language paragraph priced under
+          // the predicted engine's voice, a disabled stored voice, a
+          // provisional tail) made the next boundary's anchor jump by the
+          // estimate's error, which the countdown showed as sudden drops and
+          // add-backs.
+          if (this.#currentSentenceIndex >= 0 && chunkDurationSec && chunkDurationSec > 0)
+            this.#sectionTimeline.pinMeasured(this.#currentSentenceIndex, chunkDurationSec);
           if (this.#currentSentenceIndex >= 0)
             this.#speakAnchorSec = this.#sectionTimeline.positionAt(this.#currentSentenceIndex, 0);
           if (this.#currentSentenceIndex >= 0) {

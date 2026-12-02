@@ -345,4 +345,42 @@ describe('BufferedTTSClient with a windowed provider', () => {
       );
     });
   });
+  describe('chunk position', () => {
+    test('reports 0 in the sentence gap and holds the last value across the handover', async () => {
+      const client = await start(makeProvider());
+      const { done } = speak(client, new AbortController().signal);
+      // Both chunks scheduled and audible? The scheduler synthesizes and
+      // schedules asynchronously (creating the audio context on the way).
+      let ctx = FakeAudioContext.instances.at(-1)!;
+      for (let i = 0; i < 50 && (!ctx || ctx.sources.length < 2); i++) {
+        await flush();
+        ctx = FakeAudioContext.instances.at(-1)!;
+      }
+      expect(ctx).toBeTruthy();
+      expect(ctx.sources).toHaveLength(2);
+      const [first, second] = ctx.sources;
+      await ctx.advanceTo(first!.startedAt! + 0.5);
+      // Mid sentence 0: a real within-chunk value, cached.
+      expect(client.getChunkPosition()).toBeGreaterThan(0);
+      // Sentence 0's audio ended: the mark dispatch moved on to sentence 1,
+      // but the player still names chunk 0. The gap belongs to neither
+      // sentence — report 0 instead of the finished tail (which overshoots
+      // the anchor by a whole sentence and snaps back when audio resumes).
+      await ctx.advanceTo(first!.endTime + 0.05);
+      expect(client.getChunkPosition()).toBe(0);
+      await ctx.advanceTo(second!.startedAt! + 0.3);
+      expect(client.getChunkPosition()).toBeGreaterThan(0);
+      // Playback finished: the session is over, but the position must hold
+      // where sound stopped (the last sentence's end), not fall back to a
+      // sentence start — that made the remaining time jump up and then drop
+      // when the next paragraph began.
+      await ctx.advanceTo(second!.endTime + 0.1);
+      await done;
+      expect(client.getChunkPosition()).not.toBeNull();
+      expect(client.getChunkPosition()!).toBeGreaterThan(0);
+      // A real stop clears the cache: nothing is sounding any more.
+      await client.stop();
+      expect(client.getChunkPosition()).toBeNull();
+    });
+  });
 });

@@ -232,6 +232,25 @@ describe('TTSController section timeline', () => {
     expect(controller.getPlaybackInfo()!.position).toBeCloseTo(4.5, 5);
   });
 
+  test('dispatchSpeakMark pins the sounding sentence to its real duration', async () => {
+    // The client reports the decoded chunk's length as the sentence starts.
+    // Pricing it as an estimate until then left the next boundary's anchor off
+    // by the estimate's error — the countdown's sudden drops and add-backs.
+    await controller.ensureTimeline();
+    const timeline = (await controller.ensureTimeline())!;
+    const estimatedTotal = timeline.getDuration();
+    const tts = controller.view.tts as unknown as { setMark: ReturnType<typeof vi.fn> };
+    tts.setMark.mockImplementation(() => sentenceRanges[1]!.cloneRange());
+    controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'hello', language: 'en' }, 2.5);
+    // Sentence 1's own anchor (sentence 0's price) does not move; the pin
+    // corrects sentence 1's price, which the NEXT boundary's anchor reads.
+    expect(controller.getPlaybackInfo()!.duration).toBeLessThan(estimatedTotal);
+    expect(timeline.positionAt(2, 0) - timeline.positionAt(1, 0)).toBeCloseTo(2.5, 5);
+    // The pin survives re-pricing.
+    timeline.refresh();
+    expect(timeline.positionAt(2, 0) - timeline.positionAt(1, 0)).toBeCloseTo(2.5, 5);
+  });
+
   test('getPlaybackInfo follows a voice the client resolved after the timeline was built', async () => {
     // A client whose voices load asynchronously reports no voice until its
     // first sentence plays; durations are recorded under the resolved one.

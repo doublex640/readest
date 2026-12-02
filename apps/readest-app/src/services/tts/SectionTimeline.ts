@@ -11,7 +11,11 @@
 // the same walker/filter/granularity as the live TTS instance — ranges are
 // document-ordered and 1:1 with the marks playback produces.
 
-import { estimateSentenceSeconds, getMeasuredDuration } from './ttsDuration';
+import {
+  estimateSentenceSeconds,
+  getMeasuredDuration,
+  recordMeasuredDuration,
+} from './ttsDuration';
 
 export interface TimelineSentence {
   blockIndex: number;
@@ -46,6 +50,11 @@ export class SectionTimeline {
   #measured: boolean[] = [];
   #prefix: number[] = [];
   #total = 0;
+  // LOCAL CUSTOMIZATION: exact durations reported by the playing client, by
+  // sentence ordinal. A pin outranks the estimate tiers and survives re-pricing
+  // (refresh), so a sentence that has sounded can never re-price its prefix and
+  // jump the next boundary's anchor.
+  #pinned = new Map<number, number>();
 
   constructor(
     sentences: TimelineSentence[],
@@ -90,6 +99,24 @@ export class SectionTimeline {
     if (Number.isFinite(rate) && rate > 0) this.#rate = rate;
   }
 
+  // LOCAL CUSTOMIZATION: pin the exact duration of the sentence that is
+  // sounding now — its audio was decoded, so the client knows the real length.
+  // The estimate tiers can miss it (a mixed-language paragraph priced under
+  // the predicted engine's voice, a disabled stored voice, a provisional tail
+  // with silence), and an estimate that is off by seconds made the next
+  // boundary's anchor jump, which the countdown showed as sudden drops and
+  // add-backs. The pin also lands in the duration store under the pricing
+  // voice, so it survives a timeline rebuild.
+  pinMeasured(index: number, seconds: number): void {
+    const sentence = this.#sentences[index];
+    if (!sentence || !(seconds > 0) || sentence.duration !== undefined) return;
+    this.#pinned.set(index, seconds);
+    const lang = this.#pricing.langOf(sentence.text) || this.#lang || 'en';
+    const voiceId = this.#pricing.voiceOf(lang) || this.#voiceId;
+    if (voiceId) recordMeasuredDuration(voiceId, sentence.text, seconds);
+    this.refresh();
+  }
+
   // Re-pull measured durations (playback and preload record them continuously)
   // and rebuild the prefix sums.
   refresh(): void {
@@ -108,7 +135,8 @@ export class SectionTimeline {
       // measured durations.
       const lang = this.#pricing.langOf(sentence.text) || this.#lang || 'en';
       const voiceId = this.#pricing.voiceOf(lang) || this.#voiceId;
-      const measured = sentence.duration ?? getMeasuredDuration(voiceId, sentence.text);
+      const measured =
+        sentence.duration ?? this.#pinned.get(i) ?? getMeasuredDuration(voiceId, sentence.text);
       const duration =
         measured ??
         estimateSentenceSeconds(sentence.text, lang, voiceId, this.#pricing.engineOf?.(lang));

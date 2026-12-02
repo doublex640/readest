@@ -112,6 +112,20 @@ export class BufferedTTSClient implements TTSClient {
   #pitch = 1.0;
   #sentenceGapSec = DEFAULT_SENTENCE_GAP_SEC;
   #paragraphGapSec = DEFAULT_PARAGRAPH_GAP_SEC;
+  // LOCAL CUSTOMIZATION: the last value getChunkPosition produced. When the
+  // audio clock is unavailable (session over, next paragraph's audio not
+  // scheduled yet) we report this instead of null, so the controller's
+  // position holds at where sound actually stopped instead of falling back to
+  // the sentence start — which made the remaining time jump back up by a full
+  // sentence and then drop the same amount when playback resumed.
+  #lastChunkPos: number | null = null;
+  // The chunk whose start the controller has been told about. Between a
+  // sentence's onended and the next chunk's audio (the sentence gap) the
+  // player's "active" chunk still names the finished sentence while the mark
+  // dispatch already moved the anchor to the next one; reporting the finished
+  // tail there overshoots the anchor by a whole sentence and snaps back when
+  // the next audio starts (the countdown's sudden drops and add-backs).
+  #dispatchedChunkIndex = -1;
 
   // iOS plays natively (app-process AVPlayer): audio in the app's own audio
   // session makes Now Playing, pause-slot retention, AirPods routing, and the
@@ -252,7 +266,7 @@ export class BufferedTTSClient implements TTSClient {
       return;
     }
 
-    await this.stopInternal();
+    await this.stopInternal(false);
 
     const queue = new AsyncQueue<SpeakQueueEvent>();
     const chunkMeta: ChunkMeta[] = [];
@@ -278,6 +292,9 @@ export class BufferedTTSClient implements TTSClient {
       { startAfterPreviousSec: this.#paragraphGapSec },
     );
     this.#activeGeneration = generation;
+    // Chunk indices restart per session; a stale dispatched index from the
+    // previous one would gate the first chunk's position to 0.
+    this.#dispatchedChunkIndex = -1;
     await this.#player.ensureContext();
     this.#isPlaying = true;
 
@@ -295,9 +312,16 @@ export class BufferedTTSClient implements TTSClient {
       for (;;) {
         const event = await queue.next();
         if (event.kind === 'chunk-start') {
+          this.#dispatchedChunkIndex = event.index;
           const meta = chunkMeta[event.index];
           if (!meta) continue;
-          const located = this.controller?.dispatchSpeakMark(meta.mark);
+          const located = this.controller?.dispatchSpeakMark(
+            meta.mark,
+            // The audio is decoded, so its real length is known: the
+            // controller pins it to the timeline before snapshotting the
+            // sentence's position anchor.
+            meta.trimmedDurationSec > 0 ? meta.trimmedDurationSec : undefined,
+          );
           if (located && meta.req && this.provider instanceof CachingProvider) {
             // The sentence audibly played: record its cache key against the
             // section manifest so a fully covered section can compact.
@@ -700,12 +724,19 @@ export class BufferedTTSClient implements TTSClient {
       this.#preparedChunks.clear();
       this.#playingParagraphKey = null;
     }
-    await this.stopInternal();
+    // A handover also keeps the position cache: the pause before the next
+    // paragraph is silent, and the controller must keep reporting where sound
+    // actually stopped (the last sentence's end), not fall back to its start.
+    await this.stopInternal(!handover);
   }
 
-  protected async stopInternal() {
+  protected async stopInternal(clearClock = true) {
     this.#stopWordTracking();
     this.#isPlaying = false;
+    if (clearClock) {
+      this.#lastChunkPos = null;
+      this.#dispatchedChunkIndex = -1;
+    }
     if (this.#activeGeneration !== null) {
       this.#activeGeneration = null;
       // Unblock a generator awaiting the queue; without this a stop() outside
@@ -718,15 +749,28 @@ export class BufferedTTSClient implements TTSClient {
 
   getChunkPosition(): number | null {
     const generation = this.#activeGeneration;
-    if (generation === null) return null;
+    if (generation === null) return this.#lastChunkPos;
     const pos = this.#player.getPlaybackPosition(generation);
-    if (!pos) return null;
+    if (!pos) return this.#lastChunkPos;
+    // In the gap before the dispatched chunk's audio starts, the player still
+    // names the finished sentence; its saturated tail would overshoot the
+    // anchor (already on the next sentence) and snap back when the audio
+    // starts. The next sentence simply hasn't begun: report 0.
+    if (pos.chunkIndex < this.#dispatchedChunkIndex) {
+      this.#lastChunkPos = 0;
+      return 0;
+    }
     const meta = this.#chunkMeta[pos.chunkIndex];
-    if (!meta) return null;
+    if (!meta) return this.#lastChunkPos;
     // Trim-relative and clamped: the section timeline sums TRIMMED durations,
     // while the player reports untrimmed media time (kept that way for word
     // boundaries).
-    return Math.min(Math.max(pos.mediaTimeSec - meta.trimStartSec, 0), meta.trimmedDurationSec);
+    const value = Math.min(
+      Math.max(pos.mediaTimeSec - meta.trimStartSec, 0),
+      meta.trimmedDurationSec,
+    );
+    this.#lastChunkPos = value;
+    return value;
   }
 
   async setRate(rate: number) {

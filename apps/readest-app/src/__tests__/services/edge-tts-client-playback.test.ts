@@ -435,6 +435,15 @@ describe('EdgeTTSClient Web Audio playback', () => {
     expect(pos!).toBeLessThanOrEqual(1);
     await ctx().advanceTo(5);
     await done;
+    // The session is over, but the clock holds where sound stopped instead of
+    // falling back to null (which read as the sentence start and made the
+    // remaining time jump up, then drop when the next paragraph began).
+    const held = client.getChunkPosition();
+    expect(held).not.toBeNull();
+    expect(held!).toBeGreaterThan(0.3);
+    expect(held!).toBeLessThanOrEqual(1);
+    // A real stop clears the held value: nothing is sounding any more.
+    await client.stop();
     expect(client.getChunkPosition()).toBeNull();
   });
 });
