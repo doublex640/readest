@@ -151,6 +151,7 @@ const renderPopup = (
   globalToggleAvailable = false,
   actionCount = compact ? 4 : toolButtons.length,
   wrapperHeight = isVertical ? 420 : WRAPPER_H,
+  reserveGlobalSlot = false,
 ) => {
   mockUserColors = userColors;
   return render(
@@ -171,6 +172,7 @@ const renderPopup = (
         }
         popupHeight={POPUP_H}
         globalToggleAvailable={globalToggleAvailable}
+        reserveGlobalSlot={reserveGlobalSlot}
         onHighlight={vi.fn()}
         onDismiss={vi.fn()}
       />
@@ -680,5 +682,100 @@ describe('a toolbar with more tools than fit', () => {
         expect(clear).toBe(true);
       }
     });
+  });
+});
+
+// L89: the style row used to widen a frame *after* the highlight landed — the
+// ✓ "apply to every occurrence" toggle only shows up once the annotation
+// exists — and a row clamped against the right edge answered by jumping ~47px
+// leftwards (on a phone it painted off the book cell for that one frame first).
+// The toggle's slot is held from the first frame now, so the row is born at its
+// final width and keeps both its start and its width across the tap.
+describe('global toggle slot is reserved before the highlight lands', () => {
+  // A phone-sized book cell with the toolbar flush against its right edge,
+  // where the reported flash happened.
+  const CELL_W = 412;
+  const RIGHT_X = CELL_W - POPUP_W;
+
+  const popupTree = (globalToggleAvailable: boolean, reserveGlobalSlot: boolean) => (
+    <div
+      data-theme='default-dark'
+      style={{ position: 'relative', width: CELL_W, height: WRAPPER_H, overflow: 'visible' }}
+    >
+      <AnnotationPopup
+        bookKey='test'
+        dir='ltr'
+        isVertical={false}
+        buttons={toolButtons}
+        notes={[]}
+        position={{ dir: 'up', point: { x: RIGHT_X, y: POPUP_Y } }}
+        trianglePosition={{ dir: 'up', point: { x: RIGHT_X + POPUP_W / 2, y: POPUP_Y + POPUP_H } }}
+        highlightOptionsVisible
+        selectedStyle='highlight'
+        selectedColor='yellow'
+        popupWidth={POPUP_W}
+        popupHeight={POPUP_H}
+        globalToggleAvailable={globalToggleAvailable}
+        reserveGlobalSlot={reserveGlobalSlot}
+        onHighlight={vi.fn()}
+        onDismiss={vi.fn()}
+      />
+    </div>
+  );
+  const rowRect = (container: HTMLElement) =>
+    container.querySelector<HTMLElement>('.highlight-options')!.getBoundingClientRect();
+  const boxOf = (container: HTMLElement) => {
+    const rect = rowRect(container);
+    return { left: Math.round(rect.left), width: Math.round(rect.width) };
+  };
+
+  it('holds an invisible slot and keeps the row still when the toggle appears', async () => {
+    // The same selection without the slot: the width the row used to jump to
+    // one frame after the tap.
+    const plain = render(popupTree(false, false));
+    const plainWidth = await vi.waitFor(() => {
+      const width = rowRect(plain.container).width;
+      expect(width).toBeGreaterThan(0);
+      return Math.round(width);
+    });
+    plain.unmount();
+
+    const { container, rerender } = render(popupTree(false, true));
+    // Before the highlight: an empty slot, exactly the size of the real chip.
+    const slot = container.querySelector<HTMLElement>(
+      '.highlight-options button[aria-hidden="true"]',
+    );
+    expect(slot).not.toBeNull();
+    expect(slot!.tabIndex).toBe(-1);
+    expect(getComputedStyle(slot!).visibility).toBe('hidden');
+    expect(Math.round(slot!.getBoundingClientRect().width)).toBe(30);
+    const before = await vi.waitFor(() => {
+      const box = boxOf(container);
+      expect(box.width).toBeGreaterThan(0);
+      return box;
+    });
+    // The slot is already part of the row: the chip (30) plus its gap (8).
+    expect(before.width - plainWidth).toBe(38);
+
+    // The annotation lands and the real toggle replaces the slot.
+    rerender(popupTree(true, true));
+    const after = await vi.waitFor(() => {
+      expect(container.querySelector('.highlight-options [aria-pressed]')).not.toBeNull();
+      return boxOf(container);
+    });
+    expect(after).toEqual(before);
+  });
+
+  it('re-clamps in the same commit when an unreserved row widens', async () => {
+    const { container, rerender } = render(popupTree(false, false));
+    await vi.waitFor(() => expect(rowRect(container).width).toBeGreaterThan(0));
+    // No waiting here on purpose: the clamp has to land in the very commit
+    // that widens the row. Missing it painted the row's right end 48px
+    // outside the cell for one frame, then pulled it back.
+    rerender(popupTree(true, false));
+    const rect = rowRect(container);
+    const cell = (container.firstElementChild as HTMLElement).getBoundingClientRect();
+    expect(Math.round(rect.right)).toBeLessThanOrEqual(Math.round(cell.right));
+    expect(Math.round(rect.left)).toBeGreaterThanOrEqual(Math.round(cell.left));
   });
 });

@@ -28,6 +28,10 @@ interface HighlightOptionsProps {
   selectedStyle: HighlightStyle;
   selectedColor: HighlightColor;
   globalToggleAvailable?: boolean;
+  // L89: a text selection on a reflowable book will grow the global toggle
+  // once the highlight lands. Keep its slot from the very first frame so the
+  // row is born at its final width and never shifts after the tap.
+  reserveGlobalSlot?: boolean;
   globalToggleActive?: boolean;
   onToggleGlobal?: () => void;
   onHandleHighlight: (update: boolean) => void;
@@ -50,6 +54,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   selectedStyle: _selectedStyle,
   selectedColor: _selectedColor,
   globalToggleAvailable = false,
+  reserveGlobalSlot = false,
   globalToggleActive = false,
   onToggleGlobal,
   onHandleHighlight,
@@ -166,7 +171,19 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
       resizeObserver.disconnect();
       window.removeEventListener('resize', updatePlacement);
     };
-  }, [isVertical, preferBefore, optionsOffset, maxRowWidth, maxRowHeight]);
+    // L89: anything that changes the row's own width has to re-run the clamp in
+    // the same commit. The global toggle appears a frame after the highlight is
+    // created; without it in the deps the row kept its old start and painted
+    // off-screen for one frame before the ResizeObserver pulled it back.
+  }, [
+    isVertical,
+    preferBefore,
+    optionsOffset,
+    maxRowWidth,
+    maxRowHeight,
+    globalToggleAvailable,
+    reserveGlobalSlot,
+  ]);
 
   const {
     isDragging: isDraggingColorStrip,
@@ -370,7 +387,7 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         ))}
       </div>
 
-      {globalToggleAvailable && (
+      {globalToggleAvailable ? (
         <button
           type='button'
           aria-label={_('Apply to every occurrence in the book')}
@@ -389,7 +406,18 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         >
           <MdLibraryAddCheck size={size16} />
         </button>
-      )}
+      ) : reserveGlobalSlot ? (
+        // L89: an empty slot of exactly the toggle's size, held from the first
+        // frame. Invisible and out of the tab order, but it keeps the row at its
+        // final width so nothing shifts when the real toggle takes its place.
+        <button
+          type='button'
+          aria-hidden='true'
+          tabIndex={-1}
+          className='invisible flex shrink-0 items-center justify-center rounded-full border p-0'
+          style={{ width: size30, height: size30 }}
+        />
+      ) : null}
 
       <div
         ref={colorStripRef}
