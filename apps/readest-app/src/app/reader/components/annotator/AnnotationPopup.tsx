@@ -118,9 +118,12 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
             className={clsx(
               'selection-buttons h-full w-full p-2',
               toolbarColumns
-                ? 'grid place-content-evenly place-items-center'
+                ? 'grid place-content-center place-items-center gap-x-2'
                 : [
-                    'flex items-center justify-between',
+                    // The buttons ride a fixed 8px pitch shared with the popup
+                    // width and the wrap calculation (L84); the popup is sized
+                    // to the content, so centering keeps it from stretching.
+                    'flex items-center justify-center gap-2',
                     isVertical
                       ? 'flex-col overflow-y-auto'
                       : 'flex-row overflow-x-auto overflow-y-hidden',

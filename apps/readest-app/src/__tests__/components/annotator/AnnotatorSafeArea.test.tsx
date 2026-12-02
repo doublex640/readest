@@ -255,11 +255,12 @@ test('places the selection toolbar inside the safe area off the Duo', () => {
 
 // #8013: on a phone, the tools past the ninth scrolled out of sight with no
 // scrollbar. They take a second row, and the toolbar is placed at that height.
-// L83: the fixed toolbar-settings button counts too — 8 tools + it = 9 buttons,
-// and a 300px popup only fits 8 of 32px buttons in a row.
+// L83: the fixed toolbar-settings button counts too. L84: the popup is sized
+// from the shared 32px-button + 8px-gap budget — 8 tools + it = 9 buttons at
+// a 40px pitch only fit 7 per 300px row.
 test.each([
-  [8, { width: 220, height: 88, columns: 5 }],
-  [10, { width: 264, height: 88, columns: 6 }],
+  [8, { width: 208, height: 88, columns: 5 }],
+  [10, { width: 248, height: 88, columns: 6 }],
 ])('sizes a toolbar of %i tools to rows that fit', (count, size) => {
   h.viewSettings.annotationToolbarItems = [
     'copy',

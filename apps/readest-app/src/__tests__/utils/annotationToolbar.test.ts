@@ -212,18 +212,19 @@ describe('shouldShowHighlightOptions (#5983)', () => {
 });
 
 // #8013: past what fits, the tools scrolled out of sight with no scrollbar.
+// The wrap budget reads the 32px button plus its shared 8px gap (L84).
 describe('getToolbarGrid', () => {
-  test('keeps one row while the 32px tools fit', () => {
-    // A 360px phone leaves a 335px toolbar: nine tools and its padding.
-    expect(getToolbarGrid(9, 335)).toEqual({ rows: 1, columns: 9 });
-    expect(getToolbarGrid(8, 300)).toEqual({ rows: 1, columns: 8 });
+  test('keeps one row while the buttons fit at their 40px pitch', () => {
+    // A 360px phone leaves a 335px toolbar: seven tools and its padding.
+    expect(getToolbarGrid(7, 335)).toEqual({ rows: 1, columns: 7 });
+    expect(getToolbarGrid(6, 300)).toEqual({ rows: 1, columns: 6 });
     expect(getToolbarGrid(0, 300)).toEqual({ rows: 1, columns: 0 });
   });
 
   test('wraps the rest onto rows of even length', () => {
-    expect(getToolbarGrid(10, 335)).toEqual({ rows: 2, columns: 5 });
-    expect(getToolbarGrid(9, 300)).toEqual({ rows: 2, columns: 5 });
-    expect(getToolbarGrid(16, 300)).toEqual({ rows: 2, columns: 8 });
+    expect(getToolbarGrid(9, 335)).toEqual({ rows: 2, columns: 5 });
+    expect(getToolbarGrid(8, 300)).toEqual({ rows: 2, columns: 4 });
+    expect(getToolbarGrid(16, 300)).toEqual({ rows: 3, columns: 6 });
     expect(getToolbarGrid(16, 200)).toEqual({ rows: 4, columns: 4 });
   });
 });

@@ -85,6 +85,9 @@ import { canShareText, shareSelectedText } from '@/utils/share';
 import {
   getToolbarToolTypes,
   getToolbarGrid,
+  TOOL_BUTTON_SIZE_PIX,
+  TOOL_BUTTON_GAP_PIX,
+  TOOLBAR_INLINE_PADDING_PIX,
   shouldShowHighlightOptions,
   supportsProofread,
 } from '@/utils/annotationToolbar';
@@ -417,7 +420,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     selection.text.trim().length > 0;
   const globalToggleActive = !!currentAnnotation?.global;
   const annotPopupMaxWidth = Math.min(useResponsiveSize(300), maxWidth);
-  const annotPopupToolSize = useResponsiveSize(44);
   const toolbarToolTypes = getToolbarToolTypes(
     viewSettings.annotationToolbarItems,
     canShare,
@@ -434,13 +436,20 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
   const toolbarGrid = showsNotes
     ? { rows: 1, columns: 0 }
     : getToolbarGrid(toolbarButtonCount, annotPopupMaxWidth);
-  // The popup's width follows the button count only. The style/color strip
-  // sizes itself to its own content and clamps inside the view on its own
+  // The popup's width follows the button count only, sized from the shared
+  // button/gap budget (AnnotationPopup renders the same constants), so the
+  // pitch is identical for one row or many. The style/color strip sizes
+  // itself to its own content and clamps inside the view on its own
   // (HighlightOptions), so the button pitch no longer stretches when the
   // global-highlight toggle chip appears on an annotated selection (L83).
   const annotPopupWidth = showsNotes
     ? annotPopupMaxWidth
-    : Math.min(Math.max(toolbarGrid.columns, 1) * annotPopupToolSize, annotPopupMaxWidth);
+    : Math.min(
+        TOOLBAR_INLINE_PADDING_PIX +
+          Math.max(toolbarGrid.columns, 1) * TOOL_BUTTON_SIZE_PIX +
+          Math.max(toolbarGrid.columns - 1, 0) * TOOL_BUTTON_GAP_PIX,
+        annotPopupMaxWidth,
+      );
   const annotPopupHeight = useResponsiveSize(44) * toolbarGrid.rows;
   // The style/color strip that rides on the toolbar's far side, with its gap.
   const highlightOptionsBlock = useResponsiveSize(28 + 16);

@@ -137,11 +137,22 @@ export const reorderToolbar = (
   return next;
 };
 
-// The selection toolbar's 32px tools and its 8px padding. Rows of even length
-// hold the tools that don't fit `maxWidth`, which used to scroll out of sight
-// with no scrollbar (#8013).
+// The selection toolbar's 32px tools with a fixed 8px gap between them, plus
+// its 8px side padding. The gap is a shared budget: the popup width, the wrap
+// calculation and the rendered gap all read these constants, so the pitch is
+// identical whether the buttons ride one row or wrap onto many (L84).
+// Rows of even length hold the tools that don't fit `maxWidth`, which used to
+// scroll out of sight with no scrollbar (#8013).
+export const TOOL_BUTTON_SIZE_PIX = 32;
+export const TOOL_BUTTON_GAP_PIX = 8;
+export const TOOLBAR_INLINE_PADDING_PIX = 16;
 export const getToolbarGrid = (count: number, maxWidth: number) => {
-  const perRow = Math.max(1, Math.floor((maxWidth - 16) / 32));
+  const perRow = Math.max(
+    1,
+    Math.floor(
+      (maxWidth - TOOLBAR_INLINE_PADDING_PIX) / (TOOL_BUTTON_SIZE_PIX + TOOL_BUTTON_GAP_PIX),
+    ),
+  );
   const rows = Math.max(1, Math.ceil(count / perRow));
   return { rows, columns: Math.ceil(count / rows) };
 };
