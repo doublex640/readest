@@ -207,7 +207,10 @@ export class BufferedTTSClient implements TTSClient {
       // Canonical: decode-time trimmed duration; also feeds the per-voice
       // speaking-rate calibration used by timeline estimates.
       recordMeasuredDuration(voiceId, text, trimmedDurationSec);
-      calibrateVoiceRate(voiceId, text, trimmedDurationSec);
+      // LOCAL CUSTOMIZATION (L81): also teach the engine's own pace per
+      // script, so the other language of a bilingual book has a real estimate
+      // before its voice has spoken at all.
+      calibrateVoiceRate(voiceId, text, trimmedDurationSec, this.name);
       return;
     }
     const last = boundaries[boundaries.length - 1];
@@ -351,7 +354,7 @@ export class BufferedTTSClient implements TTSClient {
     for (let i = from; i < marks.length && ahead.length < PREFETCH_AHEAD_MARKS; i++) {
       const mark = marks[i]!;
       const voice = await this.getVoiceIdFromLang(mark.language);
-      seconds += estimateSentenceSeconds(mark.text, mark.language, voice);
+      seconds += estimateSentenceSeconds(mark.text, mark.language, voice, this.name);
       if (ahead.length > 0 && seconds > horizonSec) break;
       ahead.push(mark);
     }

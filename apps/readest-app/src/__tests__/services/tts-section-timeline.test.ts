@@ -167,4 +167,67 @@ describe('SectionTimeline', () => {
     expect(timeline.getDuration()).toBeLessThan(withMeasured);
     expect(timeline.getMeasuredFraction()).toBe(0);
   });
+
+  // LOCAL CUSTOMIZATION (L81): a section of a bilingual edition holds sentences
+  // in two languages spoken by two engines. Pricing it as one (lang, voice) pair
+  // put the other language on the wrong default pace (CJK 4.5 vs Latin 15
+  // chars/s) and missed its measured durations, so the chapter total depended on
+  // which engine happened to be speaking when the timeline was built.
+  describe('per-sentence pricing', () => {
+    const ZH = '今天天气很好，我们一起去公园散步吧。';
+    const EN = 'The weather is nice today, so let us walk there together.';
+
+    const mk = (text: string, i: number): TimelineSentence => ({
+      blockIndex: 0,
+      markName: `m${i}`,
+      range: document.createRange(),
+      text,
+    });
+
+    const pricing = (voiceOf: (lang: string) => string) => ({
+      langOf: (text: string) => (/[\u4e00-\u9fff]/.test(text) ? 'zh' : 'en'),
+      voiceOf,
+      engineOf: (lang: string) => (lang === 'zh' ? 'engine-zh' : 'engine-en'),
+    });
+
+    test('the total is each language at its own pace, whichever is read', () => {
+      const sentences = [mk(ZH, 0), mk(EN, 1)];
+      const mixed = new SectionTimeline(
+        sentences,
+        pricing((lang) => (lang === 'zh' ? 'l81-voice-zh' : 'l81-voice-en')),
+      );
+      const zhOnly = new SectionTimeline([sentences[0]!], 'zh', 'l81-voice-zh');
+      const enOnly = new SectionTimeline([sentences[1]!], 'en', 'l81-voice-en');
+      expect(mixed.getDuration()).toBeCloseTo(zhOnly.getDuration() + enOnly.getDuration(), 5);
+      // The old shape: one pair for the whole section prices the English
+      // sentence at the Chinese default pace, inflating the chapter.
+      const asOnePair = new SectionTimeline(sentences, 'zh', 'l81-voice-zh');
+      expect(mixed.getDuration()).toBeLessThan(asOnePair.getDuration());
+    });
+
+    test('measured durations of both voices land on their own sentences', () => {
+      const sentences = [mk(ZH, 0), mk(EN, 1)];
+      recordMeasuredDuration('l81-measured-zh', ZH, 7);
+      recordMeasuredDuration('l81-measured-en', EN, 3);
+      const timeline = new SectionTimeline(
+        sentences,
+        pricing((lang) => (lang === 'zh' ? 'l81-measured-zh' : 'l81-measured-en')),
+      );
+      expect(timeline.getDuration()).toBeCloseTo(10, 5);
+      expect(timeline.getMeasuredFraction()).toBe(1);
+    });
+
+    test('a voice report re-prices nothing when the pair is per sentence', () => {
+      const sentences = [mk(ZH, 0), mk(EN, 1)];
+      const timeline = new SectionTimeline(
+        sentences,
+        pricing((lang) => (lang === 'zh' ? 'l81-frozen-zh' : 'l81-frozen-en')),
+      );
+      const before = timeline.getDuration();
+      // The old poll called this on every tick; with per-sentence pricing the
+      // pair comes from the resolver, so the total must not move.
+      timeline.setVoice('l81-frozen-en');
+      expect(timeline.getDuration()).toBeCloseTo(before, 5);
+    });
+  });
 });

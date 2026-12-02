@@ -153,9 +153,11 @@ vi.mock('@/utils/ssml', () => ({
 }));
 
 vi.mock('@/utils/node', () => ({ createRejectFilter: vi.fn(() => () => 1) }));
-vi.mock('@/utils/lang', () => ({
+vi.mock('@/utils/lang', async (importOriginal) => ({
+  ...(await importOriginal<typeof import('@/utils/lang')>()),
   isValidLang: vi.fn(() => true),
   isCJKLang: vi.fn(() => false),
+  inferLangFromScript: vi.fn((_text: string, fallback: string) => fallback),
 }));
 
 const makeView = (anchorRange: Range = sentenceRanges[0]!) => {

@@ -10,6 +10,10 @@
 //     each new sentence moves the estimate less than the last, so the
 //     timeline's estimated remainder stabilizes instead of re-pricing on
 //     every quirky sentence.
+//     LOCAL CUSTOMIZATION (L81): a second bucket aggregates the same ratio per
+//     engine and script, so a voice that has never spoken (a cold start, a
+//     newly imported plugin, another voice of an engine already measured)
+//     inherits its engine's real pace instead of the script default.
 //  3. Per-script defaults for the cold start.
 //
 // Keys normalize away punctuation and case because the spoken text (mark text
@@ -37,6 +41,10 @@ const MIN_SENTENCE_SEC = 0.3;
 const CJK_DEFAULT_CPS = 4.5;
 const LATIN_DEFAULT_CPS = 15;
 
+// LOCAL CUSTOMIZATION (L81): the engine+script bucket lives beside the voice
+// one, so the per-voice format above stays readable by older builds.
+const ENGINE_CALIBRATION_STORAGE_KEY = 'readest-tts-engine-cps';
+
 interface VoiceCalibration {
   chars: number;
   secs: number;
@@ -47,6 +55,24 @@ const measured = new LRUCache<string, number>(2048);
 const provisional = new Set<string>();
 // In-memory calibration mirror; localStorage is best-effort persistence.
 let calibrations: Record<string, VoiceCalibration> | null = null;
+let engineCalibrations: Record<string, VoiceCalibration> | null = null;
+
+const CJK_CHAR = /[\p{Script=Hangul}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/gu;
+const LATIN_WORD = /\p{Script=Latin}+/gu;
+
+// LOCAL CUSTOMIZATION (L81): the script a sentence is written in. Pace follows
+// the script (CJK counts characters, Latin counts letters), so this is the axis
+// a bilingual section has to split on: text-only, no book language needed.
+export const scriptOf = (text: string): 'cjk' | 'latin' =>
+  (text.match(CJK_CHAR) ?? []).length > (text.match(LATIN_WORD) ?? []).length ? 'cjk' : 'latin';
+
+const isCalibration = (cal: Partial<VoiceCalibration> | undefined): boolean =>
+  typeof cal?.chars === 'number' &&
+  typeof cal?.secs === 'number' &&
+  Number.isFinite(cal.chars) &&
+  Number.isFinite(cal.secs) &&
+  cal.chars > 0 &&
+  cal.secs > 0;
 
 const normalizeText = (text: string): string =>
   text
@@ -102,6 +128,64 @@ const saveCalibrations = () => {
   }
 };
 
+const ENGINE_KEY_SEP = '|';
+const engineKey = (engine: string, text: string) => `${engine}${ENGINE_KEY_SEP}${scriptOf(text)}`;
+
+// LOCAL CUSTOMIZATION (L81): the engine's own pace per script, so a voice that
+// has never spoken still estimates with its engine's measured rate.
+const loadEngineCalibrations = (): Record<string, VoiceCalibration> => {
+  if (engineCalibrations) return engineCalibrations;
+  engineCalibrations = {};
+  try {
+    const raw = localStorage.getItem(ENGINE_CALIBRATION_STORAGE_KEY);
+    if (raw) {
+      const parsed = JSON.parse(raw) as Record<string, Partial<VoiceCalibration>>;
+      for (const [key, cal] of Object.entries(parsed)) {
+        if (isCalibration(cal))
+          engineCalibrations[key] = { ...cal, n: cal.n || 1 } as VoiceCalibration;
+      }
+    }
+  } catch {
+    // localStorage unavailable or corrupt: run with the script defaults.
+  }
+  return engineCalibrations;
+};
+
+const saveEngineCalibrations = () => {
+  if (!engineCalibrations) return;
+  try {
+    localStorage.setItem(ENGINE_CALIBRATION_STORAGE_KEY, JSON.stringify(engineCalibrations));
+  } catch {
+    // Best-effort persistence only.
+  }
+};
+
+// One sample into a cumulative bucket. Rescales instead of growing unbounded;
+// the ratio (the estimate) is untouched, only future samples' weight changes.
+const accumulate = (bucket: VoiceCalibration, chars: number, seconds: number): VoiceCalibration => {
+  bucket.chars += chars;
+  bucket.secs += seconds;
+  bucket.n += 1;
+  if (bucket.secs > MAX_CALIBRATION_SECS) {
+    const scale = MAX_CALIBRATION_SECS / bucket.secs;
+    bucket.chars *= scale;
+    bucket.secs = MAX_CALIBRATION_SECS;
+  }
+  return bucket;
+};
+
+// The pace to estimate with: this voice's own measurement, else its engine's
+// for the sentence's script, else the script default.
+const estimateCps = (voiceId: string, engine: string | undefined, text: string, lang: string) => {
+  const calibrated = loadCalibrations()[voiceId];
+  if (calibrated) return calibrated.chars / calibrated.secs;
+  if (engine) {
+    const bucket = loadEngineCalibrations()[engineKey(engine, text)];
+    if (bucket) return bucket.chars / bucket.secs;
+  }
+  return defaultCharsPerSecond(lang);
+};
+
 export const recordMeasuredDuration = (voiceId: string, text: string, seconds: number): void => {
   if (!Number.isFinite(seconds) || seconds <= 0) return;
   const key = durationKey(voiceId, text);
@@ -131,46 +215,57 @@ export const hydrateProvisionalDurations = (
   voiceId: string,
   sentences: { text: string }[],
   durations: Map<number, number>,
+  // LOCAL CUSTOMIZATION (L81): a bilingual section plays its sentences with
+  // different voices; each one's history has to land under the voice that will
+  // actually speak it.
+  voiceOf?: (text: string) => string,
 ): number => {
   let applied = 0;
   for (const [ordinal, seconds] of durations) {
     const sentence = sentences[ordinal];
     if (!sentence || !Number.isFinite(seconds) || seconds <= 0) continue;
-    recordProvisionalDuration(voiceId, sentence.text, seconds);
+    recordProvisionalDuration(voiceOf?.(sentence.text) ?? voiceId, sentence.text, seconds);
     applied += 1;
   }
   return applied;
 };
 
-export const calibrateVoiceRate = (voiceId: string, text: string, seconds: number): void => {
+export const calibrateVoiceRate = (
+  voiceId: string,
+  text: string,
+  seconds: number,
+  engine?: string,
+): void => {
   if (!Number.isFinite(seconds) || seconds <= 0) return;
   const chars = normalizeText(text).length;
   if (chars < MIN_CALIBRATION_CHARS) return;
   const all = loadCalibrations();
-  const existing = all[voiceId] ?? { chars: 0, secs: 0, n: 0 };
-  existing.chars += chars;
-  existing.secs += seconds;
-  existing.n += 1;
-  // Rescale instead of growing unbounded; the ratio (the estimate) is
-  // untouched, only future samples' relative weight changes.
-  if (existing.secs > MAX_CALIBRATION_SECS) {
-    const scale = MAX_CALIBRATION_SECS / existing.secs;
-    existing.chars *= scale;
-    existing.secs = MAX_CALIBRATION_SECS;
-  }
-  all[voiceId] = existing;
+  all[voiceId] = accumulate(all[voiceId] ?? { chars: 0, secs: 0, n: 0 }, chars, seconds);
   saveCalibrations();
+  // LOCAL CUSTOMIZATION (L81): the same sample teaches the engine's pace for
+  // this script, which is what a bilingual section needs for the other
+  // language's voice before it has spoken at all.
+  if (engine) {
+    const buckets = loadEngineCalibrations();
+    const key = engineKey(engine, text);
+    buckets[key] = accumulate(buckets[key] ?? { chars: 0, secs: 0, n: 0 }, chars, seconds);
+    saveEngineCalibrations();
+  }
 };
 
 export const defaultCharsPerSecond = (lang: string): number =>
   isCJKLang(lang) ? CJK_DEFAULT_CPS : LATIN_DEFAULT_CPS;
 
-export const estimateSentenceSeconds = (text: string, lang: string, voiceId: string): number => {
+export const estimateSentenceSeconds = (
+  text: string,
+  lang: string,
+  voiceId: string,
+  engine?: string,
+): number => {
   const measuredSec = getMeasuredDuration(voiceId, text);
   if (measuredSec !== undefined) return measuredSec;
   const chars = normalizeText(text).length;
   if (chars === 0) return 0;
-  const calibrated = loadCalibrations()[voiceId];
-  const cps = calibrated ? calibrated.chars / calibrated.secs : defaultCharsPerSecond(lang);
+  const cps = estimateCps(voiceId, engine, text, lang);
   return Math.max(MIN_SENTENCE_SEC, chars / cps);
 };

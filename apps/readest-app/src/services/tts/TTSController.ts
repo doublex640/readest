@@ -33,7 +33,7 @@ import { ReadestVoiceProvider } from './providers/readest';
 import { OpenAICompatibleSpeechProvider } from './providers/openaiCompatible';
 import type { CustomTTSService } from '@/types/customTTS';
 import { getSignedInToken, isCustomTTSAllowed } from '@/utils/access';
-import { SectionTimeline, TimelineSentence } from './SectionTimeline';
+import { SectionTimeline, TimelinePricing, TimelineSentence } from './SectionTimeline';
 import { estimateSentenceSeconds, hydrateProvisionalDurations } from './ttsDuration';
 import { DownloadableSentence, SectionEnumerator, TTSDownloader } from './TTSDownloader';
 import { TTSUtils } from './TTSUtils';
@@ -41,7 +41,7 @@ import { TTSClient } from './TTSClient';
 import { startAudioKeepAlive, stopAudioKeepAlive } from './WebAudioPlayer';
 import { releaseUnblockAudio, unblockAudio } from './ttsMediaBridge';
 import { getOSPlatform } from '@/utils/misc';
-import { isSameLang, isValidLang } from '@/utils/lang';
+import { inferLangFromScript, isCJKLang, isSameLang, isValidLang } from '@/utils/lang';
 import { normalizeLyricText } from '@/utils/ttsLyrics';
 import {
   computeWordOffsets,
@@ -260,6 +260,10 @@ export class TTSController extends EventTarget {
   // chapter must never delay first audio.
   #sectionTimeline: SectionTimeline | null = null;
   #timelineSectionIndex: number = -1;
+  // Last client voice the timeline was priced under (L81): getPlaybackInfo
+  // re-prices only when this changes, so polling stays free while an
+  // asynchronously resolved voice still gets followed.
+  #timelineVoice: string = '';
   #currentSentenceIndex: number = -1;
   #seekByQueue: Promise<void> = Promise.resolve();
   // Set while an utterance has been handed to the client but no audio has been
@@ -1198,14 +1202,16 @@ export class TTSController extends EventTarget {
     // belong to a document nobody is reading any more. Drop them; the next
     // caller rebuilds against the section now loaded.
     if (this.#ttsSectionIndex !== sectionIndex || this.#ttsDoc !== doc) return null;
-    const timeline = new SectionTimeline(
-      sentences,
-      this.ttsLang || 'en',
-      this.ttsClient.getVoiceId(),
-    );
+    // LOCAL CUSTOMIZATION (L81): a section of a bilingual edition holds
+    // sentences in more than one language, spoken by more than one engine, so
+    // the timeline prices each sentence with its own pair instead of one pair
+    // captured here.
+    const pricing = this.#timelinePricing();
+    const timeline = new SectionTimeline(sentences, pricing, this.ttsClient.getVoiceId());
     timeline.setRate(this.ttsRate);
     this.#sectionTimeline = timeline;
     this.#timelineSectionIndex = sectionIndex;
+    this.#timelineVoice = this.ttsClient.getVoiceId();
     // Tell the cache which sentences make up this section (ordinal-keyed);
     // once every ordinal has a recorded synthesis key, the section can be
     // compacted into one pack file.
@@ -1218,14 +1224,53 @@ export class TTSController extends EventTarget {
     // chapter reports a fully measured timeline — without this the buffered
     // bar showed an "unbuffered" tail on downloaded chapters until every
     // sentence had been replayed.
-    void this.#hydrateTimelineDurations(timeline, sentences, sectionIndex);
+    void this.#hydrateTimelineDurations(timeline, sentences, sectionIndex, pricing);
     return timeline;
+  }
+
+  // LOCAL CUSTOMIZATION (L81): how the timeline prices a sentence — its own
+  // language, and the voice that language will be spoken with. Resolved once
+  // per build per language (a section rarely holds more than two), never per
+  // sentence: `#clientForScope` reads the preference store each time.
+  #timelinePricing(): TimelinePricing {
+    const resolved = new Map<string, { voice: string; engine: string; live: boolean }>();
+    const resolve = (lang: string) => {
+      const hit = resolved.get(lang);
+      if (hit && !hit.live) return hit;
+      const client = this.#clientForScope(languageScope(lang)) ?? this.ttsClient;
+      const engine = client.name;
+      const preferred =
+        TTSUtils.getPreferredVoice(engine, lang) ??
+        TTSUtils.getPreferredVoice(engine, MULTILINGUAL_LANG);
+      // No stored preference and this engine is the one speaking the section's
+      // language right now: it speaks with the voice it resolved — possibly
+      // asynchronously, after the timeline was built. Re-read it every time
+      // (the value is never stale-cached) so the timeline follows the voice.
+      const live = !preferred && client === this.ttsClient && isSameLang(lang, this.ttsLang);
+      const entry = { voice: preferred ?? (live ? client.getVoiceId() : ''), engine, live };
+      resolved.set(lang, entry);
+      return entry;
+    };
+    const sectionLang = this.ttsLang || 'en';
+    return {
+      // The script separates CJK from Latin-script text. Latin text inside a
+      // CJK book is the other language of a bilingual edition; in any other
+      // book it is the book's own language.
+      langOf: (text: string) => {
+        const detected = inferLangFromScript(text, 'en');
+        if (detected !== 'en') return detected;
+        return isCJKLang(sectionLang) ? 'en' : sectionLang;
+      },
+      voiceOf: (lang: string) => resolve(lang).voice,
+      engineOf: (lang: string) => resolve(lang).engine,
+    };
   }
 
   async #hydrateTimelineDurations(
     timeline: SectionTimeline,
     sentences: TimelineSentence[],
     sectionIndex: number,
+    pricing: TimelinePricing,
   ): Promise<void> {
     try {
       const durations = await this.ttsClient.getSectionDurations?.(sectionIndex);
@@ -1236,6 +1281,7 @@ export class TTSController extends EventTarget {
         this.ttsClient.getVoiceId(),
         sentences,
         durations,
+        (text) => pricing.voiceOf(pricing.langOf(text)),
       );
       if (applied > 0) timeline.refresh();
     } catch {
@@ -1558,10 +1604,17 @@ export class TTSController extends EventTarget {
     if (!this.ttsClient.getCapabilities().mediaClock) return null;
     const timeline = this.#sectionTimeline;
     if (!timeline || this.#timelineSectionIndex !== this.#ttsSectionIndex) return null;
-    // A client whose voices load asynchronously resolves its voice only when
-    // the first sentence plays, after the timeline was built: measured
-    // durations are keyed by that voice. A no-op once they match.
-    timeline.setVoice(this.ttsClient.getVoiceId());
+    // LOCAL CUSTOMIZATION (L81): no `setVoice(getVoiceId())` on every poll —
+    // that re-priced the whole chapter under whatever engine was speaking,
+    // making the total jump between the languages of a bilingual book. The
+    // timeline prices each sentence with the voice that will speak it. The
+    // only re-price still driven from here is a genuinely new client voice
+    // (an engine that resolved its voice asynchronously after the build).
+    const voice = this.ttsClient.getVoiceId();
+    if (voice !== this.#timelineVoice) {
+      this.#timelineVoice = voice;
+      timeline.setVoice(voice);
+    }
     const duration = timeline.getDuration();
     if (!Number.isFinite(duration) || duration <= 0) return null;
     let index = this.#currentSentenceIndex;

@@ -25,8 +25,20 @@ export interface TimelineSentence {
   duration?: number;
 }
 
+// LOCAL CUSTOMIZATION (L81): how a section prices its sentences. One section
+// can hold several languages, and each is spoken by its own engine, so the
+// lang/voice pair is a property of the sentence, not of the section. A plain
+// (lang, voiceId) pair still works and is wrapped into a constant one.
+export interface TimelinePricing {
+  langOf(text: string): string;
+  voiceOf(lang: string): string;
+  engineOf?(lang: string): string | undefined;
+}
+
 export class SectionTimeline {
   #sentences: TimelineSentence[];
+  #pricing: TimelinePricing;
+  #pricingIsDynamic: boolean;
   #lang: string;
   #voiceId: string;
   #rate = 1;
@@ -35,10 +47,22 @@ export class SectionTimeline {
   #prefix: number[] = [];
   #total = 0;
 
-  constructor(sentences: TimelineSentence[], lang: string, voiceId: string) {
+  constructor(
+    sentences: TimelineSentence[],
+    langOrPricing: string | TimelinePricing,
+    voiceId = '',
+  ) {
     this.#sentences = sentences;
-    this.#lang = lang;
+    // Kept for the scalar case (and for callers that ask for the current pair).
+    this.#lang = typeof langOrPricing === 'string' ? langOrPricing : '';
     this.#voiceId = voiceId;
+    // A constant pair is the section-wide one; it reads the fields so setVoice
+    // keeps re-pricing the way it always did.
+    this.#pricing =
+      typeof langOrPricing === 'string'
+        ? { langOf: () => this.#lang, voiceOf: () => this.#voiceId }
+        : langOrPricing;
+    this.#pricingIsDynamic = typeof langOrPricing !== 'string';
     this.refresh();
   }
 
@@ -55,9 +79,11 @@ export class SectionTimeline {
   }
 
   setVoice(voiceId: string): void {
-    if (voiceId === this.#voiceId) return;
+    const same = voiceId === this.#voiceId;
     this.#voiceId = voiceId;
-    this.refresh();
+    // Per-sentence pricing reads the live pair from the resolver, so a caller
+    // that names a voice (the picker) only has to ask for a re-price.
+    if (this.#pricingIsDynamic || !same) this.refresh();
   }
 
   setRate(rate: number): void {
@@ -74,9 +100,18 @@ export class SectionTimeline {
     let sum = 0;
     for (let i = 0; i < n; i++) {
       const sentence = this.#sentences[i]!;
-      const measured = sentence.duration ?? getMeasuredDuration(this.#voiceId, sentence.text);
+      // LOCAL CUSTOMIZATION (L81): price the sentence by its own language and
+      // the voice that will actually speak it. A bilingual section used to be
+      // priced as one (lang, voice) pair — taken from whatever was speaking
+      // when the timeline was built — which put the other language on the
+      // wrong default pace (CJK 4.5 vs Latin 15 chars/s) and missed its
+      // measured durations.
+      const lang = this.#pricing.langOf(sentence.text) || this.#lang || 'en';
+      const voiceId = this.#pricing.voiceOf(lang) || this.#voiceId;
+      const measured = sentence.duration ?? getMeasuredDuration(voiceId, sentence.text);
       const duration =
-        measured ?? estimateSentenceSeconds(sentence.text, this.#lang, this.#voiceId);
+        measured ??
+        estimateSentenceSeconds(sentence.text, lang, voiceId, this.#pricing.engineOf?.(lang));
       this.#durations[i] = duration;
       // A sentence with nothing to speak (estimated at 0 s) is never
       // synthesized: it is as known as a measured one.
