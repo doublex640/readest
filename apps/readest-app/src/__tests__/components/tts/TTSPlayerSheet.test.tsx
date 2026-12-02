@@ -1827,4 +1827,164 @@ describe('TTSPlayerSheet', () => {
     expect(engine.value).toBe('');
     expect(screen.getByRole('dialog').querySelectorAll('[aria-current="true"]')).toHaveLength(0);
   });
+
+  // LOCAL CUSTOMIZATION (L80): switching the language row to the language being
+  // read asks who reads it *now*. The frozen caption pair still describes the
+  // language the list was opened in, so reusing it looked the old engine up in
+  // the new list and collapsed the row to All.
+  test('switching the language row back to the reading language names its engine', async () => {
+    TTSUtils.setDefaultVoice('xfpeiyin', 'zh', 'zh-1');
+    TTSUtils.setDefaultVoice('mstrans-tts', 'en', 'olivia');
+    const zhGroups = [
+      {
+        id: 'xf',
+        name: 'Xunfei',
+        engine: 'xfpeiyin',
+        voices: [{ id: 'zh-1', name: '小燕', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    const enGroups = [
+      {
+        id: 'mstrans',
+        name: 'Microsoft Translate',
+        engine: 'mstrans-tts',
+        voices: [{ id: 'olivia', name: 'Olivia', lang: 'en-GB', disabled: false }],
+      },
+      {
+        id: 'edge',
+        name: 'Edge TTS',
+        engine: 'edge-tts',
+        voices: [{ id: 'ava', name: 'Ava', lang: 'en-US', disabled: false }],
+      },
+    ];
+    const onGetVoices = vi.fn((lang: string) =>
+      Promise.resolve(lang.startsWith('zh') ? zhGroups : enGroups),
+    );
+    const props = makeProps({
+      ttsLang: 'en',
+      onGetVoices,
+      languages: ['en', 'zh'],
+      onGetVoiceId: vi.fn().mockReturnValue('olivia'),
+      onGetEngineName: vi.fn().mockReturnValue('mstrans-tts'),
+      voiceId: 'olivia',
+    });
+    const { rerender } = render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('Olivia'))).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Voice'));
+    await waitFor(() => screen.getByLabelText('Language'));
+    const row = () => screen.getByLabelText('Voice Engine') as HTMLSelectElement;
+    const rowText = () => row().options[row().selectedIndex]?.text;
+    expect(rowText()).toBe('Microsoft Translate');
+
+    // The reading crossed into a Chinese paragraph while the reader sat here.
+    rerender(
+      <TTSPlayerSheet
+        {...props}
+        ttsLang='zh'
+        onGetVoiceId={vi.fn().mockReturnValue('zh-1')}
+        onGetEngineName={vi.fn().mockReturnValue('xfpeiyin')}
+        voiceId='zh-1'
+      />,
+    );
+    await act(async () => {
+      await Promise.resolve();
+    });
+    expect(rowText()).toBe('Microsoft Translate'); // still frozen
+
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'zh' } });
+    expect(await waitFor(() => screen.getByText('小燕'))).toBeTruthy();
+    expect(rowText()).toBe('Xunfei');
+    const chosenRow = screen
+      .getAllByText('小燕')
+      .map((el) => el.closest('button'))
+      .find(Boolean)!;
+    expect(chosenRow.getAttribute('aria-current')).toBe('true');
+
+    // Back to the other language: its own stored engine, not the reading's.
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'en' } });
+    expect(await waitFor(() => screen.getByText('Olivia'))).toBeTruthy();
+    expect(rowText()).toBe('Microsoft Translate');
+  });
+
+  // Nothing was ever stored for the reading language: the row still names the
+  // engine actually reading it, instead of falling back to All.
+  test('the reading language names its engine even with nothing stored', async () => {
+    const zhGroups = [
+      {
+        id: 'xf',
+        name: 'Xunfei',
+        engine: 'xfpeiyin',
+        voices: [{ id: 'zh-1', name: '小燕', lang: 'zh-CN', disabled: false }],
+      },
+    ];
+    const onGetVoices = vi.fn((lang: string) =>
+      Promise.resolve(lang.startsWith('zh') ? zhGroups : voiceGroups),
+    );
+    const props = makeProps({
+      ttsLang: 'zh',
+      onGetVoices,
+      languages: ['zh', 'en'],
+      onGetVoiceId: vi.fn().mockReturnValue('zh-1'),
+      onGetEngineName: vi.fn().mockReturnValue('xfpeiyin'),
+      voiceId: 'zh-1',
+    });
+    render(<TTSPlayerSheet {...props} />);
+    expect(await waitFor(() => screen.getByText('小燕'))).toBeTruthy();
+
+    fireEvent.click(screen.getByLabelText('Voice'));
+    const langSelect = (await waitFor(() =>
+      screen.getByLabelText('Language'),
+    )) as HTMLSelectElement;
+    fireEvent.change(langSelect, { target: { value: 'en' } });
+    expect(await waitFor(() => screen.getByText('Guy'))).toBeTruthy();
+
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'zh' } });
+    expect(await waitFor(() => screen.getByText('小燕'))).toBeTruthy();
+    const engine = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
+    expect(engine.options[engine.selectedIndex]?.text).toBe('Xunfei');
+  });
+
+  // The engine is known but the voice it reports belongs to no row here (the
+  // previous engine's id, right after a switch): the row must hold its engine
+  // and drop the check mark, not collapse to All.
+  test('an engine whose voice is not listed still filters on that engine', async () => {
+    TTSUtils.setDefaultVoice('xfpeiyin', 'zh', 'zh-1');
+    const zhGroups = [
+      {
+        id: 'xf',
+        name: 'Xunfei',
+        engine: 'xfpeiyin',
+        voices: [
+          { id: 'zh-1', name: '小燕', lang: 'zh-CN', disabled: false },
+          { id: 'zh-2', name: '小峰', lang: 'zh-CN', disabled: false },
+        ],
+      },
+    ];
+    const props = makeProps({
+      ttsLang: 'zh',
+      onGetVoices: vi.fn((lang: string) =>
+        Promise.resolve(lang.startsWith('zh') ? zhGroups : voiceGroups),
+      ),
+      languages: ['zh', 'en'],
+      onGetVoiceId: vi.fn().mockReturnValue('gone-1'),
+      onGetEngineName: vi.fn().mockReturnValue('xfpeiyin'),
+      voiceId: 'gone-1',
+    });
+    render(<TTSPlayerSheet {...props} />);
+    await waitFor(() => screen.getByText('小燕'));
+
+    fireEvent.click(screen.getByLabelText('Voice'));
+    const langSelect = (await waitFor(() =>
+      screen.getByLabelText('Language'),
+    )) as HTMLSelectElement;
+    fireEvent.change(langSelect, { target: { value: 'en' } });
+    expect(await waitFor(() => screen.getByText('Guy'))).toBeTruthy();
+    fireEvent.change(screen.getByLabelText('Language'), { target: { value: 'zh' } });
+    expect(await waitFor(() => screen.getByText('小燕'))).toBeTruthy();
+
+    const engine = screen.getByLabelText('Voice Engine') as HTMLSelectElement;
+    expect(engine.options[engine.selectedIndex]?.text).toBe('Xunfei');
+    expect(screen.getByRole('dialog').querySelectorAll('[aria-current="true"]')).toHaveLength(0);
+  });
 });

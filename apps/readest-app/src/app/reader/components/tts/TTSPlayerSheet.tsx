@@ -465,13 +465,18 @@ const TTSPlayerSheet = ({
   };
 
   // LOCAL CUSTOMIZATION (L80): what the picker should open on for a language.
-  // The language being read opens on the voice actually in use (what the
-  // caption names); any other language opens on the engine the reader picked
-  // for it — its stored default, never a prediction, so the row does not drift
-  // to another engine while the list is being browsed.
+  // The language being read answers with the engine the controller is on right
+  // now, read live: the frozen caption pair describes the language the list was
+  // opened in, which is a different one once the reading has moved on. Any
+  // other language answers with the engine the reader picked for it — its
+  // stored default, never a prediction, so the row does not drift to another
+  // engine while the list is being browsed.
   const pickForLang = (lang: string) => {
     if (isSameLang(lang, ttsLang)) {
-      return selectedVoice ? { engine: selectedEngine, voiceId: selectedVoice } : null;
+      const liveVoice = onGetVoiceId();
+      // No voice yet (the engine resolved none since the switch): fall through
+      // to what was stored for it, so the engine row still names an engine.
+      if (liveVoice) return { engine: onGetEngineName?.() ?? '', voiceId: liveVoice };
     }
     const engine = TTSUtils.getPreferredClientForLang(lang) ?? '';
     if (!engine) return null;
@@ -657,12 +662,16 @@ const TTSPlayerSheet = ({
       return group ? sectionKey(group) : '';
     }
     // Same id can exist in several engines; prefer the one actually in use,
-    // then fall back to the first group owning the id.
+    // then fall back to the first group owning the id, then to the engine
+    // alone — a voice the engine has not resolved yet must not collapse the
+    // row to "All" (LOCAL CUSTOMIZATION L80).
     const group =
       voiceGroups.find(
         (g) =>
           g.engine === pickSelected.engine && g.voices.some((v) => v.id === pickSelected.voiceId),
-      ) ?? voiceGroups.find((g) => g.voices.some((v) => v.id === pickSelected.voiceId));
+      ) ??
+      voiceGroups.find((g) => g.voices.some((v) => v.id === pickSelected.voiceId)) ??
+      voiceGroups.find((g) => g.engine === pickSelected.engine);
     return group ? sectionKey(group) : '';
   }, [voiceGroups, pickSelected.voiceId, pickSelected.engine]);
   const voiceSection = browsedSection ?? derivedSection;
@@ -1196,9 +1205,15 @@ const TTSPlayerSheet = ({
                 setBrowsedSection(null);
                 setVoiceQuery('');
                 // LOCAL CUSTOMIZATION (L80): freeze what the caption shows for
-                // the whole visit.
+                // the whole visit. The caption pair, not pickForLang: before the
+                // first utterance it is the predicted voice, which the engine
+                // has not resolved yet.
                 setPickLang(ttsLang);
-                setBrowsePick(pickForLang(ttsLang));
+                setBrowsePick(
+                  selectedVoice
+                    ? { engine: selectedEngine, voiceId: selectedVoice }
+                    : pickForLang(ttsLang),
+                );
                 setView('voice');
               }}
               className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
