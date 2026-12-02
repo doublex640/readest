@@ -37,6 +37,9 @@ interface HighlightOptionsProps {
 const OPTIONS_HEIGHT_PIX = 28;
 const OPTIONS_PADDING_PIX = 16;
 const LABEL_PREVIEW_MS = 2200;
+// L83: the strip hugs the screen edge closer than the popup itself does, so a
+// five-dot pill beside the global toggle still fits a narrow phone in full.
+const STRIP_MARGIN_PIX = 6;
 
 const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   compact = false,
@@ -81,15 +84,24 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
   const size10 = useResponsiveSize(10);
   const size16 = useResponsiveSize(16);
   const size30 = useResponsiveSize(30);
-  // Keep four colors visible for compact toolbars and five for larger toolbars.
-  const minColors = compact ? 4 : 5;
-  const colorStripMinLength = minColors * size16 + (minColors - 1) * size6 + 2 * size8 + 2;
   const highlightOptionsHeightPx = useResponsiveSize(OPTIONS_HEIGHT_PIX);
   const highlightOptionsPaddingPx = useResponsiveSize(OPTIONS_PADDING_PIX);
   const optionsRef = useRef<HTMLDivElement>(null);
   const preferBefore = triangleDir === 'up' || triangleDir === 'left';
   const [placeBefore, setPlaceBefore] = useState(preferBefore);
   const optionsOffset = highlightOptionsHeightPx + highlightOptionsPaddingPx;
+  // L83: the strip takes its own content width instead of the toolbar's — the
+  // two may differ, and neither may leave the screen.
+  const maxRowWidth = window.innerWidth - 2 * STRIP_MARGIN_PIX;
+  const maxRowHeight = window.innerHeight - 2 * STRIP_MARGIN_PIX;
+  // Measured main-axis room: the view bound capped by the book cell, so a
+  // split-view pane never gets covered. Drives both the CSS cap and the clamp
+  // below. `null` = not measured yet, fall back to the view bound.
+  const [viewBound, setViewBound] = useState<number | null>(null);
+  const bound = viewBound ?? (isVertical ? maxRowHeight : maxRowWidth);
+  // The strip's start (left, or top in vertical writing) offset relative to the
+  // popup box, resolved in the layout effect below. `null` = not measured yet.
+  const [mainStart, setMainStart] = useState<number | null>(null);
 
   useLayoutEffect(() => {
     const popup = optionsRef.current?.offsetParent;
@@ -111,6 +123,33 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
           ? before >= optionsOffset || before >= after
           : after < optionsOffset && before > after,
       );
+      // L83: the strip is centered on the toolbar, then nudged by the least
+      // amount that keeps every pixel inside the book cell (and the window).
+      // A strip wider than its room shrinks its color pill via the `bound`
+      // cap below instead of overflowing off-screen.
+      const row = optionsRef.current;
+      if (!row) return;
+      const nextBound = Math.max(
+        0,
+        Math.min(
+          isVertical ? maxRowHeight : maxRowWidth,
+          (isVertical ? bounds.height : bounds.width) - 2 * STRIP_MARGIN_PIX,
+        ),
+      );
+      setViewBound((prev) => (prev === nextBound ? prev : nextBound));
+      const rowRect = row.getBoundingClientRect();
+      const rowLen = isVertical ? rowRect.height : rowRect.width;
+      const popupStart = isVertical ? rect.top : rect.left;
+      const popupLen = isVertical ? rect.height : rect.width;
+      const anchor = popupStart + (popupLen - rowLen) / 2;
+      const frameStart = Math.max(0, isVertical ? bounds.top : bounds.left);
+      const frameEnd = isVertical
+        ? Math.min(window.innerHeight, bounds.bottom)
+        : Math.min(window.innerWidth, bounds.right);
+      const minStart = frameStart + STRIP_MARGIN_PIX;
+      const maxStart = Math.min(frameEnd, frameStart + nextBound) - STRIP_MARGIN_PIX - rowLen;
+      const clamped = Math.min(Math.max(anchor, minStart), Math.max(minStart, maxStart));
+      setMainStart(clamped - popupStart - (isVertical ? popup.clientTop : popup.clientLeft));
     };
     updatePlacement();
     // Popup adjusts its position after measuring its height; selection drags
@@ -119,13 +158,15 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
     observer.observe(popup, { attributes: true, attributeFilter: ['style'] });
     const resizeObserver = new ResizeObserver(updatePlacement);
     resizeObserver.observe(frame);
+    // The strip's own size drives its clamp (content width, a shrunk pill).
+    if (optionsRef.current) resizeObserver.observe(optionsRef.current);
     window.addEventListener('resize', updatePlacement);
     return () => {
       observer.disconnect();
       resizeObserver.disconnect();
       window.removeEventListener('resize', updatePlacement);
     };
-  }, [isVertical, preferBefore, optionsOffset]);
+  }, [isVertical, preferBefore, optionsOffset, maxRowWidth, maxRowHeight]);
 
   const {
     isDragging: isDraggingColorStrip,
@@ -241,14 +282,25 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         isVertical ? 'flex-col' : 'flex-row',
       )}
       // The strip and its padding, beside the toolbar: past all of its rows
-      // when the tools wrap (#8013).
+      // when the tools wrap (#8013). L83: on the main axis the strip takes its
+      // own content width (capped at the view minus a 6px margin a side) and
+      // the measured `mainStart` keeps it fully on-screen, centered on the
+      // toolbar when there is room.
       style={{
         gap: optionsGap,
-        width: `${isVertical ? optionsOffset : popupWidth}px`,
-        height: `${isVertical ? popupHeight : optionsOffset}px`,
+        width: isVertical ? `${optionsOffset}px` : 'max-content',
+        maxWidth: isVertical ? undefined : `${bound}px`,
+        height: isVertical ? 'max-content' : `${optionsOffset}px`,
+        maxHeight: isVertical ? `${bound}px` : undefined,
         ...(isVertical
-          ? { left: `${placeBefore ? -optionsOffset : popupWidth}px` }
-          : { top: `${placeBefore ? -optionsOffset : popupHeight}px` }),
+          ? {
+              left: `${placeBefore ? -optionsOffset : popupWidth}px`,
+              top: mainStart === null ? undefined : `${mainStart}px`,
+            }
+          : {
+              top: `${placeBefore ? -optionsOffset : popupHeight}px`,
+              left: mainStart === null ? undefined : `${mainStart}px`,
+            }),
       }}
     >
       <div
@@ -351,15 +403,19 @@ const HighlightOptions: React.FC<HighlightOptionsProps> = ({
         )}
         style={{
           gap: size6,
+          // L83: no hard min length any more — the pill shrinks (the default
+          // flex shrink) when the strip hits its view bound, and its
+          // overflow-x/y-auto plus the drag-scroll handlers below keep every
+          // remaining color reachable instead of pushing dots off-screen.
           ...(isVertical
             ? {
                 width: size30,
-                minHeight: isBwEink ? undefined : colorStripMinLength,
+                minHeight: 0,
                 paddingBlock: size8,
               }
             : {
                 height: size30,
-                minWidth: isBwEink ? undefined : colorStripMinLength,
+                minWidth: 0,
                 paddingInline: size8,
               }),
           scrollbarWidth: 'none',

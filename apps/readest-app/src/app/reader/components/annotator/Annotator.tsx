@@ -423,31 +423,24 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     canShare,
     isSystemDictionarySupported(),
   );
-  const highlightOptionsGap = toolbarToolTypes.length <= 4 ? 4 : 8;
-  // Three 30px styles, a four- or five-color pill (100px or 122px), and three gaps;
-  // the global toggle adds a 30px button and a gap. Keep in sync with HighlightOptions.
-  const colorStripMinWidth = toolbarToolTypes.length <= 4 ? 100 : 122;
-  const highlightOptionsMinWidth = useResponsiveSize(
-    90 +
-      colorStripMinWidth +
-      3 * highlightOptionsGap +
-      (globalToggleAvailable ? 30 + highlightOptionsGap : 0),
-  );
   const highlightOptionsAvailable = shouldShowHighlightOptions(toolbarToolTypes, selection ?? null);
   const showsNotes = annotationNotes.length > 0 || !!noteEditorTarget;
+  // The fixed toolbar-settings button rides at the end of every toolbar, so the
+  // grid must reserve a cell for it too — counting tools only lets a long
+  // toolbar spill the last button into an implicit grid row drawn past the
+  // popup box (L83).
+  const toolbarButtonCount = toolbarToolTypes.length + 1;
   // The tools that don't fit wrap onto more rows (#8013).
   const toolbarGrid = showsNotes
     ? { rows: 1, columns: 0 }
-    : getToolbarGrid(toolbarToolTypes.length, annotPopupMaxWidth);
+    : getToolbarGrid(toolbarButtonCount, annotPopupMaxWidth);
+  // The popup's width follows the button count only. The style/color strip
+  // sizes itself to its own content and clamps inside the view on its own
+  // (HighlightOptions), so the button pitch no longer stretches when the
+  // global-highlight toggle chip appears on an annotated selection (L83).
   const annotPopupWidth = showsNotes
     ? annotPopupMaxWidth
-    : Math.min(
-        Math.max(
-          Math.max(toolbarGrid.columns, 1) * annotPopupToolSize,
-          highlightOptionsAvailable ? highlightOptionsMinWidth : 0,
-        ),
-        annotPopupMaxWidth,
-      );
+    : Math.min(Math.max(toolbarGrid.columns, 1) * annotPopupToolSize, annotPopupMaxWidth);
   const annotPopupHeight = useResponsiveSize(44) * toolbarGrid.rows;
   // The style/color strip that rides on the toolbar's far side, with its gap.
   const highlightOptionsBlock = useResponsiveSize(28 + 16);

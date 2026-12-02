@@ -123,7 +123,11 @@ const expectElement = (locator: unknown) =>
  * positioned highlight-options row above it, matching the real app
  * where the triangle points up and highlight options float above.
  */
-const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
+const Wrapper: React.FC<{ children: React.ReactNode; height?: number }> = ({
+  children,
+  // A taller cell for vertical-writing strips, which are content-sized now (L83).
+  height = WRAPPER_H,
+}) => (
   // One of the app's own themes, not daisyUI's stock `dark`: the stock palette
   // is daisyUI's to change between releases (it did in v5), while the app's
   // themes are pinned in themes.ts.
@@ -132,7 +136,7 @@ const Wrapper: React.FC<{ children: React.ReactNode }> = ({ children }) => (
     style={{
       position: 'relative',
       width: POPUP_W,
-      height: WRAPPER_H,
+      height,
       overflow: 'visible',
     }}
   >
@@ -146,10 +150,11 @@ const renderPopup = (
   isVertical = false,
   globalToggleAvailable = false,
   actionCount = compact ? 4 : toolButtons.length,
+  wrapperHeight = isVertical ? 420 : WRAPPER_H,
 ) => {
   mockUserColors = userColors;
   return render(
-    <Wrapper>
+    <Wrapper height={wrapperHeight}>
       <AnnotationPopup
         bookKey='test'
         dir='ltr'
@@ -190,7 +195,7 @@ afterEach(() => {
 // ── Tests ───────────────────────────────────────────────────────────────
 
 describe('AnnotationPopup layout screenshot', () => {
-  it('default 5 colors — controls align with toolbar edges', async () => {
+  it('default 5 colors — strip centered on the toolbar', async () => {
     const { container } = renderPopup();
     const wrapper = container.firstElementChild as HTMLElement;
     await expectElement(page.elementLocator(wrapper)).toMatchScreenshot(
@@ -198,7 +203,7 @@ describe('AnnotationPopup layout screenshot', () => {
     );
   });
 
-  it('5+5 user colors — color strip grows, gap shrinks', async () => {
+  it('5+5 user colors — strip takes its own content width', async () => {
     const { container } = renderPopup([
       { hex: '#f97316' },
       { hex: '#06b6d4' },
@@ -212,7 +217,7 @@ describe('AnnotationPopup layout screenshot', () => {
     );
   });
 
-  it('5+10 user colors — extra colors scroll', async () => {
+  it('5+10 user colors — pill clamps to the view and scrolls', async () => {
     const { container } = renderPopup([
       { hex: '#f97316' },
       { hex: '#06b6d4' },
@@ -367,10 +372,13 @@ describe('AnnotationPopup full-page selection (#6162)', () => {
 });
 
 describe('compact four-action toolbar', () => {
+  // L83: the strip is content-sized. With room in its cell every color shows
+  // without scrolling; only colors that outrun the cell shrink the pill into
+  // a scroll, and even then nothing leaves the cell.
   it.each([
     false,
     true,
-  ])('keeps four colors visible and scrolls extras (vertical=%s)', async (vertical) => {
+  ])('keeps every color on-screen and reachable (vertical=%s)', async (vertical) => {
     const { container } = renderPopup([{ hex: '#f97316' }, { hex: '#06b6d4' }], true, vertical);
     const options = container.querySelector<HTMLElement>('.highlight-options')!;
     const strip = options.lastElementChild as HTMLElement;
@@ -378,7 +386,6 @@ describe('compact four-action toolbar', () => {
     const colors = [...strip.querySelectorAll('button')];
     const start = vertical ? 'top' : 'left';
     const end = vertical ? 'bottom' : 'right';
-    const length = vertical ? 'height' : 'width';
     expect(container.querySelectorAll('.selection-buttons button')).toHaveLength(4);
     const styleButtons = [...styles.querySelectorAll('button')];
     expect(
@@ -388,18 +395,48 @@ describe('compact four-action toolbar', () => {
     expect(
       strip.getBoundingClientRect()[start] - styles.getBoundingClientRect()[end],
     ).toBeLessThanOrEqual(4);
-    expect(strip.getBoundingClientRect()[length]).toBeLessThanOrEqual(101);
-    expect(colors[3]!.getBoundingClientRect()[end]).toBeLessThanOrEqual(
-      strip.getBoundingClientRect()[end] - 1,
-    );
-    expect(colors[4]!.getBoundingClientRect()[end]).toBeGreaterThan(
-      strip.getBoundingClientRect()[end],
-    );
-    if (vertical) strip.scrollTop = strip.scrollHeight;
-    else strip.scrollLeft = strip.scrollWidth;
+    const cell = (options.offsetParent as HTMLElement).offsetParent as HTMLElement;
     await vi.waitFor(() => {
-      expect(colors.at(-1)!.getBoundingClientRect()[end]).toBeLessThanOrEqual(
-        strip.getBoundingClientRect()[end],
+      const cellRect = cell.getBoundingClientRect();
+      const stripRect = strip.getBoundingClientRect();
+      expect(stripRect[end]).toBeLessThanOrEqual(cellRect[end]);
+      for (const color of colors) {
+        const rect = color.getBoundingClientRect();
+        expect(rect[end]).toBeLessThanOrEqual(stripRect[end]);
+        expect(rect[end]).toBeLessThanOrEqual(cellRect[end]);
+      }
+    });
+  });
+
+  it('shrinks the pill into a scroll when the colors outrun the cell', async () => {
+    const { container } = renderPopup(
+      [
+        { hex: '#f97316' },
+        { hex: '#06b6d4' },
+        { hex: '#ec4899' },
+        { hex: '#14b8a6' },
+        { hex: '#f43f5e' },
+      ],
+      true,
+    );
+    const options = container.querySelector<HTMLElement>('.highlight-options')!;
+    const strip = options.lastElementChild as HTMLElement;
+    const colors = [...strip.querySelectorAll('button')];
+    const cell = (options.offsetParent as HTMLElement).offsetParent as HTMLElement;
+    await vi.waitFor(() => {
+      const cellRect = cell.getBoundingClientRect();
+      const stripRect = strip.getBoundingClientRect();
+      expect(stripRect.left).toBeGreaterThanOrEqual(cellRect.left);
+      expect(stripRect.right).toBeLessThanOrEqual(cellRect.right);
+    });
+    // The pill gave up width: the last color needs a scroll to show up.
+    expect(colors.at(-1)!.getBoundingClientRect().right).toBeGreaterThan(
+      strip.getBoundingClientRect().right,
+    );
+    strip.scrollLeft = strip.scrollWidth;
+    await vi.waitFor(() => {
+      expect(colors.at(-1)!.getBoundingClientRect().right).toBeLessThanOrEqual(
+        strip.getBoundingClientRect().right,
       );
     });
   });
@@ -419,18 +456,29 @@ describe('compact four-action toolbar', () => {
 });
 
 describe('highlight controls align with the toolbar edges', () => {
-  it.each([false, true])('anchors both ends for compact=%s', (compact) => {
+  // L83: the strip is its own width now, not the toolbar's. When the cell
+  // gives room it rides centered on the toolbar; a wider strip (or a toolbar
+  // at the cell edge) is nudged by the least amount that keeps it inside.
+  it.each([false, true])('stays inside the cell, centered when it fits (compact=%s)', (compact) => {
     const { container } = renderPopup([], compact);
     const toolbar = container.querySelector<HTMLElement>('.selection-popup')!;
-    const options = container.querySelector<HTMLElement>('.highlight-options')!;
-    const styles = options.firstElementChild as HTMLElement;
-    const strip = options.lastElementChild as HTMLElement;
-    expect(
-      Math.abs(styles.getBoundingClientRect().left - toolbar.getBoundingClientRect().left),
-    ).toBeLessThanOrEqual(1);
-    expect(
-      Math.abs(strip.getBoundingClientRect().right - toolbar.getBoundingClientRect().right),
-    ).toBeLessThanOrEqual(1);
+    // The row itself (.highlight-options) is the strip; its last child is the pill.
+    const strip = container.querySelector<HTMLElement>('.highlight-options')!;
+    const cell = (strip.offsetParent as HTMLElement).offsetParent as HTMLElement;
+    const cellRect = cell.getBoundingClientRect();
+    const stripRect = strip.getBoundingClientRect();
+    expect(stripRect.left).toBeGreaterThanOrEqual(cellRect.left);
+    expect(stripRect.right).toBeLessThanOrEqual(cellRect.right);
+    const toolbarRect = toolbar.getBoundingClientRect();
+    if (toolbarRect.width >= stripRect.width) {
+      const toolbarCenter = (toolbarRect.left + toolbarRect.right) / 2;
+      const stripCenter = (stripRect.left + stripRect.right) / 2;
+      expect(Math.abs(stripCenter - toolbarCenter)).toBeLessThanOrEqual(1);
+    } else {
+      // Clamped against the cell's 6px strip margin.
+      expect(stripRect.left).toBeGreaterThanOrEqual(cellRect.left + 5);
+      expect(stripRect.left).toBeLessThanOrEqual(cellRect.left + 7);
+    }
   });
 
   it('gives extra colors the available width on a larger toolbar', () => {
@@ -609,7 +657,9 @@ describe('a toolbar with more tools than fit', () => {
     const tools = [...container.querySelectorAll('.selection-buttons button')].map((button) =>
       button.getBoundingClientRect(),
     );
-    expect(rows).toBe(2);
+    // The row count follows the tool count; don't hardcode it (the tool list
+    // grows across releases, and every row only needs to fit the popup).
+    expect(rows).toBeGreaterThan(1);
     expect(tools).toHaveLength(allTools.length);
     for (const tool of tools) {
       expect(tool.left).toBeGreaterThanOrEqual(popup.left);
