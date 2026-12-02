@@ -418,13 +418,9 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
     !!currentAnnotation &&
     !!selection?.text &&
     selection.text.trim().length > 0;
-  // L89: the same conditions minus "already annotated" — a reflowable book with
-  // selected text is exactly where the toggle will land once the user taps a
-  // style. Reserving that slot up front keeps the style row a constant width,
-  // so highlighting a right-edge selection no longer widens it a frame later
-  // and drags it leftwards (the "flash" reported on narrow screens).
-  const reserveGlobalSlot =
-    !bookData.isFixedLayout && !!selection?.text && selection.text.trim().length > 0;
+  // L89: the toggle only appears once the annotation exists, a frame after the
+  // tap, which widens the style row. `HighlightOptions` re-runs its clamp in
+  // that same commit so the row never paints outside the book cell.
   const globalToggleActive = !!currentAnnotation?.global;
   const annotPopupMaxWidth = Math.min(useResponsiveSize(300), maxWidth);
   const toolbarToolTypes = getToolbarToolTypes(
@@ -3244,7 +3240,6 @@ const Annotator: React.FC<{ bookKey: string; contentInsets: Insets; gridInsets?:
             popupHeight={annotPopupHeight}
             toolbarColumns={toolbarGrid.rows > 1 ? toolbarGrid.columns : undefined}
             globalToggleAvailable={globalToggleAvailable}
-            reserveGlobalSlot={reserveGlobalSlot}
             globalToggleActive={globalToggleActive}
             onToggleGlobal={handleToggleGlobal}
             onHighlight={handleHighlight}

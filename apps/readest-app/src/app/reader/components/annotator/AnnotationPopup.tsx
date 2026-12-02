@@ -45,7 +45,6 @@ interface AnnotationPopupProps {
   /** Set when the tools wrap onto more than one row: how many go in a row. */
   toolbarColumns?: number;
   globalToggleAvailable?: boolean;
-  reserveGlobalSlot?: boolean;
   globalToggleActive?: boolean;
   onToggleGlobal?: () => void;
   onHighlight: (update?: boolean) => void;
@@ -69,7 +68,6 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
   popupHeight,
   toolbarColumns,
   globalToggleAvailable,
-  reserveGlobalSlot,
   globalToggleActive,
   onToggleGlobal,
   onHighlight,
@@ -216,7 +214,6 @@ const AnnotationPopup: React.FC<AnnotationPopupProps> = ({
                 selectedStyle={selectedStyle}
                 selectedColor={selectedColor}
                 globalToggleAvailable={globalToggleAvailable}
-                reserveGlobalSlot={reserveGlobalSlot}
                 globalToggleActive={globalToggleActive}
                 onToggleGlobal={onToggleGlobal}
                 onHandleHighlight={onHighlight}
