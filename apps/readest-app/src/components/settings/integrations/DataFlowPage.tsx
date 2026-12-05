@@ -69,6 +69,7 @@ const ICONS: Record<ConnectorId, React.ElementType> = {
   localsend: RiWifiLine,
   send: RiSendPlaneLine,
   nutstore: NutstoreIcon,
+  baidu: RiCloudLine,
   webdav: RiCloudLine,
   gdrive: RiGoogleLine,
   s3: RiDatabase2Line,

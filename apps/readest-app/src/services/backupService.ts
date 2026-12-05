@@ -98,6 +98,12 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   'nutstore.deviceId',
   'nutstore.lastSyncedAt',
   'nutstore.providerSelectedAt',
+  'baiduPan.deviceId',
+  'baiduPan.lastSyncedAt',
+  'baiduPan.providerSelectedAt',
+  // The refresh token lives in the OS keychain; the label is meaningless on
+  // another device and would show "connected" without a token.
+  'baiduPan.accountLabel',
   'readestCloud.disabledAt',
   // Transient runtime state — book keys may not exist post-restore; screen
   // brightness is live device state.

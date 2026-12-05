@@ -47,6 +47,8 @@ export interface CloudSyncProviderFlags {
   icloud?: { enabled: boolean; providerSelectedAt?: number };
   /** Optional: absent on payloads from pre-Nutstore windows (treated as unchanged). */
   nutstore?: { enabled: boolean; providerSelectedAt?: number };
+  /** Optional: local-only Baidu Netdisk backend. */
+  baiduPan?: { enabled: boolean; providerSelectedAt?: number };
   /**
    * Optional in two senses: absent on payloads from pre-#5062 windows, and
    * absent when the source window has never had the slice written. `enabled`
@@ -115,6 +117,9 @@ export const mergeSyncedGlobalSettings = (
     if (payload.cloudSyncProviders.nutstore) {
       merged.nutstore = { ...local.nutstore, ...payload.cloudSyncProviders.nutstore };
     }
+    if (payload.cloudSyncProviders.baiduPan) {
+      merged.baiduPan = { ...local.baiduPan, ...payload.cloudSyncProviders.baiduPan };
+    }
     if (payload.cloudSyncProviders.readestCloud) {
       merged.readestCloud = {
         ...local.readestCloud,
@@ -171,6 +176,10 @@ export const broadcastGlobalSettings = async (
         nutstore: {
           enabled: !!settings.nutstore?.enabled,
           providerSelectedAt: settings.nutstore?.providerSelectedAt,
+        },
+        baiduPan: {
+          enabled: !!settings.baiduPan?.enabled,
+          providerSelectedAt: settings.baiduPan?.providerSelectedAt,
         },
       };
       if (settings.readestCloud) {

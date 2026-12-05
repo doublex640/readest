@@ -93,7 +93,7 @@ export const isCloudSyncAllowed = (plan: UserPlan, customizationPurchased: boole
  * integration is a WebDAV client against the user's own Nutstore account, so
  * nothing on Readest's side is metered by it.
  */
-export const UNGATED_CLOUD_SYNC_BACKENDS: readonly string[] = ['nutstore'];
+export const UNGATED_CLOUD_SYNC_BACKENDS: readonly string[] = ['nutstore', 'baidu'];
 
 /** Whether this backend skips the third-party cloud-sync paywall. */
 export const isCloudSyncBackendUngated = (kind: string): boolean =>

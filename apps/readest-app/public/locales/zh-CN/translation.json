@@ -3170,5 +3170,18 @@
   "Writing {{index}} / {{total}}": "正在写入 {{index}} / {{total}}",
   "Reading session is not ready yet": "朗读会话尚未就绪",
   "Choose folder": "选择文件夹",
-  "Offer every language this device has voices for, not only the book's": "列出本机有音色的所有语言，而不只是这本书的语言"
+  "Offer every language this device has voices for, not only the book's": "列出本机有音色的所有语言，而不只是这本书的语言",
+  "Baidu Netdisk": "百度网盘",
+  "Sync your library, reading progress, and highlights with Baidu Netdisk.": "用百度网盘同步书库、阅读进度与高亮书签。",
+  "Sync with Baidu Netdisk": "与百度网盘同步",
+  "Baidu Netdisk credentials are not configured in this build.": "此构建未配置百度网盘应用凭据。",
+  "Baidu Netdisk sync is available in the desktop and mobile apps only.": "百度网盘同步仅支持桌面与移动端应用。",
+  "Authorization cancelled": "已取消授权",
+  "Use Baidu Netdisk": "使用百度网盘",
+  "Scan the QR code with the Baidu app, or open the link and enter this code:": "用百度 App 扫描二维码，或打开下方链接输入这个码：",
+  "Baidu authorization QR code": "百度授权二维码",
+  "Open Baidu authorization page": "打开百度授权页面",
+  "Waiting for authorization…": "等待授权…",
+  "Readest only accesses the /apps/Readest folder in your Baidu Netdisk.": "Readest 只访问你百度网盘中的 /apps/Readest 目录。",
+  "Authorization expires periodically; reconnect when sync reports it.": "百度授权会定期失效，同步提示时请重新连接。"
 }

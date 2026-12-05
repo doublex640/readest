@@ -63,6 +63,8 @@ import LocalSendForm from './integrations/LocalSendForm';
 import WebDAVForm from './integrations/WebDAVForm';
 import NutstoreForm from './integrations/NutstoreForm';
 import NutstoreIcon from './integrations/NutstoreIcon';
+import BaiduPanForm from './integrations/BaiduPanForm';
+import { isBaiduPanConfigured } from '@/services/sync/providers/baidu/baiduPanConfig';
 import GoogleDriveForm from './integrations/GoogleDriveForm';
 import OneDriveForm from './integrations/OneDriveForm';
 import ICloudForm from './integrations/ICloudForm';
@@ -96,6 +98,7 @@ type SubPage =
   | 'bookorbit'
   | 'grimmory'
   | 'nutstore'
+  | 'baidu'
   | 'webdav'
   | 'gdrive'
   | 's3'
@@ -151,11 +154,13 @@ const IntegrationsPanel: React.FC = () => {
   // status line. Keeps the user from feeling like the run was lost
   // when they back out of the WebDAV sub-page or close the dialog.
   const isNutstoreSyncing = useFileSyncStore((s) => s.byKind.nutstore?.isSyncing ?? false);
+  const isBaiduSyncing = useFileSyncStore((s) => s.byKind.baidu?.isSyncing ?? false);
   const isWebDAVSyncing = useFileSyncStore((s) => s.byKind.webdav?.isSyncing ?? false);
   const isGDriveSyncing = useFileSyncStore((s) => s.byKind.gdrive?.isSyncing ?? false);
   const isS3Syncing = useFileSyncStore((s) => s.byKind.s3?.isSyncing ?? false);
   const isOneDriveSyncing = useFileSyncStore((s) => s.byKind.onedrive?.isSyncing ?? false);
   const nutstoreLastError = useFileSyncStore((s) => s.lastErrorByKind.nutstore);
+  const baiduLastError = useFileSyncStore((s) => s.lastErrorByKind.baidu);
   const webdavLastError = useFileSyncStore((s) => s.lastErrorByKind.webdav);
   const gdriveLastError = useFileSyncStore((s) => s.lastErrorByKind.gdrive);
   const s3LastError = useFileSyncStore((s) => s.lastErrorByKind.s3);
@@ -197,6 +202,20 @@ const IntegrationsPanel: React.FC = () => {
     signedIn: !!user,
     planLoading: userProfilePlan === undefined,
     isPremium: isNutstorePremium,
+  })
+    ? _('Premium')
+    : undefined;
+  // Baidu Netdisk is likewise ungated (local addition): it uses the user's own
+  // Baidu account and private-build app credentials, never a Readest plan.
+  const isBaiduPremium = isCloudSyncBackendAllowed(
+    'baidu',
+    userProfilePlan ?? 'free',
+    customizationPurchased,
+  );
+  const baiduBadge = shouldShowCloudProviderBadge({
+    signedIn: !!user,
+    planLoading: userProfilePlan === undefined,
+    isPremium: isBaiduPremium,
   })
     ? _('Premium')
     : undefined;
@@ -257,8 +276,8 @@ const IntegrationsPanel: React.FC = () => {
   // stick to the next open. Recognised values match the SubPage union.
   useEffect(() => {
     if (!requestedSubPage) return;
-    // Nutstore is deliberately absent: its backend skips the paywall, so a
-    // deep link into it must be honoured on any plan.
+    // Nutstore and Baidu are deliberately absent: their backends skip the
+    // paywall, so a deep link into them must be honoured on any plan.
     const isCloudRequest =
       requestedSubPage === 'webdav' ||
       requestedSubPage === 'gdrive' ||
@@ -278,6 +297,7 @@ const IntegrationsPanel: React.FC = () => {
       requestedSubPage === 'bookorbit' ||
       requestedSubPage === 'grimmory' ||
       requestedSubPage === 'nutstore' ||
+      requestedSubPage === 'baidu' ||
       requestedSubPage === 'webdav' ||
       requestedSubPage === 'gdrive' ||
       requestedSubPage === 's3' ||
@@ -338,6 +358,18 @@ const IntegrationsPanel: React.FC = () => {
           onBack={() => setSubPage(null)}
         />
         <NutstoreForm />
+      </div>
+    );
+  if (subPage === 'baidu')
+    return (
+      <div className='my-4 w-full'>
+        <SubPageHeader
+          parentLabel={_('Integrations')}
+          currentLabel={_('Baidu Netdisk')}
+          description={_('Sync your library, reading progress, and highlights with Baidu Netdisk.')}
+          onBack={() => setSubPage(null)}
+        />
+        <BaiduPanForm />
       </div>
     );
   if (subPage === 'webdav')
@@ -654,6 +686,21 @@ const IntegrationsPanel: React.FC = () => {
     syncBooks: settings.nutstore?.syncBooks ?? false,
     booksBackedUpElsewhere: booksBackedUpBy('nutstore'),
   });
+  const baiduConfigured = !!settings.baiduPan?.accountLabel && isBaiduPanConfigured();
+  const baiduStatus = getThirdPartyRowStatus(_, {
+    enabled: !!settings.baiduPan?.enabled,
+    configured: baiduConfigured,
+    syncing: isBaiduSyncing,
+    paused: isCloudSyncBackendPaused(
+      settings,
+      'baidu',
+      userProfilePlan ?? 'free',
+      customizationPurchased,
+    ),
+    lastError: baiduLastError,
+    syncBooks: settings.baiduPan?.syncBooks ?? false,
+    booksBackedUpElsewhere: booksBackedUpBy('baidu'),
+  });
   const webdavConfigured = !!(settings.webdav?.serverUrl && settings.webdav?.username);
   const gdriveConfigured = !!settings.googleDrive?.accountLabel;
   const webdavStatus = getThirdPartyRowStatus(_, {
@@ -878,6 +925,23 @@ const IntegrationsPanel: React.FC = () => {
               onToggle={(next) => toggleCloudProvider('nutstore', next)}
               onOpen={() => openPremiumProvider('nutstore')}
               toggleLabel={_('Sync with Nutstore')}
+            />
+            {/* LOCAL CUSTOMIZATION: Baidu Netdisk sits below Nutstore, uses the
+                same ungated behaviour, and reuses all existing sync toggles. */}
+            <CloudProviderRow
+              icon={RiCloudLine}
+              title={_('Baidu Netdisk')}
+              status={baiduStatus}
+              badge={baiduBadge}
+              checked={!!settings.baiduPan?.enabled}
+              canToggle={canToggleCloudProvider({
+                isPremium: isBaiduPremium,
+                isConfigured: baiduConfigured,
+                isEnabled: !!settings.baiduPan?.enabled,
+              })}
+              onToggle={(next) => toggleCloudProvider('baidu', next)}
+              onOpen={() => openPremiumProvider('baidu')}
+              toggleLabel={_('Sync with Baidu Netdisk')}
             />
             {/* Third-party providers are premium: every row carries the tier
                 badge; on a free plan the checkbox is disabled and opening a

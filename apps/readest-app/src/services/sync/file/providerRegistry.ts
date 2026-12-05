@@ -13,19 +13,33 @@
 import type { FileSyncProvider } from './provider';
 import { withTransferLog } from './transferLog';
 import { buildBasePath, SYNC_LIBRARY_FILE } from './layout';
-import type { NutstoreSettings, S3Settings, WebDAVSettings } from '@/types/settings';
+import type {
+  BaiduPanSettings,
+  NutstoreSettings,
+  S3Settings,
+  WebDAVSettings,
+} from '@/types/settings';
 import { createWebDAVProvider } from '@/services/sync/providers/webdav/WebDAVProvider';
 import { checkConnection as checkWebDAVConnection } from '@/services/sync/providers/webdav/client';
 import { buildGoogleDriveProvider } from '@/services/sync/providers/gdrive/buildGoogleDriveProvider';
 import { buildOneDriveProvider } from '@/services/sync/providers/onedrive/buildOneDriveProvider';
 import { buildICloudProvider } from '@/services/sync/providers/icloud/buildICloudProvider';
 import { createS3Provider } from '@/services/sync/providers/s3/S3Provider';
+import { buildBaiduPanProvider } from '@/services/sync/providers/baidu/buildBaiduPanProvider';
 
-export type FileSyncBackendKind = 'nutstore' | 'webdav' | 'gdrive' | 's3' | 'onedrive' | 'icloud';
+export type FileSyncBackendKind =
+  | 'nutstore'
+  | 'baidu'
+  | 'webdav'
+  | 'gdrive'
+  | 's3'
+  | 'onedrive'
+  | 'icloud';
 
 /** Minimal settings the registry reads to pick + build backends. */
 export interface FileSyncBackendsSettings {
   nutstore?: NutstoreSettings;
+  baiduPan?: BaiduPanSettings;
   webdav?: WebDAVSettings;
   googleDrive?: { enabled?: boolean };
   s3?: S3Settings;
@@ -78,6 +92,7 @@ const providerCacheKey = (
     const w = davSettingsFor(kind, settings);
     return `${kind}:${w?.enabled}:${w?.serverUrl}:${w?.username}:${w?.password}:${w?.rootPath}`;
   }
+  if (kind === 'baidu') return 'baidu';
   if (kind === 's3') {
     const c = settings.s3;
     return `s3:${c?.enabled}:${c?.endpoint}:${c?.region}:${c?.bucket}:${c?.accessKeyId}:${c?.secretAccessKey}`;
@@ -146,11 +161,13 @@ const getFileSyncProvider = async (
       ? settings.s3
         ? createS3Provider(settings.s3)
         : null
-      : kind === 'onedrive'
-        ? await buildOneDriveProvider()
-        : kind === 'icloud'
-          ? await buildICloudProvider()
-          : await buildGoogleDriveProvider();
+      : kind === 'baidu'
+        ? await buildBaiduPanProvider()
+        : kind === 'onedrive'
+          ? await buildOneDriveProvider()
+          : kind === 'icloud'
+            ? await buildICloudProvider()
+            : await buildGoogleDriveProvider();
   if (!provider) return null;
   const entry = { key, provider, logged: withTransferLog(provider, kind) };
   providerCache.set(kind, entry);

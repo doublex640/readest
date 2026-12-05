@@ -36,6 +36,7 @@ import {
   S3Settings,
   OneDriveSettings,
   ICloudSettings,
+  BaiduPanSettings,
 } from '@/types/settings';
 import { UserStorageQuota, UserDailyTranslationQuota, UserDailyTTSQuota } from '@/types/quota';
 import { getDefaultMaxBlockSize, getDefaultMaxInlineSize } from '@/utils/config';
@@ -213,6 +214,23 @@ export const DEFAULT_NUTSTORE_SETTINGS = {
   lastSyncedAt: 0,
 } as NutstoreSettings;
 
+export const DEFAULT_BAIDU_PAN_SETTINGS = {
+  enabled: false,
+  syncProgress: true,
+  syncNotes: true,
+  syncBooks: false,
+  syncBookStates: true,
+  syncBookData: true,
+  syncFonts: true,
+  syncTextures: true,
+  syncDictionaries: true,
+  syncAppSettings: true,
+  autoSync: true,
+  strategy: 'silent',
+  deviceId: '',
+  lastSyncedAt: 0,
+} as BaiduPanSettings;
+
 export const DEFAULT_GOOGLE_DRIVE_SETTINGS = {
   enabled: false,
   syncProgress: true,
@@ -338,6 +356,7 @@ export const DEFAULT_SYSTEM_SETTINGS: Partial<SystemSettings> = {
   notion: DEFAULT_NOTION_SETTINGS,
   obsidian: DEFAULT_OBSIDIAN_SETTINGS,
   nutstore: DEFAULT_NUTSTORE_SETTINGS,
+  baiduPan: DEFAULT_BAIDU_PAN_SETTINGS,
   webdav: DEFAULT_WEBDAV_SETTINGS,
   googleDrive: DEFAULT_GOOGLE_DRIVE_SETTINGS,
   s3: DEFAULT_S3_SETTINGS,

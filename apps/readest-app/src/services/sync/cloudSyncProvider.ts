@@ -21,8 +21,8 @@ export type CloudSyncProviderKind = 'readest' | FileSyncBackendKind;
 /** Settings slice key for a third-party backend kind. */
 export const settingsKeyForBackend = (
   kind: FileSyncBackendKind,
-): 'nutstore' | 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' =>
-  kind === 'gdrive' ? 'googleDrive' : kind;
+): 'nutstore' | 'baiduPan' | 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' =>
+  kind === 'gdrive' ? 'googleDrive' : kind === 'baidu' ? 'baiduPan' : kind;
 
 /** Providers whose saved connection the Integrations page can Forget (#7799). */
 export type ForgettableConnection = 'webdav' | 's3';
@@ -57,17 +57,19 @@ export const withConnectionForgotten = (
 export const cloudProviderDisplayName = (kind: CloudSyncProviderKind): string =>
   kind === 'nutstore'
     ? 'Nutstore'
-    : kind === 'gdrive'
-      ? 'Google Drive'
-      : kind === 'webdav'
-        ? 'WebDAV'
-        : kind === 's3'
-          ? 'S3'
-          : kind === 'onedrive'
-            ? 'OneDrive'
-            : kind === 'icloud'
-              ? 'iCloud'
-              : 'Readest Cloud';
+    : kind === 'baidu'
+      ? 'Baidu Netdisk'
+      : kind === 'gdrive'
+        ? 'Google Drive'
+        : kind === 'webdav'
+          ? 'WebDAV'
+          : kind === 's3'
+            ? 'S3'
+            : kind === 'onedrive'
+              ? 'OneDrive'
+              : kind === 'icloud'
+                ? 'iCloud'
+                : 'Readest Cloud';
 
 /**
  * The third-party backends the user has switched on, in a STABLE order that
@@ -80,6 +82,7 @@ export const getEnabledFileSyncBackends = (
 ): FileSyncBackendKind[] => {
   const enabled: FileSyncBackendKind[] = [];
   if (settings?.nutstore?.enabled) enabled.push('nutstore');
+  if (settings?.baiduPan?.enabled) enabled.push('baidu');
   if (settings?.webdav?.enabled) enabled.push('webdav');
   if (settings?.googleDrive?.enabled) enabled.push('gdrive');
   if (settings?.s3?.enabled) enabled.push('s3');
@@ -297,6 +300,12 @@ export const applySyncBooksAutoEnable = (settings: SystemSettings): boolean => {
       case 'nutstore':
         if (settings.nutstore && !settings.nutstore.syncBooks) {
           settings.nutstore = { ...settings.nutstore, syncBooks: true };
+          changed = true;
+        }
+        break;
+      case 'baidu':
+        if (settings.baiduPan && !settings.baiduPan.syncBooks) {
+          settings.baiduPan = { ...settings.baiduPan, syncBooks: true };
           changed = true;
         }
         break;

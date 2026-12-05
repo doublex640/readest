@@ -3068,5 +3068,18 @@
   "This server is also configured in WebDAV. Both providers would write to the same folder.": "此伺服器也已在 WebDAV 中設定，兩個服務會寫入同一個資料夾。",
   "Syncs book files to your other devices": "將書籍檔案同步到您的其他裝置",
   "Collapse": "收起",
-  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync.": "自訂字型、背景材質、辭典包與應用設定也會走這條通道——各自受「管理同步」中的開關控制。"
+  "Custom fonts, backgrounds, dictionary bundles, and app settings ride this channel too — each follows its switch in Manage Sync.": "自訂字型、背景材質、辭典包與應用設定也會走這條通道——各自受「管理同步」中的開關控制。",
+  "Baidu Netdisk": "百度網盤",
+  "Sync your library, reading progress, and highlights with Baidu Netdisk.": "用百度網盤同步書庫、閱讀進度與高亮書籤。",
+  "Sync with Baidu Netdisk": "與百度網盤同步",
+  "Baidu Netdisk credentials are not configured in this build.": "此組建未設定百度網盤應用程式憑證。",
+  "Baidu Netdisk sync is available in the desktop and mobile apps only.": "百度網盤同步僅支援桌面與行動裝置應用程式。",
+  "Authorization cancelled": "已取消授權",
+  "Use Baidu Netdisk": "使用百度網盤",
+  "Scan the QR code with the Baidu app, or open the link and enter this code:": "用百度 App 掃描 QR 碼，或開啟下方連結輸入這個碼：",
+  "Baidu authorization QR code": "百度授權 QR 碼",
+  "Open Baidu authorization page": "開啟百度授權頁面",
+  "Waiting for authorization…": "等待授權…",
+  "Readest only accesses the /apps/Readest folder in your Baidu Netdisk.": "Readest 只會存取您百度網盤中的 /apps/Readest 資料夾。",
+  "Authorization expires periodically; reconnect when sync reports it.": "百度授權會定期失效，同步提示時請重新連線。"
 }

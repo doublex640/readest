@@ -473,6 +473,34 @@ export interface ICloudSettings {
 }
 
 /**
+ * Baidu Netdisk file-sync settings. A local-only backend: OAuth device-code
+ * sign-in (no redirect URI), app folder `/apps/Readest`, and the same sync
+ * sub-toggles as the other file backends. The refresh token lives in the OS
+ * keychain, NOT here; only the connected account label and device bookkeeping
+ * are kept in this slice.
+ */
+export interface BaiduPanSettings {
+  enabled: boolean;
+  /** Connected Baidu account name shown in the settings row. */
+  accountLabel?: string;
+  syncProgress?: boolean;
+  syncNotes?: boolean;
+  syncBooks?: boolean;
+  syncBookStates?: boolean;
+  syncBookData?: boolean;
+  syncFonts?: boolean;
+  syncTextures?: boolean;
+  syncDictionaries?: boolean;
+  syncAppSettings?: boolean;
+  autoSync?: boolean;
+  fullSync?: boolean;
+  strategy?: KOSyncStrategy;
+  deviceId?: string;
+  lastSyncedAt?: number;
+  providerSelectedAt?: number;
+}
+
+/**
  * Readest Cloud's own library-sync switch. Readest Cloud used to be the
  * derived fallback — "on" whenever no third-party provider was enabled —
  * because exactly one provider could own the library channels. Providers are
@@ -756,6 +784,7 @@ export interface SystemSettings {
   /** Optional by design — see {@link ReadestCloudSettings}. Never defaulted. */
   readestCloud?: ReadestCloudSettings;
   nutstore: NutstoreSettings;
+  baiduPan: BaiduPanSettings;
   webdav: WebDAVSettings;
   googleDrive: GoogleDriveSettings;
   s3: S3Settings;
