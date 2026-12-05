@@ -4,7 +4,9 @@ import { FileSyncError, type FileSyncErrorCode } from '@/services/sync/file/prov
 /** errnos that mean "authorization expired / revoked — re-auth required". */
 const AUTH_ERRNOS = new Set([20016, 20017, -6, 31045, 110, 111, 112]);
 /** errnos that mean "this path does not exist". */
-const NOT_FOUND_ERRNOS = new Set([31066, 31023, -9, 404]);
+// xpan `meta` answers 20023 for a missing path (observed live on 2026-12-05),
+// while `list` uses -9 and the older error tables use -11 / 31066.
+const NOT_FOUND_ERRNOS = new Set([31066, 31023, 20023, -9, -11, 404]);
 
 export const isBaiduAuthError = (errno: number): boolean => AUTH_ERRNOS.has(errno);
 

@@ -4,6 +4,7 @@ import {
   BaiduPanAuth,
   parseBaiduTokenResponse,
 } from '@/services/sync/providers/baidu/baiduPanAuth';
+import { mapBaiduErrno } from '@/services/sync/providers/baidu/baiduPanErrors';
 import {
   pollBaiduDeviceAuth,
   startBaiduDeviceAuth,
@@ -38,6 +39,11 @@ describe('Baidu Netdisk local backend', () => {
   it('maps the frozen Readest layout into the Baidu app folder', () => {
     expect(BAIDU_PAN_ROOT_PATH).toBe('/apps');
     expect(BAIDU_PAN_APP_NAME).toBe('Readest');
+  });
+
+  it('treats xpan meta errno 20023 as a missing path', () => {
+    expect(mapBaiduErrno(20023).code).toBe('NOT_FOUND');
+    expect(mapBaiduErrno(-9).code).toBe('NOT_FOUND');
   });
 
   it('parses token responses and keeps the replacement refresh token', () => {
