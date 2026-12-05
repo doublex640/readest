@@ -115,22 +115,42 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
         method: 'GET',
         headers: { 'User-Agent': BAIDU_USER_AGENT },
       });
-      const contentType = res.headers?.get('content-type') ?? '';
-      if (contentType.includes('json')) {
-        // A missing file comes back as `{"error_code":31066,...}`; parse both
-        // error shapes so it reads as "absent" rather than an empty download.
-        const data = (await res.json()) as {
-          errno?: number;
-          error_code?: number;
-          error_msg?: string;
-        };
-        const errno = data.errno ?? data.error_code ?? 0;
-        if (errno) throw mapBaiduErrno(errno, data.error_msg);
-        return null;
+      // Branch on the STATUS, not on the content type: Baidu labels a `.json`
+      // file `text/json` on a successful download, so sniffing for "json"
+      // parsed library.json / config.json as if they were error envelopes and
+      // returned null — every remote JSON read looked absent, which silently
+      // broke the index pull as well.
+      if (!res.ok) {
+        const text = await res.text();
+        let data: Record<string, unknown> = {};
+        try {
+          data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
+        } catch {
+          // HTML error page: fall through to the status mapping.
+        }
+        const errno = Number(data['errno'] ?? data['error_code'] ?? 0);
+        if (errno) {
+          throw mapBaiduErrno(errno, String(data['error_msg'] ?? data['error_description'] ?? ''));
+        }
+        if (res.status === 404) return null;
+        throw mapBaiduStatus(res.status, text.slice(0, 200));
       }
-      if (res.status === 404) return null;
-      if (!res.ok) throw mapBaiduStatus(res.status);
-      return await res.arrayBuffer();
+      const bytes = await res.arrayBuffer();
+      // Defensive: an HTTP 200 that is really an error envelope. Only error
+      // payloads carry a top-level `errno`/`error_code`; none of our own files
+      // do, so the presence of the key (not its value) is the discriminator.
+      if (bytes.byteLength <= 512) {
+        try {
+          const data = JSON.parse(new TextDecoder().decode(bytes)) as Record<string, unknown>;
+          if ('errno' in data || 'error_code' in data) {
+            const errno = Number(data['errno'] ?? data['error_code'] ?? 0);
+            if (errno) throw mapBaiduErrno(errno, String(data['error_msg'] ?? ''));
+          }
+        } catch (e) {
+          if (e instanceof FileSyncError) throw e;
+        }
+      }
+      return bytes;
     } catch (e) {
       if (e instanceof FileSyncError && e.code === 'NOT_FOUND') return null;
       throw e;

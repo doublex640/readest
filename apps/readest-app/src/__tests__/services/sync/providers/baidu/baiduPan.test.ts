@@ -23,7 +23,8 @@ const jsonResponse = (body: unknown, status = 200): Response =>
     headers: { get: () => 'application/json' } as unknown as Headers,
     json: async () => body,
     text: async () => JSON.stringify(body),
-    arrayBuffer: async () => new ArrayBuffer(0),
+    arrayBuffer: async () =>
+      new TextEncoder().encode(JSON.stringify(body)).buffer as unknown as ArrayBuffer,
   }) as unknown as Response;
 
 const deviceAuth = {
@@ -122,6 +123,46 @@ describe('Baidu Netdisk local backend', () => {
     const provider = createBaiduPanProvider(auth, fetchFn);
     expect(provider.rootPath).toBe('/apps');
     expect(await provider.readText('/apps/Readest/nope.json')).toBeNull();
+  });
+
+  it('reads a .json download labelled text/json instead of treating it as an error', async () => {
+    const bytes = new TextEncoder().encode('{"schemaVersion":1,"books":[]}');
+    const fetchFn = vi.fn(
+      async () =>
+        ({
+          ok: true,
+          status: 200,
+          // Exactly what PCS answers for library.json: "text/json" contains the
+          // substring "json", so the old content-type sniff parsed the file
+          // itself as an error envelope and returned null for every read.
+          headers: { get: () => 'text/json' } as unknown as Headers,
+          arrayBuffer: async () => bytes.buffer,
+          text: async () => '',
+          json: async () => JSON.parse('null'),
+        }) as unknown as Response,
+    ) as unknown as FetchFn;
+    const provider = createBaiduPanProvider(authFor(fetchFn), fetchFn);
+
+    expect(await provider.readText('/apps/Readest/library.json')).toBe(
+      '{"schemaVersion":1,"books":[]}',
+    );
+  });
+
+  it('maps a 404 download error_code to a missing file', async () => {
+    const fetchFn = vi.fn(
+      async () =>
+        ({
+          ok: false,
+          status: 404,
+          headers: { get: () => 'application/json' } as unknown as Headers,
+          text: async () => '{"error_code":31066,"error_msg":"file does not exist"}',
+          arrayBuffer: async () => new ArrayBuffer(0),
+          json: async () => ({ error_code: 31066 }),
+        }) as unknown as Response,
+    ) as unknown as FetchFn;
+    const provider = createBaiduPanProvider(authFor(fetchFn), fetchFn);
+
+    expect(await provider.readText('/apps/Readest/library.json')).toBeNull();
   });
 
   it('stats through xpan meta?path= and reads a 404 error_code as absent', async () => {
