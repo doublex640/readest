@@ -12,8 +12,16 @@
  * the connect button explains that credentials are missing, and the provider
  * registry returns null so no sync pass can start.
  */
-export const BAIDU_PAN_APP_KEY = '';
-export const BAIDU_PAN_SECRET_KEY = '';
+export const BAIDU_PAN_APP_ID = 'REDACTED_APP_ID';
+export const BAIDU_PAN_APP_KEY = 'REDACTED_BAIDU_APP_KEY';
+export const BAIDU_PAN_SECRET_KEY = 'REDACTED_BAIDU_SECRET';
+/**
+ * Kept for completeness. Our calls use `access_token` on the xpan/PCS REST
+ * APIs; the device-code flow needs only AppKey + SecretKey, so neither AppID
+ * (the `device_id` param of the authorization-code flow) nor SignKey (HTTP
+ * request signing) is sent on the wire.
+ */
+export const BAIDU_PAN_SIGN_KEY = 'REDACTED_BAIDU_SIGN';
 
 /** Must match the Open Platform application name: /apps/{appname} is the root. */
 export const BAIDU_PAN_APP_NAME = 'Readest';
