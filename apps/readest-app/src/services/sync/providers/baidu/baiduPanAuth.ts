@@ -57,6 +57,14 @@ export const parseBaiduTokenResponse = (
 
 export class BaiduPanAuth {
   private tokens: TokenSet | null;
+  /**
+   * In-flight refresh, shared by every caller that arrives while it runs.
+   * Baidu refresh tokens are single-use, and the sync engine fans out to
+   * several book workers at once: without this, the first sync after launch
+   * (tokens start empty, so every worker refreshes) burned one refresh token
+   * per worker, all but the first failed, and that AUTH_FAILED aborted the run.
+   */
+  private refreshing: Promise<string> | null = null;
 
   constructor(
     private readonly fetchFn: FetchFn,
@@ -71,6 +79,15 @@ export class BaiduPanAuth {
     if (this.tokens?.accessToken && this.tokens.expiresAt > Date.now()) {
       return this.tokens.accessToken;
     }
+    if (!this.refreshing) {
+      this.refreshing = this.refreshAccessToken().finally(() => {
+        this.refreshing = null;
+      });
+    }
+    return this.refreshing;
+  }
+
+  private async refreshAccessToken(): Promise<string> {
     const stored = await this.persistence.load();
     if (!stored?.refreshToken) {
       throw new FileSyncError(

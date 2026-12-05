@@ -126,6 +126,7 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
   const isSyncing = useFileSyncStore((s) => s.byKind[kind]?.isSyncing ?? false);
   const syncProgressLabel = useFileSyncStore((s) => s.byKind[kind]?.progressLabel ?? null);
   const syncProgressDetail = useFileSyncStore((s) => s.byKind[kind]?.progressDetail ?? null);
+  const lastError = useFileSyncStore((s) => s.lastErrorByKind[kind] ?? null);
   const beginSync = useFileSyncStore((s) => s.beginSync);
   const updateProgress = useFileSyncStore((s) => s.updateProgress);
   const endSync = useFileSyncStore((s) => s.endSync);
@@ -289,6 +290,12 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
           type: 'info',
           message: _('{{count}} book(s) synced', { count: result.booksSynced }),
         });
+      } else {
+        // A run that ends with failures used to leave no trace at all: the row
+        // kept saying "Never synced", nothing was written to the remote and the
+        // only detail went to console.warn. Surface the summary line; the full
+        // per-book breakdown stays under the row (see `lastError` below).
+        eventDispatcher.dispatch('toast', { type: 'error', message: failure.split('\n')[0]! });
       }
     } catch (e) {
       const message = e instanceof Error ? e.message : String(e);
@@ -428,6 +435,10 @@ const FileSyncForm: React.FC<FileSyncFormProps> = ({
           description={
             syncProgressDetail ? (
               <span className='line-clamp-1'>{syncProgressDetail}</span>
+            ) : !isSyncing && lastError ? (
+              // Why the timestamp above still says "Never synced": keep the
+              // last run's first line visible instead of only in the console.
+              <span className='text-error/80 line-clamp-2'>{lastError.split('\n')[0]}</span>
             ) : undefined
           }
         >

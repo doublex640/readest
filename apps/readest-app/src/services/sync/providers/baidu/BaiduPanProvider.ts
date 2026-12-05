@@ -7,6 +7,18 @@
  * Upload follows Baidu's required three-step flow: precreate → superfile2
  * (4 MiB blocks) → create. Download uses the PCS file endpoint (the host Reeden
  * also uses). Errors are normalised to FileSyncError before reaching the engine.
+ *
+ * Wire details pinned by live probes against a real account (2026-12-05):
+ *   - `create` MUST echo the precreate `uploadid`, otherwise it answers
+ *     errno 31500 and silently creates nothing.
+ *   - `create`'s `rtype` is not the usual overwrite flag: 0/absent fails with
+ *     -8 when the path exists, 1 and 2 write a RENAMED duplicate
+ *     (`name_20261205_161856`, `name(1)`), and only 3 replaces in place. Every
+ *     write and every mkdir therefore uses 3.
+ *   - `meta` takes ONE `path` (not `paths`) and answers a 404 `error_code`
+ *     31066 for a missing path, so stat can never be served by the list API.
+ *   - `/apps` itself is outside the app scope (errno 20020): it exists only as
+ *     the container of `/apps/<appname>` and must never be created or probed.
  */
 import { md5 } from 'js-md5';
 import type { FetchFn } from '@/services/sync/providers/oauth/tokenEndpoint';
@@ -16,6 +28,7 @@ import {
   FileSyncError,
   FileSyncProvider,
 } from '@/services/sync/file/provider';
+import { buildBasePath } from '@/services/sync/file/layout';
 import type { BaiduPanAuth } from './baiduPanAuth';
 import {
   BAIDU_FILE_API,
@@ -25,7 +38,13 @@ import {
   BAIDU_SUPERFILE_API,
   BAIDU_USER_AGENT,
 } from './baiduPanConfig';
-import { mapBaiduErrno, mapBaiduException } from './baiduPanErrors';
+import { mapBaiduErrno, mapBaiduException, mapBaiduStatus } from './baiduPanErrors';
+
+/** `/apps/Readest` — the only subtree a Baidu Open Platform app may touch. */
+const BAIDU_APP_ROOT = buildBasePath(BAIDU_PAN_ROOT_PATH);
+
+/** `create`'s "replace the existing file/dir in place" mode (see header). */
+const BAIDU_CREATE_OVERWRITE = '3';
 
 interface BaiduListEntry {
   server_filename?: string;
@@ -54,26 +73,35 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
     try {
       data = text ? (JSON.parse(text) as Record<string, unknown>) : {};
     } catch {
-      if (!res.ok) throw mapBaiduException(new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`));
+      // Non-JSON body (an HTML error page): the status checks below decide.
     }
-    const errno = Number(data['errno'] ?? 0);
-    if (errno && errno !== 0) {
-      throw mapBaiduErrno(errno, String(data['error_msg'] ?? data['error_description'] ?? ''));
+    // Baidu mixes two error shapes — `errno` from the xpan file API and an
+    // `error_code` (usually on a 404/HTTP error) from meta and the PCS hosts.
+    // Reading only `errno` made every `error_code` failure look like a success
+    // followed by a bare "HTTP 404", which then mapped to UNKNOWN and aborted
+    // the run instead of reading as "path missing".
+    const errno = Number(data['errno'] ?? data['error_code'] ?? 0);
+    if (errno) {
+      const message = String(
+        data['error_msg'] ?? data['error_description'] ?? data['show_msg'] ?? '',
+      );
+      throw mapBaiduErrno(errno, message);
     }
-    if (!res.ok) throw mapBaiduException(new Error(`HTTP ${res.status}: ${text.slice(0, 200)}`));
+    if (!res.ok) throw mapBaiduStatus(res.status, text.slice(0, 200));
     return data as T;
   };
 
   const deletePath = async (path: string): Promise<void> => {
+    // PCS `delete` removes a file OR a whole directory subtree in one call
+    // (verified live). `filemanager`/`opera=delete` — the documented variant —
+    // answers errno 2 for this app on every path, existing or not.
     const params = new URLSearchParams({
-      method: 'filemanager',
+      method: 'delete',
       access_token: await auth.getAccessToken(),
-      opera: 'delete',
-      async: '0',
-      filelist: JSON.stringify([path]),
+      path,
     });
     try {
-      await jsonRequest(`${BAIDU_FILE_API}?${params.toString()}`);
+      await jsonRequest(`${BAIDU_PCS_FILE_API}?${params.toString()}`);
     } catch (e) {
       if (!(e instanceof FileSyncError) || e.code !== 'NOT_FOUND') throw e;
     }
@@ -89,12 +117,19 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
       });
       const contentType = res.headers?.get('content-type') ?? '';
       if (contentType.includes('json')) {
-        const data = (await res.json()) as { errno?: number; error_msg?: string };
-        if (data.errno && data.errno !== 0) throw mapBaiduErrno(data.errno, data.error_msg);
+        // A missing file comes back as `{"error_code":31066,...}`; parse both
+        // error shapes so it reads as "absent" rather than an empty download.
+        const data = (await res.json()) as {
+          errno?: number;
+          error_code?: number;
+          error_msg?: string;
+        };
+        const errno = data.errno ?? data.error_code ?? 0;
+        if (errno) throw mapBaiduErrno(errno, data.error_msg);
         return null;
       }
       if (res.status === 404) return null;
-      if (!res.ok) throw mapBaiduException(new Error(`HTTP ${res.status}`));
+      if (!res.ok) throw mapBaiduStatus(res.status);
       return await res.arrayBuffer();
     } catch (e) {
       if (e instanceof FileSyncError && e.code === 'NOT_FOUND') return null;
@@ -105,10 +140,14 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
   const head = async (path: string): Promise<FileHead | null> => {
     try {
       const token = await auth.getAccessToken();
+      // `path` (singular). The previous `paths=[...]` form does not exist on
+      // xpan/meta: it answers errno 20023 (missing path parameter) for EVERY
+      // call, so the probe reported "absent" for files that were there — and
+      // every write then took the "create it" branch.
       const params = new URLSearchParams({
         method: 'meta',
         access_token: token,
-        paths: JSON.stringify([path]),
+        path,
       });
       const data = await jsonRequest<{ list?: BaiduListEntry[] }>(
         `${BAIDU_FILE_API}?${params.toString()}`,
@@ -117,7 +156,11 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
       if (!item) return null;
       return {
         size: item.size,
-        etag: item.fs_id === undefined ? undefined : String(item.fs_id),
+        // fs_id alone survives an overwrite unchanged, so pair it with mtime —
+        // the engine's "has the remote index changed" probe compares this
+        // against its cached etag, and a stale one would skip discovery on a
+        // peer's rewrite.
+        etag: `${item.fs_id ?? ''}:${item.mtime ?? ''}`,
       };
     } catch (e) {
       if (e instanceof FileSyncError && e.code === 'NOT_FOUND') return null;
@@ -170,10 +213,8 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
       const chunk = bytes.slice(offset, offset + BAIDU_PAN_BLOCK_SIZE);
       blockList.push(md5.hex(Array.from(chunk)));
     }
-    // Overwrite path: delete first (Baidu's create is ambiguous about existing
-    // files; rtype alone has changed across API revisions).
-    await deletePath(path);
-
+    // No delete-before-create: `create` with rtype=3 replaces in place, so an
+    // overwrite never leaves the remote path missing when the commit fails.
     const preParams = new URLSearchParams({
       method: 'precreate',
       access_token: await auth.getAccessToken(),
@@ -217,6 +258,9 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
       method: 'create',
       access_token: await auth.getAccessToken(),
     });
+    // `uploadid` is mandatory here: without it `create` answers errno 31500 and
+    // the upload is discarded (the bytes staged by superfile2 are never
+    // committed). This was the reason no backup file ever appeared remotely.
     await jsonRequest(`${BAIDU_FILE_API}?${createParams.toString()}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
@@ -225,13 +269,19 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
         size: String(bytes.length),
         isdir: '0',
         block_list: JSON.stringify(blockList),
-        rtype: '1',
+        uploadid,
+        rtype: BAIDU_CREATE_OVERWRITE,
       }).toString(),
     });
   };
 
   const ensureDir = async (paths: string[]): Promise<void> => {
     for (const path of paths) {
+      // `/apps` is the container of the app folder, not part of the app scope:
+      // creating or probing it fails with errno 20020/102 and used to abort the
+      // whole run on the first directory. Skipping it leaves the engine's
+      // ancestor chain intact for every other backend.
+      if (path !== BAIDU_APP_ROOT && !path.startsWith(`${BAIDU_APP_ROOT}/`)) continue;
       if (await head(path)) continue;
       const params = new URLSearchParams({
         method: 'create',
@@ -244,7 +294,9 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
           path,
           size: '0',
           isdir: '1',
-          rtype: '1',
+          // rtype=1 renamed an existing dir to `<name>_20261205_161856`
+          // instead of returning it; 3 is the idempotent "already there" mode.
+          rtype: BAIDU_CREATE_OVERWRITE,
         }).toString(),
       });
     }
