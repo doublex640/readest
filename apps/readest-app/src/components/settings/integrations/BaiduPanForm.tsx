@@ -5,6 +5,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { isTauriAppPlatform } from '@/services/environment';
 import { useSettingsStore } from '@/store/settingsStore';
 import { eventDispatcher } from '@/utils/event';
+import { openExternalUrlAsync } from '@/utils/open';
 import type { BaiduPanSettings } from '@/types/settings';
 import {
   buildBaiduPanAuth,
@@ -174,6 +175,19 @@ const BaiduPanForm: React.FC = () => {
             target='_blank'
             rel='noreferrer'
             className='link link-primary text-sm'
+            onClick={(e) => {
+              // A bare anchor with target=_blank is a dead click inside the
+              // Tauri webview (Android drops the new-window request outright),
+              // so hand the URL to the system browser through the native side.
+              e.preventDefault();
+              void openExternalUrlAsync(deviceAuth.verificationUrl).catch((err) => {
+                console.warn('[baidu] failed to open the authorization page', err);
+                eventDispatcher.dispatch('toast', {
+                  type: 'error',
+                  message: _('Could not open the authorization page'),
+                });
+              });
+            }}
           >
             {_('Open Baidu authorization page')}
           </a>

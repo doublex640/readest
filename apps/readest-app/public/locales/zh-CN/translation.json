@@ -3181,6 +3181,7 @@
   "Scan the QR code with the Baidu app, or open the link and enter this code:": "用百度 App 扫描二维码，或打开下方链接输入这个码：",
   "Baidu authorization QR code": "百度授权二维码",
   "Open Baidu authorization page": "打开百度授权页面",
+  "Could not open the authorization page": "无法打开授权页面",
   "Waiting for authorization…": "等待授权…",
   "Readest only accesses the /apps/Readest folder in your Baidu Netdisk.": "Readest 只访问你百度网盘中的 /apps/Readest 目录。",
   "Authorization expires periodically; reconnect when sync reports it.": "百度授权会定期失效，同步提示时请重新连接。"
