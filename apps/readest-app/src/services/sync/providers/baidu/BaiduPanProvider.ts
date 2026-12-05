@@ -48,9 +48,19 @@ const BAIDU_CREATE_OVERWRITE = '3';
 
 interface BaiduListEntry {
   server_filename?: string;
+  /**
+   * `list` returns `isdir`; `meta` rows carry `isdir` too, but older payloads
+   * and some docs spell it `is_dir`. Reading only the latter made every
+   * directory look like a file (see the list() note below).
+   */
+  isdir?: number;
   is_dir?: number;
   size?: number;
+  /** `meta` only. */
   mtime?: number;
+  /** `list` returns these two instead of `mtime`. */
+  server_mtime?: number;
+  local_mtime?: number;
   fs_id?: number;
 }
 
@@ -212,12 +222,21 @@ export const createBaiduPanProvider = (auth: BaiduPanAuth, fetchFn: FetchFn): Fi
       for (const item of items) {
         const name = item.server_filename ?? '';
         if (!name) continue;
+        // xpan `list` names the flag `isdir` (verified against a live
+        // account); `is_dir` never appears there. Reading `is_dir` alone made
+        // every entry look like a FILE, so the engine's `books/` scan found no
+        // directories: remote-only books were never discovered and deleted
+        // books' remote folders were never garbage-collected.
+        const isDirectory = (item.isdir ?? item.is_dir) === 1;
+        // Same story for the timestamp: `list` has no `mtime`, only
+        // `server_mtime` / `local_mtime`.
+        const mtimeSec = item.mtime ?? item.server_mtime ?? item.local_mtime;
         entries.push({
           name,
           path: `${parent}/${name}`,
-          isDirectory: item.is_dir === 1,
+          isDirectory,
           size: item.size,
-          lastModified: item.mtime ? new Date(item.mtime * 1000).toISOString() : undefined,
+          lastModified: mtimeSec ? new Date(mtimeSec * 1000).toISOString() : undefined,
         });
       }
       if (items.length < limit || !data.has_more) break;

@@ -238,6 +238,35 @@ describe('Baidu Netdisk local backend', () => {
     }
   });
 
+  it('reads list rows as directories through xpan `isdir`, not `is_dir`', async () => {
+    // Live xpan `list` payload: the flag is `isdir` and the timestamp is
+    // `server_mtime`; neither `is_dir` nor `mtime` exists on these rows.
+    const fetchFn = vi.fn(async () =>
+      jsonResponse({
+        errno: 0,
+        list: [
+          { server_filename: '6d44076d9ce66a7e81c238de44d17cbe', isdir: 1, size: 0 },
+          {
+            server_filename: 'book.epub',
+            isdir: 0,
+            size: 42,
+            server_mtime: 1796459915,
+            fs_id: 9,
+          },
+        ],
+      }),
+    ) as unknown as FetchFn;
+    const provider = createBaiduPanProvider(authFor(fetchFn), fetchFn);
+
+    const entries = await provider.list('/apps/Readest/books');
+
+    expect(entries.map((e) => [e.name, e.isDirectory])).toEqual([
+      ['6d44076d9ce66a7e81c238de44d17cbe', true],
+      ['book.epub', false],
+    ]);
+    expect(entries[1]!.lastModified).toBe(new Date(1796459915 * 1000).toISOString());
+  });
+
   it('refreshes a single-use refresh token once for concurrent callers', async () => {
     let refreshes = 0;
     const fetchFn = vi.fn(async (url: RequestInfo | URL) => {
