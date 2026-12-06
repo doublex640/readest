@@ -4,6 +4,7 @@ import React, { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MdContentCopy, MdDelete, MdEdit, MdMoreHoriz } from 'react-icons/md';
 import { PiBookmarkSimple, PiHighlighter, PiNotePencil, PiScribbleLoop } from 'react-icons/pi';
 
+import { getDirFromUILanguage } from '@/utils/rtl';
 import { useEnv } from '@/context/EnvContext';
 import { BookNote, HighlightColor } from '@/types/book';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -284,7 +285,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         )}
       >
         {/* Same anatomy as AnnotationNoteEditor — the field, then a
-            bottom-right Cancel/Save row — so a note reads the same whichever
+            bottom-end Cancel/Save row — so a note reads the same whichever
             editor opened it. This one keeps its content height: it sits in a
             list row, not in a sized popup or sheet. */}
         <div className='flex flex-col gap-2 p-2'>
@@ -299,7 +300,10 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
             spellCheck={false}
             autoFocus
           />
-          <div className='flex shrink-0 justify-end gap-3' dir='ltr'>
+          <div
+            className='flex shrink-0 justify-end gap-3'
+            dir={getDirFromUILanguage() === 'rtl' ? 'rtl' : 'ltr'}
+          >
             <TextButton onClick={cancelEdit}>{_('Cancel')}</TextButton>
             <TextButton onClick={save} disabled={isBookmark && !draftText}>
               {_('Save')}

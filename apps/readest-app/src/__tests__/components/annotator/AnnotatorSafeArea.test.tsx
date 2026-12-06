@@ -31,6 +31,8 @@ const h = vi.hoisted(() => ({
   // The toolbar's size, as placed and as rendered.
   placedSizes: [] as [number, number][],
   rendered: null as null | { width: number; height: number; columns?: number },
+  // The tools drawn with a separator before them.
+  groupStarts: [] as string[],
 }));
 
 const settings = {
@@ -194,17 +196,20 @@ vi.mock('@/app/reader/components/annotator/SelectionRangeEditor', () => ({ defau
 vi.mock('@/app/reader/components/annotator/AnnotationPopup', () => ({
   default: ({
     position,
+    buttons,
     popupWidth,
     popupHeight,
     toolbarColumns,
   }: {
     position: Position;
+    buttons: { tooltipText: string; separatorBefore?: boolean }[];
     popupWidth: number;
     popupHeight: number;
     toolbarColumns?: number;
   }) => {
     h.toolbar = position;
     h.rendered = { width: popupWidth, height: popupHeight, columns: toolbarColumns };
+    h.groupStarts = buttons.filter((b) => b.separatorBefore).map((b) => b.tooltipText);
     return null;
   },
 }));

@@ -157,7 +157,6 @@ const renderPopup = (
     <Wrapper height={wrapperHeight}>
       <AnnotationPopup
         bookKey='test'
-        dir='ltr'
         isVertical={isVertical}
         buttons={toolButtons.slice(0, actionCount)}
         notes={[]}
@@ -264,7 +263,6 @@ const renderInCell = (extra?: React.ReactNode) =>
     >
       <AnnotationPopup
         bookKey='test'
-        dir='ltr'
         isVertical={false}
         buttons={toolButtons}
         notes={[]}
@@ -340,7 +338,6 @@ describe('AnnotationPopup full-page selection (#6162)', () => {
       >
         <AnnotationPopup
           bookKey='test'
-          dir='ltr'
           isVertical={vertical}
           buttons={toolButtons}
           notes={[]}
@@ -565,7 +562,6 @@ describe('note card over the popup box', () => {
       <div data-theme='default-light' data-eink={eink ? 'true' : undefined}>
         <AnnotationPopup
           bookKey='test'
-          dir='ltr'
           isVertical={isVertical}
           buttons={toolButtons}
           notes={editor ? [] : [note]}
@@ -637,7 +633,6 @@ describe('a toolbar with more tools than fit', () => {
       <div style={{ position: 'fixed', left: 0, top: 0, width: 700, height: 600 }}>
         <AnnotationPopup
           bookKey='test'
-          dir='ltr'
           isVertical={vertical}
           buttons={allTools}
           notes={[]}
@@ -704,7 +699,6 @@ describe('style row re-clamps when the global toggle appears', () => {
     >
       <AnnotationPopup
         bookKey='test'
-        dir='ltr'
         isVertical={false}
         buttons={toolButtons}
         notes={[]}

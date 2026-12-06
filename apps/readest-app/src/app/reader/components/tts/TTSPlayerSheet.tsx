@@ -43,6 +43,7 @@ import { isTTSCacheGatedForEngine } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import { formatPlaybackTime } from '@/utils/time';
 import { isSameLang } from '@/utils/lang';
+import { getBookLanguages } from '@/utils/book';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
@@ -186,7 +187,8 @@ type TTSPlayerSheetProps = {
   onSetRate: (rate: number) => void;
   // The TTS clients finished initializing: until then there are no voices.
   clientsReady: boolean;
-  onGetVoices: (lang: string) => Promise<TTSVoicesGroup[]>;
+  // `readingEngine`: only the voices of the engine reading now.
+  onGetVoices: (lang: string, readingEngine?: boolean) => Promise<TTSVoicesGroup[]>;
   // `resume`: start reading again with the voice (a preview stopped reading).
   onSetVoice: (voice: string, lang: string, resume?: boolean) => void;
   // LOCAL CUSTOMIZATION (not upstream): save the voice a language other than
@@ -333,6 +335,7 @@ const TTSPlayerSheet = ({
   // the reading moves to another language; picking a voice for a different
   // language only stores that language's default (see handleSelectVoice).
   const [pickLang, setPickLang] = useState(ttsLang);
+  const [voiceLanguage, setVoiceLanguage] = useState('');
   // LOCAL CUSTOMIZATION (L80): the engine/voice pair the picker marks as
   // chosen. Snapshotted from the voice in use when the list opens and then
   // owned by the picker alone: the reading crosses into other languages and
@@ -369,6 +372,10 @@ const TTSPlayerSheet = ({
   const iconSize32 = useResponsiveSize(32);
 
   const book = useBookData(bookKey)?.book;
+  const voiceLanguages = useMemo(() => {
+    const languages = getBookLanguages(book?.metadata?.language ?? book?.primaryLanguage).filter((lang: string) => !isSameLang(lang, ttsLang));
+    return languages.length ? [ttsLang, ...languages] : [];
+  }, [book, ttsLang]);
   // Export shares the chapter list with offline audio but not its paywall:
   // exporting audio already on the device costs Readest nothing, so this row
   // never carries a Premium badge. Selection and progress live in the view,
@@ -693,6 +700,13 @@ const TTSPlayerSheet = ({
     })),
   ];
 
+  const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
+    voicePreview.stop();
+    // No voice of the language left behind can be picked for the new one.
+    setVoiceGroups([]);
+    setVoiceLanguage(event.target.value === ttsLang ? '' : event.target.value);
+  };
+
   const handleSectionChange = (event: ChangeEvent<HTMLSelectElement>) => {
     voicePreview.stop();
     // Browsing an engine is local only: the picker reopens on the voice in use.
@@ -897,7 +911,7 @@ const TTSPlayerSheet = ({
           onClick={handleBack}
           className='btn btn-ghost btn-circle z-10 flex h-8 min-h-8 w-8 hover:bg-transparent focus:outline-hidden'
         >
-          <MdArrowBackIosNew size={iconSize24 * 0.8} className='rtl:rotate-180' />
+          <MdArrowBackIosNew size={iconSize24 * 0.8} className='rtl:-scale-x-100' />
         </button>
         <div className='pointer-events-none absolute inset-0 flex items-center justify-center'>
           <span className='line-clamp-1 text-center font-bold'>
@@ -1053,6 +1067,7 @@ const TTSPlayerSheet = ({
               leaves it 328 px, so below 360 px the transport closes up instead
               of overhanging. The audiobook transport has room as it is. */}
           <div
+            data-testid='tts-transport-row'
             dir='ltr'
             className={clsx(
               'flex w-full items-center justify-between',
@@ -1362,6 +1377,19 @@ const TTSPlayerSheet = ({
       {view === 'voice' && (
         <div className='settings-content flex w-full flex-col gap-4 pb-4 pt-1'>
           <BoxedList>
+            {voiceLanguages.length > 0 && (
+              <SettingsRow label={_('Language')}>
+                <SettingsSelect
+                  value={voiceLanguage || ttsLang}
+                  onChange={handleLanguageChange}
+                  ariaLabel={_('Language')}
+                  options={voiceLanguages.map((lang) => ({
+                    value: lang,
+                    label: getVoiceLanguageName(lang),
+                  }))}
+                />
+              </SettingsRow>
+            )}
             <SettingsRow label={_('Voice Engine')}>
               <SettingsSelect
                 value={activeSection}

@@ -49,12 +49,8 @@ import { useWindowActiveChanged } from './useWindowActiveChanged';
  * live one down with it. Every per-backend operation is wrapped in its own
  * try/catch.
  *
- * Merge chaining (the subtle part): `engine.pullBookConfig(book, config)`
- * merges `config` with that backend's remote and returns the merged result.
- * Pulling from several backends CHAINS — backend 2 must merge on top of the
- * config backend 1 already merged, so the final config reflects every
- * mirror. Pulling all of them against the ORIGINAL local config and keeping
- * one result would silently drop whichever mirror lost the race.
+ * Remote configs are merged in backend order against the current reader
+ * config after the last asynchronous read.
  *
  * Energy budget — these constants are deliberately tuned for mobile:
  *   - Push debounce: 5 s. Long enough to collapse a swipe burst into one PUT,
@@ -122,6 +118,9 @@ export const useFileSync = (bookKey: string) => {
   const { settings, setSettings, saveSettings } = useSettingsStore();
   const getViewsById = useReaderStore((s) => s.getViewsById);
   const getView = useReaderStore((s) => s.getView);
+  const stylesheetsUpdatedAt = useReaderStore(
+    (s) => s.getViewSettings(bookKey)?.userStylesheetsUpdatedAt,
+  );
   const getConfig = useBookDataStore((s) => s.getConfig);
   const setConfig = useBookDataStore((s) => s.setConfig);
   const getBookData = useBookDataStore((s) => s.getBookData);
@@ -476,20 +475,9 @@ export const useFileSync = (bookKey: string) => {
   );
 
   /**
-   * Pull, merge, and persist from every backend that allows it, CHAINING the
-   * merges: each backend merges on top of the config the previous backend
-   * already merged, so the final config reflects every mirror. Pulling all of
-   * them against the ORIGINAL local config and keeping one result would
-   * silently drop whichever mirror lost the race. Returns `true` when at
-   * least one backend had a payload to merge.
-   *
-   * Sub-toggle masking happens INSIDE the loop, per backend: `pullBookConfig`
-   * merges a backend's WHOLE remote into `working` regardless of that
-   * backend's own `syncProgress` / `syncNotes` toggles, so a backend that
-   * opted out of a field must have that field reverted to its pre-merge value
-   * right after its own merge — otherwise its remote data for an opted-out
-   * field rides in on a sibling backend's opt-in (a union computed once at
-   * the end would let exactly that happen).
+   * Download every enabled backend's config, then merge against the current
+   * store. Reading progress, annotations and settings can change while any
+   * of the providers or the sync timestamp save is in flight.
    */
   const pullNow = useCallback(
     async (manual = false): Promise<boolean> => {
@@ -676,6 +664,13 @@ export const useFileSync = (bookKey: string) => {
     if (!progress?.location) return;
     markDirtyAndSchedule();
   }, [isReady, progress?.location, markDirtyAndSchedule]);
+
+  // Applying the book's own CSS turns no page, so it schedules its own push
+  // (#8245).
+  useEffect(() => {
+    if (!isReady || !stylesheetsUpdatedAt) return;
+    markDirtyAndSchedule();
+  }, [isReady, stylesheetsUpdatedAt, markDirtyAndSchedule]);
 
   // Booknote mutations: hash on length + max(updatedAt, deletedAt) so a pure
   // re-render with a fresh array reference doesn't fire a push.

@@ -74,6 +74,7 @@ import { mountAdditionalFonts, mountCustomFont } from '@/styles/fonts';
 import { mountDarkMonochromeFilter, mountWhiteTransparencyFilter } from '@/utils/imageBackground';
 import { layoutWarichu, relayoutWarichu } from '@/utils/warichu';
 import { refreshSectionGlosses, whenSelectionClears } from '@/app/reader/utils/wordlensSection';
+import { keepScrolledPosition } from '@/app/reader/utils/keepScrolledPosition';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { vocabularyLang } from '@/services/vocabulary/entry';
 import { initVocabularySync } from '@/services/vocabulary/vocabularySync';
@@ -664,6 +665,7 @@ const FoliateViewer: React.FC<{
                 'punctuation',
                 'footnote',
                 'whitespace',
+                'blankLines',
                 'language',
                 'sanitizer',
                 'simplecc',
@@ -926,6 +928,11 @@ const FoliateViewer: React.FC<{
       allowDownload,
       vocabulary: useVocabularyStore.getState().getLearningAndMastered(vocabularyLang(bookLang)),
       onGlossesChanged: () => eventDispatcher.dispatch('wordlens-glosses-changed', { bookKey }),
+      keepPosition: (doc: Document, change: () => void) => {
+        const renderer = viewRef.current?.renderer;
+        if (renderer) keepScrolledPosition(renderer, doc, change);
+        else change();
+      },
       onProgress: () => {
         if (wordLensToastShownRef.current) return;
         wordLensToastShownRef.current = true;

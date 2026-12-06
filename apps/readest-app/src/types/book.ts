@@ -6,7 +6,7 @@ import { TTSHighlightGranularity } from '@/services/tts/types';
 import { TTSMediaMetadataMode } from '@/services/tts/types';
 import { TTSPlayerStyle } from '@/services/tts/types';
 import type { AnnotationLinkType } from '@/utils/deeplink';
-import { AnnotationToolType } from './annotator';
+import { AnnotationToolbarItem, AnnotationToolType } from './annotator';
 
 export type BookFormat =
   | 'EPUB'
@@ -19,6 +19,8 @@ export type BookFormat =
   | 'FBZ'
   | 'TXT'
   | 'MD'
+  // A zip of one Markdown file and its images: a TextPack, or a plain .zip (#8341)
+  | 'TEXTBUNDLE'
   | 'HTML'
   // Streaming audiobook from an Audiobookshelf server; filePath is abs://<serverId>/<itemId>
   | 'ABS'
@@ -327,6 +329,8 @@ export interface BookStyle {
   textIndent: number;
   fullJustification: boolean;
   hyphenation: boolean;
+  /* Hide runs of <br> and blank paragraphs. Set per book. */
+  removeBlankLines: boolean;
   theme: string;
   backgroundTextureId: string;
   backgroundOpacity: number;
@@ -343,6 +347,8 @@ export interface BookStyle {
   dialogueHighlightWeight: 'normal' | 'slightly-heavier' | 'bold';
   userStylesheet: string;
   userUIStylesheet: string;
+  // When a book's own stylesheets were last applied: the clock they sync on (#8245).
+  userStylesheetsUpdatedAt?: number;
 
   overrideFont: boolean;
   overrideLayout: boolean;
@@ -477,6 +483,9 @@ export interface ViewConfig {
   readingRulerStyle: 'band' | 'line';
   readingRulerLineColor: string;
   readingRulerLineThickness: number;
+
+  /** The X-Ray keeps to what was read; off for a book, it covers the whole book (#8229). */
+  xraySpoilerFree: boolean;
 }
 
 export interface TTSConfig {
@@ -592,7 +601,7 @@ export interface AnnotatorConfig {
   // Hand the word back selected, with the toolbar, when an instant dictionary
   // lookup closes (#6213). Off: closing it returns straight to reading (#6454).
   keepSelectionAfterLookup: boolean;
-  annotationToolbarItems: AnnotationToolType[];
+  annotationToolbarItems: AnnotationToolbarItem[];
   copyToNotebook: boolean;
   // Copy puts the book, chapter and page after the passage (#7926).
   copyWithCitation: boolean;

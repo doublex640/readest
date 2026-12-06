@@ -590,6 +590,10 @@ export abstract class BaseAppService implements AppService {
     return BookSvc.refreshBookMetadata(this.fs, book);
   }
 
+  async extractBookCover(book: Book): Promise<Blob | null> {
+    return BookSvc.extractBookCover(this.fs, book);
+  }
+
   async isBookAvailable(book: Book): Promise<boolean> {
     return BookSvc.isBookAvailable(this.fs, book);
   }
@@ -654,6 +658,10 @@ export abstract class BaseAppService implements AppService {
   requestCoverThumbnail(_book: Book): void {
     // Native apps override this. Web and Node already load appropriately sized
     // cover sources and do not have the Tauri thumbnail worker.
+  }
+
+  getCoverThumbnailUrl(_book: Book): string | null {
+    return null;
   }
 
   // Prompt for storage permission at most once per session (see saveLibraryBooks).

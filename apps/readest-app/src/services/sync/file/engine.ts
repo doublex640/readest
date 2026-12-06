@@ -26,6 +26,7 @@ import {
   isRemoteBookClockNewer,
   isRemoteBookRowNewer,
   isRemoteBookMissingLocally,
+  configChanged,
   mergeBookConfig,
   mergeBookMetadata,
   resolvePublishedBook,
@@ -40,16 +41,8 @@ import {
  */
 export type SyncStrategy = 'silent' | 'send' | 'receive' | 'prompt';
 
-const noteStamp = ({ id, updatedAt, deletedAt }: BookNote) =>
-  `${id}:${updatedAt}:${deletedAt ?? 0}`;
 
 /** Whether a merge changed what this device has, not just read the remote. */
-const configChanged = (local: BookConfig, merged: BookConfig, notes: BookNote[]) => {
-  if (merged.location !== local.location) return true;
-  if (merged.progress?.[0] !== local.progress?.[0]) return true;
-  const known = new Set((local.booknotes ?? []).map(noteStamp));
-  return notes.length !== known.size || notes.some((note) => !known.has(noteStamp(note)));
-};
 
 /** Live (non-tombstoned) notes, keyed by id → last write stamp. */
 const liveNoteMap = (notes: BookNote[] | undefined): Map<string, number> => {
@@ -431,6 +424,12 @@ export class FileSyncEngine {
     }
   }
 
+  /** Read the remote config without taking a snapshot of the local one. */
+  async readBookConfig(book: Book) {
+    const path = buildBookConfigPath(this.provider.rootPath, book.hash);
+    return parseRemotePayload(await this.provider.readText(path));
+  }
+
   /**
    * Pull `<rootPath>/Readest/books/<hash>/config.json`, merge into the
    * provided local config, and return the merged result. The caller writes
@@ -478,7 +477,7 @@ export class FileSyncEngine {
     });
     return {
       applied: true,
-      changed: configChanged(localConfig, config, notes),
+      changed: configChanged(localConfig, config),
       mergedConfig: config,
       mergedNotes: notes,
       remoteDeviceId: remote.writerDeviceId,

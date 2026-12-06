@@ -37,7 +37,11 @@ import { tryNativeParseEpub } from '@/utils/tauriEpubBridge';
 import { tryNativeParseMobi } from '@/utils/tauriMobiBridge';
 import { tryNativeParsePdf } from '@/utils/tauriPdfBridge';
 import { isPseStreamFileName, openPseStreamBook, parsePseStreamFileName } from './opds/pseStream';
-import { DEFAULT_BOOK_SEARCH_CONFIG, DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS } from './constants';
+import {
+  DEFAULT_BOOK_SEARCH_CONFIG,
+  DEFAULT_FIXED_LAYOUT_VIEW_SETTINGS,
+  SUPPORTED_BOOK_EXTS,
+} from './constants';
 import { isContentURI, isValidURL, makeSafeFilename } from '@/utils/misc';
 import { deserializeConfig, serializeConfig, serializeRawConfig } from '@/utils/serializer';
 import { ClosableFile } from '@/utils/file';
@@ -190,6 +194,20 @@ export function selectNewImportableFiles(
     const key = normalizeFilePathForIndex(entry.fullPath, opts.osPlatform);
     return !!key && !opts.existingPaths.has(key);
   });
+}
+
+/**
+ * The extensions a watched folder's auto-import scans pick up: the formats
+ * ticked in the Import-from-Folder dialog when the folder was watched, or every
+ * supported book format for a folder watched before those were recorded.
+ * `folder` is the path exactly as stored in `settings.autoImportFolders`.
+ */
+export function getWatchedFolderExtensions(
+  folder: string,
+  formatsByFolder: Record<string, string[]> | undefined,
+): string[] {
+  const recorded = formatsByFolder?.[folder];
+  return recorded?.length ? recorded : SUPPORTED_BOOK_EXTS.filter((ext) => ext !== 'rbooks');
 }
 
 /**
@@ -962,13 +980,7 @@ export async function importBook(
       }
     }
     if (saveCover && (!(await fs.exists(getCoverFilename(book), 'Books')) || overwrite)) {
-      let cover = await loadedBook.getCover();
-      if (cover?.type === 'image/svg+xml') {
-        try {
-          console.log('Converting SVG cover to PNG...');
-          cover = await svg2png(cover);
-        } catch {}
-      }
+      const cover = await getBookDocCover(loadedBook);
       if (cover) {
         const coverBytes = await cover.arrayBuffer();
         await fs.writeFile(getCoverFilename(book), 'Books', coverBytes);
@@ -1311,6 +1323,39 @@ export async function fetchBookDetails(
   try {
     bookDoc = (await new DocumentLoader(file).open()).book;
     return bookDoc.metadata;
+  } finally {
+    try {
+      await bookDoc?.destroy?.();
+    } catch {}
+    const f = file as ClosableFile;
+    if (f && f.close) {
+      await f.close();
+    }
+  }
+}
+
+/** The cover embedded in a book, with an SVG cover converted to PNG. */
+async function getBookDocCover(bookDoc: BookDoc): Promise<Blob | null> {
+  let cover = await bookDoc.getCover();
+  if (cover?.type === 'image/svg+xml') {
+    try {
+      console.log('Converting SVG cover to PNG...');
+      cover = await svg2png(cover);
+    } catch {}
+  }
+  return cover;
+}
+
+/**
+ * Read the cover embedded in a book's file, which may differ from the cover.png
+ * stored at import once the file is edited elsewhere (#8299).
+ */
+export async function extractBookCover(fs: FileSystem, book: Book): Promise<Blob | null> {
+  const { file } = await loadBookContent(fs, book);
+  let bookDoc: BookDoc | undefined;
+  try {
+    ({ book: bookDoc } = await new DocumentLoader(file).open());
+    return bookDoc ? await getBookDocCover(bookDoc) : null;
   } finally {
     try {
       await bookDoc?.destroy?.();
