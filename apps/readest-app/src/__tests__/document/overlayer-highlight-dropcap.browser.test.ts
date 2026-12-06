@@ -196,6 +196,19 @@ describe('Overlayer drop-cap highlight (browser)', () => {
     expectCleanDropCap(doc, overlayer, 'zh', '哈利差一点儿叫出声来。', '叫出声来。');
   });
 
+  // A leading quote is part of `::first-letter` in CSS, so `“罗` is the drop
+  // cap. Measuring the quote alone put the tint's bottom on line one, cutting
+  // the 罗 glyph in half. The tint must still reach the box bottom.
+  it('paints a quote-leading Chinese drop cap down to the box bottom', async () => {
+    const { doc, overlayer } = await open(dropBook, 0);
+    expectCleanDropCap(doc, overlayer, 'zhquote', '“罗恩！”哈利轻声叫道', '哈利轻声叫道');
+  });
+
+  it('paints a quote-leading English drop cap down to the box bottom', async () => {
+    const { doc, overlayer } = await open(dropBook, 0);
+    expectCleanDropCap(doc, overlayer, 'enquote', '“Ron!” breathed Harry', 'through the bars.');
+  });
+
   // A larger letter reserves a box that runs past the line the body text
   // actually ends on. The tint stops at a body-line bottom that still holds
   // the glyph, so it never reaches into the following line.
