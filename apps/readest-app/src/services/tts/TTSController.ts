@@ -19,6 +19,8 @@ import {
   TTSVoicesGroup,
 } from './types';
 import { createTTSNodeFilter } from './nodeFilter';
+import { createRoleDetectCarry, detectRolesInParagraph } from './roleDetect';
+import type { RoleVoiceSource } from './roleStore';
 import { expandRangeOverRuby } from '@/utils/ruby';
 import { WebSpeechClient } from './WebSpeechClient';
 import { NativeTTSClient } from './NativeTTSClient';
@@ -204,6 +206,19 @@ const drawTint = (opacity: string) => (rects: DOMRectList, options: Record<strin
 const drawLoopTint = drawTint(LOOP_TINT_OPACITY);
 const drawSentenceTint = drawTint(SENTENCE_TINT_OPACITY);
 
+// LOCAL CUSTOMIZATION (L94): stamp the resolved voice onto each <mark> of a
+// paragraph, so every client can read it back from the mark it already parses.
+// Marks the resolver did not touch are left exactly as they were.
+const injectMarkVoices = (ssml: string, voices: Map<string, string>): string =>
+  ssml.replace(/<mark\b[^>]*>/g, (tag: string) => {
+    const name = /name="([^"]+)"/.exec(tag)?.[1];
+    if (!name) return tag;
+    const voice = voices.get(name);
+    if (!voice) return tag;
+    if (/\svoice="[^"]*"/.test(tag)) return tag.replace(/\svoice="[^"]*"/, ` voice="${voice}"`);
+    return tag.replace(/\s*\/?>$/, (tail: string) => ` voice="${voice}"${tail.trimStart()}`);
+  });
+
 export class TTSController extends EventTarget {
   // PlaybackSource tag: the media bridge and the session manager consume this
   // controller through that seam, and TTS-only consumers narrow back with
@@ -221,6 +236,11 @@ export class TTSController extends EventTarget {
   // A provider, not a snapshot: the list can be edited while a session is
   // already running, and every paragraph should see the current set.
   getReplaceRules?: () => CompiledReplaceRule[];
+  // LOCAL CUSTOMIZATION (L94): multi-role narration. The character tables this
+  // book reads with and how to resolve a voice per speaker and language; a
+  // provider for the same reason as the replace rules — an edit lands on the
+  // next paragraph, without restarting the session. `null` means "read as usual".
+  getRoleVoices?: () => RoleVoiceSource | null;
   // When true, the speak loop pauses at the end of the current chapter/section
   // instead of auto-advancing into the next one - driven by TTSSessionManager's
   // "stop at end of chapter" sleep-timer mode. Gates only the loop's own
@@ -233,6 +253,11 @@ export class TTSController extends EventTarget {
   // one instead of reading on. Like A-B repeat it steps by sentence mark, so a
   // paired audiobook (whose marks are chapters) ignores both.
   pauseAfterSentence: boolean = false;
+  // LOCAL CUSTOMIZATION (L94): per-paragraph role voice resolution, keyed by
+  // the paragraph's SSML. Holds one entry per paragraph actually read or
+  // preloaded, so a preload and the playback that follows it resolve to the
+  // identical voice set (and hit the same audio cache entries).
+  #roleVoiceCache = new Map<string, { signature: string; voices: Map<string, string> }>();
   #loopA: TTSLoopPoint | null = null;
   #loopB: TTSLoopPoint | null = null;
   // The A-B span as narration clips, for the section it was resolved in.
@@ -540,6 +565,7 @@ export class TTSController extends EventTarget {
     this.preprocessCallback = undefined;
     this.onSectionChange = undefined;
     this.getReplaceRules = undefined;
+    this.getRoleVoices = undefined;
   }
 
   // Adopt a freshly mounted view without touching in-flight audio. Async prep
@@ -991,6 +1017,14 @@ export class TTSController extends EventTarget {
     this.getReplaceRules = provider;
   }
 
+  // LOCAL CUSTOMIZATION (L94): same contract for the role tables. Re-binding
+  // drops the per-paragraph voice cache so the next paragraph re-detects with
+  // the new table instead of reusing yesterday's assignments.
+  setRoleVoicesProvider(provider?: () => RoleVoiceSource | null) {
+    this.getRoleVoices = provider;
+    this.#roleVoiceCache.clear();
+  }
+
   // The reader's visible section can intentionally diverge from the section
   // queued by Read Aloud (for example while paused at a chapter boundary).
   // Expose the session cursor so player surfaces never have to infer it from
@@ -1332,6 +1366,11 @@ export class TTSController extends EventTarget {
   }
 
   canDownload(): boolean {
+    // LOCAL CUSTOMIZATION (L94): a chapter pack is synthesized section-wide
+    // under one voice, which a role table turns into a lie — half the chapter
+    // is a different speaker. Rather than cache a wrong-voice pack, the
+    // download/export UI stays off while multi-role narration is on.
+    if (this.getRoleVoices?.()) return false;
     return this.#downloadClient().canDownload();
   }
 
@@ -2159,7 +2198,6 @@ export class TTSController extends EventTarget {
       .replace(/……/g, '  ')
       .replace(/\*/g, ' ')
       .replace(/·/g, ' ');
-
     if (this.ttsTargetLang) {
       ssml = filterSSMLWithLang(ssml, this.ttsTargetLang);
     }
@@ -2181,7 +2219,63 @@ export class TTSController extends EventTarget {
       ssml = stripInlineReadingAnnotationsFromSSML(ssml);
     }
 
+    // LOCAL CUSTOMIZATION (L94): last, so detection sees the text the engine
+    // will actually speak (after normalization, proofread and replace rules).
+    ssml = this.#applyRoleVoices(ssml);
+
     return ssml;
+  }
+
+  // LOCAL CUSTOMIZATION (L94): multi-role narration. The paragraph's sentences
+  // are matched against the character tables, and every sentence whose speaker
+  // (or fallback bucket) has a voice gets a `voice` attribute on its <mark>.
+  //
+  // Deliberately stateless per paragraph: the same SSML goes through here twice
+  // — once as a preload for an upcoming paragraph, once when it is actually
+  // spoken — and a carried quote state would advance twice and read the second
+  // pass wrong. Results are cached by paragraph text, so the preload and the
+  // playback agree byte for byte (and the audio cache key with them).
+  #applyRoleVoices(ssml: string): string {
+    if (!ssml.includes('<mark')) return ssml;
+    const source = this.getRoleVoices?.();
+    if (!source || source.tables.length === 0) return ssml;
+
+    const cached = this.#roleVoiceCache.get(ssml);
+    if (cached && cached.signature === source.signature) {
+      return cached.voices.size ? injectMarkVoices(ssml, cached.voices) : ssml;
+    }
+
+    const { marks } = parseSSMLMarks(ssml, this.ttsLang);
+    if (marks.length === 0) return ssml;
+
+    const detected = detectRolesInParagraph(
+      marks.map((mark) => ({ name: mark.name, text: mark.text })),
+      source.tables,
+      createRoleDetectCarry(),
+    );
+    const voices = new Map<string, string>();
+    for (let i = 0; i < detected.length; i += 1) {
+      const item = detected[i]!;
+      const lang = marks[i]?.language || this.ttsLang || 'en';
+      let voice = !item.dialogue
+        ? source.fallbackFor('narration', lang)
+        : item.roleId
+          ? source.voiceFor(item.roleId, lang)
+          : null;
+      if (!voice && item.dialogue) {
+        // No own voice: the gender's default, then the generic dialogue bucket.
+        if (item.gender) voice = source.fallbackFor(item.gender, lang);
+        voice ??= source.fallbackFor('dialogue', lang);
+      }
+      if (voice?.voiceUri) voices.set(item.name, voice.voiceUri);
+    }
+
+    // Bounded: playback walks a chapter's paragraphs, and a table edit clears
+    // the whole cache anyway.
+    if (this.#roleVoiceCache.size > 200) this.#roleVoiceCache.clear();
+    this.#roleVoiceCache.set(ssml, { signature: source.signature, voices });
+
+    return voices.size ? injectMarkVoices(ssml, voices) : ssml;
   }
 
   async #waitForPlaybackAfterCatchUp(signal: AbortSignal): Promise<boolean> {

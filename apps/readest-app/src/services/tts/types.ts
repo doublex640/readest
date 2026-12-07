@@ -51,4 +51,8 @@ export type TTSMark = {
   name: string;
   text: string;
   language: string;
+  // LOCAL CUSTOMIZATION (not upstream): multi-role narration. The voice this
+  // sentence should be spoken with, when the text carries a role table and the
+  // speaker has one assigned. Absent means "the language's default voice".
+  voice?: string;
 };

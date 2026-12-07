@@ -16,6 +16,10 @@ interface DialogMenuProps {
   setIsDropdownOpen?: (open: boolean) => void;
   onReset: () => void;
   resetLabel?: string;
+  // LOCAL CUSTOMIZATION (not upstream): the reader's own tool dialogs host this
+  // menu only for the book/global scope switch; a "Reset" item there would have
+  // no panel to reset, so it is left out rather than shown dead.
+  hideReset?: boolean;
 }
 
 const DialogMenu: React.FC<DialogMenuProps> = ({
@@ -24,6 +28,7 @@ const DialogMenu: React.FC<DialogMenuProps> = ({
   setIsDropdownOpen,
   onReset,
   resetLabel,
+  hideReset = false,
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -79,7 +84,9 @@ const DialogMenu: React.FC<DialogMenuProps> = ({
         toggled={!isSettingsGlobal}
         onClick={() => handleSetGlobal(false)}
       />
-      <MenuItem label={resetLabel || _('Reset Settings')} onClick={handleResetToDefaults} />
+      {!hideReset && (
+        <MenuItem label={resetLabel || _('Reset Settings')} onClick={handleResetToDefaults} />
+      )}
       {activePanel === 'Font' && (
         <>
           <MenuItem label={_('Clear Custom Fonts')} onClick={handleClearCustomFont} />

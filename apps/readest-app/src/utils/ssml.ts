@@ -118,6 +118,10 @@ export const parseSSMLMarks = (ssml: string, primaryLang?: string) => {
   const marks: TTSMark[] = [];
 
   let activeMark: string | null = null;
+  // LOCAL CUSTOMIZATION (not upstream): multi-role narration marks the voice a
+  // sentence must be spoken with on the <mark> itself, so the client can read it
+  // back without a second pass over the paragraph's sentences.
+  let activeVoice: string | undefined;
   let currentLang = defaultLang;
   const langStack: string[] = [];
 
@@ -144,7 +148,13 @@ export const parseSSMLMarks = (ssml: string, primaryLang?: string) => {
       if (text && activeMark && isValidMark(text)) {
         const offset = plainText.length;
         plainText += text;
-        marks.push({ offset, name: activeMark, text, language: currentLang });
+        marks.push({
+          offset,
+          name: activeMark,
+          text,
+          language: currentLang,
+          ...(activeVoice ? { voice: activeVoice } : {}),
+        });
         markScopes.push(key);
       } else {
         plainText += cleanTextContent(rawText);
@@ -159,6 +169,8 @@ export const parseSSMLMarks = (ssml: string, primaryLang?: string) => {
         if (nameMatch) {
           activeMark = nameMatch[1]!;
         }
+        const voiceMatch = attr?.match(/voice="([^"]+)"/);
+        activeVoice = voiceMatch ? voiceMatch[1]! : undefined;
       } else if (tagName === 'lang') {
         if (!isEnd) {
           langStack.push(currentLang);

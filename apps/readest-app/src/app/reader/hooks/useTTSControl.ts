@@ -39,6 +39,7 @@ import { pageBreakFraction } from '@/utils/ttsPageFollow';
 import { getTextSubRange, rangeTextExcludingInert } from '@/services/tts/wordHighlight';
 import { releaseUnblockAudio, ttsMediaBridge, unblockAudio } from '@/services/tts/ttsMediaBridge';
 import { getCompiledReplaceRules } from '@/store/ttsReplaceStore';
+import { buildRoleVoiceSource } from '@/store/ttsRoleStore';
 import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
 import {
   asTTSController,
@@ -403,6 +404,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         // Read at speak time, so a rule edited mid-session applies to the next
         // paragraph. Compiled once per rule-set change inside the store.
         controller.setReplaceRulesProvider(() => getCompiledReplaceRules());
+        // LOCAL CUSTOMIZATION (L94): same for the role tables — resolved per
+        // paragraph, so switching scope or editing a character lands at once.
+        controller.setRoleVoicesProvider(() => buildRoleVoiceSource(bookKey));
         ttsMediaBridge.refreshPlaybackState(controller);
         const speakingLang = controller.getSpeakingLang();
         if (speakingLang) setTtsLang(speakingLang);
@@ -1111,6 +1115,8 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         // below): without it #preprocessSSML skips every user replace rule.
         // Read at speak time so edits apply to the next paragraph.
         ttsController.setReplaceRulesProvider(() => getCompiledReplaceRules());
+        // LOCAL CUSTOMIZATION (L94): the role tables, resolved per paragraph.
+        ttsController.setRoleVoicesProvider(() => buildRoleVoiceSource(bookKey));
         // The constructor takes the view directly (attachView, which also binds
         // this, only runs on the background-session reattach path), so set the
         // book key here or the per-book audio cache never gets a hash to open.

@@ -29,6 +29,7 @@ import { VocabularyDialog } from '@/components/vocabulary/VocabularyDialog';
 import { KeyboardShortcutsHelp } from '@/components/KeyboardShortcutsHelp';
 import { UpdaterWindow } from '@/components/UpdaterWindow';
 import { ProofreadRulesManager } from './ProofreadRules';
+import ReaderToolsDialog from './ReaderToolsDialog';
 import { Toast } from '@/components/Toast';
 import { getLocale } from '@/utils/misc';
 import { initDayjs } from '@/utils/time';
@@ -235,6 +236,9 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
         <KeyboardShortcutsHelp />
         <UpdaterWindow />
         <ProofreadRulesManager />
+        {/* LOCAL CUSTOMIZATION (not upstream): replace rules / multi-role
+            narration / AI assistant pages, opened from the view menu. */}
+        <ReaderToolsDialog />
         <Toast />
       </Suspense>
     </div>

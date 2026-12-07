@@ -36,6 +36,11 @@ interface TTSReplaceRulesPageProps {
   // way back. The breadcrumb and its description would repeat both, so the
   // player drops them. The import sub-view keeps its own header either way.
   hideHeader?: boolean;
+  // LOCAL CUSTOMIZATION (not upstream): the reader's Replace Rules dialog shows
+  // the page under its own header, so the breadcrumb (and its back arrow) would
+  // be a second way out of a page that already has one. The description stays:
+  // it is the only place that says what a rule actually does.
+  embedded?: boolean;
   // The player owns the back chain of the sheet it embeds this page in, so it
   // needs to step out of the import sub-view before leaving the rules page.
   // Controlled only there; the settings dialog keeps the page self-controlled.
@@ -83,6 +88,7 @@ const actionButtonClass = clsx(
 const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({
   onBack,
   hideHeader = false,
+  embedded = false,
   subView,
   onSubViewChange,
 }) => {
@@ -235,7 +241,15 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({
 
   return (
     <div className='w-full'>
-      {!hideHeader && (
+      {embedded && (
+        <p className='text-base-content/70 leading-relaxed'>
+          {_(
+            'Rewrite the text handed to the speech engine, in order, before it is spoken. The page text and highlights never change.',
+          )}
+        </p>
+      )}
+
+      {!hideHeader && !embedded && (
         <SubPageHeader
           parentLabel={_('TTS')}
           currentLabel={_('Replace Rules')}
@@ -246,7 +260,7 @@ const TTSReplaceRulesPage: React.FC<TTSReplaceRulesPageProps> = ({
         />
       )}
 
-      <div className={clsx('flex gap-2.5', hideHeader ? 'mt-1' : 'mt-4')}>
+      <div className={clsx('flex gap-2.5', hideHeader || embedded ? 'mt-1' : 'mt-4')}>
         <button
           type='button'
           className={actionButtonClass}

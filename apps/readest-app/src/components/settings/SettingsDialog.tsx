@@ -123,7 +123,10 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
       tab: 'AI',
       icon: PiRobot,
       label: _('AI Assistant'),
-      disabled: process.env.NODE_ENV === 'production',
+      // LOCAL CUSTOMIZATION (not upstream): the AI panel used to be disabled in
+      // production builds, which is exactly what a local build is — the page
+      // shipped but could never be opened. The panel configures the reader's
+      // own provider/key, so it is shown everywhere.
     },
     {
       tab: 'TTS',

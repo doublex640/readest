@@ -12,6 +12,7 @@ import { IoMdExpand } from 'react-icons/io';
 import { IoShareOutline } from 'react-icons/io5';
 import { setReadingStatsDialogVisible } from '@/components/stats/ReadingStatsDialog';
 import { setVocabularyDialogVisible } from '@/components/vocabulary/VocabularyDialog';
+import { setReaderToolsVisibility } from './ReaderToolsDialog';
 import { TbArrowAutofitWidth } from 'react-icons/tb';
 import { TbColumns1, TbColumns2 } from 'react-icons/tb';
 import { TbCarouselVertical, TbCarouselHorizontal } from 'react-icons/tb';
@@ -126,6 +127,13 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
   const openVocabulary = () => {
     setIsDropdownOpen?.(false);
     setVocabularyDialogVisible(true);
+  };
+
+  // LOCAL CUSTOMIZATION (not upstream): the reader's own tool pages — replace
+  // rules, multi-role narration and the AI assistant — all open in one dialog.
+  const openReaderTool = (mode: 'replace' | 'roles' | 'ai') => {
+    setIsDropdownOpen?.(false);
+    setReaderToolsVisibility(true, mode);
   };
 
   const openSettingsDialog = () => {
@@ -604,6 +612,13 @@ const ViewMenu: React.FC<ViewMenuProps> = ({
         }
       />
 
+      <hr aria-hidden='true' className='border-base-300 my-1' />
+
+      {/* LOCAL CUSTOMIZATION (not upstream): replace rules, multi-role
+          narration and the AI assistant, each opening its own page. */}
+      <MenuItem label={_('Replace Rules')} onClick={() => openReaderTool('replace')} />
+      <MenuItem label={_('Multi-role Narration')} onClick={() => openReaderTool('roles')} />
+      <MenuItem label={_('AI Assistant')} onClick={() => openReaderTool('ai')} />
       <hr aria-hidden='true' className='border-base-300 my-1' />
 
       {canToggleFullScreen(appService) && (

@@ -1,0 +1,209 @@
+import { describe, expect, it } from 'vitest';
+import type { TTSRolePoolItem, TTSRoleTable } from '@/types/book';
+import {
+  assignRoleVoices,
+  createRoleCharacter,
+  createRoleTable,
+  mergeRoleTables,
+  normalizeRolePool,
+  poolFallbackVoice,
+  voiceForLang,
+} from '@/services/tts/roleStore';
+import {
+  countRoleHits,
+  createRoleDetectCarry,
+  detectRolesInParagraph,
+} from '@/services/tts/roleDetect';
+
+// LOCAL CUSTOMIZATION (not upstream): multi-role narration — pure-logic tests.
+// The detection rules are the fragile part of this feature: a wrong match reads
+// a narrator's line in a character's voice, which is worse than not enabling it.
+
+const table = (names: string[]): TTSRoleTable => {
+  const created = createRoleTable('test');
+  created.characters = names.map((name) => createRoleCharacter(name));
+  return created;
+};
+
+const byName = (t: TTSRoleTable, name: string) =>
+  t.characters.find((character) => character.name === name)!;
+
+describe('detectRolesInParagraph', () => {
+  it('takes the speaker from the tag after the quote', () => {
+    const t = table(['哈利', '罗恩']);
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“你好。”哈利说。' },
+        { name: '1', text: '罗恩点了点头。' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]).toMatchObject({
+      dialogue: true,
+      roleId: byName(t, '哈利').id,
+    });
+    expect(out[1]!.dialogue).toBe(false);
+  });
+
+  it('takes the speaker from the lead-in before the quote', () => {
+    const t = table(['哈利', '罗恩']);
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '哈利说道：' },
+        { name: '1', text: '“我们走吧。”' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[1]).toMatchObject({ dialogue: true, roleId: byName(t, '哈利').id });
+  });
+
+  it('fills the rest of one quote block from the sentence that named it', () => {
+    const t = table(['哈利']);
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“我没事，' },
+        { name: '1', text: '真的没事。”哈利说。' },
+        { name: '2', text: '“那就好。”' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]!.roleId).toBe(byName(t, '哈利').id);
+    expect(out[1]!.roleId).toBe(byName(t, '哈利').id);
+    // Untagged dialogue in the same paragraph continues the speaker (the
+    // reference plugin's rule: at most three sentences).
+    expect(out[2]!.roleId).toBe(byName(t, '哈利').id);
+  });
+
+  it('does not carry a speaker into the next paragraph', () => {
+    const t = table(['哈利']);
+    const carry = createRoleDetectCarry();
+    detectRolesInParagraph([{ name: '0', text: '“我没事。”哈利说。' }], [t], carry);
+    const next = detectRolesInParagraph([{ name: '0', text: '“那就好。”' }], [t], carry);
+    expect(next[0]).toMatchObject({ dialogue: true, roleId: '' });
+  });
+
+  it('reports dialogue without a speaker instead of guessing', () => {
+    const t = table(['哈利']);
+    const out = detectRolesInParagraph(
+      [{ name: '0', text: '“那大汉道：你站住！”' }],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]).toMatchObject({ dialogue: true, roleId: '' });
+  });
+
+  it('reads a leading closing quote as the tail of the open block', () => {
+    const t = table(['哈利']);
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '哈利说道：' },
+        { name: '1', text: '“走吧。”' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(countRoleHits(out)).toMatchObject({ dialogue: 1, located: 1 });
+  });
+});
+
+describe('assignRoleVoices', () => {
+  const pool: TTSRolePoolItem[] = [
+    {
+      engineId: 'edge-tts',
+      voiceUri: 'zh-CN-XiaoxiaoNeural',
+      name: 'Xiaoxiao',
+      gender: 'female',
+      lang: 'zh',
+      category: 'female',
+      enabled: true,
+    },
+    {
+      engineId: 'edge-tts',
+      voiceUri: 'zh-CN-XiaoyiNeural',
+      name: 'Xiaoyi',
+      gender: 'female',
+      lang: 'zh',
+      category: 'female',
+      enabled: true,
+    },
+    {
+      engineId: 'edge-tts',
+      voiceUri: 'zh-CN-YunxiNeural',
+      name: 'Yunxi',
+      gender: 'male',
+      lang: 'zh',
+      category: 'male',
+      enabled: true,
+    },
+  ];
+
+  it('prefers the character gender and never repeats a voice', () => {
+    const t = createRoleTable('test');
+    t.characters = [
+      createRoleCharacter('男一', { gender: 'male' }),
+      createRoleCharacter('女一', { gender: 'female' }),
+      createRoleCharacter('女二', { gender: 'female' }),
+    ];
+    const { table: assigned, assigned: count } = assignRoleVoices(t, pool, { lang: 'zh' });
+    expect(count).toBe(3);
+    expect(voiceForLang(assigned.characters[0]!, 'zh')?.voiceUri).toBe('zh-CN-YunxiNeural');
+    const femaleVoices = assigned.characters.slice(1).map((c) => voiceForLang(c, 'zh')?.voiceUri);
+    expect(new Set(femaleVoices).size).toBe(2);
+  });
+
+  it('keeps a hand-picked voice that is still in the pool', () => {
+    const t = createRoleTable('test');
+    const character = createRoleCharacter('女一', { gender: 'female' });
+    character.voiceByLang['zh'] = { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoyiNeural' };
+    t.characters = [character];
+    const { table: assigned } = assignRoleVoices(t, pool, { lang: 'zh' });
+    expect(voiceForLang(assigned.characters[0]!, 'zh')?.voiceUri).toBe('zh-CN-XiaoyiNeural');
+  });
+
+  it('never assigns the narrator bucket to a character', () => {
+    const t = createRoleTable('test');
+    t.characters = [createRoleCharacter('甲')];
+    const narratorOnly = pool.map((item) => ({ ...item, category: 'narrator' as const }));
+    const { assigned } = assignRoleVoices(t, narratorOnly, { lang: 'zh' });
+    expect(assigned).toBe(0);
+  });
+});
+
+describe('pool helpers', () => {
+  it('drops entries that cannot speak and dedupes by engine + voice', () => {
+    const normalized = normalizeRolePool([
+      { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'female', lang: 'zh' },
+      { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'male', lang: 'zh' },
+      { engineId: '', voiceUri: 'orphan', category: 'female' },
+      { engineId: 'edge-tts', voiceUri: 'no-category' },
+    ]);
+    expect(normalized).toHaveLength(1);
+    expect(normalized[0]!.voiceUri).toBe('zh-CN-XiaoxiaoNeural');
+  });
+
+  it('reads the first enabled entry of a bucket, and honours its switch', () => {
+    const pool = normalizeRolePool([
+      { engineId: 'edge-tts', voiceUri: 'a', category: 'narrator', lang: 'zh', enabled: true },
+      { engineId: 'edge-tts', voiceUri: 'b', category: 'narrator', lang: 'zh', enabled: true },
+    ]);
+    expect(poolFallbackVoice(pool, undefined, 'narrator', 'zh')?.voiceUri).toBe('a');
+    expect(poolFallbackVoice(pool, { 'zh|narrator': false }, 'narrator', 'zh')).toBeNull();
+  });
+
+  it('merges tables by name without losing voices', () => {
+    const target = createRoleTable('shared');
+    target.characters = [{ ...createRoleCharacter('哈利'), gender: 'male' }];
+    const incoming = createRoleTable('mine');
+    const mine = createRoleCharacter('哈利');
+    mine.voiceByLang['zh'] = { engineId: 'edge-tts', voiceUri: 'zh-CN-YunxiNeural' };
+    incoming.characters = [mine, createRoleCharacter('海格')];
+    const { table: merged, added, filled } = mergeRoleTables(target, incoming);
+    expect(added).toBe(1);
+    expect(filled).toBe(1);
+    expect(merged.characters).toHaveLength(2);
+    expect(voiceForLang(merged.characters[0]!, 'zh')?.voiceUri).toBe('zh-CN-YunxiNeural');
+  });
+});

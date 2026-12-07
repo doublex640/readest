@@ -509,6 +509,9 @@ export interface TTSConfig {
   ttsPauseAfterSentence: boolean;
   // Text replacement applied to the spoken copy only, before synthesis.
   ttsReplaceRules?: TTSReplaceRulesConfig;
+  // Per-book (or global) multi-role narration configuration: the character
+  // table, the shared voice pool and which scope this book reads with.
+  ttsRoleVoices?: TTSRoleVoicesConfig;
 }
 
 // A "find → replace" rewrite applied to the text handed to the speech engine.
@@ -538,6 +541,73 @@ export interface TTSReplaceGroup {
 export interface TTSReplaceRulesConfig {
   groups: TTSReplaceGroup[];
   rules: TTSReplaceRule[];
+}
+
+// --- Multi-role narration (local customization) -----------------------------
+// A voice is always the engine + voice pair: a bare voice id goes mute as soon
+// as another engine is speaking, so the owning engine travels with it.
+export interface TTSRoleVoice {
+  engineId: string;
+  voiceUri: string;
+  // Some voices carry a style (Doubao "冷漠", 聆伯松 "有声小说日常"). Dropping it
+  // on assignment silently resets every character to the engine's default.
+  style?: string;
+  styleDegree?: string;
+}
+
+export type TTSRoleGender = '' | 'female' | 'male';
+
+// The six fixed buckets of the pool, per language. The first four are the
+// fallbacks playback reads directly; the last two only feed assignment.
+export type TTSRolePoolCategory =
+  | 'narrator'
+  | 'dialogue'
+  | 'mismatch-female'
+  | 'mismatch-male'
+  | 'female'
+  | 'male';
+
+export interface TTSRolePoolItem extends TTSRoleVoice {
+  // Shown in the pool list; never translated.
+  name: string;
+  gender: TTSRoleGender;
+  lang: string;
+  category: TTSRolePoolCategory;
+  enabled: boolean;
+}
+
+export interface TTSRoleCharacter {
+  id: string;
+  name: string;
+  aliases: string[];
+  gender: TTSRoleGender;
+  // Palette key for the character list; empty means "pick by order".
+  color?: string;
+  // A character speaks a language-specific voice: 云希 in Chinese, Guy in English.
+  voiceByLang: Record<string, TTSRoleVoice>;
+}
+
+export interface TTSRoleTable {
+  id: string;
+  title: string;
+  updatedAt: number;
+  characters: TTSRoleCharacter[];
+}
+
+// How this book reads: off, with its own table, or with the shared global one.
+export type TTSRoleScope = 'off' | 'book' | 'global';
+
+export interface TTSRoleVoicesConfig {
+  scope: TTSRoleScope;
+  // This book's own table. When `scope` is 'global' the shared table kept in
+  // `globalViewSettings.ttsRoleVoices.table` is used instead; this copy stays
+  // untouched so switching back to 'book' restores it.
+  table?: TTSRoleTable | null;
+  // The voice pool. One global copy; a book-level config only mirrors whatever
+  // it was handed, and every read goes through the global one.
+  pool?: TTSRolePoolItem[];
+  // Pool group switches keyed `lang|category`; an absent key means enabled.
+  groupEnabled?: Record<string, boolean>;
 }
 
 export interface TranslatorConfig {

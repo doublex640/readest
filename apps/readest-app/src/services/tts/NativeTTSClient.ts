@@ -129,7 +129,7 @@ export class NativeTTSClient implements TTSClient {
     if (previewVoice) {
       await invoke('plugin:native-tts|set_voice', { payload: { voice: previewVoice } });
     } else {
-      const voiceId = await this.getVoiceIdFromLang(voiceLang);
+      const voiceId = await this.resolveMarkVoice(mark, voiceLang);
       this.#currentVoiceId = voiceId;
       this.#speakingLang = voiceLang;
       await this.setVoice(voiceId);
@@ -251,6 +251,17 @@ export class NativeTTSClient implements TTSClient {
       ? preferredVoice
       : (await this.getVoices(lang))[0]?.voices[0] || null;
     return defaultVoice?.id || '';
+  }
+
+  // LOCAL CUSTOMIZATION (L94): multi-role narration. A voice the speaker was
+  // assigned wins, provided this engine lists it — an unknown voice makes the
+  // native set_voice call fail and takes the rest of the paragraph with it.
+  private async resolveMarkVoice(mark: TTSMark, lang: string): Promise<string> {
+    if (mark.voice) {
+      const known = this.#voices.length === 0 || this.#voices.some((v) => v.id === mark.voice);
+      if (known) return mark.voice;
+    }
+    return this.getVoiceIdFromLang(lang);
   }
 
   async pause() {
