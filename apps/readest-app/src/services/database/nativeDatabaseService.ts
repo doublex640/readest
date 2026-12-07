@@ -1,8 +1,19 @@
 import { Database, LoadOptions, QueryResult } from 'tauri-plugin-turso';
 import { DatabaseService, DatabaseExecResult, DatabaseRow, DatabaseOpts } from '@/types/database';
 
+// The plugin keys connections by path: load() is idempotent and close(path)
+// removes that path from the plugin's registry for EVERYONE, not just the
+// caller. Two parts of the app can legitimately hold one file at once — a TTS
+// session restarted on the same book opens its per-book cache.db while the
+// previous session's teardown (compact, flush, then close) is still running, so
+// the late close pulled the connection out from under the new session and every
+// statement afterwards failed with "database ... not loaded". Count the holders
+// per path and only the last one really closes the connection.
+const openRefs = new Map<string, number>();
+
 export class NativeDatabaseService implements DatabaseService {
   private db: Database;
+  private closed = false;
 
   private constructor(db: Database) {
     this.db = db;
@@ -21,6 +32,7 @@ export class NativeDatabaseService implements DatabaseService {
       ? { path, experimental: opts.experimental as string[] }
       : path;
     const db = await Database.load(loadArg);
+    openRefs.set(db.path, (openRefs.get(db.path) ?? 0) + 1);
     return new NativeDatabaseService(db);
   }
 
@@ -44,6 +56,16 @@ export class NativeDatabaseService implements DatabaseService {
   }
 
   async close(): Promise<void> {
+    // Repeated close() (a controller torn down twice, a store closed again at
+    // session end) must not release the path on someone else's behalf.
+    if (this.closed) return;
+    this.closed = true;
+    const refs = openRefs.get(this.db.path) ?? 1;
+    if (refs > 1) {
+      openRefs.set(this.db.path, refs - 1);
+      return;
+    }
+    openRefs.delete(this.db.path);
     // Turso is WAL-only with no auto-checkpoint and does not fold the WAL on
     // close by itself; without this the main file never grows past its header
     // and every written byte sits in the -wal sidecar, which file-level copy

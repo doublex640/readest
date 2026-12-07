@@ -163,6 +163,7 @@ export class BookTTSCacheStore implements TTSCacheStore {
       return Promise.resolve(null);
     }
     this.#opening = (async () => {
+      let opened: { db: DatabaseService; store: SqliteTTSCacheStore } | null = null;
       try {
         const dir = `tts-cache/${bookHash}`;
         await this.#appService.createDir(dir, 'Cache', true);
@@ -177,6 +178,7 @@ export class BookTTSCacheStore implements TTSCacheStore {
         // 'tts-cache' has no registered migrations; the store owns its DDL.
         const db = await this.#appService.openDatabase('tts-cache', `${dir}/cache.db`, 'Cache');
         const store = new SqliteTTSCacheStore(db, { budgetBytes: this.#budgetBytes, packFs });
+        opened = { db, store };
         // Before the pull below, so its imports reach the listeners.
         store.onImported((keys) => {
           for (const listener of this.#importListeners) listener(keys);
@@ -199,8 +201,12 @@ export class BookTTSCacheStore implements TTSCacheStore {
         // compacted before sync was turned on. Fire-and-forget like all cache
         // housekeeping.
         this.#syncPacks(bookHash, store, 'both');
-        return { db, store };
+        return opened;
       } catch (err) {
+        // A store that failed after its database opened would hold the path for
+        // the whole session: the next open of this book would share the leaked
+        // connection and never fold its WAL.
+        await opened?.db.close().catch(() => {});
         console.warn('TTS cache unavailable for this session', err);
         return null;
       }
@@ -580,8 +586,10 @@ export const clearBookTTSDownloads = async (
   }
   const db = await appService.openDatabase('tts-cache', dbPath, 'Cache');
   const budgetBytes = Math.max(1, getTTSCacheConfig().budgetMB * 1024 * 1024);
-  const store = new SqliteTTSCacheStore(db, { budgetBytes, packFs });
   try {
+    // Building the store must stay inside the try: a throw here would leak the
+    // connection (and its WAL) for the rest of the session.
+    const store = new SqliteTTSCacheStore(db, { budgetBytes, packFs });
     await store.clearDownloads();
     await store.flush();
   } finally {
@@ -617,8 +625,8 @@ export const clearProviderTTSAudio = async (
         ? createNativePackFs(`${dir}/packs`)
         : await createOpfsPackFs(`${dir}/packs`);
       const db = await appService.openDatabase('tts-cache', dbPath, 'Cache');
-      const store = new SqliteTTSCacheStore(db, { budgetBytes, packFs });
       try {
+        const store = new SqliteTTSCacheStore(db, { budgetBytes, packFs });
         await store.deleteByProvider(providerId);
         await store.gcPackFiles().catch(() => {});
         await store.flush();
