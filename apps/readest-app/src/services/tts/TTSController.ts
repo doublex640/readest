@@ -2968,7 +2968,28 @@ export class TTSController extends EventTarget {
     return voicesGroups;
   }
 
-  async setVoice(voiceId: string, lang: string) {
+  // LOCAL CUSTOMIZATION (not upstream): whether the client's cached catalog
+  // lists this voice as enabled. The picker names the engine a voice was
+  // picked from; that name is trusted only after this check, so a stale or
+  // unknown engine falls through to the catalog-scan resolution instead of
+  // switching to a client that may not speak the voice at all.
+  #clientOwnsVoice(client: TTSClient, voiceId: string): boolean {
+    const voices =
+      client === this.ttsCustomClient
+        ? this.ttsCustomVoices
+        : client === this.ttsReadestClient
+          ? this.ttsReadestVoices
+          : client === this.ttsEdgeClient
+            ? this.ttsEdgeVoices
+            : client === this.ttsNativeClient
+              ? this.ttsNativeVoices
+              : this.ttsPluginClients.some((candidate) => candidate === client)
+                ? (this.ttsPluginVoices.get(client.name) ?? [])
+                : [];
+    return voices.some((voice) => voice.id === voiceId && !voice.disabled);
+  }
+
+  async setVoice(voiceId: string, lang: string, engine?: string) {
     this.state = 'setvoice-paused';
     this.#withdrawPreloads();
 
@@ -2995,6 +3016,17 @@ export class TTSController extends EventTarget {
     // Never for the engine-default voice (''): Edge and native treat it as
     // "any enabled voice", and matching it here would move a paying reader who
     // never chose Readest Voice onto it.
+    // LOCAL CUSTOMIZATION (not upstream): the engine the picker picked from
+    // wins over the scan below. Voice ids are not unique across engines — the
+    // Microsoft Translator plugin's catalog mirrors Edge's (en-GB-LibbyNeural
+    // exists in both), and the scan order would resolve such a voice to Edge
+    // every time: picking Libby under 微软翻译 landed on Edge TTS and stored
+    // the engine preference there, so the choice read back as another engine's.
+    const pickedClient = engine
+      ? this.#availableClients.find((client) => client.name === engine)
+      : undefined;
+    const usePickedEngine =
+      !!pickedClient && voiceId !== '' && this.#clientOwnsVoice(pickedClient, voiceId);
     const useCustomTTS =
       voiceId !== '' &&
       this.ttsCustomClient.initialized &&
@@ -3021,7 +3053,10 @@ export class TTSController extends EventTarget {
     const useNativeTTS = !!this.ttsNativeVoices.find(
       (voice) => (voiceId === '' || voice.id === voiceId) && !voice.disabled,
     );
-    if (useCustomTTS) {
+    if (usePickedEngine) {
+      this.ttsClient = pickedClient!;
+      await this.ttsClient.setRate(this.ttsRate);
+    } else if (useCustomTTS) {
       this.ttsClient = this.ttsCustomClient;
       await this.ttsClient.setRate(this.ttsRate);
     } else if (useReadestTTS) {

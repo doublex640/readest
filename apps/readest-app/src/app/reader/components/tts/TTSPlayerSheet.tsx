@@ -190,7 +190,10 @@ type TTSPlayerSheetProps = {
   // `readingEngine`: only the voices of the engine reading now.
   onGetVoices: (lang: string, readingEngine?: boolean) => Promise<TTSVoicesGroup[]>;
   // `resume`: start reading again with the voice (a preview stopped reading).
-  onSetVoice: (voice: string, lang: string, resume?: boolean) => void;
+  // LOCAL CUSTOMIZATION (not upstream): `engine` names the engine the voice
+  // was picked from — voice ids are shared across engines, and without it the
+  // controller resolves the id by scan order, landing on the wrong engine.
+  onSetVoice: (voice: string, lang: string, resume?: boolean, engine?: string) => void;
   // LOCAL CUSTOMIZATION (not upstream): save the voice a language other than
   // the one being read is spoken with, leaving the reading in progress alone —
   // the engines resolve each sentence's voice from these preferences, so the
@@ -373,7 +376,9 @@ const TTSPlayerSheet = ({
 
   const book = useBookData(bookKey)?.book;
   const voiceLanguages = useMemo(() => {
-    const languages = getBookLanguages(book?.metadata?.language ?? book?.primaryLanguage).filter((lang: string) => !isSameLang(lang, ttsLang));
+    const languages = getBookLanguages(book?.metadata?.language ?? book?.primaryLanguage).filter(
+      (lang: string) => !isSameLang(lang, ttsLang),
+    );
     return languages.length ? [ttsLang, ...languages] : [];
   }, [book, ttsLang]);
   // Export shares the chapter list with offline audio but not its paywall:
@@ -776,9 +781,17 @@ const TTSPlayerSheet = ({
       setBrowsePick({ engine: engine ?? '', voiceId: voice });
       return;
     }
-    onSetVoice(voice, lang, voicePreview.pausedReading);
+    // LOCAL CUSTOMIZATION (not upstream): `engine` rides along so the
+    // controller lands on the engine the row was picked from, not whichever
+    // one the catalog scan finds first (ids are shared across engines).
+    onSetVoice(voice, lang, voicePreview.pausedReading, engine);
     setSelectedVoice(voice);
     setSelectedEngine(engine ?? '');
+    // LOCAL CUSTOMIZATION (not upstream): stay on the list with the fresh
+    // pick marked. Returning to the main view here made every selection feel
+    // like an accidental dismiss, and re-entering re-derived the pair from
+    // the engine, which the shared-id resolution could point elsewhere.
+    setBrowsePick({ engine: engine ?? '', voiceId: voice });
     const vs = getViewSettings(bookKey)!;
     vs.ttsVoice = voice;
     // Remember per book whether the reader wants its own narrator or a
@@ -788,7 +801,6 @@ const TTSPlayerSheet = ({
       vs.ttsUseNarration = voice === MEDIA_OVERLAY_VOICE_ID;
     }
     setViewSettings(bookKey, vs);
-    setView('main');
   };
 
   const handleSelectTimeout = (value: number) => {

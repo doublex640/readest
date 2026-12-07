@@ -649,6 +649,43 @@ describe('TTSController', () => {
       await controller.setVoice('ev', 'en');
       expect(controller.ttsClient.setRate).toHaveBeenCalledWith(1.8);
     });
+
+    // LOCAL CUSTOMIZATION (not upstream): the picker passes the engine a voice
+    // was picked from. Ids are shared across engines (the mstrans plugin's
+    // catalog mirrors Edge's), and the scan order would always resolve such a
+    // voice to the same engine, so the picked one must win.
+    test('an engine passed with the voice wins over the scan order', async () => {
+      await controller.init();
+      // The harness has no custom service configured, so init() left the
+      // client uninitialized; the catalogs below are what this test needs.
+      (controller.ttsCustomClient as unknown as { initialized: boolean }).initialized = true;
+      controller.ttsCustomVoices = [{ id: 'shared-voice', name: 'Shared', lang: 'en-US' }];
+      controller.ttsEdgeVoices = [{ id: 'shared-voice', name: 'Shared', lang: 'en-US' }];
+
+      // Without an engine the scan order still resolves the shared id to the
+      // custom client (it is scanned before Edge).
+      await controller.setVoice('shared-voice', 'en');
+      expect(controller.ttsClient.name).toBe('custom-tts');
+
+      // Picking the same id from Edge lands on Edge, and the preference is
+      // stored under Edge, not under the scan winner.
+      await controller.setVoice('shared-voice', 'en', 'edge');
+      expect(controller.ttsClient.name).toBe('edge');
+      expect(TTSUtils.setPreferredClient).toHaveBeenLastCalledWith('edge', 'en');
+      expect(TTSUtils.setPreferredVoice).toHaveBeenLastCalledWith('edge', 'en', 'shared-voice');
+    });
+
+    test('an engine whose copy of the voice is disabled falls back to the scan', async () => {
+      await controller.init();
+      (controller.ttsCustomClient as unknown as { initialized: boolean }).initialized = true;
+      controller.ttsCustomVoices = [{ id: 'shared-voice', name: 'Shared', lang: 'en-US' }];
+      controller.ttsEdgeVoices = [
+        { id: 'shared-voice', name: 'Shared', lang: 'en-US', disabled: true },
+      ];
+
+      await controller.setVoice('shared-voice', 'en', 'edge');
+      expect(controller.ttsClient.name).toBe('custom-tts');
+    });
   });
 
   describe('getVoices', () => {

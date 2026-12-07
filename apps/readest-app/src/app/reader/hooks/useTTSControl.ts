@@ -1482,7 +1482,11 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   // `resume`: read on with the new voice even though reading is stopped (a
   // voice preview stopped it).
   const handleSetVoice = useCallback(
-    throttle(async (voice: string, lang: string, resume?: boolean) => {
+    // LOCAL CUSTOMIZATION (not upstream): `engine` names the engine the voice
+    // was picked from, so the controller resolves a shared voice id (Edge's
+    // Libby and the Microsoft Translator plugin's Libby) to the picked engine
+    // instead of the catalog scan order.
+    throttle(async (voice: string, lang: string, resume?: boolean, engine?: string) => {
       const ttsController = ttsControllerRef.current;
       if (ttsController) {
         if (ttsController.state === 'playing' || resume) {
@@ -1493,10 +1497,10 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           // releases it again if the new voice is Web Speech.
           ttsController.unblockSilentAudio();
           await ttsController.stop();
-          await ttsController.setVoice(voice, lang);
+          await ttsController.setVoice(voice, lang, engine);
           await ttsController.start();
         } else {
-          await ttsController.setVoice(voice, lang);
+          await ttsController.setVoice(voice, lang, engine);
         }
         syncClientCapabilities();
         // Audio is cached per voice: a running download of this book starts

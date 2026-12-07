@@ -827,8 +827,52 @@ describe('TTSPlayerSheet', () => {
     render(<TTSPlayerSheet {...props} />);
     fireEvent.click(screen.getByLabelText('Voice'));
     fireEvent.click(await waitFor(() => screen.getByText('Guy')));
-    expect(props.onSetVoice).toHaveBeenCalledWith('guy', 'en-US', false);
+    expect(props.onSetVoice).toHaveBeenCalledWith('guy', 'en-US', false, 'edge-tts');
     expect(viewSettings['ttsVoice']).toBe('guy');
+  });
+
+  test('picking a voice stays on the list and marks it with its engine', async () => {
+    const props = makeProps();
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Voice'));
+    fireEvent.click(await waitFor(() => screen.getByText('Guy')));
+    // The list stays up with the fresh pick marked, instead of bouncing back
+    // to the main view as if the sheet had been dismissed.
+    expect(screen.getByText('Select Voice')).toBeTruthy();
+    expect(screen.queryByLabelText('Voice')).toBeNull();
+    const marked = screen.getByRole('button', { current: true });
+    expect(marked.textContent).toContain('Guy');
+  });
+
+  test('a voice id shared with another engine reaches the picked engine', async () => {
+    const groups = [
+      {
+        id: 'mstrans',
+        name: 'Microsoft Translator',
+        engine: 'mstrans',
+        voices: [
+          { id: 'guy', name: 'Guy', lang: 'en-US', disabled: false, gender: 'male' as const },
+        ],
+      },
+      ...voiceGroups,
+    ];
+    const props = makeProps({ onGetVoices: vi.fn().mockResolvedValue(groups) });
+    render(<TTSPlayerSheet {...props} />);
+    fireEvent.click(screen.getByLabelText('Voice'));
+    // The picker opens on the voice in use (Edge); narrow to the other engine
+    // that owns the same id and pick Guy there.
+    const engineSelect = screen
+      .getByLabelText('Voice Engine')
+      .parentElement?.parentElement?.querySelector('select');
+    // The groups load asynchronously; the mstrans option only exists after.
+    await waitFor(() =>
+      expect(
+        Array.from(engineSelect!.options).some((option) => option.value === 'mstrans/mstrans'),
+      ).toBe(true),
+    );
+    fireEvent.change(engineSelect!, { target: { value: 'mstrans/mstrans' } });
+    fireEvent.click(await waitFor(() => screen.getByText('Guy')));
+    expect(props.onSetVoice).toHaveBeenCalledWith('guy', 'en-US', false, 'mstrans');
   });
 
   test('voice view shows the engine picker and the voice filter', async () => {
@@ -1294,7 +1338,7 @@ describe('TTSPlayerSheet', () => {
     fireEvent.change(engineSelect!, { target: { value: '' } });
     fireEvent.click(await waitFor(() => screen.getByText('Jane Reader')));
 
-    expect(props.onSetVoice).toHaveBeenCalledWith('media-overlay', 'en', false);
+    expect(props.onSetVoice).toHaveBeenCalledWith('media-overlay', 'en', false, 'media-overlay');
     expect(viewSettings['ttsVoice']).toBe('media-overlay');
     expect(viewSettings['ttsUseNarration']).toBe(true);
   });
@@ -1435,7 +1479,7 @@ describe('TTSPlayerSheet', () => {
     await waitFor(() => expect(preview.play).toHaveBeenCalled());
     await act(async () => preview.end());
     fireEvent.click(screen.getByText('Guy'));
-    expect(props.onSetVoice).toHaveBeenCalledWith('guy', 'en-US', true);
+    expect(props.onSetVoice).toHaveBeenCalledWith('guy', 'en-US', true, 'edge-tts');
   });
 
   test('leaving the voice list stops the preview', async () => {
