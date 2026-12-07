@@ -14,11 +14,12 @@ beforeEach(() => {
 
 const audioMetadata = (
   format: Partial<IFormat>,
-  common: Partial<ICommonTagsResult> = {},
+  common: ICommonTagsResult = {},
 ): IAudioMetadata => ({
   format: { chapters: [], trackInfo: [], tagTypes: [], ...format },
-  common: { track: { no: 0, of: 0 }, disk: { no: 0, of: 0 }, movementIndex: 0, ...common } as ICommonTagsResult,
+  common: { ...common, getArtist: () => undefined, getArtists: () => undefined },
   native: {},
+  nativeTyped: {},
   quality: { warnings: [] },
 });
 
@@ -104,7 +105,7 @@ describe('parseAudiobookFile', () => {
     vi.mocked(parseBlob).mockResolvedValue(
       audioMetadata(
         { duration: 90 },
-        { title: 'Opening', album: 'The Book', albumartist: 'A Narrator' },
+        { title: 'Opening', album: 'The Book', albumArtist: 'A Narrator' },
       ),
     );
 
