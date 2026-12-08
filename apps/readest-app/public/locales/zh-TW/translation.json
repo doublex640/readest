@@ -3200,6 +3200,8 @@
   "Export Role Data": "匯出角色資料",
   "Clear Character Tables": "清空角色表",
   "Clear Voice Pool": "清空聲音池",
+  "Delete every character table? This cannot be undone.": "刪除所有角色表及其中的全部角色？此操作無法復原。",
+  "Remove every voice from the pool? This cannot be undone.": "移除聲音池中的全部聲音？此操作無法復原。",
   "Every character table cleared": "已清空所有角色表",
   "Voice pool cleared": "已清空聲音池",
   "Roles exported": "角色資料已匯出",

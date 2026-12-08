@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useState } from 'react';
-import { MdArrowBackIosNew } from 'react-icons/md';
+import { MdArrowBackIosNew, MdDelete } from 'react-icons/md';
 import { PiDotsThreeVerticalBold } from 'react-icons/pi';
 import { useEnv } from '@/context/EnvContext';
 import { useAuth } from '@/context/AuthContext';
@@ -23,6 +23,7 @@ import Dialog from '@/components/Dialog';
 import Dropdown from '@/components/Dropdown';
 import Menu from '@/components/Menu';
 import MenuItem from '@/components/MenuItem';
+import ModalPortal from '@/components/ModalPortal';
 import DialogMenu from '@/components/settings/DialogMenu';
 import TTSReplaceRulesPage from '@/components/settings/ttsReplace/TTSReplaceRulesPage';
 import AIPanel from '@/components/settings/AIPanel';
@@ -79,8 +80,9 @@ const importSummaryText = (
 };
 
 // The roles page's own ⋮ menu: data in and out, in the shared interop format.
-// Confirmations for the two clear actions are simple two-step menu items so a
-// mis-tap can never wipe the pool silently.
+// The two clear actions ask in a dialog — a two-step menu item only painted a
+// tick on the same row, so the confirmation read as "selected" and a second
+// mis-tap on the row wiped the data without the user ever seeing a question.
 const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = ({
   setIsDropdownOpen,
 }) => {
@@ -88,14 +90,14 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
   const { appService, envConfig } = useEnv();
   const { selectFiles } = useFileSelector(appService, _);
   const store = useTTSRoleStore();
-  const [confirming, setConfirming] = useState<'tables' | 'pool' | null>(null);
+  const [confirmClear, setConfirmClear] = useState<'tables' | 'pool' | null>(null);
   const [busy, setBusy] = useState(false);
 
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 5000 });
 
   const close = () => {
-    setConfirming(null);
+    setConfirmClear(null);
     setIsDropdownOpen?.(false);
   };
 
@@ -168,44 +170,85 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
     }
   };
 
+  // Wording of the pending clear, `null` when no dialog is open.
+  const clearCopy =
+    confirmClear === 'tables'
+      ? {
+          title: _('Clear Character Tables'),
+          body: _('Delete every character table? This cannot be undone.'),
+        }
+      : confirmClear === 'pool'
+        ? {
+            title: _('Clear Voice Pool'),
+            body: _('Remove every voice from the pool? This cannot be undone.'),
+          }
+        : null;
+
+  const handleClear = () => {
+    if (confirmClear === 'tables') {
+      store.clearTables(envConfig);
+      toast('success', _('Every character table cleared'));
+    } else if (confirmClear === 'pool') {
+      store.clearPool(envConfig);
+      toast('success', _('Voice pool cleared'));
+    }
+    close();
+  };
+
   return (
-    <Menu className={clsx('dialog-menu dropdown-content no-triangle z-20 shadow-2xl')}>
-      <MenuItem
-        label={busy ? _('Importing…') : _('Import Role Data')}
-        disabled={busy}
-        onClick={() => {
-          setConfirming(null);
-          void handleImport();
-        }}
-      />
-      <MenuItem label={_('Export Role Data')} onClick={handleExport} />
-      <MenuItem
-        label={_('Clear Character Tables')}
-        toggled={confirming === 'tables'}
-        onClick={() => {
-          if (confirming === 'tables') {
-            store.clearTables(envConfig);
-            toast('success', _('Every character table cleared'));
-            close();
-          } else {
-            setConfirming('tables');
-          }
-        }}
-      />
-      <MenuItem
-        label={_('Clear Voice Pool')}
-        toggled={confirming === 'pool'}
-        onClick={() => {
-          if (confirming === 'pool') {
-            store.clearPool(envConfig);
-            toast('success', _('Voice pool cleared'));
-            close();
-          } else {
-            setConfirming('pool');
-          }
-        }}
-      />
-    </Menu>
+    <>
+      <Menu className={clsx('dialog-menu dropdown-content no-triangle z-20 shadow-2xl')}>
+        <MenuItem
+          label={busy ? _('Importing…') : _('Import Role Data')}
+          disabled={busy}
+          onClick={() => {
+            setConfirmClear(null);
+            void handleImport();
+          }}
+        />
+        <MenuItem label={_('Export Role Data')} onClick={handleExport} />
+        {/* Destructive actions sit apart from the data-transfer pair. */}
+        <div
+          role='separator'
+          aria-orientation='horizontal'
+          className='border-base-300 my-1 border-t'
+        />
+        <MenuItem
+          label={_('Clear Character Tables')}
+          Icon={<MdDelete className='text-error' size={16} />}
+          onClick={() => setConfirmClear('tables')}
+        />
+        <MenuItem
+          label={_('Clear Voice Pool')}
+          Icon={<MdDelete className='text-error' size={16} />}
+          onClick={() => setConfirmClear('pool')}
+        />
+      </Menu>
+      {clearCopy && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-sm'>
+              <h3 className='text-base font-semibold'>{clearCopy.title}</h3>
+              <p className='text-base-content/70 mt-2 text-sm'>{clearCopy.body}</p>
+              <div className='modal-action'>
+                <button className='btn btn-ghost btn-sm' onClick={() => setConfirmClear(null)}>
+                  {_('Cancel')}
+                </button>
+                <button className='btn btn-error btn-sm' onClick={handleClear}>
+                  {_('Delete')}
+                </button>
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setConfirmClear(null)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
+    </>
   );
 };
 
