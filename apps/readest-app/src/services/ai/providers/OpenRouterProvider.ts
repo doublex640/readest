@@ -9,6 +9,14 @@ const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
 const DEFAULT_MODEL = 'openai/gpt-4o-mini';
 const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small';
 
+// LOCAL CUSTOMIZATION (not upstream): a local OpenAI-compatible server
+// (llama.cpp, llama-swap, LM Studio, vLLM, Ollama's /v1 surface) usually needs
+// no API key, but this provider used to throw without one — so a perfectly
+// healthy `http://127.0.0.1:8080/v1` could never be used. Loopback URLs are
+// exempt; remote ones still require a key.
+const isLoopbackUrl = (url: string): boolean =>
+  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(url);
+
 /**
  * Provider for any OpenAI-compatible /v1/chat/completions endpoint, with
  * OpenRouter as the default. Users supply their own API key and base URL.
@@ -36,16 +44,17 @@ export class OpenRouterProvider implements AIProvider {
 
   constructor(settings: AISettings) {
     this.settings = settings;
-    if (!settings.openrouterApiKey) {
+    this.baseUrl = (settings.openrouterBaseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
+    this.apiKey = settings.openrouterApiKey || '';
+    if (!this.apiKey && !isLoopbackUrl(this.baseUrl)) {
       throw new Error('OpenRouter API key required');
     }
-    this.apiKey = settings.openrouterApiKey;
-    this.baseUrl = (settings.openrouterBaseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.httpFetch = getAIFetch();
     this.client = createOpenAICompatible({
       name: 'openrouter',
       baseURL: this.baseUrl,
-      apiKey: this.apiKey,
+      // The SDK requires a non-empty key; a loopback server ignores it.
+      apiKey: this.apiKey || 'local',
       // Optional OpenRouter app attribution. Harmless for other OpenAI-
       // compatible backends (they ignore unknown headers).
       headers: {
@@ -71,11 +80,11 @@ export class OpenRouterProvider implements AIProvider {
   }
 
   async isAvailable(): Promise<boolean> {
-    return !!this.apiKey;
+    return !!this.apiKey || isLoopbackUrl(this.baseUrl);
   }
 
   async healthCheck(): Promise<boolean> {
-    if (!this.apiKey) return false;
+    if (!this.apiKey && !isLoopbackUrl(this.baseUrl)) return false;
     try {
       const modelId = this.settings.openrouterModel || DEFAULT_MODEL;
       aiLogger.provider.init('openrouter', `healthCheck starting with model: ${modelId}`);
@@ -83,7 +92,7 @@ export class OpenRouterProvider implements AIProvider {
       // as a lightweight check (no token spend, fast).
       const response = await this.httpFetch(`${this.baseUrl}/models`, {
         method: 'GET',
-        headers: { Authorization: `Bearer ${this.apiKey}` },
+        headers: this.apiKey ? { Authorization: `Bearer ${this.apiKey}` } : {},
         signal: AbortSignal.timeout(AI_TIMEOUTS.HEALTH_CHECK),
       });
       if (!response.ok) {
@@ -127,9 +136,11 @@ export async function fetchOpenRouterModels(
   const trimmed = (baseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
   const url = `${trimmed}/models`;
   const httpFetch = getAIFetch();
+  // Local OpenAI-compatible servers usually reject an unknown bearer token
+  // (or ignore it); send the header only when the user actually supplied one.
   const response = await httpFetch(url, {
     method: 'GET',
-    headers: { Authorization: `Bearer ${apiKey}` },
+    headers: apiKey ? { Authorization: `Bearer ${apiKey}` } : {},
     signal,
   });
   if (!response.ok) {

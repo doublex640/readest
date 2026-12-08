@@ -230,8 +230,8 @@ const TTSVoicesPage: React.FC<TTSVoicesPageProps> = ({
             onChange={(event) => setQuery(event.target.value)}
             // Keep Esc and typed keys from reaching the Settings dialog's handlers.
             onKeyDown={(event) => event.stopPropagation()}
-            placeholder={_('Filter voices')}
-            aria-label={_('Filter voices')}
+            placeholder={_('Filter voices or styles')}
+            aria-label={_('Filter voices or styles')}
             className='settings-content min-w-0 flex-1 bg-transparent px-2 focus:outline-hidden'
           />
           {query && (

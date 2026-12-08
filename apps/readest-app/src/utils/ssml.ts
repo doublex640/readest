@@ -118,6 +118,7 @@ export const parseSSMLMarks = (ssml: string, primaryLang?: string) => {
   const marks: TTSMark[] = [];
 
   let activeMark: string | null = null;
+  let activeOrigin: string | undefined;
   // LOCAL CUSTOMIZATION (not upstream): multi-role narration marks the voice a
   // sentence must be spoken with on the <mark> itself, so the client can read it
   // back without a second pass over the paragraph's sentences.
@@ -154,6 +155,7 @@ export const parseSSMLMarks = (ssml: string, primaryLang?: string) => {
           text,
           language: currentLang,
           ...(activeVoice ? { voice: activeVoice } : {}),
+          ...(activeOrigin ? { originName: activeOrigin } : {}),
         });
         markScopes.push(key);
       } else {
@@ -169,6 +171,8 @@ export const parseSSMLMarks = (ssml: string, primaryLang?: string) => {
         if (nameMatch) {
           activeMark = nameMatch[1]!;
         }
+        const originMatch = attr?.match(/origin="([^"]+)"/);
+        activeOrigin = originMatch ? originMatch[1]! : undefined;
         const voiceMatch = attr?.match(/voice="([^"]+)"/);
         activeVoice = voiceMatch ? voiceMatch[1]! : undefined;
       } else if (tagName === 'lang') {
@@ -212,6 +216,110 @@ export const truncateSSMLAfterMark = (ssml: string, markName: string): string =>
   }
   cut.remove();
   return new XMLSerializer().serializeToString(doc);
+};
+
+// LOCAL CUSTOMIZATION (L94): split a paragraph into consecutive runs that share
+// one engine, so a narrator on one imported engine and dialogue on another can
+// each be spoken by a client that owns the voice. `markEngines` maps a mark's
+// name to its engine; marks absent from the map join the previous run. Each
+// returned piece is a standalone <speak> document with the original mark names
+// and voice attributes preserved (the highlight layer keys off the names).
+// A mark's "territory" is its tag plus the text up to the next mark, which is
+// exactly the sentence the engine will speak under that mark's voice.
+export const splitSSMLByEngine = (ssml: string, markEngines: Map<string, string>): string[] => {
+  const open = ssml.match(/<speak[^>]*>/i);
+  const close = ssml.match(/<\/speak>/i);
+  if (!open || !close) return [ssml];
+  const markRe = /<mark\b[^>]*\bname="([^"]+)"[^>]*?(?:\/>|><\/mark>)/gi;
+  const marks = [...ssml.matchAll(markRe)];
+  if (marks.length === 0) return [ssml];
+
+  const closeIndex = close.index!;
+  const territories = marks.map((m, i) => ({
+    name: m[1]!,
+    text: ssml.slice(m.index!, i + 1 < marks.length ? marks[i + 1]!.index! : closeIndex),
+  }));
+  // Group consecutive marks by engine. A mark with no mapping inherits the
+  // previous run's engine (the caller pins these to a real engine already).
+  const groups: { engine: string; parts: string[] }[] = [];
+  let current: string | undefined;
+  for (const t of territories) {
+    const engine = markEngines.get(t.name) ?? current ?? '';
+    if (!groups.length || engine !== current) {
+      groups.push({ engine, parts: [] });
+      current = engine;
+    }
+    groups[groups.length - 1]!.parts.push(t.text);
+  }
+  if (groups.length <= 1) return [ssml];
+  return groups.map((group) => open[0] + group.parts.join('') + close[0]);
+};
+
+// LOCAL CUSTOMIZATION (L94): `Intl.Segmenter` treats a whole quote–tag–quote
+// run (`“别胡说八道了，”弗农姨父说，“根本没有 9¾ 站台。”`) as ONE sentence, so
+// the wedged narration tag inherits the dialogue voice.
+//
+// LOCAL CUSTOMIZATION (L97): the same happens to a LEAD-IN, which is far more
+// common in Chinese fiction: `那说话人将木板敲了几下，说道：“……”`,
+// `唱道：“……”`, `张十五见他身材魁梧，浓眉大眼，便道：“正是。”`. The colon is
+// not a sentence terminator, so the tag and the quoted speech share one mark and
+// the tag is read in the character's voice — heard as "the narrator's line is
+// spoken by the wrong person". Cut in front of the opening quote and let the
+// tag be its own (narration) mark.
+//
+// Child marks get unique names (voice injection keys off the name) and an
+// `origin` pointing at the book's real sentence range for highlighting.
+const ATTRIBUTION_VERB =
+  /(?:说|道|问|答|喊|叫|嚷|吼|回应|回答|追问|嘟囔|嘀咕|笑道|叹道|冷笑|大声|咆哮|抱怨|插嘴|建议|提醒|打断|咕哝|低语|怒吼|哼道)/;
+
+// A closing quote, then the tag, then the next opening quote:
+// `…”弗农姨父说，“…`. The tag is whatever sits between them.
+const WEDGED_TAG = /[”」』"]([^“”「」『』"<>]{1,24}?)(?=[“「『"])/g;
+
+/** Positions a mark's body must be cut at, so every narration tag is its own run. */
+const attributionCuts = (body: string): number[] => {
+  const cuts = new Set<number>();
+  // Lead-in: a colon right before an opening quote, with a speech verb in front
+  // of it (`说道：“`, `唱道：“`). Requiring the verb keeps `名单如下：“…”` whole —
+  // there the quoted words are cited, not spoken.
+  for (const matched of body.matchAll(/[：:]\s*(?=[“「『"])/g)) {
+    if (!ATTRIBUTION_VERB.test(body.slice(0, matched.index))) continue;
+    cuts.add(matched.index + matched[0].length);
+  }
+  // Wedged tag between two quoted runs.
+  for (const matched of body.matchAll(WEDGED_TAG)) {
+    if (!ATTRIBUTION_VERB.test(matched[1]!)) continue;
+    cuts.add(matched.index + 1);
+    cuts.add(matched.index + matched[0].length);
+  }
+  return [...cuts].sort((a, b) => a - b);
+};
+
+export const splitQuotedAttributionMarks = (ssml: string): string => {
+  const markRe = /(<mark\b[^>]*?\/?>)([\s\S]*?)(?=<mark\b[^>]*?\/?>|<\/speak>|$)/gi;
+  return ssml.replace(markRe, (whole: string, openTag: string, body: string) => {
+    const name = /name="([^"]+)"/.exec(openTag)?.[1];
+    // Only plain-text territories: inline tags (<lang>, <emphasis>) would make
+    // the quote positions unreliable, so leave those sentences untouched.
+    if (!name || !body || body.includes('<')) return whole;
+    const cuts = attributionCuts(body);
+    if (!cuts.length) return whole;
+    const parts: string[] = [];
+    let from = 0;
+    for (const cut of cuts) {
+      if (cut <= from || cut >= body.length) continue;
+      parts.push(body.slice(from, cut));
+      from = cut;
+    }
+    parts.push(body.slice(from));
+    if (parts.length < 2) return whole;
+    const tagFor = (childName: string) =>
+      `${openTag
+        .replace(/\s*\/?>$/, '')
+        .replace(/\s*origin="[^"]*"/, '')
+        .replace(/name="[^"]*"/, `name="${childName}"`)} origin="${name}"/>`;
+    return parts.map((part, index) => tagFor(index ? `${name}~${index}` : name) + part).join('');
+  });
 };
 
 export const findSSMLMark = (charIndex: number, marks: TTSMark[]) => {

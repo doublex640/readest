@@ -1,5 +1,6 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { isTauriAppPlatform } from '@/services/environment';
+import { isLoopbackHttpUrl, relayRequestUrl } from './localLlmRelay';
 
 /**
  * AI providers need to call arbitrary third-party HTTP endpoints
@@ -17,9 +18,13 @@ import { isTauriAppPlatform } from '@/services/environment';
  * expose a single helper so every provider goes through the same
  * decision rather than each file re-implementing the platform check.
  *
- * For web builds (no Tauri runtime) we fall back to `window.fetch` and
- * rely on the upstream server to send the right `Access-Control-Allow-*`
- * headers — there is no alternative in that environment.
+ * Web builds have no Rust transport, and a typical local model server
+ * (`llama.cpp` wrappers, LM Studio, llama-swap) sends no CORS headers at
+ * all — a page then cannot read the response, while a browser extension
+ * with `host_permissions` can. That asymmetry is why "it works in the
+ * extension but not in the web app". For loopback targets we therefore
+ * forward through our own origin (`/api/local-llm`), which performs the
+ * call server-side; see `localLlmRelay.ts` for the guards.
  */
 export const getAIFetch = (): typeof fetch => {
   if (isTauriAppPlatform()) {
@@ -27,5 +32,17 @@ export const getAIFetch = (): typeof fetch => {
     // providers can take it directly via their `fetch` option.
     return tauriFetch as unknown as typeof fetch;
   }
-  return window.fetch.bind(window);
+
+  const rawFetch = window.fetch.bind(window);
+  const webFetch = (input: RequestInfo | URL, init?: RequestInit): Promise<Response> => {
+    const url =
+      typeof input === 'string' ? input : input instanceof URL ? input.toString() : input.url;
+    // Loopback servers rarely send CORS headers; go through our own origin.
+    // Everything else keeps the direct path (and its normal CORS behaviour).
+    if (isLoopbackHttpUrl(url)) {
+      return rawFetch(relayRequestUrl(url), init);
+    }
+    return rawFetch(input, init);
+  };
+  return webFetch as typeof fetch;
 };

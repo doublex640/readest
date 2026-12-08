@@ -236,9 +236,16 @@ export const useVoicePluginStore = create<VoicePluginState>((set, get) => ({
   },
 }));
 
-export const ensureVoicePluginsLoaded = async (appService: AppService | null): Promise<void> => {
+export const ensureVoicePluginsLoaded = async (
+  appService: AppService | null,
+  force = false,
+): Promise<void> => {
   const state = useVoicePluginStore.getState();
-  if (state.initialized) return;
+  // `initialized` means "loaded once", not "still current": a plugin imported
+  // from the settings page after boot re-registers itself, but a stale voice
+  // library built before that import would keep listing only the built-in
+  // engines. Force a rescan whenever the library is rebuilt.
+  if (state.initialized && !force) return;
   await state.loadVoicePlugins(appService);
 };
 

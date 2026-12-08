@@ -34,6 +34,26 @@ export interface AISettings {
   openrouterModel?: string;
   openrouterEmbeddingModel?: string;
 
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): ask the model to skip its reasoning
+   * pass. Set from the multi-role narration page; only the role-recognition
+   * requests honour it today. Reasoning models (Qwen3, DeepSeek-R1, …) spend
+   * tens of seconds thinking before answering a cast-extraction prompt, which
+   * makes a chapter take minutes. When off we send no such field at all, so
+   * endpoints that reject unknown parameters are unaffected.
+   */
+  disableThinking?: boolean;
+
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): the speaker-attribution system prompt
+   * used on every book (roles page → "System prompt"). The settings box is
+   * prefilled with the built-in text and stores it as a whole, so this field
+   * is a REPLACEMENT, not an addendum. Empty — or exactly the built-in text —
+   * means "use the built-in rules", which is what keeps an upgrade from being
+   * pinned to an old copy. Per-book hints go to the book's own `bookPrompt`.
+   */
+  roleSystemPrompt?: string;
+
   spoilerProtection: boolean;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';

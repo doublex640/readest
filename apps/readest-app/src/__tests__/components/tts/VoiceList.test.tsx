@@ -284,6 +284,59 @@ describe('VoiceList voice style', () => {
     expect(getVoiceStyleOptions('voice-1')).toBeNull();
   });
 
+  it('matches a voice by its speaking style label', () => {
+    render(
+      <VoiceList
+        groups={STYLE_GROUPS}
+        selected={{ voiceId: 'voice-1' }}
+        onSelect={() => {}}
+        onUpgrade={() => {}}
+        preview={{ toggle: () => {}, statusOf: () => null }}
+        query='documentary'
+        styleSettings={styleSettings}
+      />,
+    );
+    expect(screen.getByText('Morning')).toBeTruthy();
+  });
+
+  it('matches a Chinese style label such as 品质拟人', () => {
+    const zhStyles: VoiceStyleSettings = {
+      ...styleSettings,
+      getStyles: () => [
+        { code: 'Default', label: '默认' },
+        { code: '535645742', label: '品质拟人' },
+        { code: '130206', label: '超拟人' },
+      ],
+    };
+    render(
+      <VoiceList
+        groups={STYLE_GROUPS}
+        selected={{ voiceId: 'voice-1' }}
+        onSelect={() => {}}
+        onUpgrade={() => {}}
+        preview={{ toggle: () => {}, statusOf: () => null }}
+        query='品质拟人'
+        styleSettings={zhStyles}
+      />,
+    );
+    expect(screen.getByText('Morning')).toBeTruthy();
+  });
+
+  it('does not match an unrelated query even when styles exist', () => {
+    render(
+      <VoiceList
+        groups={STYLE_GROUPS}
+        selected={{ voiceId: 'voice-1' }}
+        onSelect={() => {}}
+        onUpgrade={() => {}}
+        preview={{ toggle: () => {}, statusOf: () => null }}
+        query='no-such-style'
+        styleSettings={styleSettings}
+      />,
+    );
+    expect(screen.queryByText('Morning')).toBeNull();
+  });
+
   it('hides the style button when the host has no style settings', () => {
     renderListWithStyles(false);
     expect(screen.queryByLabelText('Voice Style Settings')).toBeNull();

@@ -1,21 +1,30 @@
 import clsx from 'clsx';
 import React, { useMemo, useState } from 'react';
-import { MdAdd, MdDelete, MdPlayArrow, MdStop, MdSearch } from 'react-icons/md';
+import { MdAdd, MdDelete, MdEdit, MdSearch } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import { useVoicePreview } from '@/hooks/useVoicePreview';
 import type { TTSRolePoolCategory, TTSRolePoolItem } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { ROLE_POOL_CATEGORIES, isPoolGroupEnabled, voiceLang } from '@/services/tts/roleStore';
-import { getSampleText } from '@/services/tts/voicePreviewText';
+import { createVoiceStyleSettings, styleLabelsOf } from '@/services/tts/voiceStyleSettings';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
+import { eventDispatcher } from '@/utils/event';
 import {
   BoxedList,
   SettingsInput,
   SettingsRow,
   SettingsSelect,
 } from '@/components/settings/primitives';
-import { GenderBadge, langLabel, voicesForLang, type FlatVoice } from './roleUi';
+import {
+  GenderMark,
+  langLabel,
+  voicesForLang,
+  engineDisplayName,
+  RoleVoicePreviewButton,
+  useRoleVoicePreview,
+  type FlatVoice,
+} from './roleUi';
+import PoolItemEditor from './PoolItemEditor';
 
 // LOCAL CUSTOMIZATION (not upstream): the voice pool page.
 //
@@ -33,12 +42,21 @@ interface VoicePoolPageProps {
 const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, onLangChange }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const { globalConfig, addPoolItems, removePoolItem, togglePoolItem, setPoolGroupEnabled } =
-    useTTSRoleStore();
+  const {
+    globalConfig,
+    addPoolItems,
+    removePoolItem,
+    togglePoolItem,
+    updatePoolItem,
+    setPoolGroupEnabled,
+  } = useTTSRoleStore();
 
   const [category, setCategory] = useState<TTSRolePoolCategory>('narrator');
   const [engine, setEngine] = useState('');
   const [query, setQuery] = useState('');
+  // The entry whose editor is open. One at a time: the pool is edited row by
+  // row and two open panels would push the list around.
+  const [editing, setEditing] = useState('');
 
   const voices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
   const engines = useMemo(() => {
@@ -47,10 +65,8 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     return [...map.entries()];
   }, [voices]);
 
-  const preview = useVoicePreview((voice) => ({
-    text: getSampleText(voiceLang({ voiceUri: voice.id, lang: voice.lang }) || lang),
-    lang: voice.lang || lang,
-  }));
+  const preview = useRoleVoicePreview(lang);
+  const styleSettings = useMemo(createVoiceStyleSettings, []);
 
   const filtered = voices.filter((item) => {
     if (engine && item.engineId !== engine) return false;
@@ -59,7 +75,10 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     return (
       item.voice.name.toLowerCase().includes(needle) ||
       item.voice.id.toLowerCase().includes(needle) ||
-      item.engineName.toLowerCase().includes(needle)
+      item.engineName.toLowerCase().includes(needle) ||
+      styleLabelsOf(styleSettings, item.group, item.voice).some((label) =>
+        label.toLowerCase().includes(needle),
+      )
     );
   });
 
@@ -79,6 +98,77 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
       enabled: true,
     };
     addPoolItems(envConfig, [poolItem]);
+  };
+
+  // What the second line of a row prints: engine · language · style · strength.
+  // Style and strength are the only fields that tell two same-named voices of
+  // one engine apart (豆包 ships ~90 such pairs), so they are stated rather than
+  // shown as a bare chip, and the strength uses the engine's own name for that
+  // slot (豆包 and 微软翻译 call it 语速).
+  const metaLine = (parts: (string | false | undefined)[]) => parts.filter(Boolean).join(' · ');
+
+  // The style a voice will actually speak with, for the candidate list. An
+  // engine that offers a lone 默认 has no style to talk about, so it prints
+  // nothing instead of shouting 默认 on every row.
+  const currentStyleLabel = (flat: FlatVoice) => {
+    const styles = styleSettings.getStyles(flat.group, flat.voice);
+    if (!styles || styles.length <= 1) return '';
+    const code = styleSettings.getOptions(flat.voice.id)?.style ?? 'Default';
+    return styles.find((option) => option.code === code)?.label ?? '';
+  };
+
+  // What the row prints next to the name: the style and strength the entry will
+  // actually speak with. Both live in the engine's catalog, so an entry whose
+  // engine is not installed shows nothing rather than a raw code.
+  const optionLabels = (entry: TTSRolePoolItem) => {
+    const flat = voices.find(
+      (voice) => voice.engineId === entry.engineId && voice.voice.id === entry.voiceUri,
+    );
+    if (!flat) return { style: '', degree: '', degreeName: '' };
+    const styleLabel =
+      entry.style && entry.style !== 'Default'
+        ? (styleSettings
+            .getStyles(flat.group, flat.voice)
+            ?.find((option) => option.code === entry.style)?.label ?? '')
+        : '';
+    const degreeLabel = entry.styleDegree
+      ? (styleSettings
+          .getDegrees(flat.group, flat.voice)
+          ?.find((option) => option.code === entry.styleDegree)?.label ?? '')
+      : '';
+    return {
+      style: styleLabel,
+      degree: degreeLabel,
+      // 语速 for engines that use the slot for pace; 风格强度 otherwise.
+      degreeName: styleSettings.getDegreesLabel(flat.group) || _('Style Strength'),
+    };
+  };
+
+  const savePoolItem = (entry: TTSRolePoolItem, next: TTSRolePoolItem) => {
+    const result = updatePoolItem(
+      envConfig,
+      { engineId: entry.engineId, voiceUri: entry.voiceUri },
+      next,
+    );
+    setEditing('');
+    const parts = [_('Voice updated')];
+    if (result.characters > 0) {
+      parts.push(
+        _('{{count}} characters use this voice and were updated', { count: result.characters }),
+      );
+    }
+    if (entry.lang !== next.lang) {
+      parts.push(_('Moved to the {{lang}} pool', { lang: langLabel(next.lang) || next.lang }));
+    }
+    // Follow the entry to wherever it now lives instead of letting it vanish
+    // from the visible card — the user just edited it and wants to see it.
+    if (next.category !== category) setCategory(next.category);
+    if (next.lang && next.lang !== lang.split('-')[0]) onLangChange(next.lang);
+    void eventDispatcher.dispatch('toast', {
+      type: 'success',
+      message: parts.join(' · '),
+      timeout: 3000,
+    });
   };
 
   return (
@@ -139,7 +229,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
             <MdSearch className='text-base-content/50 h-4 w-4' />
             <SettingsInput
               className='max-w-none! w-36'
-              placeholder={_('Voice name')}
+              placeholder={_('Voice name or style')}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
             />
@@ -158,24 +248,32 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           {filtered.map((item) => {
             const key = `${item.engineId}\u0000${item.voice.id}`;
             const added = inPool.has(key);
-            const status = preview.statusOf(item.group, item.voice);
+            const style = currentStyleLabel(item);
+            const voiceLanguage =
+              langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
+              langLabel(lang.split('-')[0]!);
             return (
               <div key={key} className='flex items-center gap-2 p-2.5'>
                 <div className='min-w-0 flex-1'>
                   <div className='flex items-center gap-1.5'>
+                    <GenderMark gender={item.voice.gender} label={_} />
                     <span className='truncate text-sm'>{item.voice.name}</span>
-                    <GenderBadge gender={item.voice.gender ?? ''} label={_} />
                   </div>
-                  <div className='text-base-content/55 truncate text-xs'>{item.engineName}</div>
+                  <div className='text-base-content/55 truncate text-xs'>
+                    {metaLine([
+                      item.engineName,
+                      voiceLanguage,
+                      !!style && `${_('Voice Style')} ${style}`,
+                    ])}
+                  </div>
                 </div>
-                <button
-                  className='btn btn-ghost btn-sm h-8 w-8 p-0'
-                  aria-label={_('Preview')}
-                  disabled={status === 'loading'}
-                  onClick={() => preview.toggle(item.group, item.voice)}
-                >
-                  {status ? <MdStop className='h-4 w-4' /> : <MdPlayArrow className='h-4 w-4' />}
-                </button>
+                <RoleVoicePreviewButton
+                  engineId={item.engineId}
+                  voiceUri={item.voice.id}
+                  voices={voices}
+                  preview={preview}
+                  label={_}
+                />
                 <button
                   className={clsx(
                     'btn btn-sm h-8 px-2.5 text-xs',
@@ -197,7 +295,9 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         <div className='text-base-content/60 px-1 text-xs'>
           {_('In the pool for this language')} · {langLabel(lang.split('-')[0]!) || lang}
         </div>
-        {ROLE_POOL_CATEGORIES.map((item) => {
+        {/* The category tabs above already select the bucket; show only that
+            bucket's entries here instead of repeating all six cards. */}
+        {ROLE_POOL_CATEGORIES.filter((item) => item.id === category).map((item) => {
           const entries = poolForLang.filter((entry) => entry.category === item.id);
           const enabled = isPoolGroupEnabled(
             globalConfig.groupEnabled,
@@ -233,33 +333,83 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
               </div>
               {entries.length > 0 && (
                 <div className='divide-base-300/60 border-base-300/60 divide-y border-t'>
-                  {entries.map((entry, index) => (
-                    <div
-                      key={`${entry.engineId}\u0000${entry.voiceUri}`}
-                      className='flex items-center gap-2 px-3 py-1.5'
-                    >
-                      <span className='text-base-content/45 w-4 shrink-0 text-xs'>{index + 1}</span>
-                      <span className='min-w-0 flex-1 truncate text-xs'>
-                        {entry.name}
-                        <span className='text-base-content/50 ms-1.5'>{entry.engineId}</span>
-                      </span>
-                      <GenderBadge gender={entry.gender} label={_} />
-                      <input
-                        type='checkbox'
-                        className='toggle toggle-xs'
-                        checked={entry.enabled !== false}
-                        aria-label={_('Enabled')}
-                        onChange={() => togglePoolItem(envConfig, entry.engineId, entry.voiceUri)}
-                      />
-                      <button
-                        className='btn btn-ghost btn-xs h-7 w-7 p-0'
-                        aria-label={_('Delete')}
-                        onClick={() => removePoolItem(envConfig, entry.engineId, entry.voiceUri)}
-                      >
-                        <MdDelete className='h-3.5 w-3.5' />
-                      </button>
-                    </div>
-                  ))}
+                  {entries.map((entry, index) => {
+                    const key = `${entry.engineId}\u0000${entry.voiceUri}`;
+                    const labels = optionLabels(entry);
+                    return (
+                      <div key={key}>
+                        <div className='flex items-center gap-2 px-3 py-1.5'>
+                          <span className='text-base-content/45 w-4 shrink-0 text-xs'>
+                            {index + 1}
+                          </span>
+                          <div className='min-w-0 flex-1'>
+                            <div className='flex items-center gap-1.5'>
+                              <GenderMark gender={entry.gender} label={_} />
+                              <span className='truncate text-xs'>{entry.name}</span>
+                            </div>
+                            <div className='text-base-content/55 truncate text-[11px]'>
+                              {metaLine([
+                                engineDisplayName(entry.engineId, groups),
+                                langLabel(entry.lang) || '',
+                                !!labels.style && `${_('Voice Style')} ${labels.style}`,
+                                !!labels.degree && `${labels.degreeName} ${labels.degree}`,
+                              ])}
+                            </div>
+                          </div>
+                          <RoleVoicePreviewButton
+                            engineId={entry.engineId}
+                            voiceUri={entry.voiceUri}
+                            voices={voices}
+                            preview={preview}
+                            label={_}
+                            className='h-7 w-7'
+                          />
+                          <input
+                            type='checkbox'
+                            className='toggle toggle-xs'
+                            checked={entry.enabled !== false}
+                            aria-label={_('Enabled')}
+                            onChange={() =>
+                              togglePoolItem(envConfig, entry.engineId, entry.voiceUri)
+                            }
+                          />
+                          <button
+                            className={clsx(
+                              'btn btn-ghost btn-xs h-7 w-7 p-0',
+                              editing === key && 'btn-active',
+                            )}
+                            aria-label={_('Edit')}
+                            aria-expanded={editing === key}
+                            onClick={() => setEditing((current) => (current === key ? '' : key))}
+                          >
+                            <MdEdit className='h-3.5 w-3.5' />
+                          </button>
+                          <button
+                            className='btn btn-ghost btn-xs h-7 w-7 p-0'
+                            aria-label={_('Delete')}
+                            onClick={() => {
+                              if (editing === key) setEditing('');
+                              removePoolItem(envConfig, entry.engineId, entry.voiceUri);
+                            }}
+                          >
+                            <MdDelete className='h-3.5 w-3.5' />
+                          </button>
+                        </div>
+                        {editing === key && (
+                          <PoolItemEditor
+                            key={`${key}-editor`}
+                            item={entry}
+                            voices={voices}
+                            styleSettings={styleSettings}
+                            languages={languages}
+                            engineNameOf={(id) => engineDisplayName(id, groups)}
+                            onSave={(next) => savePoolItem(entry, next)}
+                            onCancel={() => setEditing('')}
+                          />
+                        )}
+                      </div>
+                    );
+                  })}
                 </div>
               )}
             </div>

@@ -4,7 +4,13 @@ import type { PageInfo, PairedAudiobook } from '@/types/book';
 import { SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
-import { filterSSMLWithLang, parseSSMLMarks, truncateSSMLAfterMark } from '@/utils/ssml';
+import {
+  filterSSMLWithLang,
+  parseSSMLMarks,
+  splitQuotedAttributionMarks,
+  splitSSMLByEngine,
+  truncateSSMLAfterMark,
+} from '@/utils/ssml';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { startInNextText } from '@/utils/cfi';
 import { Overlayer } from 'foliate-js/overlayer.js';
@@ -20,6 +26,12 @@ import {
 } from './types';
 import { createTTSNodeFilter } from './nodeFilter';
 import { createRoleDetectCarry, detectRolesInParagraph } from './roleDetect';
+import {
+  applySpeakerAnswers,
+  applySpeakerBlocks,
+  legacySpeakerParagraphKey,
+  speakerParagraphKey,
+} from './speakerMap';
 import type { RoleVoiceSource } from './roleStore';
 import { expandRangeOverRuby } from '@/utils/ruby';
 import { WebSpeechClient } from './WebSpeechClient';
@@ -39,7 +51,7 @@ import { SectionTimeline, TimelinePricing, TimelineSentence } from './SectionTim
 import { estimateSentenceSeconds, hydrateProvisionalDurations } from './ttsDuration';
 import { DownloadableSentence, SectionEnumerator, TTSDownloader } from './TTSDownloader';
 import { TTSUtils } from './TTSUtils';
-import { TTSClient } from './TTSClient';
+import { TTSClient, TTSMessageEvent } from './TTSClient';
 import { startAudioKeepAlive, stopAudioKeepAlive } from './WebAudioPlayer';
 import { releaseUnblockAudio, unblockAudio } from './ttsMediaBridge';
 import { getOSPlatform } from '@/utils/misc';
@@ -146,13 +158,14 @@ type TTSState =
   | 'setvoice-paused';
 
 // LOCAL CUSTOMIZATION (L77): which voice preference a client lookup resolves.
-// Only `language` is implemented now; `role` is reserved for the multi-role
-// work and currently falls back to the language branch. Keeping the two in one
-// scope type means switching engine at a paragraph boundary needs no rewrite
-// when per-book role assignments arrive.
+// `language` reads the global per-language engine preference; `role` carries
+// the engine a paragraph's multi-role voices live on (L94), and falls back to
+// the language branch when that engine is not available. Keeping the two in
+// one scope type means switching engine at a paragraph boundary needs no
+// rewrite.
 export type VoiceScope =
   | { kind: 'language'; lang: string }
-  | { kind: 'role'; roleId: string; lang: string };
+  | { kind: 'role'; engine: string; lang: string };
 
 export const languageScope = (lang: string): VoiceScope => ({ kind: 'language', lang });
 
@@ -257,7 +270,29 @@ export class TTSController extends EventTarget {
   // the paragraph's SSML. Holds one entry per paragraph actually read or
   // preloaded, so a preload and the playback that follows it resolve to the
   // identical voice set (and hit the same audio cache entries).
-  #roleVoiceCache = new Map<string, { signature: string; voices: Map<string, string> }>();
+  #roleVoiceCache = new Map<
+    string,
+    {
+      signature: string;
+      voices: Map<string, string>;
+      engine: string | null;
+      // LOCAL CUSTOMIZATION (L94): per-mark resolved engine, used to split a
+      // mixed-engine paragraph into consecutive runs each spoken by its own
+      // client. Only populated when the marks are not all on one engine.
+      markEngines?: Map<string, string>;
+    }
+  >();
+  // LOCAL CUSTOMIZATION (L97): the quote state each paragraph STARTS in, keyed
+  // by its SSML. A speech that spans paragraphs (`唱道：“小桃…` + `几处…人家。”`,
+  // or a lead-in whose quote runs over verse lines) is only recognisable with
+  // the previous paragraph's open quote. Keying by the paragraph's own SSML
+  // keeps the answer independent of how many times the paragraph is resolved —
+  // a preload and the read that follows it both land on the same entry.
+  #roleQuoteChain = new Map<string, { enter: string | null; end: string | null }>();
+  // The paragraph resolved last, for the case where the follower is not in the
+  // map yet (a seek, or a section read from the middle): the chain then starts
+  // from the end state of the paragraph read just before it.
+  #roleChainLast: string | null = null;
   #loopA: TTSLoopPoint | null = null;
   #loopB: TTSLoopPoint | null = null;
   // The A-B span as narration clips, for the section it was resolved in.
@@ -641,9 +676,10 @@ export class TTSController extends EventTarget {
         const mark = ssml && !narration ? parseSSMLMarks(ssml).marks[0] : undefined;
         if (mark) {
           this.#suppressMarkHighlight = true;
-          const range = newTts.setMark(mark.name);
+          const highlightName = mark.originName ?? mark.name;
+          const range = newTts.setMark(highlightName);
           this.#suppressMarkHighlight = false;
-          if (range) this.#lastSetMark = { name: mark.name, range };
+          if (range) this.#lastSetMark = { name: highlightName, range };
         }
       } catch (err) {
         console.warn('[TTS] attachView re-seed failed', err);
@@ -688,7 +724,10 @@ export class TTSController extends EventTarget {
 
   async init() {
     // Imported engines have to be registered before any client is built.
-    await ensureVoicePluginsLoaded(this.appService);
+    // Force a rescan: a plugin imported after the settings page first loaded
+    // would otherwise be skipped by the one-time `initialized` guard, leaving
+    // this fresh session with no client for the newly installed engine.
+    await ensureVoicePluginsLoaded(this.appService, true);
     this.#buildPluginClients();
     const availableClients: TTSClient[] = [];
     this.#availableClients = availableClients;
@@ -1369,8 +1408,11 @@ export class TTSController extends EventTarget {
     // LOCAL CUSTOMIZATION (L94): a chapter pack is synthesized section-wide
     // under one voice, which a role table turns into a lie — half the chapter
     // is a different speaker. Rather than cache a wrong-voice pack, the
-    // download/export UI stays off while multi-role narration is on.
-    if (this.getRoleVoices?.()) return false;
+    // download/export UI stays off while multi-role narration is on. A source
+    // with neither tables nor pool entries cannot influence speech, so the
+    // book that never touched the feature keeps its downloads.
+    const source = this.getRoleVoices?.();
+    if (source && (source.tables.length > 0 || source.hasFallback)) return false;
     return this.#downloadClient().canDownload();
   }
 
@@ -1996,7 +2038,7 @@ export class TTSController extends EventTarget {
     for (let ssml = tts?.next(); ssml; ssml = tts?.next()) last = ssml;
     while (last && !parseSSMLMarks(last).marks.length) last = tts?.prev();
     const mark = byMark && last ? parseSSMLMarks(last).marks.at(-1) : undefined;
-    const ssml = mark && tts?.setMark(mark.name) ? tts.resume() : last;
+    const ssml = mark && tts?.setMark(mark.originName ?? mark.name) ? tts.resume() : last;
     if (paused && ssml) this.dispatchSpeakMark(parseSSMLMarks(ssml).marks[0]);
     return ssml;
   }
@@ -2125,9 +2167,11 @@ export class TTSController extends EventTarget {
       // Same rule as #speak: read the paragraph's declared language without
       // this.ttsLang as primaryLang, or an English paragraph in a Chinese book
       // is rewritten to zh and preloaded on the wrong engine.
-      const scope = languageScope(this.#paragraphLang(ssml));
-      const target = this.narrationActive ? this.ttsClient : this.#clientForScope(scope);
-      await this.preloadSSML(ssml, signal, target ?? undefined, scope);
+      const lang = this.#paragraphLang(ssml);
+      const target = this.narrationActive
+        ? this.ttsClient
+        : this.#clientForScope(this.#roleScopeFor(ssml, lang));
+      await this.preloadSSML(ssml, signal, target ?? undefined);
     }
   }
 
@@ -2206,22 +2250,39 @@ export class TTSController extends EventTarget {
       ssml = await this.preprocessCallback(ssml);
     }
 
+    if (this.#skipInlineAnnotations) {
+      ssml = stripInlineReadingAnnotationsFromSSML(ssml);
+    }
+
+    // LOCAL CUSTOMIZATION (L94): the segmenter merges a quote–tag–quote run
+    // into one sentence, so the wedged narration tag would be read with the
+    // dialogue voice. Split it into its own mark before role detection; child
+    // marks keep an `origin` so highlighting still points at the book's range.
+    ssml = splitQuotedAttributionMarks(ssml);
+
+    // LOCAL CUSTOMIZATION (L96): role detection reads the BOOK's own words, so
+    // the authored text is captured before the user's replace rules rewrite it
+    // for the engine. Those rules exist to make the engine pronounce something
+    // (「9¾」→「九又四分之三」 is the canonical case), but the AI answers are
+    // keyed by the words on the page: matching the rewritten text finds neither
+    // the paragraph key nor the block, and every line holding such a phrase fell
+    // back to the generic dialogue voice while the rest of the chapter was right.
+    const authored = ssml;
+
     // User "replace rules" run after the built-in normalization and after the
     // proofread callback, so a rule sees the corrected text. They rewrite text
     // nodes only (see replaceRules.ts) and never touch the marks, so sentence
-    // highlighting still follows the book's own ranges.
+    // highlighting still follows the book's own ranges. They now run after the
+    // attribution split, so a pattern cannot span a quote–tag–quote seam; a
+    // phrase split that way was never one text node to begin with.
     const replaceRules = this.getReplaceRules?.();
     if (replaceRules && replaceRules.length > 0) {
       ssml = applyRulesToSSML(ssml, replaceRules);
     }
 
-    if (this.#skipInlineAnnotations) {
-      ssml = stripInlineReadingAnnotationsFromSSML(ssml);
-    }
-
-    // LOCAL CUSTOMIZATION (L94): last, so detection sees the text the engine
-    // will actually speak (after normalization, proofread and replace rules).
-    ssml = this.#applyRoleVoices(ssml);
+    // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
+    // engine speaks, while the sentences are matched on `authored`.
+    ssml = this.#applyRoleVoices(ssml, authored);
 
     return ssml;
   }
@@ -2229,31 +2290,91 @@ export class TTSController extends EventTarget {
   // LOCAL CUSTOMIZATION (L94): multi-role narration. The paragraph's sentences
   // are matched against the character tables, and every sentence whose speaker
   // (or fallback bucket) has a voice gets a `voice` attribute on its <mark>.
+  // The fallback buckets work with no table at all: a book that never named a
+  // character still gets its narrator / generic-dialogue pool voices.
   //
-  // Deliberately stateless per paragraph: the same SSML goes through here twice
-  // — once as a preload for an upcoming paragraph, once when it is actually
-  // spoken — and a carried quote state would advance twice and read the second
-  // pass wrong. Results are cached by paragraph text, so the preload and the
-  // playback agree byte for byte (and the audio cache key with them).
-  #applyRoleVoices(ssml: string): string {
+  // Deliberately stateless per paragraph, except for the one thing that truly
+  // spans paragraphs (an open quote): the same SSML goes through here twice —
+  // once as a preload for an upcoming paragraph, once when it is actually
+  // spoken — so the carry is keyed by the paragraph's own SSML instead of being
+  // a moving pointer. Both passes therefore start from the same entry state.
+  #applyRoleVoices(ssml: string, authored: string = ssml): string {
     if (!ssml.includes('<mark')) return ssml;
     const source = this.getRoleVoices?.();
-    if (!source || source.tables.length === 0) return ssml;
+    if (!source) return ssml;
+
+    // LOCAL CUSTOMIZATION (L97): the quote this paragraph starts inside, taken
+    // from its own SSML when it has been resolved before, else from the
+    // paragraph resolved just before it.
+    const chain = this.#roleQuoteChain.get(authored);
+    const carry = createRoleDetectCarry();
+    carry.open = chain
+      ? chain.enter
+      : this.#roleChainLast
+        ? (this.#roleQuoteChain.get(this.#roleChainLast)?.end ?? null)
+        : null;
+    this.#roleChainLast = authored;
 
     const cached = this.#roleVoiceCache.get(ssml);
     if (cached && cached.signature === source.signature) {
       return cached.voices.size ? injectMarkVoices(ssml, cached.voices) : ssml;
     }
 
-    const { marks } = parseSSMLMarks(ssml, this.ttsLang);
+    // `authored` is the paragraph as the book wrote it: the user's replace rules
+    // have not run yet, so this is the text the AI answers were keyed by. Only
+    // the detection side uses it — the voices are injected into `ssml`, the
+    // spoken copy. Mark names are identical in both (rules rewrite text nodes,
+    // never tags), which is what lets the two sides line up.
+    const { marks } = parseSSMLMarks(authored, this.ttsLang);
     if (marks.length === 0) return ssml;
 
+    const enterQuote = carry.open;
     const detected = detectRolesInParagraph(
       marks.map((mark) => ({ name: mark.name, text: mark.text })),
       source.tables,
-      createRoleDetectCarry(),
+      carry,
     );
+    this.#roleChainLast = authored;
+    if (this.#roleQuoteChain.size > 400) this.#roleQuoteChain.clear();
+    this.#roleQuoteChain.set(authored, { enter: enterQuote, end: carry.open });
+    // LOCAL CUSTOMIZATION: the paragraph key compares the whole paragraph, and
+    // the two sides are not the same text — the roles page reads the raw DOM
+    // (inline commentary included) while this SSML has had annotations stripped.
+    // The block index keys the answer by the quote's own words, so it holds for
+    // annotated paragraphs and for a read that starts in the middle of a
+    // sentence (seeking forward with the highlight).
+    //
+    // It runs BEFORE the positional answers on purpose: a block match is a
+    // containment guess, and a short quote (「哼。」「是。」) turns up inside half
+    // the chapter — letting it run last meant such a guess could overwrite an
+    // answer the model gave for THIS paragraph, which is the more precise of the
+    // two. Blocks therefore only fill the gaps the paragraph key leaves.
+    if (source.speakerBlocks?.length) {
+      applySpeakerBlocks(
+        detected,
+        marks.map((mark) => ({ name: mark.name, text: mark.text })),
+        source.speakerBlocks,
+        source.tables,
+        this.ttsLang,
+      );
+    }
+    // LOCAL CUSTOMIZATION: an AI speaker pass (roles page → "AI 识别") overrides
+    // the local verdict per quoted block. Keyed by the paragraph's own text, so
+    // the preload and the real read resolve to the same answers. The legacy hash
+    // is tried too, for answers saved before `normalizeSpokenText` landed.
+    const paragraphText = marks.map((mark) => mark.text).join('');
+    const speakerAnswers =
+      source.speakerMap?.[speakerParagraphKey(paragraphText)] ??
+      source.speakerMap?.[legacySpeakerParagraphKey(paragraphText)];
+    if (speakerAnswers) {
+      applySpeakerAnswers(detected, speakerAnswers, source.tables, this.ttsLang);
+    }
     const voices = new Map<string, string>();
+    // How many resolved sentences each engine owns. A paragraph used to be
+    // spoken by ONE engine (majority wins); L94-split keeps the per-mark engine
+    // so a mixed paragraph can speak each run on its own engine instead.
+    const engineCounts = new Map<string, number>();
+    const markEngines = new Map<string, string>();
     for (let i = 0; i < detected.length; i += 1) {
       const item = detected[i]!;
       const lang = marks[i]?.language || this.ttsLang || 'en';
@@ -2267,15 +2388,109 @@ export class TTSController extends EventTarget {
         if (item.gender) voice = source.fallbackFor(item.gender, lang);
         voice ??= source.fallbackFor('dialogue', lang);
       }
-      if (voice?.voiceUri) voices.set(item.name, voice.voiceUri);
+      if (voice?.voiceUri) {
+        voices.set(item.name, voice.voiceUri);
+        if (voice.engineId) {
+          engineCounts.set(voice.engineId, (engineCounts.get(voice.engineId) ?? 0) + 1);
+          markEngines.set(item.name, voice.engineId);
+        }
+      }
     }
 
     // Bounded: playback walks a chapter's paragraphs, and a table edit clears
     // the whole cache anyway.
     if (this.#roleVoiceCache.size > 200) this.#roleVoiceCache.clear();
-    this.#roleVoiceCache.set(ssml, { signature: source.signature, voices });
+    let engine: string | null = null;
+    for (const [id, count] of engineCounts) {
+      if (!engine || count > (engineCounts.get(engine) ?? 0)) engine = id;
+    }
+    // A mark without a resolved voice has no engine of its own; it will be
+    // spoken on whatever client reads its run, so pin it to the paragraph's
+    // lead engine only for grouping purposes (it carries no voice to drop).
+    if (engine) {
+      for (const item of detected) {
+        if (!markEngines.has(item.name)) markEngines.set(item.name, engine);
+      }
+    }
+    const distinctEngines = new Set(markEngines.values());
+    const entry = {
+      signature: source.signature,
+      voices,
+      engine,
+      // Only meaningful when more than one engine is present; a single-engine
+      // paragraph keeps the old, untouched speak path.
+      ...(distinctEngines.size > 1 ? { markEngines } : {}),
+    };
+    this.#roleVoiceCache.set(ssml, entry);
+    // The caller resolves the paragraph scope from the PREPROCESSED ssml —
+    // i.e. with the voice attributes already injected — while the cache above
+    // is keyed by the raw one. Register the processed form too, or
+    // `#roleScopeFor` misses, falls back to the language engine and silently
+    // drops the very mark voices we just resolved (e.g. a Doubao narrator
+    // read by Edge).
+    const processed = voices.size ? injectMarkVoices(ssml, voices) : ssml;
+    if (processed !== ssml) this.#roleVoiceCache.set(processed, entry);
+    return processed;
+  }
 
-    return voices.size ? injectMarkVoices(ssml, voices) : ssml;
+  // LOCAL CUSTOMIZATION (L94): speak one paragraph across several engines.
+  // `#applyRoleVoices` records each sentence's engine; when a paragraph mixes
+  // them (e.g. a Doubao narrator around Xunfei dialogue), a single client would
+  // silently drop every mark voice it does not own. Split into consecutive
+  // same-engine runs and read each with its own client.
+  //
+  // The caller's `for await` loop is left untouched: this generator yields the
+  // same boundary/end/error events it would from one client. The only trick is
+  // that a non-final run's session-end is swallowed — otherwise the caller
+  // would treat the first run's end as the whole paragraph finishing and turn
+  // the page early. Sentence highlights still follow the original mark names,
+  // which every piece preserves.
+  async *#speakByEngine(
+    ssml: string,
+    lang: string,
+    signal: AbortSignal,
+    stepped: boolean,
+  ): AsyncGenerator<TTSMessageEvent> {
+    const cached = this.#roleVoiceCache.get(ssml)?.markEngines;
+    if (!cached || this.narrationActive) {
+      yield* await this.ttsClient.speak(
+        stepped ? truncateSSMLAfterMark(ssml, parseSSMLMarks(ssml).marks[0]?.name ?? '') : ssml,
+        signal,
+      );
+      return;
+    }
+    const pieces = splitSSMLByEngine(ssml, cached);
+    if (pieces.length <= 1) {
+      yield* await this.ttsClient.speak(ssml, signal);
+      return;
+    }
+    // Re-read the engine per piece from its first mark; `markEngines` was
+    // keyed by the original mark name, which the split preserves.
+    for (let i = 0; i < pieces.length; i += 1) {
+      if (signal.aborted) return;
+      const piece = pieces[i]!;
+      const firstMark = parseSSMLMarks(piece).marks[0]?.name;
+      const engine = firstMark ? cached.get(firstMark) : undefined;
+      this.#applyVoiceScope(engine ? { kind: 'role', engine, lang } : languageScope(lang));
+      const iter = await this.ttsClient.speak(piece, signal);
+      for await (const event of iter) {
+        if (signal.aborted) return;
+        // A buffered client's whole-session end. Hold it until the last run.
+        if (event.code === 'end' && i < pieces.length - 1 && !event.mark) continue;
+        yield event;
+      }
+    }
+  }
+
+  // The scope a paragraph is read under: when its resolved role voices live on
+  // one engine, that engine — otherwise the paragraph's language preference.
+  // Reads the cache #applyRoleVoices just filled (both the speak and the
+  // preload path preprocess the SSML before resolving the scope).
+  #roleScopeFor(ssml: string, lang: string): VoiceScope {
+    const source = this.getRoleVoices?.();
+    const engine = source ? this.#roleVoiceCache.get(ssml)?.engine : undefined;
+    if (source && engine) return { kind: 'role', engine, lang };
+    return languageScope(lang);
   }
 
   async #waitForPlaybackAfterCatchUp(signal: AbortSignal): Promise<boolean> {
@@ -2383,7 +2598,7 @@ export class TTSController extends EventTarget {
         // engine resolves voices from). Switching happens before speak(), and
         // each mark's voice is then resolved from that engine's preferences.
         const paraLang = this.#paragraphLangOf(ssml, marks);
-        if (paraLang) this.#applyVoiceScope(languageScope(paraLang));
+        if (paraLang) this.#applyVoiceScope(this.#roleScopeFor(ssml, paraLang));
         // A step mode speaks one sentence per utterance, so the engine stops
         // exactly where the sentence does.
         const stepped = !oneTime && this.#stepsBySentence();
@@ -2400,10 +2615,10 @@ export class TTSController extends EventTarget {
         // Only the native client surfaces an offline engine failure as a
         // terminal 'error' code (Edge/Web throw, which the catch below handles).
         const canSkipOnError = this.ttsClient === this.ttsNativeClient;
-        const iter = await this.ttsClient.speak(
-          stepped ? truncateSSMLAfterMark(ssml, marks[0]!.name) : ssml,
-          signal,
-        );
+        // LOCAL CUSTOMIZATION (L94): a mixed-engine paragraph is split into
+        // consecutive runs and spoken by each owning client; single-engine
+        // paragraphs take the unchanged one-client path inside this generator.
+        const iter = this.#speakByEngine(ssml, paraLang || this.ttsLang || 'en', signal, stepped);
         let lastCode;
         // A step mode switched on mid-paragraph still has to stop where the
         // sentence now sounding ends: on its 'end' (engines that speak mark by
@@ -2905,15 +3120,19 @@ export class TTSController extends EventTarget {
   }
 
   // LOCAL CUSTOMIZATION (L77): resolve the client that should speak a scope.
-  // Language scopes read the global per-language engine preference. The role
-  // branch is reserved for multi-role narration (per-book role → engine/voice);
-  // until those assignments exist it deliberately falls back to the language
-  // preference so a role scope still lands on a usable client.
+  // A role scope (L94) names the engine the paragraph's resolved role voices
+  // live on — pool / assignment voices are engine-tagged, and a paragraph left
+  // on the language-preferred engine would silently drop every mark voice the
+  // engine does not own. An engine that is not available (not installed, init
+  // failed) yields to the language preference below.
   #clientForScope(scope: VoiceScope): TTSClient | null {
     const lang = scope.lang;
-    // TODO: multi-role — when per-book role assignments land, read
-    // `viewSettings.ttsRoleVoices.assignments[scope.roleId]` here and prefer its
-    // engine; the language branch stays as the fallback.
+    if (scope.kind === 'role') {
+      const roleClient = this.#availableClients.find(
+        (candidate) => candidate.name === scope.engine,
+      );
+      if (roleClient) return roleClient;
+    }
     const preferred = TTSUtils.getPreferredClientForLang(lang);
     const client = preferred
       ? this.#availableClients.find((candidate) => candidate.name === preferred)
@@ -3300,9 +3519,12 @@ export class TTSController extends EventTarget {
         const wordMode =
           this.ttsClient.getCapabilities().wordBoundaries && this.#highlightGranularity === 'word';
         this.#suppressMarkHighlight = wordMode;
-        const range = this.#getTts()?.setMark(mark.name);
+        // A split attribution mark carries `origin` — highlight the book's
+        // real sentence, not the synthetic fragment name.
+        const highlightName = mark.originName ?? mark.name;
+        const range = this.#getTts()?.setMark(highlightName);
         this.#suppressMarkHighlight = false;
-        if (range) this.#lastSetMark = { name: mark.name, range };
+        if (range) this.#lastSetMark = { name: highlightName, range };
         this.#speakWordsArmed = !!range;
         if (wordMode && range) {
           // The previous sentence's last word is no longer sounding.

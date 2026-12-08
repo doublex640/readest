@@ -5,44 +5,68 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSRolePoolItem } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import { poolFallbackVoice, voiceForLang } from '@/services/tts/roleStore';
+import { bookHashOf, poolFallbackVoice, voiceForLang } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import { SettingsSelect } from '@/components/settings/primitives';
 import {
-  GenderBadge,
+  GenderMark,
   ROLE_FALLBACK_ROWS,
   langLabel,
   useChapterRoleHits,
+  useRoleVoiceMeta,
   voicesForLang,
-  voiceDisplay,
   voiceOptionValue,
+  RoleVoicePreviewButton,
+  useRoleVoicePreview,
 } from './roleUi';
 
 // LOCAL CUSTOMIZATION (not upstream): the assignment table.
 //
-// Characters on the left, the voice they read with on the right. Assignment is
-// a one-off action (manual pick, or "assign from the pool" once) and the result
-// is stored on the character — playback never draws a voice per sentence.
+// Characters on the left, the voice they read with on the right. The table
+// always belongs to the open book — the registry's newest book-bound table is
+// the one being assigned; global tables show up in playback but their voices
+// are edited on their own card. Assignment is a one-off action (manual pick,
+// or "assign from the pool" once) and the result is stored on the character —
+// playback never draws a voice per sentence.
 
 interface AssignmentPageProps {
   bookKey: string | null;
   lang: string;
   groups: TTSVoicesGroup[] | null;
-  onLangChange?: (lang: string) => void;
-  languages?: string[];
 }
 
 const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const { bookConfig, globalConfig, setCharacterVoice, assignVoices, clearVoices } =
-    useTTSRoleStore();
+  const {
+    bookKey: storeBookKey,
+    globalConfig,
+    setCharacterVoice,
+    assignVoices,
+    clearVoices,
+  } = useTTSRoleStore();
 
-  const table = bookConfig.scope === 'global' ? globalConfig.table : bookConfig.table;
+  const currentBookKey = bookKey ?? storeBookKey;
+  // The book's own bound tables, newest first. Edits land on the ENABLED one
+  // when it exists — a parked (本书不参与) table can carry a newer `updatedAt`
+  // from an earlier park, and writing voices into it would never reach
+  // playback or the "current book" card the character table shows.
+  const ownTables = useMemo(() => {
+    const hash = bookHashOf(currentBookKey);
+    return (globalConfig.tables ?? [])
+      .filter((table) => !!hash && bookHashOf(table.bookKey) === hash)
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+  }, [globalConfig.tables, currentBookKey]);
+  const table = ownTables.find((item) => item.enabled !== false) ?? ownTables[0] ?? null;
   const tables = useMemo(() => (table ? [table] : []), [table]);
-  const hits = useChapterRoleHits(bookKey, tables, lang);
+  const hits = useChapterRoleHits(currentBookKey, tables, lang);
   const voices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
+  const preview = useRoleVoicePreview(lang);
+  // One description for every voice on this page — the rows, the picker and
+  // the fallback list all print name · engine · language · style · strength,
+  // so two same-named voices never read as two identical rows.
+  const voiceMeta = useRoleVoiceMeta(groups, lang);
 
   const poolForLang: TTSRolePoolItem[] = (globalConfig.pool ?? []).filter(
     (item) => (item.lang || '') === lang.split('-')[0],
@@ -77,7 +101,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
             <button
               className='btn btn-ghost btn-sm h-9 gap-1.5 px-3'
               onClick={() => {
-                const assigned = assignVoices(envConfig, lang);
+                const assigned = assignVoices(envConfig, table.id, lang);
                 toast(
                   assigned > 0 ? 'success' : 'warning',
                   assigned > 0
@@ -92,13 +116,16 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
             <button
               className='btn btn-ghost btn-sm h-9 gap-1.5 px-3'
               onClick={() => {
-                clearVoices(envConfig, lang);
+                clearVoices(envConfig, table.id, lang);
                 toast('success', _('Cleared every character voice'));
               }}
             >
               <MdCleaningServices className='h-4 w-4' />
               {_('Clear Voices')}
             </button>
+            <span className='text-base-content/55 ms-auto truncate text-xs'>
+              {table.title || _('Untitled Table')}
+            </span>
             <span className='text-base-content/55 text-xs'>
               {langLabel(lang.split('-')[0]!) || lang}
             </span>
@@ -107,9 +134,9 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
           <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 divide-y rounded-lg border'>
             {table.characters.map((character) => {
               const voice = voiceForLang(character, lang);
-              const engineName = voices.find(
-                (item) => item.engineId === voice?.engineId && item.voice.id === voice?.voiceUri,
-              )?.engineName;
+              const voiceName = (globalConfig.pool ?? []).find(
+                (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
+              )?.name;
               const inPool = candidates.some(
                 (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
               );
@@ -117,11 +144,16 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
                 <div key={character.id} className='flex items-center gap-2 px-3 py-2.5'>
                   <div className='min-w-0 flex-1'>
                     <div className='flex items-center gap-1.5'>
+                      <GenderMark gender={character.gender} label={_} />
                       <span className='truncate text-sm'>{character.name}</span>
-                      <GenderBadge gender={character.gender} label={_} />
                       {hits.byRole.get(character.id) ? (
-                        <span className='badge badge-xs badge-ghost eink-bordered shrink-0'>
-                          {hits.byRole.get(character.id)}
+                        <span
+                          className='badge badge-sm badge-ghost eink-bordered shrink-0'
+                          title={_(
+                            'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
+                          )}
+                        >
+                          {_('{{count}} sentences', { count: hits.byRole.get(character.id) })}
                         </span>
                       ) : null}
                     </div>
@@ -133,11 +165,20 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
                     >
                       {voice
                         ? inPool
-                          ? voiceDisplay(voice, engineName)
+                          ? voiceMeta(voice, { voiceName, label: _ })
                           : _('Outside the pool for this language')
                         : _('No voice assigned')}
                     </div>
                   </div>
+                  {voice?.voiceUri && (
+                    <RoleVoicePreviewButton
+                      engineId={voice.engineId}
+                      voiceUri={voice.voiceUri}
+                      voices={voices}
+                      preview={preview}
+                      label={_}
+                    />
+                  )}
                   <SettingsSelect
                     value={voiceOptionValue(voice)}
                     ariaLabel={_('Voice')}
@@ -147,6 +188,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
                       );
                       setCharacterVoice(
                         envConfig,
+                        table.id,
                         character.id,
                         lang,
                         picked
@@ -163,7 +205,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
                       { value: '', label: _('None') },
                       ...candidates.map((item) => ({
                         value: `${item.engineId}\u0000${item.voiceUri}`,
-                        label: `${item.name} · ${item.engineId}`,
+                        label: voiceMeta(item, { voiceName: item.name, label: _ }),
                       })),
                     ]}
                   />
@@ -184,16 +226,31 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
             lang,
           );
           return (
-            <div key={row.category} className='flex items-center justify-between gap-3 px-3 py-2.5'>
-              <div className='min-w-0'>
+            <div key={row.category} className='flex items-center gap-3 px-3 py-2.5'>
+              {/* The label takes the slack so the voice description hugs the
+                  preview button instead of floating in the middle. */}
+              <div className='min-w-0 flex-1'>
                 <div className='text-sm'>{_(row.label)}</div>
                 <div className='text-base-content/55 truncate text-xs'>{_(row.hint)}</div>
               </div>
               <span
-                className={clsx('shrink-0 text-xs', item ? 'text-base-content/70' : 'text-warning')}
+                className={clsx(
+                  'max-w-[62%] min-w-0 shrink text-end text-xs',
+                  item ? 'text-base-content/70' : 'text-warning',
+                )}
               >
-                {item ? voiceDisplay(item, item.engineId) : _('Not set')}
+                {item ? voiceMeta(item, { voiceName: item.name, label: _ }) : _('Not set')}
               </span>
+              {item?.voiceUri && (
+                <RoleVoicePreviewButton
+                  engineId={item.engineId}
+                  voiceUri={item.voiceUri}
+                  voices={voices}
+                  preview={preview}
+                  label={_}
+                  className='h-7 w-7'
+                />
+              )}
             </div>
           );
         })}

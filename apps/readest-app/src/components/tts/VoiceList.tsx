@@ -16,6 +16,7 @@ import { MEDIA_OVERLAY_VOICE_ID } from '@/services/tts/mediaOverlay';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { canPreviewEngine } from '@/services/tts/voicePreview';
+import { styleLabelsOf } from '@/services/tts/voiceStyleSettings';
 import type { VoiceStyleOptions, VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { getLanguageName } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
@@ -47,8 +48,8 @@ interface VoiceListProps {
     toggle: (group: TTSVoicesGroup, voice: TTSVoice) => void;
     statusOf: (group: TTSVoicesGroup, voice: TTSVoice) => VoicePreviewStatus | null;
   };
-  // Only the voices whose name or language contains it, in any case; the
-  // gender tab narrows them further.
+  // Only the voices whose name, language or speaking style contains it, in
+  // any case; the gender tab narrows them further.
   query?: string;
   // Per-voice style settings (style + strength): voices that support them get
   // a "..." button expanding two selects below the row. Expansion is
@@ -121,12 +122,14 @@ const VoiceList: React.FC<VoiceListProps> = ({
   );
   const effectiveGender = gender === 'all' || hasSelectedGender ? gender : 'all';
   const needle = query.trim().toLowerCase();
-  const matches = (voice: TTSVoice) =>
+  const matches = (group: TTSVoicesGroup, voice: TTSVoice) =>
     (effectiveGender === 'all' || voice.gender === effectiveGender) &&
     (!needle ||
-      `${nameOf(voice)} ${getVoiceLanguageName(voice.lang)}`.toLowerCase().includes(needle));
+      `${nameOf(voice)} ${getVoiceLanguageName(voice.lang)} ${styleLabelsOf(styleSettings, group, voice).join(' ')}`
+        .toLowerCase()
+        .includes(needle));
   const shown = groups
-    .map((group) => ({ group, voices: group.voices.filter(matches) }))
+    .map((group) => ({ group, voices: group.voices.filter((voice) => matches(group, voice)) }))
     .filter(({ voices }) => voices.length > 0);
   // With one engine picked, the groups are that engine's alone, and so are
   // its favorites.

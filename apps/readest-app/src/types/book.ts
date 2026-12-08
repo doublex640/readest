@@ -587,27 +587,83 @@ export interface TTSRoleCharacter {
   voiceByLang: Record<string, TTSRoleVoice>;
 }
 
+// LOCAL CUSTOMIZATION (not upstream): one AI speaker pass.
+//
+// Speakers travel WITH the table, the way the reference plugin stores them:
+// 「挂载到本书」 carries the cast and its attribution data as one unit, so a
+// table recognised on book A still attributes its dialogue after being bound to
+// book B. Entries are keyed by the paragraph's text fingerprint, blocks by the
+// quote's own words (see `services/tts/speakerMap.ts`).
+export interface TTSRoleSpeakerMap {
+  savedAt: number;
+  // paragraphKey -> the speaker of each quoted block, in order.
+  entries: Record<string, (string | null)[]>;
+  // block words -> speaker. The paragraph key compares the whole paragraph, but
+  // the roles page reads the raw DOM while playback hashes the SSML that is
+  // left after inline annotations and replace rules were stripped, so the two
+  // texts differ on annotated books and every entry misses. A quoted block's
+  // own words are unaffected by both, and a block still matches when reading
+  // starts in the middle of its sentence.
+  blocks?: { core: string; speaker: string }[];
+  // The model that produced the answers, shown in the UI.
+  model?: string;
+}
+
 export interface TTSRoleTable {
   id: string;
   title: string;
   updatedAt: number;
   characters: TTSRoleCharacter[];
+  // LOCAL CUSTOMIZATION: the AI speaker data of this table. Bound to the book
+  // together with the characters.
+  speakerMap?: TTSRoleSpeakerMap;
+  // Registry model (v2): every table lives in the global registry
+  // (settings.globalViewSettings.ttsRoleVoices.tables). `bookKey` binds a table
+  // to one book; `scope: 'global'` plays it everywhere (at most one global
+  // table); `enabled: false` parks it without losing its scope. Legacy v1
+  // tables (stored per book without these fields) migrate on first load.
+  bookKey?: string;
+  scope?: TTSRoleTableScope;
+  enabled?: boolean;
 }
 
 // How this book reads: off, with its own table, or with the shared global one.
+// Legacy v1 book-level scope; superseded by the master `enabled` flag plus
+// per-table scope, kept only so old persisted configs migrate losslessly.
 export type TTSRoleScope = 'off' | 'book' | 'global';
 
+// A table's own scope: only its book, or every book (one at a time).
+export type TTSRoleTableScope = 'book' | 'global';
+
 export interface TTSRoleVoicesConfig {
+  // Book-level master switch. Absent/true = on; `false` reads the book
+  // entirely with the language's default voice, cards and data untouched.
+  enabled?: boolean;
+  // Legacy v1: superseded by `enabled` + per-table scope. Read during
+  // migration, then preserved so a downgrade still finds its data.
   scope: TTSRoleScope;
-  // This book's own table. When `scope` is 'global' the shared table kept in
-  // `globalViewSettings.ttsRoleVoices.table` is used instead; this copy stays
-  // untouched so switching back to 'book' restores it.
+  // Legacy v1: this book's own table, now folded into the global registry on
+  // migration. Kept (and written back unchanged) for downgrade compatibility.
   table?: TTSRoleTable | null;
   // The voice pool. One global copy; a book-level config only mirrors whatever
   // it was handed, and every read goes through the global one.
   pool?: TTSRolePoolItem[];
   // Pool group switches keyed `lang|category`; an absent key means enabled.
   groupEnabled?: Record<string, boolean>;
+  // v2 registry: every character table of the library, on the global config
+  // only. A book config never carries a registry.
+  tables?: TTSRoleTable[];
+  // LOCAL CUSTOMIZATION (not upstream): this book's own recognition clues,
+  // ported from the browser reading plugin's 「本书提示词」. The system prompt in
+  // AI settings is global; this one is appended to it for this book only, so a
+  // guide written for 《哈利·波特》 ("哈利 is the protagonist, the name inside a
+  // quote is usually the person being addressed") never leaks into another book.
+  bookPrompt?: string;
+  // LOCAL CUSTOMIZATION (not upstream): AI speaker answers of this book. Kept
+  // only for data written before speakers moved into the character table; the
+  // load path migrates it into the book's table, and playback falls back to it
+  // while no active table carries its own map.
+  speakerMap?: TTSRoleSpeakerMap;
 }
 
 export interface TranslatorConfig {

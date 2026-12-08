@@ -43,7 +43,6 @@ import { isTTSCacheGatedForEngine } from '@/utils/access';
 import { navigateToLogin, navigateToProfile } from '@/utils/nav';
 import { formatPlaybackTime } from '@/utils/time';
 import { isSameLang } from '@/utils/lang';
-import { getBookLanguages } from '@/utils/book';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { getBookProgress } from '@/store/readerProgressStore';
 import { MULTILINGUAL_LANG } from '@/services/tts/types';
@@ -338,7 +337,6 @@ const TTSPlayerSheet = ({
   // the reading moves to another language; picking a voice for a different
   // language only stores that language's default (see handleSelectVoice).
   const [pickLang, setPickLang] = useState(ttsLang);
-  const [voiceLanguage, setVoiceLanguage] = useState('');
   // LOCAL CUSTOMIZATION (L80): the engine/voice pair the picker marks as
   // chosen. Snapshotted from the voice in use when the list opens and then
   // owned by the picker alone: the reading crosses into other languages and
@@ -375,12 +373,6 @@ const TTSPlayerSheet = ({
   const iconSize32 = useResponsiveSize(32);
 
   const book = useBookData(bookKey)?.book;
-  const voiceLanguages = useMemo(() => {
-    const languages = getBookLanguages(book?.metadata?.language ?? book?.primaryLanguage).filter(
-      (lang: string) => !isSameLang(lang, ttsLang),
-    );
-    return languages.length ? [ttsLang, ...languages] : [];
-  }, [book, ttsLang]);
   // Export shares the chapter list with offline audio but not its paywall:
   // exporting audio already on the device costs Readest nothing, so this row
   // never carries a Premium badge. Selection and progress live in the view,
@@ -704,13 +696,6 @@ const TTSPlayerSheet = ({
       label: group.literalName ? group.name : _(group.name),
     })),
   ];
-
-  const handleLanguageChange = (event: ChangeEvent<HTMLSelectElement>) => {
-    voicePreview.stop();
-    // No voice of the language left behind can be picked for the new one.
-    setVoiceGroups([]);
-    setVoiceLanguage(event.target.value === ttsLang ? '' : event.target.value);
-  };
 
   const handleSectionChange = (event: ChangeEvent<HTMLSelectElement>) => {
     voicePreview.stop();
@@ -1388,20 +1373,12 @@ const TTSPlayerSheet = ({
       )}
       {view === 'voice' && (
         <div className='settings-content flex w-full flex-col gap-4 pb-4 pt-1'>
+          {/* LOCAL CUSTOMIZATION (L80): the upstream Language row used to sit
+              above the engine. Once the picker took language selection over
+              (`pickLang`) it lost its own consumer, and the sheet showed two
+              identical Language rows — so only the picker's row is left, and
+              it follows the engine. */}
           <BoxedList>
-            {voiceLanguages.length > 0 && (
-              <SettingsRow label={_('Language')}>
-                <SettingsSelect
-                  value={voiceLanguage || ttsLang}
-                  onChange={handleLanguageChange}
-                  ariaLabel={_('Language')}
-                  options={voiceLanguages.map((lang) => ({
-                    value: lang,
-                    label: getVoiceLanguageName(lang),
-                  }))}
-                />
-              </SettingsRow>
-            )}
             <SettingsRow label={_('Voice Engine')}>
               <SettingsSelect
                 value={activeSection}

@@ -33,6 +33,17 @@ export interface VoiceStyleSettings {
   setOption: (voiceId: string, patch: Partial<VoiceStyleOptions>) => void;
 }
 
+// All voice search fields match the style labels too, so e.g. "品质拟人"
+// finds every voice whose engine offers that speaking style. Returns an empty
+// array for engines without a catalog (built-ins), keeping the caller's match
+// a plain string test. Labels are the same ones the picker shows, after the
+// native-Default move and duplicate renumbering below.
+export const styleLabelsOf = (
+  settings: VoiceStyleSettings | null | undefined,
+  group: TTSVoicesGroup,
+  voice: TTSVoice,
+): string[] => settings?.getStyles(group, voice)?.map((style) => style.label) ?? [];
+
 // One settings object per host. Imported engines carry their own style
 // catalog through getVoiceStyles / getVoiceStyleDegrees; built-in engines have
 // none, so their voices get no style UI.

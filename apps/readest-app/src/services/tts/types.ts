@@ -55,4 +55,9 @@ export type TTSMark = {
   // sentence should be spoken with, when the text carries a role table and the
   // speaker has one assigned. Absent means "the language's default voice".
   voice?: string;
+  // LOCAL CUSTOMIZATION (L94): when a sentence had to be split further (a
+  // speaker tag wedged between two quoted runs), the original mark name the
+  // book's highlight range is registered under. Highlighting resolves through
+  // this instead of the per-fragment name.
+  originName?: string;
 };

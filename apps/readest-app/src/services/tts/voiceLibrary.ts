@@ -35,7 +35,7 @@ export const loadVoiceLibrary = async ({
 }): Promise<VoiceLibrary> => {
   // Imported engines register themselves; loading them here is what makes a
   // just-imported package show up in the picker without a restart.
-  await ensureVoicePluginsLoaded(appService);
+  await ensureVoicePluginsLoaded(appService, true);
   const plugins = voicePluginRegistry.list();
   const pluginVoices = await Promise.all(
     plugins.map((plugin) => plugin.provider.getAllVoices().catch(() => [] as TTSVoice[])),

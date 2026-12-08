@@ -150,6 +150,11 @@ vi.mock('@/utils/ssml', () => ({
     plainText: 'hello',
     marks: [{ offset: 0, name: '0', text: 'hello', language: 'en' }],
   })),
+  // Partially mocked module: every export the controller touches must exist, or
+  // the destructured import comes back undefined and the call throws.
+  splitQuotedAttributionMarks: vi.fn((ssml: string) => ssml),
+  splitSSMLByEngine: vi.fn((ssml: string) => [ssml]),
+  truncateSSMLAfterMark: vi.fn((ssml: string) => ssml),
 }));
 
 vi.mock('@/utils/node', () => ({ createRejectFilter: vi.fn(() => () => 1) }));

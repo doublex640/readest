@@ -1,6 +1,12 @@
 // @vitest-environment happy-dom
 import { describe, it, expect } from 'vitest';
-import { parseSSMLMarks, parseSSMLLang, truncateSSMLAfterMark } from '@/utils/ssml';
+import {
+  parseSSMLMarks,
+  parseSSMLLang,
+  splitQuotedAttributionMarks,
+  splitSSMLByEngine,
+  truncateSSMLAfterMark,
+} from '@/utils/ssml';
 
 // SSML with xml:lang on speak element (typical output from TTS with lang)
 const ssmlWithLang = (lang: string, body: string) =>
@@ -348,5 +354,154 @@ describe('truncateSSMLAfterMark', () => {
   it('returns the input when the mark is the last one', () => {
     const ssml = speak('<mark name="0"/>One. <mark name="1"/>Two.');
     expect(parseSSMLMarks(truncateSSMLAfterMark(ssml, '1')).marks).toHaveLength(2);
+  });
+});
+
+// LOCAL CUSTOMIZATION (L94): a mixed-engine paragraph is split into
+// consecutive same-engine runs, each a standalone speak document that keeps
+// its mark names and voice attributes for highlighting and synthesis.
+describe('splitSSMLByEngine', () => {
+  const speak = (body: string) =>
+    `<speak xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN">${body}</speak>`;
+
+  const mixed = speak(
+    '<mark name="0" voice="bv102"/>请问用车送我一下行吗？ ' +
+      '<mark name="1" voice="bv102"/>哼。 ' +
+      '<mark name="2" voice="liu"/>哈利认为这就是表示可以。 ' +
+      '<mark name="3" voice="bv102"/>谢谢您。',
+  );
+
+  it('returns one piece when every mark is on one engine', () => {
+    const engines = new Map([
+      ['0', 'doubao'],
+      ['1', 'doubao'],
+      ['2', 'doubao'],
+    ]);
+    expect(splitSSMLByEngine(mixed, engines)).toHaveLength(1);
+  });
+
+  it('splits alternating engines into consecutive runs', () => {
+    const engines = new Map([
+      ['0', 'doubao'],
+      ['1', 'doubao'],
+      ['2', 'xunfei'],
+      ['3', 'doubao'],
+    ]);
+    const pieces = splitSSMLByEngine(mixed, engines);
+    expect(pieces).toHaveLength(3);
+    const names = pieces.map((piece) => parseSSMLMarks(piece).marks.map((m) => m.name));
+    expect(names).toEqual([['0', '1'], ['2'], ['3']]);
+  });
+
+  it('keeps the voice attribute on each piece for its own client', () => {
+    const engines = new Map([
+      ['0', 'doubao'],
+      ['1', 'doubao'],
+      ['2', 'xunfei'],
+      ['3', 'doubao'],
+    ]);
+    const pieces = splitSSMLByEngine(mixed, engines);
+    const middle = parseSSMLMarks(pieces[1]!);
+    expect(middle.marks[0]!.voice).toBe('liu');
+    expect(middle.marks.map((m) => m.text).join('')).toContain('哈利认为');
+    expect(middle.marks.map((m) => m.text).join('')).not.toContain('谢谢您');
+  });
+
+  it('leaves unmapped marks with the previous run', () => {
+    const engines = new Map([
+      ['0', 'doubao'],
+      ['2', 'xunfei'],
+    ]);
+    const pieces = splitSSMLByEngine(mixed, engines);
+    const names = pieces.map((piece) => parseSSMLMarks(piece).marks.map((m) => m.name));
+    expect(names).toEqual([
+      ['0', '1'],
+      ['2', '3'],
+    ]);
+  });
+});
+
+// LOCAL CUSTOMIZATION (L94): Intl.Segmenter merges a whole quote–tag–quote
+// run into one mark, so a wedged `弗农姨父说，` inherits the dialogue voice.
+// Split it into its own mark (with `origin` back to the book's sentence) so the
+// narration bucket can pick it up.
+describe('splitQuotedAttributionMarks', () => {
+  const speak = (body: string) =>
+    `<speak xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN">${body}</speak>`;
+
+  it('splits a narration tag wedged between two quoted runs into its own mark', () => {
+    const ssml = speak('<mark name="1"/>“别胡说八道了，”弗农姨父说，“根本就没有 9¾ 站台。”');
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    expect(marks.map((m) => m.text)).toEqual([
+      '“别胡说八道了，”',
+      '弗农姨父说，',
+      '“根本就没有 9¾ 站台。”',
+    ]);
+    expect(marks.map((m) => m.name)).toEqual(['1', '1~1', '1~2']);
+    expect(marks.every((m) => m.originName === '1')).toBe(true);
+  });
+
+  it('leaves an ordinary quoted sentence untouched', () => {
+    const ssml = speak('<mark name="2"/>“你好吗？”');
+    expect(splitQuotedAttributionMarks(ssml)).toBe(ssml);
+  });
+
+  it('leaves a quoted run whose middle is not a speech tag untouched', () => {
+    const ssml = speak('<mark name="3"/>“苹果，”香蕉，“梨子。”');
+    expect(splitQuotedAttributionMarks(ssml)).toBe(ssml);
+  });
+
+  it('does not split a territory that carries inline tags', () => {
+    const ssml = speak(
+      '<mark name="4"/>“别胡说八道了，”<lang xml:lang="zh-CN">弗农姨父说，</lang>“根本没有。”',
+    );
+    expect(splitQuotedAttributionMarks(ssml)).toBe(ssml);
+  });
+
+  it('detects the middle fragment as narration, not dialogue', async () => {
+    const { detectRolesInParagraph, createRoleDetectCarry } = await import(
+      '@/services/tts/roleDetect'
+    );
+    const ssml = speak('<mark name="1"/>“别胡说八道了，”弗农姨父说，“根本就没有 9¾ 站台。”');
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    const detected = detectRolesInParagraph(
+      marks.map((m) => ({ name: m.name, text: m.text })),
+      [],
+      createRoleDetectCarry(),
+    );
+    expect(detected.map((d) => d.dialogue)).toEqual([true, false, true]);
+  });
+
+  // LOCAL CUSTOMIZATION (L97): a lead-in is not a sentence terminator, so
+  // `唱道：“小桃…”` arrives as ONE mark and the tag is read in the character's
+  // voice. Cut in front of the opening quote; the tag becomes narration.
+  it('splits a lead-in tag off the quote it introduces', () => {
+    const ssml = speak(
+      '<mark name="1"/>那说话人将木板敲了几下，说道：“这首七言诗，说的是兵火过后。”',
+    );
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    expect(marks.map((m) => m.text)).toEqual([
+      '那说话人将木板敲了几下，说道：',
+      '“这首七言诗，说的是兵火过后。”',
+    ]);
+    expect(marks.map((m) => m.name)).toEqual(['1', '1~1']);
+    expect(marks.every((m) => m.originName === '1')).toBe(true);
+  });
+
+  it('splits a bare lead-in and a wedged tag in the same sentence', () => {
+    const ssml = speak('<mark name="2"/>唱道：“小桃无主自开花，”他说，“烟草茫茫。”');
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    expect(marks.map((m) => m.text)).toEqual([
+      '唱道：',
+      '“小桃无主自开花，”',
+      '他说，',
+      '“烟草茫茫。”',
+    ]);
+    expect(marks.map((m) => m.name)).toEqual(['2', '2~1', '2~2', '2~3']);
+  });
+
+  it('leaves a colon that cites something rather than speaking it alone', () => {
+    const ssml = speak('<mark name="3"/>名单如下：“张三”“李四”。');
+    expect(splitQuotedAttributionMarks(ssml)).toBe(ssml);
   });
 });

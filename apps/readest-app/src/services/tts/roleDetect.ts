@@ -1,4 +1,7 @@
 import type { TTSRoleGender, TTSRoleTable } from '@/types/book';
+// `speakerMap` only imports types from this module, so this is not a runtime
+// cycle: the AI answers are applied with the same function playback uses.
+import { applySpeakerBlocks, type SpeakerBlock } from './speakerMap';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration — speaker detection.
 //
@@ -77,6 +80,10 @@ export interface RoleDetectCarry {
   // Blocks whose opening tag named someone outside the table (`那大汉道：`):
   // the rest of that block belongs to him, never to the previous speaker.
   blockUnknown: Map<number, boolean>;
+  // LOCAL CUSTOMIZATION (L97): who owns the quote that is still open, so the
+  // paragraphs it runs over (verse lines carry no quote and no name at all)
+  // keep his voice instead of dropping to the generic dialogue bucket.
+  openSpeaker: { characterId: string; tableId: string; gender: TTSRoleGender } | null;
   // Counts the paragraphs this carry has seen; kept for diagnostics only.
   paragraphSeq: number;
 }
@@ -86,6 +93,7 @@ export const createRoleDetectCarry = (): RoleDetectCarry => ({
   blockSeq: 0,
   openBlock: 0,
   blockUnknown: new Map(),
+  openSpeaker: null,
   paragraphSeq: 0,
 });
 
@@ -186,6 +194,22 @@ const matchNameLeftmost = (text: string, tables: readonly TTSRoleTable[]): NameH
   return best;
 };
 
+// The tag that follows a quote sits after the LAST closing quote
+// (`“……”她说` → `她说`); a sentence that opens the quote itself starts with
+// an opening quote, so the backward regex refuses it and the forward prefix
+// keeps the whole quote. Everything before that quote is dialogue, not tag.
+const afterLastCloseQuote = (text: string): string => {
+  for (let i = text.length - 1; i >= 0; i -= 1) {
+    if (CLOSE_QUOTES.has(text[i]!)) return text.slice(i + 1);
+  }
+  return '';
+};
+
+const pronounGender = (tag: string): TTSRoleGender => {
+  const pronoun = PRONOUN_ONLY.exec(String(tag || '').trim());
+  return pronoun ? (/她/.test(pronoun[1]!) ? 'female' : 'male') : ('' as TTSRoleGender);
+};
+
 // `哈利说道：“……”` — the speaker sits before the verb.
 const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
   const matched = FORWARD_RE.exec(String(text || ''));
@@ -193,19 +217,22 @@ const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
   const prefix = matched[1] || '';
   const found = matchNameLeftmost(prefix, tables);
   if (found) return { hit: found, gender: '' as TTSRoleGender };
-  // `他说道：` names a gender, not a person.
-  const pronoun = PRONOUN_ONLY.exec(prefix.trim());
-  return {
-    hit: null,
-    gender: pronoun ? (/她/.test(pronoun[1]!) ? 'female' : 'male') : ('' as TTSRoleGender),
-  };
+  // `他说道：` names a gender, not a person — and so does `“……”她说。`, whose
+  // tag only becomes visible after the quote is stripped off.
+  const gender = pronounGender(prefix) || pronounGender(afterLastCloseQuote(prefix));
+  return { hit: null, gender };
 };
 
-// `“你好。”哈利说。` — the speaker sits after the closing quote.
-const matchBackward = (text: string, tables: readonly TTSRoleTable[]): NameHit | null => {
+// `“你好。”哈利说。` — the speaker sits after the closing quote. A bare
+// pronoun there (`她说。`) names a gender, not a person — the same hint the
+// forward form gives, so the default-female / male pool buckets still apply
+// when no table knows the name.
+const matchBackward = (text: string, tables: readonly TTSRoleTable[]) => {
   const matched = BACKWARD_RE.exec(String(text || ''));
-  if (!matched) return null;
-  return matchName(matched[1] || '', tables);
+  if (!matched) return { hit: null as NameHit | null, gender: '' as TTSRoleGender };
+  const found = matchName(matched[1] || '', tables);
+  if (found) return { hit: found, gender: '' as TTSRoleGender };
+  return { hit: null as NameHit | null, gender: pronounGender(matched[1] || '') };
 };
 
 const textOf = (sentences: readonly RoleSentence[], index: number): string =>
@@ -260,21 +287,18 @@ export const detectRolesInParagraph = (
   carry: RoleDetectCarry,
   options: { inheritSpeaker?: boolean } = {},
 ): DetectedRole[] => {
-  if (!tables.length || !sentences.length) {
-    // Still advance the carry, or the quote state goes stale for the next paragraph.
-    for (const sentence of sentences) carry.open = scanQuotes(sentence.text, carry.open).nextOpen;
-    return sentences.map((sentence) => ({
-      name: sentence.name,
-      dialogue: false,
-      roleId: '',
-      tableId: '',
-      gender: '' as TTSRoleGender,
-      block: 0,
-    }));
+  // An empty table still classifies: the quote scan decides narration vs
+  // dialogue (and a pronoun tag's gender) with no name matching at all, so the
+  // narrator / generic-dialogue pools work without any character table.
+  if (!sentences.length) {
+    return [];
   }
   const inheritSpeaker = options.inheritSpeaker !== false;
   const out: DetectedRole[] = [];
   let open = carry.open;
+  // Whether this paragraph begins in the middle of a quote opened earlier —
+  // the only case where the carried block's owner may be inherited.
+  const startsInsideQuote = Boolean(open);
   let lastSpeaker: NameHit | null = null;
   let inheritCount = 0;
   let openBlock = carry.openBlock;
@@ -283,7 +307,14 @@ export const detectRolesInParagraph = (
     const text = String(sentences[i]?.text || '').trim();
     const hadOpen = Boolean(open);
     const marks = scanQuotes(text, open);
-    const isDialogue = hadOpen || marks.opens > 0 || LEADING_CLOSE.test(text);
+    // LOCAL CUSTOMIZATION (L97): a sentence carrying a closing quote but no
+    // opening one is the TAIL of a quote that started earlier — a paragraph of
+    // a speech that spans paragraphs (`唱道：“小桃…` + `几处…人家。”`) is exactly
+    // this. Read as narration it loses the speaker. The in-paragraph case is
+    // harmless (the block owner fills the voice in), the across-paragraph one
+    // only survives when playback carries the open quote over (see TTSController).
+    const tailOfQuote = !hadOpen && marks.opens === 0 && marks.closes > 0;
+    const isDialogue = hadOpen || marks.opens > 0 || LEADING_CLOSE.test(text) || tailOfQuote;
 
     // Block identity: an unterminated quote keeps its block; a sentence that
     // begins with a closing quote is the tail of the previous block (the
@@ -305,11 +336,14 @@ export const detectRolesInParagraph = (
 
     if (isDialogue) {
       // Backward first (`”哈利说` is this sentence's clearest clue), then forward.
-      speaker = matchBackward(text, tables);
+      const backward = matchBackward(text, tables);
+      speaker = backward.hit;
       if (!speaker) {
         const forward = matchForward(text, tables);
         speaker = forward.hit;
         gender = forward.gender;
+      } else if (backward.gender) {
+        gender = backward.gender;
       }
       // The lead-in was split into its own narration sentence
       // (`哈利说道：` + `“你好。”`): backfill the speaker from it.
@@ -432,8 +466,35 @@ export const detectRolesInParagraph = (
     if (!item.gender) item.gender = blockGender.get(item.block) || '';
   }
 
+  // LOCAL CUSTOMIZATION (L97): a quote still open from the previous paragraph
+  // is one person's speech. The verses of a 说唱 (`为人切莫用欺心，…`) hold no
+  // quote and no tag at all, so nothing in them can name the speaker — without
+  // this they fall to the generic dialogue bucket and are heard in the wrong
+  // voice, while the paragraph above them was right.
+  if (startsInsideQuote && carry.openSpeaker) {
+    for (const item of out) {
+      // Only the block that was already open: a new quote inside the paragraph
+      // is somebody else until its own tag or answer says otherwise.
+      if (!item.dialogue || item.roleId || item.block !== carry.openBlock) continue;
+      item.roleId = carry.openSpeaker.characterId;
+      item.tableId = carry.openSpeaker.tableId;
+    }
+  }
+
   carry.open = open;
   carry.openBlock = openBlock;
+  // Remember who owns the quote if it is still open at the paragraph break; a
+  // block that closed has no successor to inform.
+  const openOwner = open ? blockOwner.get(openBlock) : undefined;
+  if (openOwner) {
+    carry.openSpeaker = {
+      characterId: openOwner.roleId,
+      tableId: openOwner.tableId,
+      gender: openOwner.gender,
+    };
+  } else if (!open) {
+    carry.openSpeaker = null;
+  }
   // Blocks never come back once the paragraph has moved on.
   if (carry.blockUnknown.size > 64) carry.blockUnknown.clear();
   return out;
@@ -442,26 +503,62 @@ export const detectRolesInParagraph = (
 // A whole chapter, paragraph by paragraph. Only the character list's hit
 // counts use this (the speech pipeline detects per paragraph as it speaks);
 // the segmenter is injected so the caller can reuse the one foliate uses.
+// One segmenting pass per paragraph, keeping the sentences alongside the
+// detection: applying AI answers needs the very text the detector saw, and
+// `detectRolesInParagraph` emits exactly one item per sentence (backfill and
+// block inheritance mutate in place), so the two lists stay index-aligned.
+const segmentChapter = (
+  paragraphs: readonly string[],
+  tables: readonly TTSRoleTable[],
+  lang: string,
+  segmenterForLang: (lang: string) => Intl.Segmenter,
+): { detected: DetectedRole[]; sentences: RoleSentence[] } => {
+  if (!tables.length) return { detected: [], sentences: [] };
+  const segmenter = segmenterForLang(lang);
+  const detected: DetectedRole[] = [];
+  const sentences: RoleSentence[] = [];
+  // One carry for the whole chapter, exactly like playback: a quote left open
+  // at a paragraph break (`那人又道：“众位听了，常言道得好：` continuing with
+  // verse lines that carry no quote at all) keeps the following paragraphs in
+  // dialogue. A fresh carry per paragraph used to read those as narration.
+  const carry = createRoleDetectCarry();
+  for (const paragraph of paragraphs) {
+    const parts: RoleSentence[] = [...segmenter.segment(paragraph)]
+      .map((part, index) => ({ name: String(index), text: part.segment.trim() }))
+      .filter((sentence) => sentence.text.length > 0);
+    if (!parts.length) continue;
+    detected.push(...detectRolesInParagraph(parts, tables, carry));
+    for (const part of parts) sentences.push(part);
+  }
+  return { detected, sentences };
+};
+
 export const detectChapterText = (
   paragraphs: readonly string[],
   tables: readonly TTSRoleTable[],
   lang: string,
   segmenterForLang: (lang: string) => Intl.Segmenter,
-): DetectedRole[] => {
-  if (!tables.length) return [];
-  const segmenter = segmenterForLang(lang);
-  const out: DetectedRole[] = [];
-  for (const paragraph of paragraphs) {
-    const sentences: RoleSentence[] = [...segmenter.segment(paragraph)]
-      .map((part, index) => ({ name: String(index), text: part.segment.trim() }))
-      .filter((sentence) => sentence.text.length > 0);
-    if (!sentences.length) continue;
-    // Fresh carry per paragraph: the chapter scan must agree with playback,
-    // which resolves each paragraph on its own (a preload and the read that
-    // follows it both run through the same stateless path).
-    out.push(...detectRolesInParagraph(sentences, tables, createRoleDetectCarry()));
-  }
-  return out;
+): DetectedRole[] => segmentChapter(paragraphs, tables, lang, segmenterForLang).detected;
+
+// Hit counts for the character list, with the AI's answers on top.
+//
+// The badge in the assignment table claims how much a character actually reads
+// in this chapter, so it has to agree with what will be heard. Playback applies
+// the block index after the local scan and lets it win, so the count does the
+// same: a block the model named is credited to that character even when the
+// rule scan saw no dialogue at all (the opening quote fell outside the
+// fragment), and a block the model left as narration is not credited to whoever
+// the rules guessed.
+export const countChapterRoleHits = (
+  paragraphs: readonly string[],
+  tables: readonly TTSRoleTable[],
+  lang: string,
+  segmenterForLang: (lang: string) => Intl.Segmenter,
+  speakerBlocks?: readonly SpeakerBlock[],
+): { byRole: Map<string, number>; dialogue: number; located: number } => {
+  const { detected, sentences } = segmentChapter(paragraphs, tables, lang, segmenterForLang);
+  if (speakerBlocks?.length) applySpeakerBlocks(detected, sentences, speakerBlocks, tables, lang);
+  return countRoleHits(detected);
 };
 
 // Hit counts for the character list: `located` out of `dialogue` sentences.

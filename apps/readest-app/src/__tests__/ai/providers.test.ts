@@ -36,7 +36,10 @@ vi.mock('@ai-sdk/openai-compatible', () => ({
 
 import { OllamaProvider } from '@/services/ai/providers/OllamaProvider';
 import { AIGatewayProvider } from '@/services/ai/providers/AIGatewayProvider';
-import { OpenRouterProvider } from '@/services/ai/providers/OpenRouterProvider';
+import {
+  OpenRouterProvider,
+  fetchOpenRouterModels,
+} from '@/services/ai/providers/OpenRouterProvider';
 import { getAIProvider } from '@/services/ai/providers';
 import type { AISettings } from '@/services/ai/types';
 import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
@@ -291,13 +294,28 @@ describe('getAIProvider', () => {
     expect(provider.id).toBe('openrouter');
   });
 
-  test('getAIProvider throws when openrouter has no API key', () => {
+  // LOCAL CUSTOMIZATION (L94): the factory no longer pre-checks the key, so the
+  // loopback exemption lives in one place — the provider constructor. Without a
+  // key a *remote* endpoint still fails, just with the constructor's message.
+  test('getAIProvider throws when openrouter has no API key and a remote base URL', () => {
     const settings: AISettings = {
       ...DEFAULT_AI_SETTINGS,
       enabled: true,
       provider: 'openrouter',
+      openrouterBaseUrl: 'https://openrouter.ai/api/v1',
     };
-    expect(() => getAIProvider(settings)).toThrow('API key required for OpenRouter');
+    expect(() => getAIProvider(settings)).toThrow('OpenRouter API key required');
+  });
+
+  test('getAIProvider returns a provider for a keyless loopback base URL', () => {
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterApiKey: '',
+      openrouterBaseUrl: 'http://127.0.0.1:8080/v1',
+    };
+    expect(getAIProvider(settings).id).toBe('openrouter');
   });
 
   test('should throw for unknown provider', () => {
@@ -308,5 +326,110 @@ describe('getAIProvider', () => {
     } as AISettings;
 
     expect(() => getAIProvider(settings)).toThrow('Unknown provider');
+  });
+});
+
+// LOCAL CUSTOMIZATION (L94): a loopback OpenAI-compatible server needs no API
+// key, so the provider must not refuse to construct one.
+describe('OpenRouterProvider loopback without a key', () => {
+  beforeEach(() => {
+    vi.clearAllMocks();
+  });
+
+  test('constructs for a loopback base URL', () => {
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterApiKey: '',
+      openrouterBaseUrl: 'http://127.0.0.1:8080/v1',
+    };
+    const provider = new OpenRouterProvider(settings);
+    expect(provider.id).toBe('openrouter');
+  });
+
+  test('isAvailable is true for a loopback base URL', async () => {
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterApiKey: '',
+      openrouterBaseUrl: 'http://localhost:8080/v1',
+    };
+    const provider = new OpenRouterProvider(settings);
+    expect(await provider.isAvailable()).toBe(true);
+  });
+
+  test('still throws without a key for a remote base URL', () => {
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterApiKey: '',
+      openrouterBaseUrl: 'https://openrouter.ai/api/v1',
+    };
+    expect(() => new OpenRouterProvider(settings)).toThrow('OpenRouter API key required');
+  });
+
+  test('healthCheck sends no Authorization header when the key is empty', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200 });
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterApiKey: '',
+      openrouterBaseUrl: 'http://127.0.0.1:8080/v1',
+    };
+    const provider = new OpenRouterProvider(settings);
+
+    expect(await provider.healthCheck()).toBe(true);
+    const [, init] = mockFetch.mock.calls[0]!;
+    expect(init.headers).toEqual({});
+  });
+
+  test('fetchOpenRouterModels omits the Authorization header without a key', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [{ id: 'qwen3.8-flash-next-iq3_s' }] }),
+    });
+
+    const models = await fetchOpenRouterModels('http://127.0.0.1:8080/v1', '');
+    expect(models).toEqual([{ id: 'qwen3.8-flash-next-iq3_s' }]);
+    const [url, init] = mockFetch.mock.calls[0]!;
+    // A loopback target goes through the same-origin relay, because such a
+    // server usually sends no CORS headers and the page could not read it.
+    expect(decodeURIComponent(String(url).split('url=')[1]!)).toBe(
+      'http://127.0.0.1:8080/v1/models',
+    );
+    expect(String(url).startsWith('/api/local-llm?url=')).toBe(true);
+    expect(init.headers).toEqual({});
+  });
+
+  test('fetchOpenRouterModels keeps the direct path for a remote endpoint', async () => {
+    mockFetch.mockResolvedValueOnce({
+      ok: true,
+      status: 200,
+      json: async () => ({ data: [] }),
+    });
+
+    await fetchOpenRouterModels('https://openrouter.ai/api/v1', 'sk-or-test');
+    const [url, init] = mockFetch.mock.calls[0]!;
+    expect(url).toBe('https://openrouter.ai/api/v1/models');
+    expect(init.headers).toEqual({ Authorization: 'Bearer sk-or-test' });
+  });
+
+  test('healthCheck of a loopback server also goes through the relay', async () => {
+    mockFetch.mockResolvedValueOnce({ ok: true, status: 200 });
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterApiKey: '',
+      openrouterBaseUrl: 'http://127.0.0.1:8080/v1',
+    };
+    await new OpenRouterProvider(settings).healthCheck();
+    const [url] = mockFetch.mock.calls[0]!;
+    expect(String(url).startsWith('/api/local-llm?url=')).toBe(true);
   });
 });

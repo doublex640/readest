@@ -4,35 +4,51 @@ import type {
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRolePoolItem,
-  TTSRoleScope,
+  TTSRoleSpeakerMap,
   TTSRoleTable,
+  TTSRoleTableScope,
   TTSRoleVoice,
   TTSRoleVoicesConfig,
 } from '@/types/book';
 import { saveViewSettings } from '@/helpers/settings';
 import { useSettingsStore } from './settingsStore';
-import { useReaderStore } from './readerStore';
 import { useBookDataStore } from './bookDataStore';
 import {
+  activeRoleTables,
   assignRoleVoices,
+  attachRoleTableToBook,
+  bookHashOf,
   createRoleCharacter,
   createRoleTable,
-  mergeRoleTables,
+  exclusiveBookBinding,
+  mergeSpeakerMaps,
+  mergeTableIntoBookScope,
   normalizeRoleConfig,
   normalizeRolePool,
   poolFallbackVoice,
   roleFallbackCategory,
+  setRoleTableEnabled,
+  setRoleTableScope,
   setVoiceForLang,
   voiceForLang,
   type RoleVoiceSource,
 } from '@/services/tts/roleStore';
+import {
+  applyRoleImport,
+  type RoleExportPayload,
+  type RoleImportSummary,
+} from '@/services/tts/roleTransfer';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration configuration.
 //
-// Two storage scopes, deliberately kept apart:
+// Storage layout (v2, ported from the browser reading plugin):
 //   - the voice pool is ONE global copy (settings.globalViewSettings);
-//   - the character table is per book, with a `scope` switch that lets a book
-//     read with a shared global table instead of its own (settings too).
+//   - every character table lives in a global registry
+//     (settings.globalViewSettings.ttsRoleVoices.tables), each carrying its
+//     bookKey / scope / enabled — so the dialog can list other books' tables
+//     without reading their per-book configs from disk;
+//   - each book keeps only the master switch (`enabled`) in its own
+//     viewSettings, plus its legacy v1 fields for a lossless downgrade.
 // Nothing here touches playback: the TTS controller reads the same config
 // through getActiveRoleVoiceConfig() when it needs to.
 
@@ -42,12 +58,11 @@ const globalConfigOf = (): TTSRoleVoicesConfig =>
 // The book's persisted config is the truth: its in-memory view settings are
 // rebuilt from the global defaults on every open, which would drop a table
 // saved last session.
-const bookConfigOf = (bookKey: string | null): TTSRoleVoicesConfig => {
-  if (!bookKey) return normalizeRoleConfig(null);
-  const persisted = useBookDataStore.getState().getConfig(bookKey)?.viewSettings?.ttsRoleVoices;
-  const inMemory = useReaderStore.getState().getViewSettings(bookKey)?.ttsRoleVoices;
-  return normalizeRoleConfig(persisted ?? inMemory);
-};
+const rawBookConfigOf = (bookKey: string | null): Partial<TTSRoleVoicesConfig> | undefined =>
+  bookKey ? useBookDataStore.getState().getConfig(bookKey)?.viewSettings?.ttsRoleVoices : undefined;
+
+const bookConfigOf = (bookKey: string | null): TTSRoleVoicesConfig =>
+  normalizeRoleConfig(rawBookConfigOf(bookKey));
 
 const persistGlobal = (envConfig: EnvConfigType | null, config: TTSRoleVoicesConfig): void => {
   if (!envConfig) return;
@@ -60,7 +75,7 @@ const persistGlobal = (envConfig: EnvConfigType | null, config: TTSRoleVoicesCon
   void saveSettings(envConfig, next);
 };
 
-// `skipGlobal` so a book table never leaks into every other book's settings.
+// `skipGlobal` so a book config never leaks into every other book's settings.
 const persistBook = (
   envConfig: EnvConfigType | null,
   bookKey: string | null,
@@ -70,38 +85,181 @@ const persistBook = (
   void saveViewSettings(envConfig, bookKey, 'ttsRoleVoices', config, true, false, false);
 };
 
+// One-time, idempotent migration of the v1 layout (a per-book table plus a
+// single shared global table) into the registry. Runs when the dialog loads a
+// book; playback falls back to the legacy mapping until then.
+const migrateLegacy = (
+  envConfig: EnvConfigType | null,
+  bookKey: string | null,
+): { globalConfig: TTSRoleVoicesConfig; bookConfig: TTSRoleVoicesConfig } => {
+  const globalConfig = globalConfigOf();
+  const rawBook = rawBookConfigOf(bookKey);
+  const bookConfig = normalizeRoleConfig(rawBook);
+
+  const registry: TTSRoleTable[] = [...(globalConfig.tables ?? [])];
+  const known = new Set(registry.map((table) => table.id));
+
+  // The shared v1 table becomes the (one) global registry entry.
+  const legacyGlobal = globalConfig.table;
+  if (legacyGlobal && !known.has(legacyGlobal.id)) {
+    registry.push({
+      ...legacyGlobal,
+      bookKey: legacyGlobal.bookKey ?? '',
+      scope: 'global',
+      enabled: true,
+    });
+    known.add(legacyGlobal.id);
+  }
+
+  // This book's v1 table binds to it.
+  const legacyBook = bookConfig.table;
+  if (legacyBook && bookKey && !known.has(legacyBook.id)) {
+    registry.push({ ...legacyBook, bookKey, scope: 'book', enabled: true });
+    known.add(legacyBook.id);
+  }
+
+  const nextBook: TTSRoleVoicesConfig = {
+    ...bookConfig,
+    // A book that never touched the feature must stay off, not default-on.
+    enabled:
+      rawBook?.enabled !== undefined
+        ? rawBook.enabled !== false
+        : rawBook?.scope !== undefined && rawBook.scope !== 'off',
+  };
+  // Speakers moved from the book config into its character table, so that
+  // 「挂载到本书」 carries them. Move the old copy in once, then stop keeping a
+  // second source of truth on the book.
+  if (bookConfig.speakerMap && bookKey) {
+    const ownerHash = bookHashOf(bookKey);
+    const index = registry.findIndex(
+      (table) =>
+        table.scope === 'book' &&
+        table.enabled !== false &&
+        bookHashOf(table.bookKey) === ownerHash,
+    );
+    if (index >= 0) {
+      const owner = registry[index]!;
+      if (!owner.speakerMap) registry[index] = { ...owner, speakerMap: bookConfig.speakerMap };
+      delete nextBook.speakerMap;
+    }
+  }
+
+  // Repair the one-active-book-table-per-book invariant on legacy data (e.g.
+  // tables imported before imports landed unbound): keep the newest enabled
+  // table per book, park the rest. Bindings compare by content hash — a reader
+  // bookKey carries a fresh uniqueId on every open, so raw key equality would
+  // treat two sessions of the same book as different books.
+  for (const table of registry) {
+    if (table.scope !== 'book' || !table.bookKey || table.enabled === false) continue;
+    const tableHash = bookHashOf(table.bookKey);
+    const rivals = registry.filter(
+      (other) =>
+        other.id !== table.id &&
+        other.scope === 'book' &&
+        bookHashOf(other.bookKey) === tableHash &&
+        other.enabled !== false,
+    );
+    for (const rival of rivals) {
+      if ((Number(rival.updatedAt) || 0) > (Number(table.updatedAt) || 0)) {
+        table.enabled = false;
+        break;
+      }
+    }
+    if (table.enabled === false) continue;
+    for (const rival of rivals) {
+      // Park without bumping `updatedAt` — the kept table must remain the
+      // newest book table or the assignment page edits the parked one.
+      rival.enabled = false;
+    }
+  }
+
+  const nextGlobal: TTSRoleVoicesConfig = { ...globalConfig, tables: registry };
+  persistGlobal(envConfig, nextGlobal);
+  persistBook(envConfig, bookKey, nextBook);
+  return { globalConfig: nextGlobal, bookConfig: nextBook };
+};
+
+// What a scope switch did when the book already had a table in use. `null`
+// means nothing was merged (plain switch, or nothing to merge).
+export interface TableScopeResult {
+  merged: string;
+  added: number;
+  filled: number;
+  speakers: number;
+}
+
 interface TTSRoleState {
   bookKey: string | null;
   globalConfig: TTSRoleVoicesConfig;
   bookConfig: TTSRoleVoicesConfig;
   loaded: boolean;
 
-  load: (bookKey: string | null) => void;
+  load: (envConfig: EnvConfigType | null, bookKey: string | null) => void;
   // Re-read both scopes (after an external write, e.g. a settings import).
   refresh: () => void;
 
-  setScope: (envConfig: EnvConfigType | null, scope: TTSRoleScope) => void;
-  createTable: (envConfig: EnvConfigType | null, title: string) => void;
-  renameTable: (envConfig: EnvConfigType | null, title: string) => void;
+  setEnabled: (envConfig: EnvConfigType | null, on: boolean) => void;
 
-  addCharacter: (envConfig: EnvConfigType | null, name: string) => TTSRoleCharacter | null;
+  // LOCAL CUSTOMIZATION: store one AI speaker pass for this book.
+  setBookPrompt: (envConfig: EnvConfigType | null, prompt: string) => void;
+
+  // Speakers are part of the character table, so 「挂载到本书」 carries them and
+  // a table recognised on another book keeps its attribution. One pass, one
+  // table: the write replaces whatever the table held for the recognised text.
+  setSpeakerMap: (envConfig: EnvConfigType | null, tableId: string, map: TTSRoleSpeakerMap) => void;
+
+  createTable: (envConfig: EnvConfigType | null, title: string) => void;
+  renameTable: (envConfig: EnvConfigType | null, tableId: string, title: string) => void;
+  removeTable: (envConfig: EnvConfigType | null, tableId: string) => void;
+  setTableScope: (
+    envConfig: EnvConfigType | null,
+    tableId: string,
+    scope: TTSRoleTableScope,
+    options?: { merge?: boolean },
+  ) => TableScopeResult | null;
+  setTableEnabled: (envConfig: EnvConfigType | null, tableId: string, enabled: boolean) => void;
+  attachTableToBook: (
+    envConfig: EnvConfigType | null,
+    tableId: string,
+  ) => { moved: boolean; added: number; filled: number; speakers: number; title: string };
+
+  // The registry entry new characters/suggestions land in for this book: the
+  // book's most recent table, or a fresh one when it has none.
+  ensureBookTable: (envConfig: EnvConfigType | null) => TTSRoleTable | null;
+
+  addCharacter: (
+    envConfig: EnvConfigType | null,
+    tableId: string,
+    name: string,
+  ) => TTSRoleCharacter | null;
+  addCharacters: (envConfig: EnvConfigType | null, tableId: string, names: string[]) => number;
   updateCharacter: (
     envConfig: EnvConfigType | null,
+    tableId: string,
     id: string,
     patch: Partial<Omit<TTSRoleCharacter, 'id'>>,
   ) => void;
-  removeCharacter: (envConfig: EnvConfigType | null, id: string) => void;
+  removeCharacter: (envConfig: EnvConfigType | null, tableId: string, id: string) => void;
   setCharacterVoice: (
     envConfig: EnvConfigType | null,
+    tableId: string,
     id: string,
     lang: string,
     voice: TTSRoleVoice | null,
   ) => void;
-  addCharacters: (envConfig: EnvConfigType | null, names: string[]) => number;
 
   addPoolItems: (envConfig: EnvConfigType | null, items: TTSRolePoolItem[]) => number;
   removePoolItem: (envConfig: EnvConfigType | null, engineId: string, voiceUri: string) => void;
   togglePoolItem: (envConfig: EnvConfigType | null, engineId: string, voiceUri: string) => void;
+  // LOCAL CUSTOMIZATION: edit one pool entry in place. The characters that were
+  // handed this voice while it was a candidate keep pointing at it, so the same
+  // call rewrites their voice to the new engine/uri/style — otherwise editing
+  // the pool would silently leave every assigned role on the old voice.
+  updatePoolItem: (
+    envConfig: EnvConfigType | null,
+    from: { engineId: string; voiceUri: string },
+    next: TTSRolePoolItem,
+  ) => { characters: number; rebound: boolean };
   setPoolGroupEnabled: (
     envConfig: EnvConfigType | null,
     lang: string,
@@ -109,52 +267,62 @@ interface TTSRoleState {
     enabled: boolean,
   ) => void;
 
-  assignVoices: (envConfig: EnvConfigType | null, lang: string) => number;
-  clearVoices: (envConfig: EnvConfigType | null, lang: string) => void;
+  assignVoices: (envConfig: EnvConfigType | null, tableId: string, lang: string) => number;
+  clearVoices: (envConfig: EnvConfigType | null, tableId: string, lang: string) => void;
+
+  importRoles: (envConfig: EnvConfigType | null, payload: RoleExportPayload) => RoleImportSummary;
+  clearTables: (envConfig: EnvConfigType | null) => void;
+  clearPool: (envConfig: EnvConfigType | null) => void;
 }
 
-// Which config object the UI and playback should use, given the scope.
-const activeTableOf = (config: {
-  globalConfig: TTSRoleVoicesConfig;
-  bookConfig: TTSRoleVoicesConfig;
-}): TTSRoleTable | null =>
-  config.bookConfig.scope === 'global'
-    ? (config.globalConfig.table ?? null)
-    : config.bookConfig.scope === 'book'
-      ? (config.bookConfig.table ?? null)
-      : null;
-
-// Write whichever table is currently in use, leaving the other scope alone.
-const writeActiveTable = (
+const updateRegistry = (
   envConfig: EnvConfigType | null,
-  state: Pick<TTSRoleState, 'bookKey' | 'bookConfig' | 'globalConfig'>,
-  table: TTSRoleTable | null,
+  state: Pick<TTSRoleState, 'globalConfig'>,
   set: (partial: Partial<TTSRoleState>) => void,
+  mutate: (tables: TTSRoleTable[]) => TTSRoleTable[],
 ): void => {
-  if (state.bookConfig.scope === 'global') {
-    const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, table };
-    persistGlobal(envConfig, globalConfig);
-    set({ globalConfig });
-    return;
-  }
-  const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig, table };
-  persistBook(envConfig, state.bookKey, bookConfig);
-  set({ bookConfig });
+  const tables = mutate(state.globalConfig.tables ?? []);
+  const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, tables };
+  persistGlobal(envConfig, globalConfig);
+  set({ globalConfig });
 };
 
-const updateTable = (
+const updateGlobal = (
   envConfig: EnvConfigType | null,
-  state: Pick<TTSRoleState, 'bookKey' | 'bookConfig' | 'globalConfig'>,
+  state: Pick<TTSRoleState, 'globalConfig'>,
   set: (partial: Partial<TTSRoleState>) => void,
+  patch: Partial<Pick<TTSRoleVoicesConfig, 'pool' | 'groupEnabled' | 'tables'>>,
+): void => {
+  const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, ...patch };
+  persistGlobal(envConfig, globalConfig);
+  set({ globalConfig });
+};
+
+const mutateTable = (
+  envConfig: EnvConfigType | null,
+  state: Pick<TTSRoleState, 'globalConfig'>,
+  set: (partial: Partial<TTSRoleState>) => void,
+  tableId: string,
   mutate: (table: TTSRoleTable) => TTSRoleTable | null,
 ): void => {
-  // A first edit (extracting names, adding a character) creates the table: the
-  // page would otherwise quietly do nothing while showing "no table yet".
-  const current =
-    activeTableOf(state) ?? (state.bookConfig.scope === 'off' ? null : createRoleTable(''));
-  if (!current) return;
-  const next = mutate(current);
-  writeActiveTable(envConfig, state, next, set);
+  updateRegistry(envConfig, state, set, (tables) => {
+    const index = tables.findIndex((table) => table.id === tableId);
+    if (index < 0) return tables;
+    const next = mutate(tables[index]!);
+    if (!next) return tables;
+    const nextTables = [...tables];
+    nextTables[index] = next;
+    return nextTables;
+  });
+};
+
+const newestBookTable = (tables: TTSRoleTable[] | undefined, bookKey: string | null) => {
+  const hash = bookHashOf(bookKey);
+  return (
+    (tables ?? [])
+      .filter((table) => !!hash && bookHashOf(table.bookKey) === hash)
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0] ?? null
+  );
 };
 
 export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
@@ -163,13 +331,8 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   bookConfig: normalizeRoleConfig(null),
   loaded: false,
 
-  load: (bookKey) => {
-    set({
-      bookKey,
-      globalConfig: globalConfigOf(),
-      bookConfig: bookConfigOf(bookKey),
-      loaded: true,
-    });
+  load: (envConfig, bookKey) => {
+    set({ bookKey, ...migrateLegacy(envConfig, bookKey), loaded: true });
   },
 
   refresh: () => {
@@ -177,64 +340,143 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     set({ globalConfig: globalConfigOf(), bookConfig: bookConfigOf(bookKey) });
   },
 
-  setScope: (envConfig, scope) => {
+  setEnabled: (envConfig, on) => {
     const state = get();
-    const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig, scope };
-    let globalConfig = state.globalConfig;
-
-    // Handing this book's table to everyone: fold it into the shared table so
-    // switching to "global" does not silently leave the reader with nothing.
-    const bookTable = state.bookConfig.table;
-    if (scope === 'global' && bookTable && bookTable.characters.length > 0) {
-      const shared = globalConfig.table;
-      globalConfig = {
-        ...globalConfig,
-        table: shared
-          ? mergeRoleTables(shared, bookTable).table
-          : { ...bookTable, updatedAt: Date.now() },
-      };
-      persistGlobal(envConfig, globalConfig);
-    }
-
-    // A book with no table of its own gets an empty one the moment it opts in,
-    // so the page has something to edit rather than an unexplained empty state.
-    if (scope === 'book' && !bookConfig.table) {
-      bookConfig.table = createRoleTable('');
-    }
-
-    persistBook(envConfig, state.bookKey, bookConfig);
-    set({ bookConfig, globalConfig });
-  },
-
-  createTable: (envConfig, title) => {
-    const state = get();
-    const table = createRoleTable(title);
-    if (state.bookConfig.scope === 'global') {
-      const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, table };
-      persistGlobal(envConfig, globalConfig);
-      set({ globalConfig });
-      return;
-    }
-    const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig, table, scope: 'book' };
+    const bookConfig: TTSRoleVoicesConfig = {
+      ...state.bookConfig,
+      enabled: on,
+      // Downgrade compatibility: the legacy scope mirrors the master switch.
+      scope: on && state.bookConfig.scope === 'off' ? 'book' : state.bookConfig.scope,
+    };
     persistBook(envConfig, state.bookKey, bookConfig);
     set({ bookConfig });
   },
 
-  renameTable: (envConfig, title) => {
+  setBookPrompt: (envConfig, prompt) => {
     const state = get();
-    updateTable(envConfig, state, set, (table) => ({
+    const bookConfig: TTSRoleVoicesConfig = {
+      ...state.bookConfig,
+      bookPrompt: String(prompt ?? ''),
+    };
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
+
+  setSpeakerMap: (envConfig, tableId, map) =>
+    mutateTable(envConfig, get(), set, tableId, (table) => ({
+      ...table,
+      speakerMap: map,
+      // Bump the stamp: the controller keys its per-paragraph verdicts on it.
+      updatedAt: Date.now(),
+    })),
+
+  createTable: (envConfig, title) => {
+    const state = get();
+    const table: TTSRoleTable = {
+      ...createRoleTable(title),
+      bookKey: state.bookKey ?? '',
+      scope: 'book',
+      enabled: true,
+    };
+    // One active table per book: the previous holder parks itself.
+    updateRegistry(envConfig, state, set, (tables) =>
+      exclusiveBookBinding([...tables, table], table.id),
+    );
+    // Creating a table is opting in.
+    if (state.bookConfig.enabled === false) get().setEnabled(envConfig, true);
+  },
+
+  renameTable: (envConfig, tableId, title) =>
+    mutateTable(envConfig, get(), set, tableId, (table) => ({
       ...table,
       title: title.trim().slice(0, 60),
       updatedAt: Date.now(),
-    }));
+    })),
+
+  removeTable: (envConfig, tableId) =>
+    updateRegistry(envConfig, get(), set, (tables) =>
+      tables.filter((table) => table.id !== tableId),
+    ),
+
+  setTableScope: (envConfig, tableId, scope, options) => {
+    const state = get();
+    let result: TableScopeResult | null = null;
+    updateRegistry(envConfig, state, set, (tables) => {
+      // Merging is the caller's explicit choice (the card asked first), so it
+      // only runs when asked for; otherwise the rival table just parks.
+      if (options?.merge && scope === 'book') {
+        const merged = mergeTableIntoBookScope(tables, tableId, state.bookKey);
+        if (merged) {
+          result = {
+            merged: merged.merged,
+            added: merged.added,
+            filled: merged.filled,
+            speakers: merged.speakers,
+          };
+          return merged.tables;
+        }
+      }
+      return setRoleTableScope(tables, tableId, scope, state.bookKey);
+    });
+    return result;
   },
 
-  addCharacter: (envConfig, name) => {
+  setTableEnabled: (envConfig, tableId, enabled) =>
+    updateRegistry(envConfig, get(), set, (tables) =>
+      setRoleTableEnabled(tables, tableId, enabled),
+    ),
+
+  attachTableToBook: (envConfig, tableId) => {
     const state = get();
+    const title = state.globalConfig.tables?.find((table) => table.id === tableId)?.title ?? '';
+    let result = { moved: false, added: 0, filled: 0, speakers: 0 };
+    updateRegistry(envConfig, state, set, (tables) => {
+      const attached = attachRoleTableToBook(tables, tableId, state.bookKey);
+      result = {
+        moved: attached.moved,
+        added: attached.added,
+        filled: attached.filled,
+        speakers: attached.speakers,
+      };
+      return attached.tables;
+    });
+    // Attaching is opt-in, same as creating a table. Without this the book's
+    // master switch stays off, `buildRoleVoiceSource` returns null and every
+    // sentence — including the pool's narrator voice — reads on the default
+    // engine, so the user sees the table bound but hears no difference.
+    if (result.moved && get().bookConfig.enabled === false) get().setEnabled(envConfig, true);
+    return { ...result, title };
+  },
+
+  ensureBookTable: (envConfig) => {
+    const state = get();
+    if (!state.bookKey) return null;
+    const tables = state.globalConfig.tables ?? [];
+    const hash = bookHashOf(state.bookKey);
+    const mine = tables.filter(
+      (table) => table.scope === 'book' && bookHashOf(table.bookKey) === hash,
+    );
+    const active = mine
+      .filter((table) => table.enabled !== false)
+      .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
+    if (active) return active;
+    // A parked table of this book gets revived instead of stacking a second one.
+    const parked = [...mine].sort(
+      (a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0),
+    )[0];
+    if (parked) {
+      get().setTableEnabled(envConfig, parked.id, true);
+      return get().globalConfig.tables?.find((table) => table.id === parked.id) ?? null;
+    }
+    get().createTable(envConfig, '');
+    return newestBookTable(get().globalConfig.tables, state.bookKey);
+  },
+
+  addCharacter: (envConfig, tableId, name) => {
     const trimmed = String(name || '').trim();
     if (!trimmed) return null;
     let created: TTSRoleCharacter | null = null;
-    updateTable(envConfig, state, set, (table) => {
+    mutateTable(envConfig, get(), set, tableId, (table) => {
       if (table.characters.some((character) => character.name === trimmed)) return null;
       created = createRoleCharacter(trimmed);
       return { ...table, characters: [...table.characters, created], updatedAt: Date.now() };
@@ -242,10 +484,9 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     return created;
   },
 
-  addCharacters: (envConfig, names) => {
-    const state = get();
+  addCharacters: (envConfig, tableId, names) => {
     let added = 0;
-    updateTable(envConfig, state, set, (table) => {
+    mutateTable(envConfig, get(), set, tableId, (table) => {
       const existing = new Set(
         table.characters.flatMap((character) => [character.name, ...character.aliases]),
       );
@@ -260,9 +501,8 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     return added;
   },
 
-  updateCharacter: (envConfig, id, patch) => {
-    const state = get();
-    updateTable(envConfig, state, set, (table) => ({
+  updateCharacter: (envConfig, tableId, id, patch) =>
+    mutateTable(envConfig, get(), set, tableId, (table) => ({
       ...table,
       characters: table.characters.map((character) => {
         if (character.id !== id) return character;
@@ -275,28 +515,23 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
         return next;
       }),
       updatedAt: Date.now(),
-    }));
-  },
+    })),
 
-  removeCharacter: (envConfig, id) => {
-    const state = get();
-    updateTable(envConfig, state, set, (table) => ({
+  removeCharacter: (envConfig, tableId, id) =>
+    mutateTable(envConfig, get(), set, tableId, (table) => ({
       ...table,
       characters: table.characters.filter((character) => character.id !== id),
       updatedAt: Date.now(),
-    }));
-  },
+    })),
 
-  setCharacterVoice: (envConfig, id, lang, voice) => {
-    const state = get();
-    updateTable(envConfig, state, set, (table) => ({
+  setCharacterVoice: (envConfig, tableId, id, lang, voice) =>
+    mutateTable(envConfig, get(), set, tableId, (table) => ({
       ...table,
       characters: table.characters.map((character) =>
         character.id === id ? setVoiceForLang(character, lang, voice) : character,
       ),
       updatedAt: Date.now(),
-    }));
-  },
+    })),
 
   addPoolItems: (envConfig, items) => {
     const state = get();
@@ -304,9 +539,7 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     const pool = normalizeRolePool([...current, ...items]);
     const added = pool.length - current.length;
     if (added <= 0) return 0;
-    const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, pool };
-    persistGlobal(envConfig, globalConfig);
-    set({ globalConfig });
+    updateGlobal(envConfig, state, set, { pool });
     return added;
   },
 
@@ -315,9 +548,7 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     const pool = (state.globalConfig.pool ?? []).filter(
       (item) => !(item.engineId === engineId && item.voiceUri === voiceUri),
     );
-    const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, pool };
-    persistGlobal(envConfig, globalConfig);
-    set({ globalConfig });
+    updateGlobal(envConfig, state, set, { pool });
   },
 
   togglePoolItem: (envConfig, engineId, voiceUri) => {
@@ -327,9 +558,64 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
         ? { ...item, enabled: !item.enabled }
         : item,
     );
-    const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, pool };
+    updateGlobal(envConfig, state, set, { pool });
+  },
+
+  updatePoolItem: (envConfig, from, next) => {
+    const state = get();
+    const current = state.globalConfig.pool ?? [];
+    const fromIndex = current.findIndex(
+      (item) => item.engineId === from.engineId && item.voiceUri === from.voiceUri,
+    );
+    if (fromIndex < 0) return { characters: 0, rebound: false };
+
+    // Keep the entry in its slot: the pool is ordered, and the first enabled
+    // entry of a bucket is the one playback speaks. Appending the edited entry
+    // would quietly demote it behind its neighbours.
+    const nextKey = `${next.engineId}\u0000${next.voiceUri}`;
+    const pool = normalizeRolePool(
+      current
+        .map((item, index) => (index === fromIndex ? { ...next } : item))
+        // The voice it now points at may already be in the pool; the edit wins.
+        .filter(
+          (item, index) =>
+            index === fromIndex || `${item.engineId}\u0000${item.voiceUri}` !== nextKey,
+        ),
+    );
+
+    const voice: TTSRoleVoice = {
+      engineId: next.engineId,
+      voiceUri: next.voiceUri,
+      ...(next.style ? { style: next.style } : {}),
+      ...(next.styleDegree ? { styleDegree: next.styleDegree } : {}),
+    };
+    let characters = 0;
+    const tables = (state.globalConfig.tables ?? []).map((table) => {
+      let touched = false;
+      const nextCharacters = table.characters.map((character) => {
+        const voiceByLang = { ...(character.voiceByLang || {}) };
+        let changed = false;
+        for (const [lang, assigned] of Object.entries(voiceByLang)) {
+          if (!assigned || assigned.engineId !== from.engineId) continue;
+          if (assigned.voiceUri !== from.voiceUri) continue;
+          voiceByLang[lang] = { ...voice };
+          changed = true;
+        }
+        if (!changed) return character;
+        touched = true;
+        characters += 1;
+        return { ...character, voiceByLang };
+      });
+      return touched ? { ...table, characters: nextCharacters, updatedAt: Date.now() } : table;
+    });
+
+    const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, pool, tables };
     persistGlobal(envConfig, globalConfig);
     set({ globalConfig });
+    return {
+      characters,
+      rebound: from.engineId !== next.engineId || from.voiceUri !== next.voiceUri,
+    };
   },
 
   setPoolGroupEnabled: (envConfig, lang, category, enabled) => {
@@ -338,15 +624,13 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     const key = `${lang}|${category}`;
     if (enabled) delete groupEnabled[key];
     else groupEnabled[key] = false;
-    const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, groupEnabled };
-    persistGlobal(envConfig, globalConfig);
-    set({ globalConfig });
+    updateGlobal(envConfig, state, set, { groupEnabled });
   },
 
-  assignVoices: (envConfig, lang) => {
+  assignVoices: (envConfig, tableId, lang) => {
     const state = get();
     let assigned = 0;
-    updateTable(envConfig, state, set, (table) => {
+    mutateTable(envConfig, state, set, tableId, (table) => {
       const result = assignRoleVoices(table, state.globalConfig.pool ?? [], {
         lang,
         avoidRepeat: true,
@@ -358,51 +642,108 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     return assigned;
   },
 
-  clearVoices: (envConfig, lang) => {
-    const state = get();
-    updateTable(envConfig, state, set, (table) => ({
+  clearVoices: (envConfig, tableId, lang) =>
+    mutateTable(envConfig, get(), set, tableId, (table) => ({
       ...table,
       characters: table.characters.map((character) => setVoiceForLang(character, lang, null)),
       updatedAt: Date.now(),
-    }));
+    })),
+
+  importRoles: (envConfig, payload) => {
+    const state = get();
+    const applied = applyRoleImport(payload, {
+      tables: state.globalConfig.tables ?? [],
+      pool: state.globalConfig.pool ?? [],
+      groupEnabled: state.globalConfig.groupEnabled ?? {},
+    });
+    updateGlobal(envConfig, state, set, {
+      pool: applied.pool,
+      groupEnabled: applied.groupEnabled,
+      tables: applied.tables,
+    });
+    return applied.summary;
+  },
+
+  clearTables: (envConfig) => {
+    updateRegistry(envConfig, get(), set, () => []);
+  },
+
+  clearPool: (envConfig) => {
+    updateGlobal(envConfig, get(), set, { pool: [], groupEnabled: {} });
   },
 }));
 
-// The table(s) a book reads with: its own, or the shared global one.
-const tablesForConfig = (
-  bookConfig: TTSRoleVoicesConfig,
-  globalConfig: TTSRoleVoicesConfig,
-): TTSRoleTable[] => {
-  // An empty table still counts: the pool's narrator/dialogue buckets are what
-  // make "read the narration in this voice" work before any character exists.
-  if (bookConfig.scope === 'global') {
-    return globalConfig.table ? [globalConfig.table] : [];
+/**
+ * The AI speaker answers a book reads with. They live on the character tables
+ * (one unit with the cast), so a book with its own table plus a global one
+ * hears both — the own table's answers win per paragraph and per quote.
+ * `legacy` is the pre-migration copy on the book config, used only while no
+ * active table carries speakers of its own.
+ */
+export const resolveSpeakerMap = (
+  tables: readonly TTSRoleTable[],
+  legacy?: TTSRoleSpeakerMap,
+): TTSRoleSpeakerMap | undefined => {
+  const withMap = tables.filter((table) => !!table.speakerMap);
+  if (!withMap.length) return legacy;
+  // `tables` is in matching priority order (own table first); the later merge
+  // wins, so walk from the lowest priority up.
+  let merged: TTSRoleSpeakerMap | undefined;
+  for (let index = withMap.length - 1; index >= 0; index -= 1) {
+    merged = mergeSpeakerMaps(merged, withMap[index]!.speakerMap);
   }
-  if (bookConfig.scope === 'book') {
-    return bookConfig.table ? [bookConfig.table] : [];
-  }
-  return [];
+  return merged;
 };
 
 // Read straight from the stores, so the speech pipeline never depends on this
 // store having been mounted (the settings page may never have been opened).
+// `enabled` is the book's master switch: off means the book reads without any
+// role influence, not even the pool's narrator / dialogue fallback buckets.
 export const getActiveRoleVoiceConfig = (
   bookKey: string | null,
-): { tables: TTSRoleTable[]; pool: TTSRolePoolItem[]; groupEnabled: Record<string, boolean> } => {
-  const globalConfig = globalConfigOf();
-  const bookConfig = bookKey ? bookConfigOf(bookKey) : normalizeRoleConfig(null);
-  return {
-    tables: tablesForConfig(bookConfig, globalConfig),
-    pool: globalConfig.pool ?? [],
-    groupEnabled: globalConfig.groupEnabled || {},
-  };
+): {
+  enabled: boolean;
+  tables: TTSRoleTable[];
+  pool: TTSRolePoolItem[];
+  groupEnabled: Record<string, boolean>;
+  speakerMap?: TTSRoleSpeakerMap;
+} => {
+  const settings = useSettingsStore.getState().settings;
+  const globalConfig = normalizeRoleConfig(settings?.globalViewSettings?.ttsRoleVoices);
+  const bookConfig = bookConfigOf(bookKey);
+  const pool = globalConfig.pool ?? [];
+  const groupEnabled = globalConfig.groupEnabled || {};
+  // AI speaker answers are per book (the pass costs minutes, so it is paid and
+  // stored per book), never global — but they ride on the book's tables.
+  const speakerMapOf = (tables: TTSRoleTable[]) => resolveSpeakerMap(tables, bookConfig.speakerMap);
+
+  if (bookConfig.enabled === false)
+    return {
+      enabled: false,
+      tables: [],
+      pool,
+      groupEnabled,
+      speakerMap: speakerMapOf([]),
+    };
+
+  // Once migrated, the registry is the only source. Before the dialog has ever
+  // opened, fall back to the v1 mapping so playback still works unchanged.
+  const migrated = Array.isArray(settings?.globalViewSettings?.ttsRoleVoices?.tables);
+  const tables = migrated
+    ? activeRoleTables(globalConfig.tables, bookKey)
+    : bookConfig.scope === 'global' && globalConfig.table
+      ? [globalConfig.table]
+      : bookConfig.scope === 'book' && bookConfig.table
+        ? [bookConfig.table]
+        : [];
+  return { enabled: true, tables, pool, groupEnabled, speakerMap: speakerMapOf(tables) };
 };
 
 // A cheap fingerprint so the controller can tell whether an edit landed: the
 // config object identity changes on every unrelated settings write, so it
 // cannot be compared directly.
 export const roleVoiceSignature = (bookKey: string | null): string => {
-  const { tables, pool, groupEnabled } = getActiveRoleVoiceConfig(bookKey);
+  const { tables, pool, groupEnabled, speakerMap } = getActiveRoleVoiceConfig(bookKey);
   return JSON.stringify({
     tables: tables.map((table) => ({
       id: table.id,
@@ -415,22 +756,29 @@ export const roleVoiceSignature = (bookKey: string | null): string => {
     })),
     pool: pool.map((item) => [item.engineId, item.voiceUri, item.category, item.enabled]),
     groupEnabled: Object.entries(groupEnabled).filter(([, on]) => on === false),
+    // A fresh AI pass must invalidate the controller's per-paragraph verdicts.
+    speakers: speakerMap?.savedAt ?? 0,
   });
 };
 
 // Everything the speech pipeline needs, resolved once per paragraph batch.
 // `null` when this book reads without roles — the controller then leaves the
 // marks untouched and the language's default voice speaks every sentence.
+// The pool's fallback buckets work without any table: narrator / generic
+// dialogue / default female / male colour a book that never named a character.
 export const buildRoleVoiceSource = (bookKey: string | null): RoleVoiceSource | null => {
-  const { tables, pool, groupEnabled } = getActiveRoleVoiceConfig(bookKey);
-  if (!tables.length) return null;
+  const { enabled, tables, pool, groupEnabled, speakerMap } = getActiveRoleVoiceConfig(bookKey);
+  if (!enabled) return null;
   const byId = new Map<string, TTSRoleCharacter>();
   for (const table of tables) {
     for (const character of table.characters) byId.set(character.id, character);
   }
   return {
     tables,
+    hasFallback: pool.some((item) => !!item.voiceUri && item.enabled !== false),
     signature: roleVoiceSignature(bookKey),
+    speakerMap: speakerMap?.entries,
+    speakerBlocks: speakerMap?.blocks,
     voiceFor: (roleId, lang) => {
       const character = byId.get(roleId);
       if (!character) return null;
@@ -441,12 +789,16 @@ export const buildRoleVoiceSource = (bookKey: string | null): RoleVoiceSource | 
   };
 };
 
-// Active character table for the reader UI (role chips, hit counts).
-export const useActiveRoleTable = (): TTSRoleTable | null => {
+// The tables the reader UI (role chips, hit counts) works with: the book's own
+// enabled ones first, then the global one.
+export const useActiveRoleTables = (): TTSRoleTable[] => {
   const bookConfig = useTTSRoleStore((state) => state.bookConfig);
   const globalConfig = useTTSRoleStore((state) => state.globalConfig);
-  return (bookConfig.scope === 'global' ? globalConfig.table : bookConfig.table) ?? null;
+  const bookKey = useTTSRoleStore((state) => state.bookKey);
+  if (bookConfig.enabled === false) return [];
+  if (Array.isArray(globalConfig.tables)) return activeRoleTables(globalConfig.tables, bookKey);
+  const legacy: TTSRoleTable[] = [];
+  if (bookConfig.scope === 'book' && bookConfig.table) legacy.push(bookConfig.table);
+  if (bookConfig.scope === 'global' && globalConfig.table) legacy.push(globalConfig.table);
+  return bookConfig.scope === 'off' ? [] : legacy;
 };
-
-export const useActiveRoleScope = (): TTSRoleScope =>
-  useTTSRoleStore((state) => state.bookConfig.scope);

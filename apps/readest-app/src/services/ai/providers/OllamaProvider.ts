@@ -4,6 +4,7 @@ import type { AIProvider, AISettings, AIProviderName } from '../types';
 import { aiLogger } from '../logger';
 import { AI_TIMEOUTS } from '../utils/retry';
 import { getAIFetch } from '../utils/httpFetch';
+import { ollamaRootUrl } from '../utils/ollamaUrl';
 
 /**
  * Provider for a local (or LAN) Ollama instance.
@@ -23,19 +24,29 @@ export class OllamaProvider implements AIProvider {
   private ollama;
   private settings: AISettings;
   private httpFetch: typeof fetch;
+  // Root of the native API: a pasted `/v1` would turn `/api/tags` into a 404.
+  private rootUrl: string;
 
   constructor(settings: AISettings) {
     this.settings = settings;
     this.httpFetch = getAIFetch();
+    this.rootUrl = ollamaRootUrl(settings.ollamaBaseUrl);
     this.ollama = createOllama({
-      baseURL: settings.ollamaBaseUrl || 'http://127.0.0.1:11434',
+      baseURL: this.rootUrl,
       fetch: this.httpFetch,
     });
     aiLogger.provider.init('ollama', settings.ollamaModel || 'llama3.2');
   }
 
   getModel(): LanguageModel {
-    return this.ollama(this.settings.ollamaModel || 'llama3.2');
+    const modelId = this.settings.ollamaModel || 'llama3.2';
+    // LOCAL CUSTOMIZATION (not upstream): the "disable thinking mode" switch.
+    // Unlike the OpenAI-compatible providers, Ollama takes `think` as a model
+    // setting (native /api/chat), not as a body field.
+    if (this.settings.disableThinking) {
+      return this.ollama(modelId, { think: false });
+    }
+    return this.ollama(modelId);
   }
 
   getEmbeddingModel(): EmbeddingModel {
@@ -46,7 +57,7 @@ export class OllamaProvider implements AIProvider {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), AI_TIMEOUTS.OLLAMA_CONNECT);
-      const response = await this.httpFetch(`${this.settings.ollamaBaseUrl}/api/tags`, {
+      const response = await this.httpFetch(`${this.rootUrl}/api/tags`, {
         signal: controller.signal,
       });
       clearTimeout(timeout);
@@ -60,7 +71,7 @@ export class OllamaProvider implements AIProvider {
     try {
       const controller = new AbortController();
       const timeout = setTimeout(() => controller.abort(), AI_TIMEOUTS.HEALTH_CHECK);
-      const response = await this.httpFetch(`${this.settings.ollamaBaseUrl}/api/tags`, {
+      const response = await this.httpFetch(`${this.rootUrl}/api/tags`, {
         signal: controller.signal,
       });
       clearTimeout(timeout);

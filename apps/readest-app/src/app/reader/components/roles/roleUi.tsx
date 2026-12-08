@@ -1,10 +1,17 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useState } from 'react';
+import { MdPlayArrow, MdStop } from 'react-icons/md';
 import type { TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
+import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { useReaderStore } from '@/store/readerStore';
-import { countRoleHits, detectChapterText, type DetectedRole } from '@/services/tts/roleDetect';
+import { countChapterRoleHits } from '@/services/tts/roleDetect';
 import { ROLE_POOL_CATEGORIES, voiceLang } from '@/services/tts/roleStore';
+import {
+  createVoiceStyleSettings,
+  type VoiceStyleSettings,
+} from '@/services/tts/voiceStyleSettings';
+import { getSampleText } from '@/services/tts/voicePreviewText';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration — shared pieces of
 // the three configuration pages.
@@ -98,6 +105,9 @@ export const useChapterRoleHits = (
             character.aliases,
             character.gender,
           ]),
+          // A fresh 「AI 识别」 pass changes the counts without touching a
+          // character, so the stamp has to join the signature.
+          table.speakerMap?.savedAt ?? 0,
         ]),
       ),
     [tables],
@@ -113,8 +123,16 @@ export const useChapterRoleHits = (
     const timer = setTimeout(() => {
       try {
         const paragraphs = readChapterParagraphs(bookKey);
-        const detected: DetectedRole[] = detectChapterText(paragraphs, tables, lang, segmenterFor);
-        if (!cancelled) setHits({ ...countRoleHits(detected), ready: true });
+        // The AI pass wins over the rule scan here exactly as it does at
+        // playback, so the count next to a name is what the book will actually
+        // sound like.
+        const blocks = tables.flatMap((table) => table.speakerMap?.blocks ?? []);
+        if (!cancelled) {
+          setHits({
+            ...countChapterRoleHits(paragraphs, tables, lang, segmenterFor, blocks),
+            ready: true,
+          });
+        }
       } catch (err) {
         console.warn('[roles] chapter scan failed', err);
         if (!cancelled) setHits({ byRole: new Map(), dialogue: 0, located: 0, ready: false });
@@ -134,19 +152,27 @@ export const useChapterRoleHits = (
 
 // The sentence splitter is passed in so the hook stays free of module state.
 
-export const GenderBadge: React.FC<{ gender: string; label: (key: string) => string }> = ({
-  gender,
-  label,
-}) => {
+// The voice library's own gender mark (♀ / ♂, pink / blue). Every role surface
+// prints this — pool rows, character cards, the assignment table and the
+// suggestion chips — so a character reads the same here as a voice does in the
+// library. `title` carries the word, since the glyph alone is not announced.
+export const GenderMark: React.FC<{
+  gender?: string;
+  label: (key: string) => string;
+  className?: string;
+}> = ({ gender, label, className }) => {
   if (!gender) return null;
   return (
     <span
+      aria-hidden='true'
+      title={gender === 'female' ? label('Female') : label('Male')}
       className={clsx(
-        'badge badge-sm shrink-0',
-        gender === 'female' ? 'badge-secondary' : 'badge-info',
+        'w-4 flex-none text-center text-[13px] leading-none',
+        gender === 'female' ? 'text-pink-500' : 'text-blue-500',
+        className,
       )}
     >
-      {gender === 'female' ? label('Female') : label('Male')}
+      {gender === 'female' ? '♀' : '♂'}
     </span>
   );
 };
@@ -168,11 +194,93 @@ export const ROLE_FALLBACK_ROWS = ROLE_POOL_CATEGORIES.filter(
   hint: category.hint,
 }));
 
-export const voiceDisplay = (voice: TTSRoleVoice | null, engineName?: string): string => {
+// Pool entries carry the human-facing voice name (`知识讲解`) alongside the raw
+// voiceUri (`BV102_streaming`). Show the name whenever it is available — the
+// id is a machine key and means nothing in the UI. The same applies to engine
+// ids: built-in/imported engines get a display name even when the engine is not
+// installed in this session, so the pool never reads as random codes.
+const ENGINE_LABELS: Record<string, string> = {
+  'edge-tts': 'Edge TTS',
+  'readest-tts': 'Readest Voice',
+  'xunfei-tts': '讯飞 TTS',
+  'doubao-maoxiang': '豆包 TTS',
+  'mstrans-tts': '微软翻译 TTS',
+  'baidu-tts': '百度 TTS',
+  'hunyuan-tts': '混元 TTS',
+};
+
+export const engineDisplayName = (id: string, groups: TTSVoicesGroup[] | null): string =>
+  ENGINE_LABELS[id] ?? groups?.find((group) => (group.engine || group.id) === id)?.name ?? id;
+
+export type RoleVoiceMeta = (
+  voice: TTSRoleVoice | null,
+  opts: { voiceName?: string; label: (key: string) => string },
+) => string;
+
+export interface VoiceMetaContext {
+  groups: TTSVoicesGroup[] | null;
+  lang: string;
+  catalog: Map<string, FlatVoice>;
+  styleSettings: VoiceStyleSettings;
+}
+
+// The one description a voice gets on every role surface: name · engine ·
+// language · style · strength, in the same order the pool prints them. Style
+// and strength are the only fields that tell two same-named voices apart (豆包
+// ships ~90 such pairs), so a surface that drops them shows two rows that look
+// identical. The style read here is the one synthesis will actually use — the
+// voice's saved per-voice option first, the copy stored on the role second.
+export const voiceMetaLine = (
+  voice: TTSRoleVoice | null,
+  ctx: VoiceMetaContext & { voiceName?: string; label: (key: string) => string },
+): string => {
   if (!voice?.voiceUri) return '';
-  return engineName
-    ? `${voice.voiceUri.replace(/^[a-z]{2}-[A-Z]{2}-/, '')} · ${engineName}`
-    : voice.voiceUri;
+  const flat = ctx.catalog.get(poolVoiceKey(voice.engineId, voice.voiceUri));
+  const parts = [ctx.voiceName || flat?.voice.name || voice.voiceUri];
+  parts.push(engineDisplayName(voice.engineId, ctx.groups));
+  const language = langLabel(
+    voiceLang({ voiceUri: voice.voiceUri, lang: flat?.voice.lang ?? ctx.lang }) || '',
+  );
+  if (language) parts.push(language);
+  if (!flat) return parts.join(' · ');
+
+  const saved = ctx.styleSettings.getOptions(voice.voiceUri);
+  const style = saved?.style || voice.style;
+  if (style && style !== 'Default') {
+    const styles = ctx.styleSettings.getStyles(flat.group, flat.voice);
+    // A lone 默认 is not a style: printing it on every row would only add
+    // noise, exactly like the pool's candidate list.
+    const label =
+      styles && styles.length > 1 ? styles.find((option) => option.code === style)?.label : '';
+    if (label) parts.push(`${ctx.label('Voice Style')} ${label}`);
+  }
+  const degree = saved?.styleDegree || voice.styleDegree;
+  if (degree) {
+    const degrees = ctx.styleSettings.getDegrees(flat.group, flat.voice);
+    const label = degrees?.find((option) => option.code === degree)?.label;
+    // 语速 for engines that use the slot for pace; 风格强度 otherwise.
+    const slot = ctx.styleSettings.getDegreesLabel(flat.group) || ctx.label('Style Strength');
+    if (label) parts.push(`${slot} ${label}`);
+  }
+  return parts.join(' · ');
+};
+
+// The per-page wiring for `voiceMetaLine`: one style catalog and one lookup of
+// the engine listings, reused by every row on the page.
+export const useRoleVoiceMeta = (groups: TTSVoicesGroup[] | null, lang: string): RoleVoiceMeta => {
+  const styleSettings = useMemo(createVoiceStyleSettings, []);
+  const catalog = useMemo(() => {
+    const map = new Map<string, FlatVoice>();
+    for (const item of flattenVoices(groups)) {
+      map.set(poolVoiceKey(item.engineId, item.voice.id), item);
+    }
+    return map;
+  }, [groups]);
+
+  return useMemo(
+    () => (voice, opts) => voiceMetaLine(voice, { ...opts, groups, lang, catalog, styleSettings }),
+    [catalog, groups, lang, styleSettings],
+  );
 };
 
 export const langLabel = (lang: string): string => {
@@ -196,4 +304,61 @@ export const voicesForLang = (groups: TTSVoicesGroup[] | null, lang: string): Fl
     const itemLang = voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang });
     return !code || itemLang === code;
   });
+};
+
+// A preview button that resolves an engine/voice pair (as stored in the pool
+// or on a character) back to the installed FlatVoice, then reads the common
+// sample sentence. Shared by the role cards, the pool list and the assignment
+// table so every voice is audible in one tap. When the owning engine is not
+// installed in this session there is no FlatVoice to speak it, so the button
+// is disabled with an explanatory title rather than silently doing nothing.
+export const useRoleVoicePreview = (lang: string) => {
+  const preview = useVoicePreview((voice) => ({
+    text: getSampleText(voiceLang({ voiceUri: voice.id, lang: voice.lang }) || lang),
+    lang: voice.lang || lang,
+  }));
+  const resolve = (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string) =>
+    flat?.find((item) => item.engineId === engineId && item.voice.id === voiceUri);
+  return {
+    toggle: (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string) => {
+      const found = resolve(flat, engineId, voiceUri);
+      if (found) preview.toggle(found.group, found.voice);
+    },
+    statusOf: (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string) => {
+      const found = resolve(flat, engineId, voiceUri);
+      return found ? preview.statusOf(found.group, found.voice) : null;
+    },
+  };
+};
+
+interface RoleVoicePreviewButtonProps {
+  engineId: string;
+  voiceUri: string;
+  voices: FlatVoice[];
+  preview: ReturnType<typeof useRoleVoicePreview>;
+  label: (key: string) => string;
+  className?: string;
+}
+
+export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
+  engineId,
+  voiceUri,
+  voices,
+  preview,
+  label,
+  className,
+}) => {
+  const installed = voices.some((item) => item.engineId === engineId && item.voice.id === voiceUri);
+  const playing = preview.statusOf(voices, engineId, voiceUri);
+  return (
+    <button
+      className={clsx('btn btn-ghost btn-sm h-8 w-8 shrink-0 p-0', className)}
+      aria-label={label('Preview')}
+      title={installed ? label('Preview') : label('Voice engine not installed')}
+      disabled={!installed}
+      onClick={() => preview.toggle(voices, engineId, voiceUri)}
+    >
+      {playing ? <MdStop className='h-4 w-4' /> : <MdPlayArrow className='h-4 w-4' />}
+    </button>
+  );
 };

@@ -12,7 +12,13 @@ import { getEnabledCustomTTSServices } from '@/store/customTTSStore';
 import { isCustomTTSAllowed } from '@/utils/access';
 import { loadVoiceLibrary, type VoiceLibrary } from '@/services/tts/voiceLibrary';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import type { TTSRoleScope } from '@/types/book';
+import {
+  parseRoleExport,
+  serializeRoleExport,
+  type RoleImportSummary,
+} from '@/services/tts/roleTransfer';
+import { useFileSelector } from '@/hooks/useFileSelector';
+import { eventDispatcher } from '@/utils/event';
 import Dialog from '@/components/Dialog';
 import Dropdown from '@/components/Dropdown';
 import Menu from '@/components/Menu';
@@ -31,6 +37,9 @@ import { bookLangOf } from './roles/roleUi';
 // AI Assistant — opened from the reader's view menu. They share the header
 // (title, ⋮ menu, close) and the dialog's own back handling, so a sub-page
 // (the replace rules' import view) never needs a second back button.
+//
+// The roles mode's ⋮ menu is the data menu (import / export / clear), in the
+// OnlyRead ↔ Readest interop format; per-table scope lives on each card.
 
 export type ReaderToolsMode = 'replace' | 'roles' | 'ai';
 
@@ -50,41 +59,159 @@ const ROLES_TABS: { id: RolesTab; label: string }[] = [
   { id: 'assignment', label: 'Assignment' },
 ];
 
-// The roles page's own ⋮ menu: the three scopes, which is the only thing in
-// this dialog that belongs to one book rather than the whole app.
-const RoleScopeMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = ({
+const importSummaryText = (
+  summary: RoleImportSummary,
+  _: (key: string, options?: Record<string, unknown>) => string,
+): string => {
+  const parts: string[] = [];
+  if (summary.tablesCreated)
+    parts.push(_('{{count}} tables created', { count: summary.tablesCreated }));
+  if (summary.tablesOverwritten)
+    parts.push(_('{{count}} tables overwritten', { count: summary.tablesOverwritten }));
+  if (summary.charactersImported)
+    parts.push(_('{{count}} characters imported', { count: summary.charactersImported }));
+  if (summary.poolAdded) parts.push(_('{{count}} pool voices added', { count: summary.poolAdded }));
+  if (summary.poolEnabledUpdated)
+    parts.push(_('{{count}} pool toggles updated', { count: summary.poolEnabledUpdated }));
+  if (summary.skippedEngines)
+    parts.push(_('{{count}} non-portable entries skipped', { count: summary.skippedEngines }));
+  return parts.join('，');
+};
+
+// The roles page's own ⋮ menu: data in and out, in the shared interop format.
+// Confirmations for the two clear actions are simple two-step menu items so a
+// mis-tap can never wipe the pool silently.
+const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = ({
   setIsDropdownOpen,
 }) => {
   const _ = useTranslation();
-  const { envConfig } = useEnv();
-  const scope = useTTSRoleStore((state) => state.bookConfig.scope);
-  const setScope = useTTSRoleStore((state) => state.setScope);
+  const { appService, envConfig } = useEnv();
+  const { selectFiles } = useFileSelector(appService, _);
+  const store = useTTSRoleStore();
+  const [confirming, setConfirming] = useState<'tables' | 'pool' | null>(null);
+  const [busy, setBusy] = useState(false);
 
-  const pick = (next: TTSRoleScope) => {
-    setScope(envConfig, next);
+  const toast = (type: 'success' | 'warning' | 'error', message: string) =>
+    eventDispatcher.dispatch('toast', { type, message, timeout: 5000 });
+
+  const close = () => {
+    setConfirming(null);
     setIsDropdownOpen?.(false);
+  };
+
+  const handleExport = () => {
+    if (!appService) return;
+    const result = serializeRoleExport(
+      store.globalConfig.tables ?? [],
+      store.globalConfig.pool ?? [],
+      store.globalConfig.groupEnabled,
+    );
+    const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
+    void appService
+      .saveFile(`readest-tts-roles-${stamp}.json`, result.json, { mimeType: 'application/json' })
+      .then((saved) => {
+        if (saved) {
+          toast(
+            'success',
+            result.skippedEngines
+              ? _('Roles exported. {{count}} non-portable engine entries stayed behind.', {
+                  count: result.skippedEngines,
+                })
+              : _('Roles exported'),
+          );
+        }
+      })
+      .catch(() => toast('error', _('Export failed')));
+    close();
+  };
+
+  const handleImport = async () => {
+    setBusy(true);
+    try {
+      const result = await selectFiles({
+        type: 'generic',
+        accept: 'application/json,.json',
+        extensions: ['json'],
+        multiple: false,
+      });
+      if (result.error || result.files.length === 0) return;
+      const picked = result.files[0]!;
+      let text = '';
+      if (picked.file) {
+        text = await picked.file.text();
+      } else if (picked.path && appService) {
+        const read = await appService.readFile(picked.path, 'None', 'text');
+        text = typeof read === 'string' ? read : '';
+      }
+      const parsed = parseRoleExport(text);
+      if (!parsed.ok) {
+        toast(
+          'error',
+          parsed.reason === 'unsupported-version'
+            ? _('This file was exported by a newer version')
+            : _('Not a role data file'),
+        );
+        return;
+      }
+      const summary = store.importRoles(envConfig, parsed.payload);
+      toast(
+        'success',
+        summary.charactersImported || summary.poolAdded || summary.tablesCreated
+          ? _('Imported: {{summary}}', { summary: importSummaryText(summary, _) })
+          : _('Nothing new to import'),
+      );
+    } catch (err) {
+      console.warn('[roles] import failed', err);
+      toast('error', _('Could not read this file'));
+    } finally {
+      setBusy(false);
+    }
   };
 
   return (
     <Menu className={clsx('dialog-menu dropdown-content no-triangle z-20 shadow-2xl')}>
       <MenuItem
-        label={_('Apply to All Books')}
-        toggled={scope === 'global'}
-        onClick={() => pick('global')}
+        label={busy ? _('Importing…') : _('Import Role Data')}
+        disabled={busy}
+        onClick={() => {
+          setConfirming(null);
+          void handleImport();
+        }}
+      />
+      <MenuItem label={_('Export Role Data')} onClick={handleExport} />
+      <MenuItem
+        label={_('Clear Character Tables')}
+        toggled={confirming === 'tables'}
+        onClick={() => {
+          if (confirming === 'tables') {
+            store.clearTables(envConfig);
+            toast('success', _('Every character table cleared'));
+            close();
+          } else {
+            setConfirming('tables');
+          }
+        }}
       />
       <MenuItem
-        label={_('Apply to This Book')}
-        toggled={scope === 'book'}
-        onClick={() => pick('book')}
+        label={_('Clear Voice Pool')}
+        toggled={confirming === 'pool'}
+        onClick={() => {
+          if (confirming === 'pool') {
+            store.clearPool(envConfig);
+            toast('success', _('Voice pool cleared'));
+            close();
+          } else {
+            setConfirming('pool');
+          }
+        }}
       />
-      <MenuItem label={_('Turn Off')} toggled={scope === 'off'} onClick={() => pick('off')} />
     </Menu>
   );
 };
 
 const ReaderToolsDialog: React.FC = () => {
   const _ = useTranslation();
-  const { appService } = useEnv();
+  const { appService, envConfig } = useEnv();
   const { token } = useAuth();
   const { sideBarBookKey } = useSidebarStore();
   const bookData = useBookData(sideBarBookKey);
@@ -108,6 +235,15 @@ const ReaderToolsDialog: React.FC = () => {
       const detail = event.detail as { visible?: boolean; mode?: ReaderToolsMode } | undefined;
       if (detail?.mode) setMode(detail.mode);
       if (detail?.mode === 'replace') setReplaceSubView('list');
+      // Drop the cached voice library on close. A plugin imported from the
+      // settings page while this dialog was shut would otherwise never appear
+      // in the pool/assignment pickers — the `if (library) return` guard kept
+      // serving the pre-import engine list for the whole session.
+      if (!detail?.visible) {
+        setLibrary(null);
+        setGroups(null);
+        setLanguages([]);
+      }
       setIsOpen(!!detail?.visible);
     };
     const el = document.getElementById(dialogId);
@@ -117,8 +253,8 @@ const ReaderToolsDialog: React.FC = () => {
 
   useEffect(() => {
     if (!isOpen) return;
-    if (mode === 'roles') loadRoles(sideBarBookKey);
-  }, [isOpen, mode, sideBarBookKey, loadRoles]);
+    if (mode === 'roles') loadRoles(envConfig, sideBarBookKey);
+  }, [isOpen, mode, sideBarBookKey, envConfig, loadRoles]);
 
   // The pool and the voice pickers need every engine's voices, loaded once per
   // opening of the roles page.
@@ -206,7 +342,7 @@ const ReaderToolsDialog: React.FC = () => {
             buttonClassName='btn btn-ghost h-8 min-h-8 w-8 p-0 flex items-center justify-center'
             toggleButton={<PiDotsThreeVerticalBold />}
           >
-            <RoleScopeMenu />
+            <RoleDataMenu />
           </Dropdown>
         )}
         <button

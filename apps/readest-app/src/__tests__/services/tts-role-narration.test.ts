@@ -85,6 +85,48 @@ describe('detectRolesInParagraph', () => {
     expect(next[0]).toMatchObject({ dialogue: true, roleId: '' });
   });
 
+  // LOCAL CUSTOMIZATION (L97): a speech that spans paragraphs. The second
+  // paragraph carries no opening quote (`几处败垣围故井…人家。”`), so a scan that
+  // starts at that paragraph sees nothing to attribute and reads it as
+  // narration — the speaker is lost even though the model named him.
+  it('reads a paragraph that only closes a quote as the tail of that quote', () => {
+    const t = table(['张十五']);
+    const out = detectRolesInParagraph(
+      [{ name: '0', text: '几处败垣围故井，向来一一是人家。”' }],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]).toMatchObject({ dialogue: true, roleId: '' });
+  });
+
+  it('continues an open quote, including verse lines that carry no quote at all', () => {
+    const t = table(['张十五']);
+    const carry = createRoleDetectCarry();
+    const open = detectRolesInParagraph(
+      [
+        { name: '0', text: '张十五道：' },
+        { name: '1', text: '“众位听了，常言道得好：' },
+      ],
+      [t],
+      carry,
+    );
+    expect(open[1]).toMatchObject({ dialogue: true, roleId: byName(t, '张十五').id });
+    // The verses are still the speaker's speech: no quote, no tag, but the
+    // quote opened one paragraph up is still open — and its owner carries over,
+    // so they are not read by the generic dialogue voice.
+    const verses = detectRolesInParagraph(
+      [
+        { name: '0', text: '为人切莫用欺心，举头三尺有神明。' },
+        { name: '1', text: '若还作恶无报应，天下凶徒人吃人。' },
+      ],
+      [t],
+      carry,
+    );
+    expect(verses.map((item) => item.dialogue)).toEqual([true, true]);
+    expect(verses[0]!.roleId).toBe(byName(t, '张十五').id);
+    expect(verses[1]!.roleId).toBe(byName(t, '张十五').id);
+  });
+
   it('reports dialogue without a speaker instead of guessing', () => {
     const t = table(['哈利']);
     const out = detectRolesInParagraph(
@@ -106,6 +148,21 @@ describe('detectRolesInParagraph', () => {
       createRoleDetectCarry(),
     );
     expect(countRoleHits(out)).toMatchObject({ dialogue: 1, located: 1 });
+  });
+
+  it('classifies dialogue with no table, so the pool fallbacks still apply', () => {
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '天黑了，风很冷。' },
+        { name: '1', text: '“你们不能进去。”她说道。' },
+      ],
+      [],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]).toMatchObject({ dialogue: false, roleId: '' });
+    // No speaker to name, but the pronoun tag still gives the gender the
+    // default-female bucket reads.
+    expect(out[1]).toMatchObject({ dialogue: true, roleId: '', gender: 'female' });
   });
 });
 

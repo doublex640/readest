@@ -11,6 +11,8 @@ import {
   type OpenRouterModelInfo,
 } from '@/services/ai/providers/OpenRouterProvider';
 import { DEFAULT_AI_SETTINGS, GATEWAY_MODELS, MODEL_PRICING } from '@/services/ai/constants';
+import { ollamaRootUrl } from '@/services/ai/utils/ollamaUrl';
+import { getAIFetch } from '@/services/ai/utils/httpFetch';
 import type { AISettings, AIProviderName } from '@/services/ai/types';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
@@ -85,6 +87,13 @@ const AIPanel: React.FC = () => {
   const [ollamaEmbeddingModel, setOllamaEmbeddingModel] = useState(aiSettings.ollamaEmbeddingModel);
   const [ollamaModels, setOllamaModels] = useState<string[]>([]);
   const [fetchingModels, setFetchingModels] = useState(false);
+  // Why the last probe failed (HTTP status / network / CORS). The bare
+  // "No models detected" left the user guessing whether the port was wrong.
+  const [ollamaModelsError, setOllamaModelsError] = useState('');
+  // Set when the URL turns out to be an OpenAI-compatible server rather than a
+  // native Ollama one (llama.cpp / llama-swap / LM Studio / vLLM). Holds the
+  // `/v1` base URL to carry over if the user accepts the switch.
+  const [ollamaAltServer, setOllamaAltServer] = useState('');
   const [gatewayKey, setGatewayKey] = useState(aiSettings.aiGatewayApiKey ?? '');
 
   // ---- OpenRouter (OpenAI-compatible) state ----
@@ -146,9 +155,13 @@ const AIPanel: React.FC = () => {
     if (!ollamaUrl || !enabled) return;
 
     setFetchingModels(true);
+    setOllamaModelsError('');
+    setOllamaAltServer('');
     try {
-      const response = await fetch(`${ollamaUrl}/api/tags`);
-      if (!response.ok) throw new Error('Failed to fetch models');
+      // A pasted `/v1` base URL (the OpenAI-compatible form) must not end up as
+      // `/v1/api/tags` — that 404 is what showed "No models detected".
+      const response = await getAIFetch()(`${ollamaRootUrl(ollamaUrl)}/api/tags`);
+      if (!response.ok) throw new Error(`HTTP ${response.status}`);
       const data = await response.json();
       const models = data.models?.map((m: { name: string }) => m.name) || [];
 
@@ -156,8 +169,41 @@ const AIPanel: React.FC = () => {
       if (models.length > 0 && !models.includes(ollamaModel)) {
         setOllamaModel(models[0]!);
       }
-    } catch (_err) {
+    } catch (err) {
       setOllamaModels([]);
+      let hint = (err as Error)?.message || 'request failed';
+      // A browser build cannot reach a localhost server that sends no CORS
+      // headers — a TypeError surfaces only as "Failed to fetch", which reads
+      // like a typo in the URL. Name the real cause for the web build.
+      if (/failed to fetch|networkerror|load failed/i.test(hint)) {
+        hint = _(
+          'Cannot reach the server: the web build blocks cross-origin localhost requests. Use the desktop app, or enable CORS on the server.',
+        );
+      }
+      // A local llama.cpp / llama-swap / LM Studio server answers /v1/models
+      // but has no native /api/tags. Say so, instead of leaving the user with
+      // a bare "No models detected" on the wrong provider tab.
+      try {
+        const root = ollamaRootUrl(ollamaUrl);
+        const alt = await getAIFetch()(`${root}/v1/models`, {
+          signal: AbortSignal.timeout(5000),
+        });
+        if (alt.ok) {
+          const data = await alt.json();
+          const names = (data?.data ?? [])
+            .map((model: { id?: string }) => model.id)
+            .filter(Boolean)
+            .slice(0, 2);
+          setOllamaAltServer(`${root}/v1`);
+          hint = _(
+            'OpenAI-compatible server detected ({{models}}). Switch the provider to "OpenAI Compatible".',
+            { models: names.join(', ') || 'model' },
+          );
+        }
+      } catch {
+        // Keep the original error: the alternative endpoint is unreachable too.
+      }
+      setOllamaModelsError(hint);
     } finally {
       setFetchingModels(false);
     }
@@ -172,7 +218,7 @@ const AIPanel: React.FC = () => {
 
   // ---- OpenRouter: fetch /models list ----
   const fetchOpenrouterModelList = useCallback(async () => {
-    if (!enabled || !openrouterUrl || !openrouterKey) {
+    if (!enabled || !openrouterUrl) {
       setOpenrouterModels([]);
       return;
     }
@@ -189,7 +235,15 @@ const AIPanel: React.FC = () => {
       }
     } catch (e) {
       setOpenrouterModels([]);
-      setOpenrouterModelsError((e as Error).message || _('Failed to fetch models'));
+      let hint = (e as Error).message || _('Failed to fetch models');
+      // Same cause as on the Ollama tab: a browser build cannot reach a
+      // keyless localhost server that sends no CORS headers.
+      if (/failed to fetch|networkerror|load failed/i.test(hint)) {
+        hint = _(
+          'Cannot reach the server: the web build blocks cross-origin localhost requests. Use the desktop app, or enable CORS on the server.',
+        );
+      }
+      setOpenrouterModelsError(hint);
     } finally {
       setOpenrouterFetchingModels(false);
     }
@@ -197,7 +251,7 @@ const AIPanel: React.FC = () => {
   }, [enabled, openrouterUrl, openrouterKey, openrouterModel]);
 
   useEffect(() => {
-    if (provider === 'openrouter' && enabled && openrouterKey && openrouterUrl) {
+    if (provider === 'openrouter' && enabled && openrouterUrl) {
       fetchOpenrouterModelList();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
@@ -411,6 +465,15 @@ const AIPanel: React.FC = () => {
           checked={enabled}
           onChange={() => setEnabled(!enabled)}
         />
+        {/* LOCAL CUSTOMIZATION: the same switch the roles page carries, so it
+            can be found here too. Only role recognition honours it today. */}
+        <SettingsSwitchRow
+          label={_('Disable thinking mode')}
+          description={_('Skips the reasoning step — much faster for reasoning models')}
+          checked={!!aiSettings.disableThinking}
+          disabled={!enabled}
+          onChange={() => saveAiSetting('disableThinking', !aiSettings.disableThinking)}
+        />
       </BoxedList>
 
       <BoxedList title={_('Provider')} className={disabledSection}>
@@ -508,9 +571,36 @@ const AIPanel: React.FC = () => {
               </div>
             </>
           ) : !fetchingModels ? (
-            <SettingsRow
-              label={<span className='text-warning text-sm'>{_('No models detected')}</span>}
-            />
+            <>
+              <SettingsRow
+                label={
+                  <span className='text-warning text-sm'>
+                    {ollamaModelsError
+                      ? `${_('No models detected')} (${ollamaModelsError})`
+                      : _('No models detected')}
+                  </span>
+                }
+              />
+              {/* The URL is an OpenAI-compatible server, not native Ollama.
+                  Carrying the address over saves the user from retyping it. */}
+              {ollamaAltServer && (
+                <SettingsRow
+                  label={
+                    <button
+                      className='btn btn-sm btn-primary h-8'
+                      onClick={() => {
+                        setOpenrouterUrl(ollamaAltServer);
+                        setOpenrouterKey('');
+                        setOpenrouterModelsError('');
+                        setProvider('openrouter');
+                      }}
+                    >
+                      {_('Use it as OpenAI Compatible')}
+                    </button>
+                  }
+                />
+              )}
+            </>
           ) : null}
         </BoxedList>
       )}
@@ -643,7 +733,7 @@ const AIPanel: React.FC = () => {
               <button
                 className='hover:bg-base-200 inline-flex h-7 w-7 items-center justify-center rounded-md transition-colors duration-150'
                 onClick={fetchOpenrouterModelList}
-                disabled={!enabled || openrouterFetchingModels || !openrouterKey}
+                disabled={!enabled || openrouterFetchingModels}
                 title={_('Refresh Models')}
                 aria-label={_('Refresh Models')}
               >
@@ -695,9 +785,11 @@ const AIPanel: React.FC = () => {
             {openrouterModelsError && (
               <span className='text-error text-xs'>{openrouterModelsError}</span>
             )}
-            {!openrouterModelsError && !openrouterKey && (
+            {!openrouterModelsError && openrouterModels.length === 0 && (
               <span className='text-base-content/60 text-xs'>
-                {_('Enter an API key, then refresh to load available models.')}
+                {_(
+                  'Press refresh to load available models. No API key is needed for a local server.',
+                )}
               </span>
             )}
           </div>

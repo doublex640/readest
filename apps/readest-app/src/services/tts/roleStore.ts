@@ -3,7 +3,9 @@ import type {
   TTSRoleGender,
   TTSRolePoolCategory,
   TTSRolePoolItem,
+  TTSRoleSpeakerMap,
   TTSRoleTable,
+  TTSRoleTableScope,
   TTSRoleVoice,
   TTSRoleVoicesConfig,
 } from '@/types/book';
@@ -54,8 +56,18 @@ export type RoleKind = 'narration' | 'dialogue' | 'female' | 'male';
 // caller rebuilds it whenever an edit lands.
 export interface RoleVoiceSource {
   tables: TTSRoleTable[];
+  // A pool entry exists that could colour a sentence. With neither tables nor
+  // fallbacks the source is a no-op, and the chapter downloader may stay on.
+  hasFallback: boolean;
   voiceFor: (roleId: string, lang: string) => TTSRoleVoice | null;
   fallbackFor: (kind: RoleKind, lang: string) => TTSRolePoolItem | null;
+  // LOCAL CUSTOMIZATION: AI speaker answers of the open book, keyed by the
+  // paragraph's text fingerprint. Present only after "AI 识别" ran; playback
+  // lets these override the local matcher's verdict per quoted block.
+  speakerMap?: Record<string, (string | null)[]>;
+  // Block-level AI answers (see `speakerMap.ts`). Used when the paragraph key
+  // misses — annotated books, and any read that starts mid-paragraph.
+  speakerBlocks?: { core: string; speaker: string }[];
   // Changes whenever anything in the tables or the pool does.
   signature: string;
 }
@@ -76,6 +88,18 @@ export const makeRoleId = (): string =>
   typeof globalThis.crypto?.randomUUID === 'function'
     ? globalThis.crypto.randomUUID()
     : `role-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+
+// A reader `bookKey` is `${contentHash}-${uniqueId()}`; the uniqueId suffix is
+// minted afresh every time the book is opened (see useBooksManager.appendBook),
+// so persisting it as a table binding makes the binding go stale on reopen.
+// Only the 32-hex content hash is stable. Compare bindings through this helper
+// so both old rows (full key) and new rows match the freshly opened book.
+// Non-reader keys (fixtures, imported `file://` ids) have no hash suffix and
+// are returned untouched.
+export const bookHashOf = (bookKey: string | null | undefined): string => {
+  const key = String(bookKey || '');
+  return /^[0-9a-f]{32}-/i.test(key) ? key.split('-')[0]! : key;
+};
 
 export const createRoleTable = (title: string): TTSRoleTable => ({
   id: makeRoleId(),
@@ -184,20 +208,81 @@ export const normalizeRoleTable = (raw: Partial<TTSRoleTable> | null): TTSRoleTa
   const characters = (Array.isArray(raw.characters) ? raw.characters : [])
     .map((character) => normalizeRoleCharacter(character))
     .filter((character): character is TTSRoleCharacter => !!character);
+  const speakerMap = normalizeSpeakerMap(raw.speakerMap);
   return {
     id: String(raw.id || makeRoleId()),
     title: String(raw.title || '').slice(0, 60),
     updatedAt: Number(raw.updatedAt) || Date.now(),
     characters,
+    // LOCAL CUSTOMIZATION: speakers are part of the table (see TTSRoleTable).
+    ...(speakerMap ? { speakerMap } : {}),
+    ...(raw.bookKey !== undefined ? { bookKey: String(raw.bookKey || '') } : {}),
+    ...(raw.scope === 'global' || raw.scope === 'book' ? { scope: raw.scope } : {}),
+    ...(raw.enabled !== undefined ? { enabled: raw.enabled !== false } : {}),
   };
 };
 
 export const createEmptyRoleConfig = (): TTSRoleVoicesConfig => ({
+  enabled: true,
   scope: 'off',
   table: null,
   pool: [],
   groupEnabled: {},
+  tables: [],
 });
+
+// LOCAL CUSTOMIZATION (not upstream): AI speaker answers. Empty strings become
+// null (that block was narration / unresolved), and a value that is not an array
+// is treated as a single answer for the whole paragraph.
+export const normalizeSpeakerMap = (raw: unknown): TTSRoleSpeakerMap | undefined => {
+  const source = raw as Partial<TTSRoleSpeakerMap> | null | undefined;
+  if (!source || typeof source !== 'object' || !source.entries) return undefined;
+  const entries: Record<string, (string | null)[]> = {};
+  for (const [key, value] of Object.entries(source.entries)) {
+    if (!key) continue;
+    const list: unknown[] = Array.isArray(value) ? value : [value];
+    entries[key] = list.map((item) => {
+      const name = String(item ?? '').trim();
+      return name && name !== 'null' ? name : null;
+    });
+  }
+  const blocks = (Array.isArray(source.blocks) ? source.blocks : [])
+    .map((block) => ({
+      core: String((block as { core?: unknown })?.core ?? '').trim(),
+      speaker: String((block as { speaker?: unknown })?.speaker ?? '').trim(),
+    }))
+    .filter((block) => block.core.length >= 2 && block.speaker.length > 0);
+  return {
+    savedAt: Number(source.savedAt) || 0,
+    entries,
+    // Block-level answers: only entries with real words and a real name.
+    blocks,
+    ...(source.model ? { model: String(source.model) } : {}),
+  };
+};
+
+/**
+ * Two speaker maps as one: `incoming` answers win per key, `base` keeps
+ * everything the incoming pass did not touch. Used when a table is attached to
+ * a book that already had one (the attached table's answers are the newer
+ * ones) and when a book reads with its own table plus a global one.
+ */
+export const mergeSpeakerMaps = (
+  base: TTSRoleSpeakerMap | undefined,
+  incoming: TTSRoleSpeakerMap | undefined,
+): TTSRoleSpeakerMap | undefined => {
+  if (!base) return incoming;
+  if (!incoming) return base;
+  const byCore = new Map<string, { core: string; speaker: string }>();
+  for (const block of base.blocks ?? []) byCore.set(block.core, block);
+  for (const block of incoming.blocks ?? []) byCore.set(block.core, block);
+  return {
+    savedAt: Math.max(base.savedAt, incoming.savedAt),
+    entries: { ...base.entries, ...incoming.entries },
+    blocks: [...byCore.values()],
+    ...(incoming.model || base.model ? { model: incoming.model || base.model } : {}),
+  };
+};
 
 export const normalizeRoleConfig = (
   raw: Partial<TTSRoleVoicesConfig> | undefined | null,
@@ -208,10 +293,19 @@ export const normalizeRoleConfig = (
     if (value === false) groupEnabled[key] = false;
   }
   return {
+    enabled: raw?.enabled !== false,
     scope,
     table: normalizeRoleTable(raw?.table ?? null),
     pool: normalizeRolePool(raw?.pool),
     groupEnabled,
+    tables: (Array.isArray(raw?.tables) ? raw.tables : [])
+      .map((table) => normalizeRoleTable(table))
+      .filter((table): table is TTSRoleTable => !!table),
+    // LOCAL CUSTOMIZATION: AI speaker answers. Anything that is not a usable
+    // name list is dropped here rather than at playback time.
+    speakerMap: normalizeSpeakerMap(raw?.speakerMap),
+    // LOCAL CUSTOMIZATION: this book's recognition clues (see `bookPrompt`).
+    ...(raw?.bookPrompt ? { bookPrompt: String(raw.bookPrompt) } : {}),
   };
 };
 
@@ -387,8 +481,11 @@ export const mergeRoleTables = (
     if (changed) filled += 1;
     remember(hit);
   }
+  // Speakers travel with the table: an attached table's answers join the
+  // holder's, the attached (newer) ones winning per paragraph / per quote.
+  const speakerMap = mergeSpeakerMaps(target.speakerMap, incoming.speakerMap);
   return {
-    table: { ...target, characters, updatedAt: Date.now() },
+    table: { ...target, characters, ...(speakerMap ? { speakerMap } : {}), updatedAt: Date.now() },
     added,
     filled,
   };
@@ -423,3 +520,262 @@ export const roleFallbackCategory = (kind: RoleKind): TTSRolePoolCategory =>
       : kind === 'male'
         ? ROLE_FALLBACK_CATEGORY.male
         : ROLE_FALLBACK_CATEGORY.dialogue;
+
+// --- Table registry (v2) -----------------------------------------------------
+// Every table lives in one global registry; a table plays in its own book
+// (bookKey match) or everywhere (scope 'global', at most one at a time).
+// Ported from the browser reading plugin, with the same three rules: a table
+// keeps its scope when parked (`enabled: false`), demoting the global table
+// never strands it without a book, and "attach to current book" merges by
+// character name instead of dropping voices.
+
+export const listRoleTables = (tables: TTSRoleTable[] | undefined): TTSRoleTable[] =>
+  (tables ?? [])
+    .filter((table) => table && table.id)
+    .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
+
+// The tables a book reads with: its own enabled ones first, then the global
+// one(s). The caller's order is the matching priority (own names win).
+export const activeRoleTables = (
+  tables: TTSRoleTable[] | undefined,
+  bookKey: string | null,
+): TTSRoleTable[] => {
+  const all = listRoleTables(tables).filter((table) => table.enabled !== false);
+  const hash = bookHashOf(bookKey);
+  const own = all.filter((table) => !!hash && bookHashOf(table.bookKey) === hash);
+  const globals = all.filter(
+    (table) => table.scope === 'global' && (!hash || bookHashOf(table.bookKey) !== hash),
+  );
+  return [...own, ...globals];
+};
+
+// Which book a table belongs to after "This Book" was picked.
+//
+// 「This Book」 on the roles page means the book in front of the user, so that is
+// where the table lands — no matter where it was bound before. A table that went
+// global keeps its old `bookKey` while it is global, so reusing it blindly would
+// bind the table back to whatever book it came from and make the pick look like a
+// no-op on the current one (the card would still read "not in this book").
+// `Attach to This Book` stays the button that merges instead of re-binding.
+const scopeBookKey = (table: TTSRoleTable, fallbackBookKey: string | null): string => {
+  const alreadyHere =
+    table.scope === 'book' &&
+    !!table.bookKey &&
+    bookHashOf(table.bookKey) === bookHashOf(fallbackBookKey);
+  if (alreadyHere) return table.bookKey ?? '';
+  return fallbackBookKey || table.bookKey || '';
+};
+
+// Scope radio on a card. Setting a table global demotes the previous global
+// one to "book only"; demoting a table that has no book binds it to
+// `fallbackBookKey` (the book the dialog is open on) so it can't go orphaned.
+export const setRoleTableScope = (
+  tables: TTSRoleTable[],
+  tableId: string,
+  scope: TTSRoleTableScope,
+  fallbackBookKey: string | null = null,
+): TTSRoleTable[] => {
+  const next = tables.map((table) => {
+    if (table.id !== tableId) {
+      // Global is exclusive: the previous global table steps back to its book.
+      if (scope === 'global' && table.scope === 'global') {
+        return { ...table, scope: 'book' as const, updatedAt: Date.now() };
+      }
+      return table;
+    }
+    const bookKey =
+      scope === 'global' ? (table.bookKey ?? '') : scopeBookKey(table, fallbackBookKey);
+    return { ...table, scope, bookKey, updatedAt: Date.now() };
+  });
+  // A book hosts at most one enabled table: choosing "book" claims the slot.
+  if (scope === 'book') {
+    const target = next.find((table) => table.id === tableId);
+    if (target?.bookKey && target.enabled !== false) return exclusiveBookBinding(next, tableId);
+  }
+  return next;
+};
+
+// At most one enabled book-scoped table per book. Binding (or re-enabling) a
+// table parks the previous holder instead of deleting it, so the badge shows
+// exactly one "current book" card and playback merges one book table.
+// Parking keeps the rival's original `updatedAt`: the enabled table must stay
+// the newest book table, because the assignment page edits the newest bound
+// table — a bumped timestamp would redirect edits into the parked table.
+export const exclusiveBookBinding = (tables: TTSRoleTable[], boundId: string): TTSRoleTable[] => {
+  const bound = tables.find((table) => table.id === boundId);
+  if (!bound || bound.scope !== 'book' || !bound.bookKey || bound.enabled === false) return tables;
+  const boundHash = bookHashOf(bound.bookKey);
+  return tables.map((table) =>
+    table.id !== boundId &&
+    table.enabled !== false &&
+    table.scope === 'book' &&
+    bookHashOf(table.bookKey) === boundHash
+      ? { ...table, enabled: false }
+      : table,
+  );
+};
+
+// The enabled table this book would park if `tableId` claimed the slot. The
+// scope select asks before doing that: the two casts may want to be folded
+// together instead of one going dark without a word.
+//
+// A parked acting table counts too: scoping it to 「This Book」 switches it on
+// (the card does that in the same click), so it claims the slot just the same.
+export const bookScopeRival = (
+  tables: TTSRoleTable[],
+  tableId: string,
+  bookKey: string | null = null,
+): TTSRoleTable | null => {
+  if (!bookKey) return null;
+  if (!tables.some((table) => table.id === tableId)) return null;
+  const hash = bookHashOf(bookKey);
+  return (
+    tables.find(
+      (table) =>
+        table.id !== tableId &&
+        table.enabled !== false &&
+        table.scope === 'book' &&
+        bookHashOf(table.bookKey) === hash,
+    ) ?? null
+  );
+};
+
+export interface BookScopeMergeResult {
+  tables: TTSRoleTable[];
+  table: TTSRoleTable | null;
+  // Title of the table that was folded in and dropped.
+  merged: string;
+  added: number;
+  filled: number;
+  speakers: number;
+}
+
+// 「This Book」 with merge: the acting table absorbs the book's current table
+// instead of parking it. The acting table stays — it is the one the user is
+// looking at — while the rival's cast and AI speaker answers fold into it, and
+// the rival card is dropped. Two cards with the same cast on one book is
+// exactly what the merge exists to prevent.
+export const mergeTableIntoBookScope = (
+  tables: TTSRoleTable[],
+  tableId: string,
+  bookKey: string | null,
+): BookScopeMergeResult | null => {
+  const rival = bookScopeRival(tables, tableId, bookKey);
+  if (!rival) return null;
+  const scoped = setRoleTableScope(tables, tableId, 'book', bookKey);
+  const target = scoped.find((table) => table.id === tableId);
+  if (!target) return null;
+  const merged = mergeRoleTables(target, rival);
+  return {
+    tables: scoped
+      .map((table) =>
+        table.id === tableId
+          ? { ...merged.table, scope: 'book' as const, enabled: true, updatedAt: Date.now() }
+          : table,
+      )
+      .filter((table) => table.id !== rival.id),
+    table: merged.table,
+    merged: rival.title,
+    added: merged.added,
+    filled: merged.filled,
+    speakers: merged.table.speakerMap?.blocks?.length ?? 0,
+  };
+};
+
+export const setRoleTableEnabled = (
+  tables: TTSRoleTable[],
+  tableId: string,
+  enabled: boolean,
+): TTSRoleTable[] => {
+  const next = tables.map((table) =>
+    table.id === tableId ? { ...table, enabled, updatedAt: Date.now() } : table,
+  );
+  return enabled ? exclusiveBookBinding(next, tableId) : next;
+};
+
+export interface AttachTableResult {
+  tables: TTSRoleTable[];
+  table: TTSRoleTable | null;
+  moved: boolean;
+  // Merge counts, set only when the target book already had a table and the
+  // incoming characters were folded into it.
+  added: number;
+  filled: number;
+  // LOCAL CUSTOMIZATION: dialogue lines whose speaker came along with the
+  // table. Attaching carries the cast AND its AI speaker data, so the toast can
+  // say that the attribution landed too.
+  speakers: number;
+}
+
+// "Attach to current book": rebind the table, or — when the book already has
+// one — merge into it (same-name characters are filled in, not duplicated) and
+// drop the incoming card. Characters, voices and AI speaker answers all travel
+// with the table: it is one unit of data, exactly like the reference plugin's
+// 挂载.
+export const attachRoleTableToBook = (
+  tables: TTSRoleTable[],
+  tableId: string,
+  bookKey: string | null,
+): AttachTableResult => {
+  const target = tables.find((table) => table.id === tableId);
+  if (!target || !bookKey) {
+    return { tables, table: target ?? null, moved: false, added: 0, filled: 0, speakers: 0 };
+  }
+  const targetSpeakers = target.speakerMap?.blocks?.length ?? 0;
+  const hash = bookHashOf(bookKey);
+  // Already bound but parked ("本书不参与"): clicking attach is opting back in.
+  // Without this branch the button is a no-op and the card stays parked forever
+  // — the uniqueness invariant only parks other tables, never revives this one.
+  if (bookHashOf(target.bookKey) === hash) {
+    if (target.enabled !== false && target.scope === 'book') {
+      return { tables, table: target, moved: false, added: 0, filled: 0, speakers: targetSpeakers };
+    }
+    const revived = tables.map((table) =>
+      table.id === tableId
+        ? { ...table, bookKey, scope: 'book' as const, enabled: true, updatedAt: Date.now() }
+        : table,
+    );
+    return {
+      tables: exclusiveBookBinding(revived, tableId),
+      table: revived.find((table) => table.id === tableId) ?? null,
+      moved: true,
+      added: 0,
+      filled: 0,
+      speakers: targetSpeakers,
+    };
+  }
+  const occupied = tables.find(
+    (table) => bookHashOf(table.bookKey) === hash && table.id !== tableId,
+  );
+  if (occupied && occupied.characters.length > 0) {
+    const merged = mergeRoleTables(occupied, target);
+    // The merged table becomes the book's active one — attaching is opting in.
+    return {
+      tables: tables
+        .map((table) =>
+          table.id === occupied.id
+            ? { ...merged.table, enabled: true, updatedAt: Date.now() }
+            : table,
+        )
+        .filter((table) => table.id !== tableId),
+      table: merged.table,
+      moved: true,
+      added: merged.added,
+      filled: merged.filled,
+      speakers: merged.table.speakerMap?.blocks?.length ?? targetSpeakers,
+    };
+  }
+  const rebound = tables.map((table) =>
+    table.id === tableId
+      ? { ...table, bookKey, scope: 'book' as const, enabled: true, updatedAt: Date.now() }
+      : table,
+  );
+  return {
+    tables: exclusiveBookBinding(rebound, tableId),
+    table: rebound.find((table) => table.id === tableId) ?? null,
+    moved: true,
+    added: 0,
+    filled: 0,
+    speakers: targetSpeakers,
+  };
+};

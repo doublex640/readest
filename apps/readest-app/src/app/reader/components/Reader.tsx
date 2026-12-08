@@ -62,6 +62,20 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   const { settings } = useSettingsStore();
   const { libraryLoaded } = useLibrary();
   const { hoveredBookKey } = useReaderStore();
+
+  // This route is only meaningful with book ids in the Tauri shell. On the
+  // web, a bare `/reader` (typed in the address bar or a stale bookmark) has
+  // no book to open and the reader shell never leaves its loading gate — a
+  // permanent blank screen. Send those visits back to the library. This must
+  // live here, not in ReaderContent: that child never mounts while the gate
+  // is closed.
+  useEffect(() => {
+    if (appService?.appPlatform !== 'web') return;
+    if (window.location.pathname !== '/reader') return;
+    if (new URLSearchParams(window.location.search).get('ids')) return;
+    router.replace('/');
+  }, [appService?.appPlatform, router]);
+
   const { showSystemUI, dismissSystemUI } = useThemeStore();
   const { acquireBackKeyInterception, releaseBackKeyInterception } = useDeviceControlStore();
   const { isDarkMode, systemUIAlwaysHidden, isRoundedWindow } = useThemeStore();
