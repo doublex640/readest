@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
 
-import { applyEdgeFade, findSpeechBounds } from '@/services/tts/pcm';
+import { CLAUSE_TAIL_PAD_SEC, applyEdgeFade, findSpeechBounds } from '@/services/tts/pcm';
 
 const SR = 24000;
 
@@ -65,6 +65,17 @@ describe('findSpeechBounds', () => {
     const { startSec, endSec } = findSpeechBounds(samples, SR);
     expect(startSec).toBe(0);
     expect(endSec).toBeCloseTo(0.5, 2);
+  });
+
+  test('a longer tail pad keeps the release of a clause cut', () => {
+    // A mark cut mid-sentence (「…医院，」) must not lose the decaying tail of
+    // its last syllable; the caller passes a longer pad for those.
+    const samples = makeSignal(0.2, 1.0, 0.8);
+    const tight = findSpeechBounds(samples, SR);
+    const loose = findSpeechBounds(samples, SR, undefined, CLAUSE_TAIL_PAD_SEC);
+    expect(tight.endSec).toBeCloseTo(1.25, 2);
+    expect(loose.endSec).toBeCloseTo(1.35, 2);
+    expect(loose.endSec - tight.endSec).toBeCloseTo(CLAUSE_TAIL_PAD_SEC - 0.05, 2);
   });
 });
 

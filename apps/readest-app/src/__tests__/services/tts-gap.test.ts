@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
 
-import { gapAfterSentence, scaleGapForRate } from '@/services/tts/gap';
+import { gapAfterMark, gapAfterSentence, isClauseCut, scaleGapForRate } from '@/services/tts/gap';
 
 describe('scaleGapForRate', () => {
   test('leaves the base gap untouched at 1.0x', () => {
@@ -57,5 +57,35 @@ describe('gapAfterSentence', () => {
     expect(gapAfterSentence(0.15, '(Or was it?)')).toBe(0.3);
     expect(gapAfterSentence(0.15, '「行こう！」')).toBe(0.3);
     expect(gapAfterSentence(0.15, '"It was late."')).toBe(0.15);
+  });
+});
+
+// A mark that the attribution split cut out of the MIDDLE of a sentence —
+// `“带达力上医院，”` — is followed by the narration tag of the same breath.
+// Giving it the sentence pause made the dialogue stop dead after its last
+// word, which is what "the audio is cut" sounds like.
+describe('gapAfterMark', () => {
+  test('keeps a clause cut flowing into the next mark', () => {
+    expect(isClauseCut('“带达力上医院，”')).toBe(true);
+    expect(isClauseCut('弗农姨父咆哮起来，')).toBe(true);
+    expect(isClauseCut('他愣了一下；')).toBe(true);
+    expect(isClauseCut('名单如下:')).toBe(true);
+
+    // A quarter of the sentence gap, never below the rounding floor.
+    expect(gapAfterMark(0.15, '“带达力上医院，”')).toBe(0.04);
+    expect(gapAfterMark(0.3, '弗农姨父咆哮起来，')).toBe(0.08);
+    expect(gapAfterMark(0.02, '他愣了一下、')).toBe(0.02);
+  });
+
+  test('leaves real sentence ends on the sentence gap', () => {
+    expect(isClauseCut('“根本没有 9¾ 站台。”')).toBe(false);
+    expect(gapAfterMark(0.15, '“根本没有 9¾ 站台。”')).toBe(0.15);
+    expect(gapAfterMark(0.15, 'Who is there?')).toBe(0.3);
+    expect(gapAfterMark(0.15, '第五章')).toBe(0.15);
+  });
+
+  test('trailing quotes and whitespace do not hide the clause end', () => {
+    expect(gapAfterMark(0.15, '“带达力上医院，”  ')).toBe(0.04);
+    expect(isClauseCut('“带达力上医院，”」')).toBe(true);
   });
 });

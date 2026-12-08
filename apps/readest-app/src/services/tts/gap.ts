@@ -50,3 +50,28 @@ const EMPHATIC_GAP_FACTOR = 2;
 
 export const gapAfterSentence = (gapSec: number, text: string): number =>
   EMPHATIC_END_RE.test(text) ? gapSec * EMPHATIC_GAP_FACTOR : gapSec;
+
+// LOCAL CUSTOMIZATION (L94): a mark cut in the MIDDLE of a breath.
+//
+// The attribution split turns `“带达力上医院，”弗农姨父咆哮起来，“…”` into three
+// marks, and the first one ends on a comma with its closing quote — it is the
+// first half of a sentence, not a sentence. Each mark is synthesized on its own,
+// so the gap between them is what the ear hears as the seam: giving it the full
+// sentence pause makes the dialogue stop dead right after 「院」 and then the
+// tag starts again, which reads as the audio being cut.
+//
+// Closing quotes / brackets are stripped first: `，”` and `。”` must be judged
+// by the punctuation before them.
+const CLOSING_ONLY_RE = /["'”’」』)）\]】》\s]+$/u;
+const CLAUSE_END_RE = /[，,、；;：:]$/u;
+// A clause ends and the next mark continues the same breath: barely a beat,
+// just enough to keep the two synthesized pieces from running into each other.
+const CLAUSE_GAP_FACTOR = 0.25;
+
+export const isClauseCut = (text: string): boolean =>
+  CLAUSE_END_RE.test(String(text ?? '').replace(CLOSING_ONLY_RE, ''));
+
+export const gapAfterMark = (gapSec: number, text: string): number =>
+  isClauseCut(text)
+    ? Math.max(0.02, Math.round(gapSec * CLAUSE_GAP_FACTOR * 100) / 100)
+    : gapAfterSentence(gapSec, text);

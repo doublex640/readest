@@ -8,9 +8,14 @@ import type { TTSController } from './TTSController';
 import { TTSUtils } from './TTSUtils';
 import { groupProviderVoices } from './voiceGroups';
 import { alignBoundariesToSpeech, findBoundaryIndexAtTime } from './wordHighlight';
-import { applyEdgeFade, findSpeechBounds } from './pcm';
+import { CLAUSE_TAIL_PAD_SEC, applyEdgeFade, findSpeechBounds } from './pcm';
 import { timeStretchInWorker } from './timeStretchWorker';
-import { DEFAULT_PARAGRAPH_GAP_SEC, DEFAULT_SENTENCE_GAP_SEC, gapAfterSentence } from './gap';
+import {
+  DEFAULT_PARAGRAPH_GAP_SEC,
+  DEFAULT_SENTENCE_GAP_SEC,
+  gapAfterMark,
+  isClauseCut,
+} from './gap';
 import {
   calibrateVoiceRate,
   estimateSentenceSeconds,
@@ -567,7 +572,7 @@ export class BufferedTTSClient implements TTSClient {
           chunkMeta.push(meta);
           try {
             const durationSec = await this.#player.scheduleRawChunk(generation, index, audio.data, {
-              gapSec: gapAfterSentence(this.#sentenceGapSec, mark.text),
+              gapSec: gapAfterMark(this.#sentenceGapSec, mark.text),
             });
             meta.trimmedDurationSec = durationSec;
             this.#recordDurations(voiceId, mark.text, audio.boundaries, durationSec);
@@ -582,7 +587,8 @@ export class BufferedTTSClient implements TTSClient {
         let prepared: PreparedChunk;
         try {
           const ahead = index === 0 ? this.#takePrepared(req, rate) : null;
-          prepared = await (ahead ?? this.#prepareChunkBuffer(webPlayer, audio.data, rate));
+          prepared = await (ahead ??
+            this.#prepareChunkBuffer(webPlayer, audio.data, rate, mark.text));
         } catch (error) {
           // Malformed MP3 must not dead-end the session: same UX as no-audio.
           console.warn('Failed to decode TTS audio for:', mark.text, error);
@@ -603,7 +609,7 @@ export class BufferedTTSClient implements TTSClient {
         this.#player.scheduleChunk(generation, prepared.buffer, {
           trimStartSec: prepared.trimStartSec,
           mediaScale: prepared.trimmedDurationSec / prepared.buffer.duration,
-          gapSec: gapAfterSentence(this.#sentenceGapSec, mark.text),
+          gapSec: gapAfterMark(this.#sentenceGapSec, mark.text),
         });
       }
       if (!signal.aborted && this.#activeGeneration === generation) {
@@ -633,7 +639,7 @@ export class BufferedTTSClient implements TTSClient {
     // starts: added then, it would sit after the paragraphs that follow it.
     if (key === this.#playingParagraphKey || this.#preparedChunks.has(key)) return;
     // decodeAudioData detaches its input, which may be a cache's own copy.
-    const prepared = this.#prepareChunkBuffer(player, data.slice(0), this.#rate);
+    const prepared = this.#prepareChunkBuffer(player, data.slice(0), this.#rate, req.text);
     this.#preparedChunks.set(key, prepared);
     prepared.catch(() => {
       if (this.#preparedChunks.get(key) === prepared) this.#preparedChunks.delete(key);
@@ -657,6 +663,7 @@ export class BufferedTTSClient implements TTSClient {
     player: WebAudioPlayer,
     data: ArrayBuffer,
     rate: number,
+    text = '',
   ): Promise<PreparedChunk> {
     // decodeAudioData resamples to the context rate (44.1/48kHz on real
     // devices, not the stream's 24kHz) — all math below must use the decoded
@@ -664,7 +671,14 @@ export class BufferedTTSClient implements TTSClient {
     const decoded = await player.decode(data);
     const sampleRate = decoded.sampleRate;
     const channel = decoded.getChannelData(0);
-    const bounds = findSpeechBounds(channel, sampleRate);
+    // A mark cut mid-clause ends on the comma of a sentence that continues in
+    // the next mark; keep its release so the last word is not clipped.
+    const bounds = findSpeechBounds(
+      channel,
+      sampleRate,
+      undefined,
+      isClauseCut(text) ? CLAUSE_TAIL_PAD_SEC : undefined,
+    );
     const startSample = Math.floor(bounds.startSec * sampleRate);
     const endSample = Math.min(channel.length, Math.ceil(bounds.endSec * sampleRate));
     // A subarray is a view; timeStretch never writes its input and

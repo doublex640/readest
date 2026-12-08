@@ -14,11 +14,19 @@ const DEFAULT_SILENCE_THRESHOLD = 0.005;
 // Pads keep a natural attack/release around the detected speech.
 const HEAD_PAD_SEC = 0.02;
 const TAIL_PAD_SEC = 0.05;
+// LOCAL CUSTOMIZATION (L94): a mark that ends mid-clause (a comma cut by the
+// attribution split) keeps its release longer. The threshold above still fires
+// on the decaying tail of a nasal final, so a 0.05s pad can clip the last word
+// and the 3ms fade then turns the clip into an audible cut; 0.15s leaves the
+// engine's own comma-length breath, and the shortened clause gap that follows
+// keeps it from reading as a pause.
+export const CLAUSE_TAIL_PAD_SEC = 0.15;
 
 export const findSpeechBounds = (
   samples: Float32Array,
   sampleRate: number,
   threshold = DEFAULT_SILENCE_THRESHOLD,
+  tailPadSec = TAIL_PAD_SEC,
 ): SpeechBounds => {
   if (samples.length === 0 || sampleRate <= 0) {
     return { startSec: 0, endSec: 0 };
@@ -42,7 +50,7 @@ export const findSpeechBounds = (
     }
   }
   const startSec = Math.max(0, first / sampleRate - HEAD_PAD_SEC);
-  const endSec = Math.min(samples.length / sampleRate, (last + 1) / sampleRate + TAIL_PAD_SEC);
+  const endSec = Math.min(samples.length / sampleRate, (last + 1) / sampleRate + tailPadSec);
   return { startSec, endSec };
 };
 
