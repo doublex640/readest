@@ -51,7 +51,15 @@ class DecodingAudioContext extends FakeAudioContext {
     if (decodeGate) await decodeGate;
     this.currentTime += decodeSec;
     const samples = new Float32Array(data.byteLength / 2);
-    for (let i = 0; i < samples.length; i++) samples[i] = 0.3 * Math.sin(i / 8);
+    // Real engine audio releases before it ends; a buffer that is still at full
+    // level on its last sample is a clipped take, and the client would ask for
+    // another one (see pcm.ts `endsAtPeak`).
+    const release = Math.round(this.sampleRate * 0.05);
+    const releaseStart = samples.length - release;
+    for (let i = 0; i < samples.length; i++) {
+      const gain = i < releaseStart ? 1 : (samples.length - i) / release;
+      samples[i] = 0.3 * gain * Math.sin(i / 8);
+    }
     return new FakeAudioBuffer(samples, this.sampleRate);
   };
 }

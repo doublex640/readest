@@ -89,6 +89,7 @@ import {
   stripInlineReadingAnnotationsFromSSML,
 } from './inlineAnnotations';
 import { applyRulesToSSML, type CompiledReplaceRule } from './replaceRules';
+import { normalizeSSMLFractions } from './spokenNumbers';
 
 // App-wide monotonic sequence for 'tts-position' events. A fresh TTSController
 // is constructed per `tts-speak`, so a per-instance counter would restart at 0
@@ -2279,6 +2280,12 @@ export class TTSController extends EventTarget {
     if (replaceRules && replaceRules.length > 0) {
       ssml = applyRulesToSSML(ssml, replaceRules);
     }
+
+    // LOCAL CUSTOMIZATION: a digit in front of a fraction is a token seam for
+    // the engine — 「9¾」 comes back as 「九」 + breath + 「又四分之三」. Runs on the
+    // spoken copy, after the rules that produce the words, and before the
+    // voices are injected (mark names and attributes are untouched).
+    ssml = normalizeSSMLFractions(ssml, this.ttsTargetLang || this.ttsLang || '');
 
     // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
     // engine speaks, while the sentences are matched on `authored`.

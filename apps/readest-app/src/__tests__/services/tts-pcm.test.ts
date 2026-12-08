@@ -1,7 +1,12 @@
 // @vitest-environment node
 import { describe, expect, test } from 'vitest';
 
-import { CLAUSE_TAIL_PAD_SEC, applyEdgeFade, findSpeechBounds } from '@/services/tts/pcm';
+import {
+  CLAUSE_TAIL_PAD_SEC,
+  applyEdgeFade,
+  endsAtPeak,
+  findSpeechBounds,
+} from '@/services/tts/pcm';
 
 const SR = 24000;
 
@@ -76,6 +81,40 @@ describe('findSpeechBounds', () => {
     expect(tight.endSec).toBeCloseTo(1.25, 2);
     expect(loose.endSec).toBeCloseTo(1.35, 2);
     expect(loose.endSec - tight.endSec).toBeCloseTo(CLAUSE_TAIL_PAD_SEC - 0.05, 2);
+  });
+});
+
+// LOCAL CUSTOMIZATION: the engine occasionally returns a take that stops
+// mid-syllable. Such a take ends at its own peak; natural speech always
+// releases well below it inside the final window.
+describe('endsAtPeak', () => {
+  const withDecay = (holdSec: number, decaySec: number) => {
+    const total = Math.round((holdSec + decaySec) * SR);
+    const hold = Math.round(holdSec * SR);
+    const samples = new Float32Array(total);
+    for (let i = 0; i < total; i++) {
+      const gain = i < hold ? 0.3 : 0.3 * (1 - (i - hold) / (total - hold));
+      samples[i] = gain * Math.sin((2 * Math.PI * 220 * i) / SR);
+    }
+    return samples;
+  };
+
+  test('flags a buffer that is still at full level when it ends', () => {
+    // Stops dead on the loudest sample: the truncated take heard as a clipped
+    // last character.
+    expect(endsAtPeak(withDecay(1.0, 0.02), SR)).toBe(true);
+    expect(endsAtPeak(withDecay(1.0, 0.0), SR)).toBe(true);
+  });
+
+  test('accepts a natural release inside the final 40 ms', () => {
+    expect(endsAtPeak(withDecay(1.0, 0.15), SR)).toBe(false);
+    expect(endsAtPeak(withDecay(1.0, 0.3), SR)).toBe(false);
+  });
+
+  test('ignores buffers too short to judge', () => {
+    expect(endsAtPeak(new Float32Array(0), SR)).toBe(false);
+    expect(endsAtPeak(new Float32Array(SR / 10).fill(0.5), SR)).toBe(false);
+    expect(endsAtPeak(new Float32Array(SR).fill(0), SR)).toBe(false);
   });
 });
 

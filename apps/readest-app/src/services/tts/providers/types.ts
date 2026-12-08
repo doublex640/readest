@@ -21,6 +21,11 @@ export interface SpeechSynthesisRequest {
   text: string;
   voice: string;
   pitch: number;
+  // LOCAL CUSTOMIZATION: synthesize this even when the cache already holds a
+  // take for it, and replace what is stored. The buffered client sets it when
+  // the cached/returned audio turned out to be cut off mid-syllable; without
+  // the overwrite the same broken take would replay forever.
+  refresh?: boolean;
 }
 
 export interface SpeechSynthesisResult {

@@ -64,12 +64,18 @@ class FakeWorker {
   terminate() {}
 }
 
-// One second of a tone at the fake context's rate, with nothing to trim.
+// One second of a tone at the fake context's rate, with a real take's release
+// at the end (a buffer still at full level on its last sample reads as clipped).
 const SAMPLES = 24000;
 class ToneAudioContext extends FakeAudioContext {
   override decodeImpl = async () => {
     const samples = new Float32Array(SAMPLES);
-    for (let i = 0; i < samples.length; i++) samples[i] = 0.3 * Math.sin(i / 8);
+    const release = Math.round(this.sampleRate * 0.05);
+    const releaseStart = samples.length - release;
+    for (let i = 0; i < samples.length; i++) {
+      const gain = i < releaseStart ? 1 : (samples.length - i) / release;
+      samples[i] = 0.3 * gain * Math.sin(i / 8);
+    }
     return new FakeAudioBuffer(samples, this.sampleRate);
   };
 }

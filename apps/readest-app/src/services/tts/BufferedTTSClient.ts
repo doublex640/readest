@@ -8,7 +8,7 @@ import type { TTSController } from './TTSController';
 import { TTSUtils } from './TTSUtils';
 import { groupProviderVoices } from './voiceGroups';
 import { alignBoundariesToSpeech, findBoundaryIndexAtTime } from './wordHighlight';
-import { CLAUSE_TAIL_PAD_SEC, applyEdgeFade, findSpeechBounds } from './pcm';
+import { CLAUSE_TAIL_PAD_SEC, applyEdgeFade, endsAtPeak, findSpeechBounds } from './pcm';
 import { timeStretchInWorker } from './timeStretchWorker';
 import {
   DEFAULT_PARAGRAPH_GAP_SEC,
@@ -68,6 +68,10 @@ interface PreparedChunk {
   buffer: TTSAudioBuffer;
   trimStartSec: number;
   trimmedDurationSec: number;
+  // LOCAL CUSTOMIZATION: the take ends at full level (see `endsAtPeak`), so the
+  // last syllable was cut off by the engine. The scheduler asks for another
+  // take instead of playing this one.
+  tailCut: boolean;
 }
 
 interface ChunkMeta {
@@ -189,6 +193,7 @@ export class BufferedTTSClient implements TTSClient {
     voiceId: string,
     signal: AbortSignal,
     maxAttempts = 3,
+    refresh = false,
   ): Promise<{ data: ArrayBuffer; boundaries: TTSWordBoundary[] } | undefined> => {
     let lastError: unknown;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
@@ -197,7 +202,7 @@ export class BufferedTTSClient implements TTSClient {
         // Rate is deliberately absent from the request: the provider
         // synthesizes at rate 1.0 and playout applies the playback rate.
         const { audio, boundaries } = await this.provider.synthesize(
-          { lang, text, voice: voiceId, pitch: this.#pitch },
+          { lang, text, voice: voiceId, pitch: this.#pitch, ...(refresh ? { refresh } : {}) },
           signal,
         );
         return { data: audio, boundaries };
@@ -595,6 +600,33 @@ export class BufferedTTSClient implements TTSClient {
           queue.push({ kind: 'chunk-skip', markName: mark.name });
           continue;
         }
+        // LOCAL CUSTOMIZATION: the engine sometimes hands back a take that
+        // stops mid-syllable (heard as a clipped last character). Ask for one
+        // more take — with `refresh`, so the broken audio that was just cached
+        // is replaced instead of replayed on the next read — and use it as-is,
+        // cut or not, so a genuinely abrupt ending cannot loop the retry.
+        if (prepared.tailCut && !signal.aborted) {
+          console.warn('TTS take ended mid-syllable, synthesizing again:', mark.text);
+          const again = await this.#synthesizeWithRetry(
+            mark.language,
+            mark.text,
+            voiceId,
+            signal,
+            1,
+            true,
+          ).catch((error) => {
+            console.warn('Retry of a clipped take failed:', mark.text, error);
+            return undefined;
+          });
+          if (again && !signal.aborted && this.#activeGeneration === generation) {
+            audio = again;
+            try {
+              prepared = await this.#prepareChunkBuffer(webPlayer, again.data, rate, mark.text);
+            } catch {
+              // Keep the first take: playing a clipped sentence beats dropping it.
+            }
+          }
+        }
         this.#recordDurations(voiceId, mark.text, audio.boundaries, prepared.trimmedDurationSec);
 
         const ready = await this.#player.waitUntilReady(generation);
@@ -685,12 +717,15 @@ export class BufferedTTSClient implements TTSClient {
     // createMonoBuffer copies, so no mutation can reach the decoded buffer.
     const trimmed = channel.subarray(startSample, endSample);
     const trimmedDurationSec = trimmed.length / sampleRate;
+    // Checked on the whole decoded buffer, before the silence trim: a cut take
+    // ends at full level at the buffer's own end (see pcm.ts).
+    const tailCut = endsAtPeak(channel, sampleRate);
     const samples = rate !== 1 ? await timeStretchInWorker(trimmed, sampleRate, rate) : trimmed;
     const buffer = await player.createMonoBuffer(samples, sampleRate);
     // Silence-trimmed edges sit on non-zero samples; fade the buffer's own copy
     // so chunk starts/ends don't click against the inter-sentence gap.
     applyEdgeFade(buffer.getChannelData(0), sampleRate);
-    return { buffer, trimStartSec: startSample / sampleRate, trimmedDurationSec };
+    return { buffer, trimStartSec: startSample / sampleRate, trimmedDurationSec, tailCut };
   }
 
   // Poll the audio clock (visual concern only, so rAF throttling with the

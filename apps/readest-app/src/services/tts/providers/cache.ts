@@ -254,7 +254,9 @@ export class CachingProvider implements SpeechProvider {
       return this.#inner.synthesize(req, signal, options);
     }
     const key = this.#key(req);
-    const pending = this.#inflight.get(key);
+    // LOCAL CUSTOMIZATION: a refresh must never join an in-flight request —
+    // that request is fetching (or already returned) the take being replaced.
+    const pending = req.refresh ? undefined : this.#inflight.get(key);
     if (pending) {
       // Joiners get their own buffer: decodeAudioData detaches its input.
       return pending.then((result) => ({ ...result, audio: result.audio.slice(0) }));
@@ -277,16 +279,20 @@ export class CachingProvider implements SpeechProvider {
     signal: AbortSignal,
     options?: PrefetchOptions,
   ): Promise<SpeechSynthesisResult> {
-    const recent = this.#recent.get(key);
-    if (recent) return this.#served(req, recent);
-    try {
-      const cached = await this.#store.get(key);
-      if (cached) {
-        this.#remember(key, cached);
-        return this.#served(req, cached);
+    // LOCAL CUSTOMIZATION: a refresh skips both cache tiers so the engine is
+    // asked again; the fresh take is written below and replaces the old one.
+    if (!req.refresh) {
+      const recent = this.#recent.get(key);
+      if (recent) return this.#served(req, recent);
+      try {
+        const cached = await this.#store.get(key);
+        if (cached) {
+          this.#remember(key, cached);
+          return this.#served(req, cached);
+        }
+      } catch (err) {
+        console.warn('TTS cache read failed; synthesizing instead', err);
       }
-    } catch (err) {
-      console.warn('TTS cache read failed; synthesizing instead', err);
     }
     const result = await this.#inner.synthesize(req, signal, options);
     this.#remember(key, result);
