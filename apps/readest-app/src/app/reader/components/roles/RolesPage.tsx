@@ -153,6 +153,11 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
   // Set when narrowing a table to 「This Book」 would park another table that is
   // already in use here: the user picks merge or plain switch before we write.
   const [scopeMerge, setScopeMerge] = useState<{ tableId: string; rivalId: string } | null>(null);
+  // Same question for 「Attach to This Book」: attaching a foreign table to a
+  // book that already has one in use either folds that table's cast into the
+  // attached one (its card is dropped) or parks it. Ask instead of picking for
+  // the user, so a card never disappears unannounced.
+  const [attachMerge, setAttachMerge] = useState<{ tableId: string; rivalId: string } | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
   const [promptOpen, setPromptOpen] = useState(false);
@@ -470,26 +475,44 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
     toast('success', _('Character table created'));
   };
 
-  const handleAttach = (tableId: string) => {
-    const result = attachTableToBook(envConfig, tableId);
-    if (result.moved) {
-      const details =
-        result.added || result.filled
-          ? _('{{added}} characters added, {{filled}} voices filled', {
-              added: result.added,
-              filled: result.filled,
-            })
-          : _('Table rebound to this book');
-      // The cast and its AI speaker answers travel together, so say so when the
-      // attached table brought attribution data along.
-      const speakers = result.speakers
-        ? ` · ${_('{{count}} dialogue lines attributed', { count: result.speakers })}`
-        : '';
-      toast(
-        'success',
-        `${_('Attached "{{title}}"', { title: result.title })} · ${details}${speakers}`,
+  const attachNow = (tableId: string, merge: boolean) => {
+    const result = attachTableToBook(envConfig, tableId, { merge });
+    if (!result.moved) return;
+    const parts: string[] = [];
+    // Naming the table that was folded in matters: its card is gone, and a
+    // toast that only says "attached" reads as if nothing was absorbed.
+    if (result.merged) {
+      parts.push(_('Merged with "{{title}}"', { title: result.merged || _('Untitled Table') }));
+    }
+    if (result.added || result.filled) {
+      parts.push(
+        _('{{added}} characters added, {{filled}} voices filled', {
+          added: result.added,
+          filled: result.filled,
+        }),
       );
     }
+    // The cast and its AI speaker answers travel together, so say so when the
+    // attached table brought attribution data along.
+    if (result.speakers) {
+      parts.push(_('{{count}} dialogue lines attributed', { count: result.speakers }));
+    }
+    if (!parts.length) parts.push(_('Table rebound to this book'));
+    toast(
+      'success',
+      `${_('Attached "{{title}}"', { title: result.title })} · ${parts.join(' · ')}`,
+    );
+  };
+
+  const handleAttach = (tableId: string) => {
+    // A table already in use here would be absorbed (or parked) by the attach;
+    // the user chooses, exactly like the scope select's 「This Book」.
+    const rival = bookScopeRival(tables, tableId, bookKey);
+    if (rival) {
+      setAttachMerge({ tableId, rivalId: rival.id });
+      return;
+    }
+    attachNow(tableId, true);
   };
 
   // Write a scope change. `merge` folds the book's current table into this one
@@ -1192,6 +1215,63 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
                   aria-label={_('Close')}
                   className='modal-backdrop'
                   onClick={() => setScopeMerge(null)}
+                />
+              </dialog>
+            </ModalPortal>
+          );
+        })()}
+
+      {attachMerge &&
+        (() => {
+          const table = tables.find((item) => item.id === attachMerge.tableId);
+          const rival = tables.find((item) => item.id === attachMerge.rivalId);
+          if (!table || !rival) return null;
+          return (
+            <ModalPortal>
+              <dialog className='modal modal-open' aria-modal='true'>
+                <div className='modal-box max-w-sm'>
+                  <h3 className='text-base font-semibold'>{_('Merge with the table in use?')}</h3>
+                  <p className='text-base-content/70 mt-2 text-sm'>
+                    {_(
+                      'This book already uses "{{title}}" ({{count}} characters). Merge them into "{{incoming}}", or keep "{{incoming}}" alone and park the other table.',
+                      {
+                        title: rival.title || _('Untitled Table'),
+                        count: rival.characters.length,
+                        incoming: table.title || _('Untitled Table'),
+                      },
+                    )}
+                  </p>
+                  <div className='modal-action'>
+                    <button className='btn btn-ghost btn-sm' onClick={() => setAttachMerge(null)}>
+                      {_('Cancel')}
+                    </button>
+                    <button
+                      className='btn btn-ghost btn-sm'
+                      onClick={() => {
+                        const { tableId } = attachMerge;
+                        setAttachMerge(null);
+                        attachNow(tableId, false);
+                      }}
+                    >
+                      {_('Keep This Table Only')}
+                    </button>
+                    <button
+                      className='btn btn-primary btn-sm'
+                      onClick={() => {
+                        const { tableId } = attachMerge;
+                        setAttachMerge(null);
+                        attachNow(tableId, true);
+                      }}
+                    >
+                      {_('Merge')}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type='button'
+                  aria-label={_('Close')}
+                  className='modal-backdrop'
+                  onClick={() => setAttachMerge(null)}
                 />
               </dialog>
             </ModalPortal>

@@ -697,8 +697,12 @@ export interface AttachTableResult {
   tables: TTSRoleTable[];
   table: TTSRoleTable | null;
   moved: boolean;
-  // Merge counts, set only when the target book already had a table and the
-  // incoming characters were folded into it.
+  // Title of the book's table that was folded into this one, when the caller
+  // explicitly asked for a merge. Empty otherwise — a plain attach parks the
+  // rival instead of absorbing it.
+  merged: string;
+  // Merge counts, set only when the target book already had a table in use and
+  // it was folded into the attached one.
   added: number;
   filled: number;
   // LOCAL CUSTOMIZATION: dialogue lines whose speaker came along with the
@@ -707,62 +711,86 @@ export interface AttachTableResult {
   speakers: number;
 }
 
-// "Attach to current book": rebind the table, or — when the book already has
-// one — merge into it (same-name characters are filled in, not duplicated) and
-// drop the incoming card. Characters, voices and AI speaker answers all travel
-// with the table: it is one unit of data, exactly like the reference plugin's
-// 挂载.
+// "Attach to current book": rebind the table here, reviving it when it was
+// parked ("本书不参与"). A book hosts at most one enabled table, so a table
+// already in use here is parked — never absorbed unless the caller asked for
+// it, and never at the cost of the card the user just picked.
+//
+// The parked-only case is why this matters: a closed table keeps its `bookKey`,
+// so an unfiltered lookup "found" it as the book's table and merged the
+// incoming cast into a card the user had switched off — resurrecting it and
+// dropping the card that was just attached. A closed table takes no part in the
+// book, so it cannot be the merge target either.
 export const attachRoleTableToBook = (
   tables: TTSRoleTable[],
   tableId: string,
   bookKey: string | null,
+  options: { merge?: boolean } = {},
 ): AttachTableResult => {
   const target = tables.find((table) => table.id === tableId);
   if (!target || !bookKey) {
-    return { tables, table: target ?? null, moved: false, added: 0, filled: 0, speakers: 0 };
+    return {
+      tables,
+      table: target ?? null,
+      moved: false,
+      merged: '',
+      added: 0,
+      filled: 0,
+      speakers: 0,
+    };
   }
   const targetSpeakers = target.speakerMap?.blocks?.length ?? 0;
   const hash = bookHashOf(bookKey);
-  // Already bound but parked ("本书不参与"): clicking attach is opting back in.
-  // Without this branch the button is a no-op and the card stays parked forever
-  // — the uniqueness invariant only parks other tables, never revives this one.
-  if (bookHashOf(target.bookKey) === hash) {
-    if (target.enabled !== false && target.scope === 'book') {
-      return { tables, table: target, moved: false, added: 0, filled: 0, speakers: targetSpeakers };
-    }
-    const revived = tables.map((table) =>
-      table.id === tableId
-        ? { ...table, bookKey, scope: 'book' as const, enabled: true, updatedAt: Date.now() }
-        : table,
-    );
-    return {
-      tables: exclusiveBookBinding(revived, tableId),
-      table: revived.find((table) => table.id === tableId) ?? null,
-      moved: true,
-      added: 0,
-      filled: 0,
-      speakers: targetSpeakers,
-    };
+  const empty = { merged: '', added: 0, filled: 0, speakers: targetSpeakers };
+  // Already bound and in use: nothing to do.
+  if (bookHashOf(target.bookKey) === hash && target.enabled !== false && target.scope === 'book') {
+    return { tables, table: target, moved: false, ...empty };
   }
-  const occupied = tables.find(
-    (table) => bookHashOf(table.bookKey) === hash && table.id !== tableId,
-  );
+  // Only a table actually in use here can absorb the incoming cast. A parked
+  // ("本书不参与") or global card is not this book's active table.
+  const occupied =
+    options.merge !== false
+      ? tables.find(
+          (table) =>
+            table.id !== tableId &&
+            table.scope === 'book' &&
+            table.enabled !== false &&
+            bookHashOf(table.bookKey) === hash,
+        )
+      : undefined;
   if (occupied && occupied.characters.length > 0) {
-    const merged = mergeRoleTables(occupied, target);
-    // The merged table becomes the book's active one — attaching is opting in.
+    // Fold the book's table INTO the attached one, the same direction the scope
+    // select's merge takes: the card the user picked stays and keeps its own
+    // voices, the book's previous card is dropped after its cast lands. The
+    // other way round (absorbing the picked card) is what made "attach" look
+    // like the table the user chose had been deleted.
+    const folded = mergeRoleTables(target, occupied);
+    // The attached table's AI answers are the newer pass, so they win over the
+    // book's copy even though the cast merge keeps the attached card's own
+    // voices (target side). `mergeRoleTables` lets its `incoming` side win, so
+    // recompute the map with the attached table as the incoming one.
+    const speakerMap = mergeSpeakerMaps(occupied.speakerMap, target.speakerMap);
+    const mergedTable = speakerMap ? { ...folded.table, speakerMap } : folded.table;
     return {
       tables: tables
         .map((table) =>
-          table.id === occupied.id
-            ? { ...merged.table, enabled: true, updatedAt: Date.now() }
+          table.id === tableId
+            ? {
+                ...mergedTable,
+                bookKey,
+                scope: 'book' as const,
+                enabled: true,
+                updatedAt: Date.now(),
+              }
             : table,
         )
-        .filter((table) => table.id !== tableId),
-      table: merged.table,
+        .filter((table) => table.id !== occupied.id),
+      table: mergedTable,
       moved: true,
-      added: merged.added,
-      filled: merged.filled,
-      speakers: merged.table.speakerMap?.blocks?.length ?? targetSpeakers,
+      merged: occupied.title,
+      added: folded.added,
+      filled: folded.filled,
+      speakers: mergedTable.speakerMap?.blocks?.length ?? targetSpeakers,
     };
   }
   const rebound = tables.map((table) =>
@@ -774,8 +802,6 @@ export const attachRoleTableToBook = (
     tables: exclusiveBookBinding(rebound, tableId),
     table: rebound.find((table) => table.id === tableId) ?? null,
     moved: true,
-    added: 0,
-    filled: 0,
-    speakers: targetSpeakers,
+    ...empty,
   };
 };

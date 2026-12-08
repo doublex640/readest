@@ -69,19 +69,21 @@ describe('role table registry (v2)', () => {
     expect(resumed[0]!.scope).toBe('global');
   });
 
-  it('attach merges by character name and keeps local voices', () => {
+  it('attach merges by character name and carries the local voices along', () => {
     const local = makeTable('local', 'book-1');
-    const foreign = makeTable('foreign', 'book-2');
-    foreign.characters[0]!.voiceByLang = {
+    local.characters[0]!.voiceByLang = {
       zh: { engineId: 'edge-tts', voiceUri: 'zh-CN-Xiaoxiao' },
     };
+    const foreign = makeTable('foreign', 'book-2');
     const result = attachRoleTableToBook([local, foreign], foreign.id, 'book-1');
     expect(result.moved).toBe(true);
     expect(result.filled).toBe(1);
     expect(result.added).toBe(0);
-    // The foreign card is dropped; its voice lands on the local character.
-    expect(result.tables.some((table) => table.id === foreign.id)).toBe(false);
-    const merged = result.tables.find((table) => table.id === local.id)!;
+    // The attached card survives; the book's previous card folds into it, so
+    // the voices it held are carried over instead of being lost.
+    expect(result.tables.some((table) => table.id === foreign.id)).toBe(true);
+    expect(result.tables.some((table) => table.id === local.id)).toBe(false);
+    const merged = result.tables.find((table) => table.id === foreign.id)!;
     expect(merged.bookKey).toBe('book-1');
     expect(merged.characters[0]!.voiceByLang['zh']?.voiceUri).toBe('zh-CN-Xiaoxiao');
   });
@@ -215,13 +217,16 @@ describe('interop import/export', () => {
     scoped = setRoleTableEnabled(scoped, a.id, true);
     expect(byTitle(scoped, 'a').enabled).toBe(true);
     expect(byTitle(scoped, 'b').enabled).toBe(false);
-    // Attaching a foreign table merges into the active one, not a second card.
+    // Attaching a foreign table folds the active one into it, never leaving a
+    // second enabled card behind.
     const foreign = makeTable('foreign', 'book-2');
     const attached = attachRoleTableToBook([...scoped, foreign], foreign.id, 'book-1');
     expect(
       attached.tables.filter((table) => table.bookKey === 'book-1' && table.enabled !== false),
     ).toHaveLength(1);
-    expect(attached.tables.some((table) => table.title === 'foreign')).toBe(false);
+    expect(attached.tables.some((table) => table.title === 'foreign')).toBe(true);
+    expect(attached.tables.some((table) => table.title === 'a')).toBe(false);
+    expect(attached.merged).toBe('a');
     expect(attached.moved).toBe(true);
   });
 

@@ -101,6 +101,41 @@ describe('role tables stay bound across a book reopen', () => {
     expect(result.tables.find((table) => table.id === incoming.id)?.enabled).toBe(true);
   });
 
+  // Regression (2026-12-08): a table switched off ("本书不参与") keeps its
+  // `bookKey`, so the attach used to treat it as the book's table — folding the
+  // picked card into the closed one, switching it back on and dropping the card
+  // the user had just attached. A parked table takes no part in the book.
+  it('never merges into a parked table of this book', () => {
+    const parked = mkTable('parked', '哈利波特与魔法石', KEY_OPEN1, false);
+    const incoming = mkTable('incoming', '对话测试', OTHER_KEY);
+    const result = attachRoleTableToBook([parked, incoming], incoming.id, KEY_OPEN1);
+
+    expect(result.moved).toBe(true);
+    expect(result.merged).toBe('');
+    const untouched = result.tables.find((table) => table.id === parked.id)!;
+    expect(untouched.enabled).toBe(false);
+    expect(untouched.characters.map((character) => character.name)).toEqual(['哈利']);
+    const bound = result.tables.find((table) => table.id === incoming.id)!;
+    expect(bound.enabled).not.toBe(false);
+    expect(bookHashOf(bound.bookKey)).toBe(HASH);
+    expect(activeRoleTables(result.tables, KEY_OPEN1).map((table) => table.id)).toEqual([
+      'incoming',
+    ]);
+  });
+
+  it('parks the table in use when the merge is declined', () => {
+    const holder = mkTable('holder', '本书', KEY_OPEN1);
+    const incoming = mkTable('incoming', '别的书', OTHER_KEY);
+    const result = attachRoleTableToBook([holder, incoming], incoming.id, KEY_OPEN1, {
+      merge: false,
+    });
+    expect(result.merged).toBe('');
+    // Both cards survive: the book's previous table is only switched off.
+    expect(result.tables.find((table) => table.id === holder.id)?.enabled).toBe(false);
+    expect(result.tables.find((table) => table.id === incoming.id)?.enabled).not.toBe(false);
+    expect(result.tables).toHaveLength(2);
+  });
+
   it('load -> attach -> reopen with a fresh key keeps the binding', () => {
     const foreign = mkTable('t1', '对话测试.txt', OTHER_KEY);
     h.settings = { globalViewSettings: { ttsRoleVoices: globalVoices([foreign]) } };
@@ -142,7 +177,7 @@ describe('speakers travel with the table', () => {
     expect(result.table?.speakerMap?.blocks).toEqual([{ core: '你好。', speaker: '哈利' }]);
   });
 
-  it('merging into the book table keeps both maps, the attached one winning', () => {
+  it('merging folds the book table into the attached one, both maps kept', () => {
     const holder: TTSRoleTable = {
       ...mkTable('holder', '本书', KEY_OPEN1),
       speakerMap: {
@@ -156,7 +191,10 @@ describe('speakers travel with the table', () => {
     };
     const incoming = speakerTable('t1', OTHER_KEY, '你好。');
     const result = attachRoleTableToBook([holder, incoming], 't1', KEY_OPEN1);
-    const bound = result.tables.find((table) => table.id === 'holder')!;
+    // The card the user attached survives; the book's previous card folds in.
+    expect(result.tables.some((table) => table.id === 'holder')).toBe(false);
+    expect(result.merged).toBe('本书');
+    const bound = result.tables.find((table) => table.id === 't1')!;
     expect(bound.speakerMap?.blocks).toEqual([
       { core: '你好。', speaker: '哈利' },
       { core: '再见。', speaker: '弗农' },

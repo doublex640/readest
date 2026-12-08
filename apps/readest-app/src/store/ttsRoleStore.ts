@@ -221,7 +221,15 @@ interface TTSRoleState {
   attachTableToBook: (
     envConfig: EnvConfigType | null,
     tableId: string,
-  ) => { moved: boolean; added: number; filled: number; speakers: number; title: string };
+    options?: { merge?: boolean },
+  ) => {
+    moved: boolean;
+    merged: string;
+    added: number;
+    filled: number;
+    speakers: number;
+    title: string;
+  };
 
   // The registry entry new characters/suggestions land in for this book: the
   // book's most recent table, or a fresh one when it has none.
@@ -426,14 +434,15 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       setRoleTableEnabled(tables, tableId, enabled),
     ),
 
-  attachTableToBook: (envConfig, tableId) => {
+  attachTableToBook: (envConfig, tableId, options) => {
     const state = get();
     const title = state.globalConfig.tables?.find((table) => table.id === tableId)?.title ?? '';
-    let result = { moved: false, added: 0, filled: 0, speakers: 0 };
+    let result = { moved: false, merged: '', added: 0, filled: 0, speakers: 0 };
     updateRegistry(envConfig, state, set, (tables) => {
-      const attached = attachRoleTableToBook(tables, tableId, state.bookKey);
+      const attached = attachRoleTableToBook(tables, tableId, state.bookKey, options);
       result = {
         moved: attached.moved,
+        merged: attached.merged,
         added: attached.added,
         filled: attached.filled,
         speakers: attached.speakers,
