@@ -7,19 +7,26 @@ import { parseMp3Frames, planSpeechRanges } from '@/services/tts/mp3Trim';
 const FRAME_LENGTH = 144;
 const SAMPLES_PER_FRAME = 576;
 const SAMPLE_RATE = 24000;
+// Header (4) + side info (9, mono MPEG-2): main data starts here, and its first
+// byte is main_data_begin.
+const SIDE_INFO = 4;
+const PAYLOAD = 4 + 9;
 
-const frameBytes = (): Uint8Array => {
+const frameBytes = (mainDataBegin = 0): Uint8Array => {
   const frame = new Uint8Array(FRAME_LENGTH);
   frame[0] = 0xff;
   frame[1] = 0xf3; // MPEG-2, Layer III, no CRC
   frame[2] = 0x64; // bitrate index 6 (48kbps), rate index 1 (24kHz), no padding
   frame[3] = 0xc4; // mono, no emphasis
+  frame[SIDE_INFO] = mainDataBegin;
   return frame;
 };
 
-const buildPack = (frameCount: number): Uint8Array => {
+const buildPack = (frameCount: number, borrowed: Record<number, number> = {}): Uint8Array => {
   const bytes = new Uint8Array(FRAME_LENGTH * frameCount);
-  for (let i = 0; i < frameCount; i++) bytes.set(frameBytes(), i * FRAME_LENGTH);
+  for (let i = 0; i < frameCount; i++) {
+    bytes.set(frameBytes(borrowed[i] ?? 0), i * FRAME_LENGTH);
+  }
   return bytes;
 };
 
@@ -34,6 +41,8 @@ const pcmWithSpeechAt = (frameCount: number, speechFrames: number[]): Float32Arr
   return samples;
 };
 
+const options = { gapSec: 0.24, minTailSec: 0.072, maxTailSec: 0.192 };
+
 describe('parseMp3Frames', () => {
   it('walks a run of 24kHz Layer III frames', () => {
     const frames = parseMp3Frames(buildPack(3));
@@ -44,8 +53,15 @@ describe('parseMp3Frames', () => {
       length: FRAME_LENGTH,
       samples: 576,
       sampleRate: 24000,
+      payloadStart: PAYLOAD,
     });
     expect(frames![2]!.offset).toBe(2 * FRAME_LENGTH);
+  });
+
+  it('reads the bit-reservoir pointer out of the side info', () => {
+    const frames = parseMp3Frames(buildPack(3, { 1: 137 }))!;
+    expect(frames[0]!.mainDataBegin).toBe(0);
+    expect(frames[1]!.mainDataBegin).toBe(137);
   });
 
   it('refuses anything that is not a frame stream', () => {
@@ -62,12 +78,11 @@ describe('parseMp3Frames', () => {
 });
 
 describe('planSpeechRanges', () => {
-  const options = { headSec: 0.05, tailSec: 0.19 };
-
-  it('keeps the configured silence and drops the rest, on frame boundaries', () => {
-    const frames = parseMp3Frames(buildPack(10))!;
-    // Sentence 1 = frames 0..4 (speech at 3), sentence 2 = frames 5..9
-    // (speech at 7): each has the leading/trailing silence Edge bakes in.
+  it('opens a sentence at its reservoir root, not right before the speech', () => {
+    // Sentence 2 speaks on frame 7 and borrows 200 bytes, i.e. more than one
+    // frame's payload, so the range must open two frames earlier: starting at
+    // frame 7 would hand the decoder the previous sentence's bytes instead.
+    const frames = parseMp3Frames(buildPack(10, { 6: 40, 7: 200 }))!;
     const spans = [
       { offset: 0, length: FRAME_LENGTH * 5 },
       { offset: FRAME_LENGTH * 5, length: FRAME_LENGTH * 5 },
@@ -76,19 +91,16 @@ describe('planSpeechRanges', () => {
 
     const ranges = planSpeechRanges(frames, spans, pcm, SAMPLE_RATE, options);
 
-    // 0.05s of lead is two frames (48ms), never past the sentence start.
+    // Sentence 1's speech frame borrows nothing, so its range opens there and
+    // runs to the end of its span.
     expect(ranges[0]).toMatchObject({
-      start: FRAME_LENGTH * 1,
+      start: FRAME_LENGTH * 3,
       end: FRAME_LENGTH * 5,
       whole: false,
     });
-    // The trailing silence of sentence 1 is only the one frame after speech,
-    // so nothing is cut there; sentence 2 keeps its four trailing frames.
-    expect(ranges[1]).toMatchObject({
-      start: FRAME_LENGTH * 5,
-      end: FRAME_LENGTH * 10,
-      whole: false,
-    });
+    // Sentence 2: payload of frame 5 starts at 733 and the bytes frame 7 needs
+    // start at 821, so frame 5 is the earliest self-contained opening.
+    expect(ranges[1]!.start).toBe(FRAME_LENGTH * 5);
     for (const range of ranges) {
       expect(range.start % FRAME_LENGTH).toBe(0);
       expect(range.end % FRAME_LENGTH).toBe(0);
@@ -110,14 +122,59 @@ describe('planSpeechRanges', () => {
     expect(ranges[0]).toMatchObject({ start: 0, end: FRAME_LENGTH * 4, whole: true });
   });
 
-  it('cuts a long trailing silence down to about the configured length', () => {
+  it('cuts a long trailing silence down to the gap the listener should hear', () => {
     const frames = parseMp3Frames(buildPack(20))!;
     const spans = [{ offset: 0, length: FRAME_LENGTH * 20 }];
-    // Speech on frame 0, then 19 frames (456ms) of silence.
+    // Speech on frame 0, then 19 frames (456ms) of silence. Nothing follows, so
+    // the tail takes the ceiling: 8 frames of 0.192s.
     const ranges = planSpeechRanges(frames, spans, pcmWithSpeechAt(20, [0]), SAMPLE_RATE, options);
 
     const keptFrames = (ranges[0]!.end - ranges[0]!.start) / FRAME_LENGTH;
-    // 1 speech frame + 8 frames of 0.19s tail (24ms each, rounded by frames).
-    expect(keptFrames).toBe(9);
+    expect(keptFrames).toBe(1 + 8);
+  });
+
+  it('shortens the tail when the next sentence needs a long lead-in', () => {
+    // Sentence 2's speech sits on frame 17, and its reservoir chain runs all the
+    // way back to frame 10 — seven frames of lead it cannot give up. Sentence 1
+    // therefore only gets a three-frame tail, so the pause stays ~0.24s.
+    const frames = parseMp3Frames(
+      buildPack(20, { 11: 124, 12: 255, 13: 255, 14: 145, 15: 76, 16: 29, 17: 13 }),
+    )!;
+    const spans = [
+      { offset: 0, length: FRAME_LENGTH * 10 },
+      { offset: FRAME_LENGTH * 10, length: FRAME_LENGTH * 10 },
+    ];
+    const ranges = planSpeechRanges(
+      frames,
+      spans,
+      pcmWithSpeechAt(20, [2, 17]),
+      SAMPLE_RATE,
+      options,
+    );
+
+    expect(ranges[0]!.start).toBe(FRAME_LENGTH * 2);
+    // Speech on frame 2 plus the three-frame floor, i.e. the cut lands on 6.
+    expect(ranges[0]!.end).toBe(FRAME_LENGTH * 6);
+    expect(ranges[1]!.start).toBe(FRAME_LENGTH * 10);
+  });
+
+  it('gives the tail the ceiling when the next sentence has no lead silence', () => {
+    const frames = parseMp3Frames(buildPack(30))!;
+    const spans = [
+      { offset: 0, length: FRAME_LENGTH * 15 },
+      { offset: FRAME_LENGTH * 15, length: FRAME_LENGTH * 15 },
+    ];
+    // Sentence 2 speaks from its very first frame, so the head contributes
+    // nothing and the tail carries the whole gap — capped at eight frames.
+    const ranges = planSpeechRanges(
+      frames,
+      spans,
+      pcmWithSpeechAt(30, [2, 15]),
+      SAMPLE_RATE,
+      options,
+    );
+
+    expect(ranges[0]!.end).toBe(FRAME_LENGTH * 11);
+    expect(ranges[1]!.start).toBe(FRAME_LENGTH * 15);
   });
 });

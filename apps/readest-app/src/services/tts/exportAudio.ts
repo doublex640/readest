@@ -194,8 +194,14 @@ export interface ExportPart {
 // sentence gap, so consecutive sentences sit ~0.22s apart. A pack keeps Edge's
 // baked-in silence instead — ~0.18s leading and ~0.8s trailing per sentence —
 // which reads as a full second of dead air per sentence once joined.
-const EXPORT_HEAD_SILENCE_SEC = 0.05;
-const EXPORT_TAIL_SILENCE_SEC = 0.19;
+//
+// Only the trailing silence is free to cut: the leading silence carries the bit
+// reservoir the sentence's first frames are decoded from (see mp3Trim.ts), so
+// the head stays as long as Edge made it and the tail is sized to bring the
+// pause between two sentences back to about the one playback produces.
+const EXPORT_GAP_SEC = 0.24;
+const EXPORT_MIN_TAIL_SEC = 0.072;
+const EXPORT_MAX_TAIL_SEC = 0.192;
 
 const sidecarNameFor = (packName: string): string => packName.replace(/\.mp3$/i, '.json');
 
@@ -263,8 +269,9 @@ const trimmedRangesFor = async (
   const decoded = await decodePackAudio(bytes);
   if (!decoded) return null;
   const planned = planSpeechRanges(frames, spans, decoded.getChannelData(0), decoded.sampleRate, {
-    headSec: EXPORT_HEAD_SILENCE_SEC,
-    tailSec: EXPORT_TAIL_SILENCE_SEC,
+    gapSec: EXPORT_GAP_SEC,
+    minTailSec: EXPORT_MIN_TAIL_SEC,
+    maxTailSec: EXPORT_MAX_TAIL_SEC,
   });
   return planned.map((range) => [range.start, range.end]);
 };
