@@ -16,6 +16,7 @@ import { isTauriAppPlatform } from '@/services/environment';
 import type { TTSController } from '@/services/tts/TTSController';
 import { chapterDownloadStatus, type DownloadChapter } from '@/services/tts/downloadChapters';
 import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
+import { parseMp3Frames, planSpeechRanges } from '@/services/tts/mp3Trim';
 import { useTTSDownloadStore } from '@/store/ttsDownloadStore';
 
 export type ExportMode = 'separate' | 'merge';
@@ -180,24 +181,115 @@ const packFormat = async (controller: TTSController, name: string): Promise<Pack
   return 'unknown';
 };
 
-// Absolute paths of the packs backing one chapter, in reading order.
-const packPathsFor = async (
+// One pack to join, plus the byte ranges to keep from it. Absent ranges mean
+// "whole file": the trim only applies to MP3 packs whose frame boundaries and
+// speech could be read (WAV packs are joined as PCM, see tts_export.rs).
+export interface ExportPart {
+  path: string;
+  ranges?: [number, number][];
+}
+
+// Export should sound like playback. Live playback trims each utterance to its
+// speech bounds (pcm.ts keeps 0.02s head / 0.05s tail) and schedules the 0.15s
+// sentence gap, so consecutive sentences sit ~0.22s apart. A pack keeps Edge's
+// baked-in silence instead — ~0.18s leading and ~0.8s trailing per sentence —
+// which reads as a full second of dead air per sentence once joined.
+const EXPORT_HEAD_SILENCE_SEC = 0.05;
+const EXPORT_TAIL_SILENCE_SEC = 0.19;
+
+const sidecarNameFor = (packName: string): string => packName.replace(/\.mp3$/i, '.json');
+
+// The pack sidecar holds each sentence's byte span inside the pack file, which
+// is what lets us cut per sentence without parsing the synthesized text again.
+const readPackSidecar = async (
+  appService: AppService,
+  bookHash: string,
+  packName: string,
+): Promise<{ offset: number; length: number }[] | null> => {
+  try {
+    const raw = (await appService.readFile(
+      `tts-cache/${bookHash}/packs/${sidecarNameFor(packName)}`,
+      'Cache',
+      'text',
+    )) as string;
+    const parsed = JSON.parse(raw) as { entries?: { offset?: unknown; length?: unknown }[] };
+    const entries = (parsed.entries ?? [])
+      .filter(
+        (entry): entry is { offset: number; length: number } =>
+          typeof entry.offset === 'number' && typeof entry.length === 'number',
+      )
+      .map((entry) => ({ offset: entry.offset, length: entry.length }));
+    return entries.length ? entries : null;
+  } catch {
+    // Missing or malformed sidecar: join the pack untouched.
+    return null;
+  }
+};
+
+// Decoding needs an audio context; the browser build without Web Audio (or a
+// test environment) simply keeps the pack as-is.
+const decodePackAudio = async (bytes: ArrayBuffer): Promise<AudioBuffer | null> => {
+  const Offline =
+    globalThis.OfflineAudioContext ??
+    (globalThis as { webkitOfflineAudioContext?: typeof OfflineAudioContext })
+      .webkitOfflineAudioContext;
+  if (!Offline) return null;
+  try {
+    // decodeAudioData detaches its input, and the bytes are still needed for
+    // frame parsing, so hand it a copy.
+    const context = new Offline(1, 1, 24000);
+    return await context.decodeAudioData(bytes.slice(0));
+  } catch {
+    return null;
+  }
+};
+
+// Frame-aligned ranges to keep from one pack, or null when the pack should be
+// joined whole (not MP3, no sidecar, unparsable frames, no decoder).
+const trimmedRangesFor = async (
+  appService: AppService,
+  controller: TTSController,
+  bookHash: string,
+  packName: string,
+): Promise<[number, number][] | null> => {
+  if (!/\.mp3$/i.test(packName)) return null;
+  const [bytes, spans] = await Promise.all([
+    controller.readPackBytes(packName),
+    readPackSidecar(appService, bookHash, packName),
+  ]);
+  if (!bytes || !spans) return null;
+  const frames = parseMp3Frames(new Uint8Array(bytes));
+  if (!frames) return null;
+  const decoded = await decodePackAudio(bytes);
+  if (!decoded) return null;
+  const planned = planSpeechRanges(frames, spans, decoded.getChannelData(0), decoded.sampleRate, {
+    headSec: EXPORT_HEAD_SILENCE_SEC,
+    tailSec: EXPORT_TAIL_SILENCE_SEC,
+  });
+  return planned.map((range) => [range.start, range.end]);
+};
+
+// Absolute paths of the packs backing one chapter, in reading order, each with
+// the byte ranges that leave the same pause playback has.
+const packPartsFor = async (
   appService: AppService,
   controller: TTSController,
   bookHash: string,
   sectionIndexes: number[],
-): Promise<string[]> => {
+): Promise<ExportPart[]> => {
   const names = await controller.getPackNames(sectionIndexes);
   const missing = sectionIndexes.filter((section) => !names.has(section));
   if (missing.length) {
     throw new Error(`missing pack for section ${missing.join(', ')}`);
   }
-  const paths: string[] = [];
+  const parts: ExportPart[] = [];
   for (const section of sectionIndexes) {
     const name = names.get(section)!;
-    paths.push(await appService.resolveFilePath(`tts-cache/${bookHash}/packs/${name}`, 'Cache'));
+    const path = await appService.resolveFilePath(`tts-cache/${bookHash}/packs/${name}`, 'Cache');
+    const ranges = await trimmedRangesFor(appService, controller, bookHash, name);
+    parts.push(ranges ? { path, ranges } : { path });
   }
-  return paths;
+  return parts;
 };
 
 interface ConcatTarget {
@@ -207,7 +299,7 @@ interface ConcatTarget {
   onBytes: (written: number) => void;
 }
 
-const concatParts = async (parts: string[], target: ConcatTarget): Promise<void> => {
+const concatParts = async (parts: ExportPart[], target: ConcatTarget): Promise<void> => {
   if (!parts.length) throw new Error('nothing to export');
   if (!isTauriAppPlatform()) {
     throw new Error('audio export requires the desktop or mobile app');
@@ -247,7 +339,7 @@ export interface ExportOptions {
 // failed chapter is reported the same way in either.
 const forEachChapterParts = async (
   options: ExportOptions,
-  onParts: (plan: ExportPlan, parts: string[], index: number) => Promise<void>,
+  onParts: (plan: ExportPlan, parts: ExportPart[], index: number) => Promise<void>,
   outcome: ExportOutcome,
 ): Promise<void> => {
   const { appService, controller, bookHash, plans, signal, onProgress } = options;
@@ -268,7 +360,7 @@ const forEachChapterParts = async (
       await ensureChapterReady(controller, bookHash, plan.chapter, signal, (done, total) =>
         report({ phase: 'synthesize', sentenceDone: done, sentenceTotal: total }),
       );
-      const parts = await packPathsFor(appService, controller, bookHash, sectionsOf(plan.chapter));
+      const parts = await packPartsFor(appService, controller, bookHash, sectionsOf(plan.chapter));
       await onParts(plan, parts, index);
     } catch (error) {
       if (error instanceof ExportCancelledError) throw error;
@@ -325,10 +417,10 @@ export const exportChapters = async (options: ExportOptions): Promise<ExportOutc
     // through the normal queue, so the merged file is one voice start to end.
     await rekeySelectedSections(options, onProgress);
 
-    // `packPathsFor` re-reads pack names from the controller, so a chapter
+    // `packPartsFor` re-reads pack names from the controller, so a chapter
     // re-synthesized above contributes its fresh pack.
     if (mode === 'merge') {
-      const collected: string[] = [];
+      const collected: ExportPart[] = [];
       // Merge waits for every chapter before writing a byte: a merged file
       // that silently misses a chapter reads as complete.
       await forEachChapterParts(

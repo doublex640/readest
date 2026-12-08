@@ -20,7 +20,7 @@
 //! can hand to Files/Downloads.
 
 use std::fs::File;
-use std::io::{self, BufWriter, Write};
+use std::io::{self, BufWriter, Read, Seek, SeekFrom, Write};
 
 use tauri::ipc::Channel;
 use tauri::{AppHandle, Runtime};
@@ -164,11 +164,42 @@ fn wav_header(p: WavParams, pcm_len: usize) -> Result<Vec<u8>, String> {
     Ok(h)
 }
 
+/// One pack to join. `ranges`, when present, lists the byte ranges to keep from
+/// it — frame-aligned by the exporter so each sentence keeps only a fixed
+/// sliver of its baked-in silence (see mp3Trim.ts). Absent means the whole
+/// file.
+#[derive(Clone, Debug)]
+pub struct AudioPart {
+    pub path: String,
+    pub ranges: Option<Vec<[u64; 2]>>,
+}
+
+/// What the frontend sends: a plain path, or a path plus kept ranges.
+#[derive(Clone, Debug, serde::Deserialize)]
+#[serde(untagged)]
+pub enum AudioPartSpec {
+    Path(String),
+    Ranged {
+        path: String,
+        #[serde(default)]
+        ranges: Option<Vec<[u64; 2]>>,
+    },
+}
+
+impl From<AudioPartSpec> for AudioPart {
+    fn from(spec: AudioPartSpec) -> Self {
+        match spec {
+            AudioPartSpec::Path(path) => AudioPart { path, ranges: None },
+            AudioPartSpec::Ranged { path, ranges } => AudioPart { path, ranges },
+        }
+    }
+}
+
 /// Join `parts` into `writer`, preserving their encoding. Split out from the
 /// command so the copy can be tested without a Tauri app: the parts are
 /// ordinary files and the writer is anything `io::write` accepts.
 fn concat_parts<W: Write>(
-    parts: &[String],
+    parts: &[AudioPart],
     writer: &mut W,
     mut on_part: impl FnMut(u64, u32),
 ) -> Result<u64, String> {
@@ -179,10 +210,9 @@ fn concat_parts<W: Write>(
     // caller re-synthesizes off-format sections before export, so a mismatch
     // here is a real bug we should surface, never a silent mixed file.
     let mut head = [0u8; 12];
-    let first = File::open(&parts[0]).map_err(|e| format!("open {}: {e}", parts[0]))?;
+    let first = File::open(&parts[0].path).map_err(|e| format!("open {}: {e}", parts[0].path))?;
     let mut first = first;
-    use std::io::Read;
-    first.read_exact(&mut head).map_err(|e| format!("read {}: {e}", parts[0]))?;
+    first.read_exact(&mut head).map_err(|e| format!("read {}: {e}", parts[0].path))?;
     drop(first);
     let format = detect_format(&head)?;
 
@@ -190,36 +220,36 @@ fn concat_parts<W: Write>(
     match format {
         AudioFormat::Mp3 => {
             for (index, part) in parts.iter().enumerate() {
-                let mut source = File::open(part).map_err(|e| format!("open {part}: {e}"))?;
+                let mut source = File::open(&part.path).map_err(|e| format!("open {}: {e}", part.path))?;
                 let mut head = [0u8; 2];
-                source.read_exact(&mut head).map_err(|e| format!("read {part}: {e}"))?;
+                source.read_exact(&mut head).map_err(|e| format!("read {}: {e}", part.path))?;
                 if detect_format(&head)? != AudioFormat::Mp3 {
-                    return Err(format!("{part}: mixed MP3/WAV packs cannot be joined"));
+                    return Err(format!("{}: mixed MP3/WAV packs cannot be joined", part.path));
                 }
-                // Restore the two bytes consumed by detection.
-                writer.write_all(&head).map_err(|e| e.to_string())?;
-                written += head.len() as u64;
-                written += io::copy(&mut source, writer).map_err(|e| e.to_string())?;
+                written += copy_mp3_part(&mut source, part, writer)?;
                 on_part(written, index as u32 + 1);
             }
         }
         AudioFormat::Wav => {
             let mut all_pcm: Vec<u8> = Vec::new();
             let mut params: Option<WavParams> = None;
+            // WAV parts are joined as PCM and get one fresh header, so the
+            // per-sentence cut the caller prepared (MP3 frames) does not apply;
+            // the whole part is used.
             for (index, part) in parts.iter().enumerate() {
-                let bytes = std::fs::read(part).map_err(|e| format!("read {part}: {e}"))?;
+                let bytes = std::fs::read(&part.path).map_err(|e| format!("read {}: {e}", part.path))?;
                 if detect_format(&bytes)? != AudioFormat::Wav {
-                    return Err(format!("{part}: mixed MP3/WAV packs cannot be joined"));
+                    return Err(format!("{}: mixed MP3/WAV packs cannot be joined", part.path));
                 }
                 let (p, pcm) = wav_payload(&bytes)
-                    .map_err(|e| format!("{part}: {e}"))?;
+                    .map_err(|e| format!("{}: {e}", part.path))?;
                 match params {
                     None => params = Some(p),
                     Some(prev) if prev.channels != p.channels
                         || prev.sample_rate != p.sample_rate
                         || prev.bits_per_sample != p.bits_per_sample =>
                     {
-                        return Err(format!("{part}: WAV format differs from earlier chapters"));
+                        return Err(format!("{}: WAV format differs from earlier chapters", part.path));
                     }
                     Some(_) => {}
                 }
@@ -238,6 +268,40 @@ fn concat_parts<W: Write>(
     Ok(written)
 }
 
+/// Copy one MP3 part: the whole file, or just the frame-aligned byte ranges the
+/// exporter kept after trimming each sentence's baked-in silence.
+fn copy_mp3_part<W: Write>(
+    source: &mut File,
+    part: &AudioPart,
+    writer: &mut W,
+) -> Result<u64, String> {
+    let Some(ranges) = part.ranges.as_ref() else {
+        // `head` was consumed by format detection; re-read from the start.
+        source.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
+        return io::copy(source, writer).map_err(|e| e.to_string());
+    };
+
+    let mut written: u64 = 0;
+    for range in ranges {
+        let [start, end] = *range;
+        if end <= start {
+            continue;
+        }
+        source.seek(SeekFrom::Start(start)).map_err(|e| e.to_string())?;
+        let length = end - start;
+        let mut limited = Read::take(&mut *source, length);
+        let copied = io::copy(&mut limited, writer).map_err(|e| e.to_string())?;
+        if copied != length {
+            return Err(format!(
+                "{}: pack ends before the kept range {start}..{end}",
+                part.path
+            ));
+        }
+        written += copied;
+    }
+    Ok(written)
+}
+
 /// Concatenate `parts` (pack files, in reading order) into `dest`.
 ///
 /// Returns the number of bytes written. The save dialog grants exactly the
@@ -247,9 +311,10 @@ fn concat_parts<W: Write>(
 pub async fn concat_audio_files<R: Runtime>(
     app: AppHandle<R>,
     dest: String,
-    parts: Vec<String>,
+    parts: Vec<AudioPartSpec>,
     on_progress: Channel<ExportProgress>,
 ) -> Result<u64, String> {
+    let parts: Vec<AudioPart> = parts.into_iter().map(AudioPart::from).collect();
     let mut opts = OpenOptions::new();
     opts.write(true).create(true).truncate(true);
     let out = open_location(&app, &dest, opts)?;
@@ -331,6 +396,45 @@ mod tests {
         dir
     }
 
+    fn whole(path: impl Into<String>) -> AudioPart {
+        AudioPart { path: path.into(), ranges: None }
+    }
+
+    #[test]
+    fn kept_ranges_copy_only_the_bytes_asked_for() {
+        let dir = scratch_dir("ranges");
+        let pack = dir.join("a.mp3");
+        std::fs::write(&pack, [0xffu8, 0xf3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).unwrap();
+        // Keep two frame-sized ranges and drop the gap between them.
+        let parts = vec![AudioPart {
+            path: pack.to_string_lossy().to_string(),
+            ranges: Some(vec![[0, 3], [5, 9]]),
+        }];
+
+        let mut out = Cursor::new(Vec::new());
+        let written = concat_parts(&parts, &mut out, |_, _| {}).expect("concat ranges");
+
+        // Format detection reads only the first two bytes, so the kept ranges
+        // are copied verbatim.
+        assert_eq!(written, 7);
+        assert_eq!(out.into_inner(), vec![0xffu8, 0xf3, 1, 4, 5, 6, 7]);
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
+    #[test]
+    fn a_range_past_the_end_fails() {
+        let dir = scratch_dir("range-overrun");
+        let pack = dir.join("a.mp3");
+        std::fs::write(&pack, [0xffu8, 0xf3, 1, 2, 3, 4, 5, 6, 7, 8, 9, 10]).unwrap();
+        let parts = vec![AudioPart {
+            path: pack.to_string_lossy().to_string(),
+            ranges: Some(vec![[0, 99]]),
+        }];
+        let mut out = Cursor::new(Vec::new());
+        assert!(concat_parts(&parts, &mut out, |_, _| {}).is_err());
+        std::fs::remove_dir_all(&dir).ok();
+    }
+
     #[test]
     fn concatenates_parts_in_the_order_given() {
         let dir = scratch_dir("order");
@@ -341,8 +445,8 @@ mod tests {
         std::fs::write(&first, [0xffu8, 0xf3, 0x41, 0x00, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap();
         std::fs::write(&second, [0xffu8, 0xf3, 0x42, 0x42, 0, 0, 0, 0, 0, 0, 0, 0]).unwrap();
         let parts = vec![
-            first.to_string_lossy().to_string(),
-            second.to_string_lossy().to_string(),
+            whole(first.to_string_lossy()),
+            whole(second.to_string_lossy()),
         ];
 
         let mut out = Cursor::new(Vec::new());
@@ -366,7 +470,7 @@ mod tests {
     fn a_missing_part_fails_instead_of_silently_shortening() {
         let mut out = Cursor::new(Vec::new());
         let result = concat_parts(
-            &["/nonexistent/readest-pack.mp3".to_string()],
+            &[whole("/nonexistent/readest-pack.mp3")],
             &mut out,
             |_, _| {},
         );
@@ -404,8 +508,8 @@ mod tests {
         std::fs::write(&first, &a).unwrap();
         std::fs::write(&second, &b).unwrap();
         let parts = vec![
-            first.to_string_lossy().to_string(),
-            second.to_string_lossy().to_string(),
+            whole(first.to_string_lossy()),
+            whole(second.to_string_lossy()),
         ];
 
         let mut out = Cursor::new(Vec::new());
@@ -436,8 +540,8 @@ mod tests {
         std::fs::write(&first, [0xffu8, 0xf3, 0x64, 0xc4]).unwrap();
         std::fs::write(&second, wav_sentence(&[1, 2])).unwrap();
         let parts = vec![
-            first.to_string_lossy().to_string(),
-            second.to_string_lossy().to_string(),
+            whole(first.to_string_lossy()),
+            whole(second.to_string_lossy()),
         ];
         let mut out = Cursor::new(Vec::new());
         assert!(concat_parts(&parts, &mut out, |_, _| {}).is_err());
