@@ -67,6 +67,7 @@ mod sentry_config;
 mod spawn_fresh_browser;
 mod transfer_file;
 mod tts_export;
+mod tts_pack;
 mod web_browser;
 #[cfg(desktop)]
 mod window_state;
@@ -693,6 +694,7 @@ pub fn run() {
             windows::set_explorer_thumbnails_enabled,
             dir_scanner::read_dir,
             backup_zip::write_backup_zip,
+            tts_pack::tts_write_pack,
             backup_zip::extract_backup_zip,
             tts_export::concat_audio_files,
             tts_export::zip_audio_files,

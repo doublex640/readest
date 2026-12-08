@@ -62,6 +62,8 @@ interface BooknoteItemProps {
   // standalone group headers into each card's first row.
   parentLabel?: string;
   sectionLabel?: string;
+  selected?: boolean;
+  onToggleSelection?: (id: string) => void;
 }
 
 // A markdown note can contain headings, tables and images, so a pure
@@ -84,6 +86,8 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   onToggleExpand,
   parentLabel = '',
   sectionLabel = '',
+  selected,
+  onToggleSelection,
 }) => {
   const _ = useTranslation();
   const { envConfig, appService } = useEnv();
@@ -274,7 +278,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
 
   const editNoteInline = () => startEdit(item.note || '');
 
-  if (inlineEditMode) {
+  if (inlineEditMode && !onToggleSelection) {
     return (
       <div
         data-testid='booknote-note-editor'
@@ -357,7 +361,7 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
   return (
     <li
       // eslint-disable-next-line jsx-a11y/no-noninteractive-element-to-interactive-role
-      role='button'
+      role={onToggleSelection ? undefined : 'button'}
       aria-current={isCurrent ? 'page' : undefined}
       className={clsx(
         'booknote-item border-base-300 content group relative cursor-pointer rounded-lg pt-1.5 pe-1.5 pb-0.5 ps-1.5',
@@ -367,34 +371,58 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
         'transition-colors duration-300 ease-in-out',
       )}
       ref={itemRef}
-      tabIndex={0}
-      onClick={handleClickItem}
-      {...(!revealOnHover && {
-        onPointerDown: (e: React.PointerEvent) => {
-          longPressedRef.current = false;
-          longPressHandlers.onPointerDown(e);
-        },
-        onPointerMove: longPressHandlers.onPointerMove,
-        onPointerUp: longPressHandlers.onPointerUp,
-        onPointerCancel: longPressHandlers.onPointerCancel,
-        onPointerLeave: longPressHandlers.onPointerLeave,
-      })}
-      onKeyDown={(e) => {
-        if (e.key === 'Enter' || e.key === ' ') {
-          handleClickItem(e);
-        } else {
-          e.stopPropagation();
-        }
-      }}
+      tabIndex={onToggleSelection ? undefined : 0}
+      onClick={
+        onToggleSelection
+          ? (e) => {
+              e.preventDefault();
+              onToggleSelection(item.id);
+            }
+          : handleClickItem
+      }
+      {...(!onToggleSelection &&
+        !revealOnHover && {
+          onPointerDown: (e: React.PointerEvent) => {
+            longPressedRef.current = false;
+            longPressHandlers.onPointerDown(e);
+          },
+          onPointerMove: longPressHandlers.onPointerMove,
+          onPointerUp: longPressHandlers.onPointerUp,
+          onPointerCancel: longPressHandlers.onPointerCancel,
+          onPointerLeave: longPressHandlers.onPointerLeave,
+        })}
+      onKeyDown={
+        onToggleSelection
+          ? undefined
+          : (e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                handleClickItem(e);
+              } else {
+                e.stopPropagation();
+              }
+            }
+      }
     >
       <div className='flex items-start gap-2'>
-        <span
-          role='img'
-          aria-label={_(kind.label)}
-          className='bg-base-content/10 text-base-content/60 flex h-4 w-4 shrink-0 items-center justify-center rounded-full'
-        >
-          <kind.Icon size={kindIconSize} aria-hidden='true' />
-        </span>
+        {onToggleSelection ? (
+          <input
+            type='checkbox'
+            className='checkbox checkbox-sm shrink-0'
+            checked={selected ?? false}
+            aria-label={(item.text || item.note || '').slice(0, 80).trim() || _('Annotation')}
+            // The card's own click toggles it; don't let this one bubble there too.
+            onClick={(e) => e.stopPropagation()}
+            onChange={() => onToggleSelection(item.id)}
+          />
+        ) : (
+          <span
+            role='img'
+            aria-label={_(kind.label)}
+            className='bg-base-content/10 text-base-content/60 flex h-5 w-5 shrink-0 items-center justify-center rounded-full'
+          >
+            <kind.Icon size={kindIconSize} aria-hidden='true' />
+          </span>
+        )}
         <div
           className={clsx('min-h-4 min-w-0 flex-1 p-0 transition-colors duration-300 ease-in-out')}
           style={
@@ -465,8 +493,14 @@ const BooknoteItem: React.FC<BooknoteItemProps> = ({
       {/* Creation time (absolute, YYYY/MM/DD HH:mm) and the three-dot trigger
           share one compact row. The three-dot button is right-aligned and opens
           Edit / Copy / Delete; keep the click and key guards so neither the
-          trigger nor a menu item navigates the reader. */}
-      <div onClick={(e) => e.stopPropagation()} onKeyDown={(e) => e.stopPropagation()}>
+          trigger nor a menu item navigates the reader. Hidden while the note is
+          being multi-selected (#8423): that mode swaps in the checkbox and the
+          action row has nothing to open. */}
+      <div
+        hidden={!!onToggleSelection}
+        onClick={(e) => e.stopPropagation()}
+        onKeyDown={(e) => e.stopPropagation()}
+      >
         <div className='flex cursor-default items-center justify-between gap-2 py-0.5'>
           <span className='truncate text-sm text-gray-500 sm:text-xs'>
             {dayjs(item.updatedAt).format('YYYY/MM/DD HH:mm')}
