@@ -17,7 +17,6 @@ import {
   expandAllRenderedSections,
   removeGlobalAnnotationOverlays,
 } from '../../utils/globalAnnotations';
-import { useBookProgress } from '@/store/readerProgressStore';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { findTocItemBS } from '@/services/nav';
 import { findNearestCfi } from '@/utils/cfi';
@@ -218,7 +217,8 @@ const BooknoteView: React.FC<{
     setSearchBarVisible,
   } = useSidebarStore();
   const config = useBookConfig(bookKey)!;
-  const progress = useBookProgress(bookKey);
+  const { getProgress } = useReaderStore();
+  const progress = getProgress(bookKey);
   const allNotes = config.booknotes ?? [];
 
   // The bottom notes bar's cursor is read before the highlight state so the

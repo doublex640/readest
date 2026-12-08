@@ -649,7 +649,7 @@ export const clearProviderTTSAudio = async (
     try {
       if (!(await appService.databaseExists(dbPath, 'Cache'))) continue;
       const packFs = isTauriAppPlatform()
-        ? createNativePackFs(`${dir}/packs`)
+        ? createNativePackFs(`${dir}/packs`, dir.slice('tts-cache/'.length))
         : await createOpfsPackFs(`${dir}/packs`);
       const db = await appService.openDatabase('tts-cache', dbPath, 'Cache');
       try {

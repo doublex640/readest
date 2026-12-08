@@ -47,9 +47,6 @@ vi.mock('@/utils/clipboard', () => ({
   writeTextToClipboard: (text: string) => writeTextToClipboard(text),
 }));
 let mockViews: ({ addAnnotation: Mock } | null)[] = [];
-vi.mock('@/store/readerStore', () => ({
-  useReaderStore: { getState: () => ({ getViewsById: () => mockViews }) },
-}));
 
 // ---------- Mocks ----------
 // Production code uses per-field selectors; mock must apply them.
@@ -58,16 +55,16 @@ vi.mock('@/store/bookDataStore', () => {
     getConfig: () => ({ booknotes: mockBooknotes }),
     updateBooknotes: (key: string, notes: BookNote[]) => updateBooknotes(key, notes),
     saveConfig: (...args: unknown[]) => saveConfig(...args),
->>>>>>> theirs
   };
   return bookDataStoreHooks(Object.assign(() => state, { getState: () => state }));
 });
 
 vi.mock('@/store/readerStore', () => {
-  const state = { getProgress: () => mockProgress };
-  return {
-    useReaderStore: <R,>(selector?: (s: typeof state) => R) => (selector ? selector(state) : state),
-  };
+  const state = { getProgress: () => mockProgress, getViewsById: () => mockViews };
+  const useReaderStore = <R,>(selector?: (s: typeof state) => R) =>
+    selector ? selector(state) : state;
+  useReaderStore.getState = () => state;
+  return { useReaderStore };
 });
 
 vi.mock('@/store/sidebarStore', () => ({
