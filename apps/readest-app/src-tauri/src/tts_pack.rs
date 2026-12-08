@@ -111,7 +111,9 @@ pub async fn tts_write_pack<R: Runtime>(
             let path = Path::new(key.strip_prefix("sqlite:").unwrap_or(key));
             path.canonicalize().is_ok_and(|path| path == db_file)
         })
-        .map(|(_, conn)| conn.clone())
+        // The registry holds a refcount next to each connection (L93), so the
+        // entry is `(Arc<DbConnection>, usize)`; only the handle is wanted.
+        .map(|(_, (conn, _))| conn.clone())
         .ok_or("the book's TTS cache is not open")?;
     write_pack(&book_dir.join("packs"), &name, parts, |key| {
         let conn = conn.clone();
