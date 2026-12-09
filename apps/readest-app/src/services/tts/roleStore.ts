@@ -10,7 +10,7 @@ import type {
   TTSRoleVoicesConfig,
 } from '@/types/book';
 import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
-import { isRelationPhrase } from './roleNames';
+import { sanitizeAliases } from './roleAliases';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration.
 //
@@ -206,18 +206,39 @@ export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleC
     const normalized = normalizeVoice(voice);
     if (normalized.voiceUri) voiceByLang[lang] = normalized;
   }
+  const gender = normalizeGender(raw.gender);
   return {
     id: String(raw.id || makeRoleId()),
     name,
-    aliases: [...new Set((raw.aliases || []).map((alias) => String(alias || '').trim()))]
-      // 「郭啸天的妻子李氏」 describes somebody else; keeping it as his alias
-      // would read his wife's lines in his voice.
-      .filter((alias) => alias.length > 0 && alias !== name && !isRelationPhrase(name, alias))
-      .slice(0, 10),
-    gender: normalizeGender(raw.gender),
+    // 「郭啸天的妻子李氏」 describes somebody else; keeping it as his alias would
+    // read his wife's lines in his voice. The rest of the table is not visible
+    // here — `normalizeRoleTable` re-runs the check with every character in hand.
+    aliases: sanitizeAliases(raw.aliases, { name, gender }),
+    gender,
     color: String(raw.color || ''),
     voiceByLang,
   };
+};
+
+// LOCAL CUSTOMIZATION: drop the aliases that describe somebody else, and report
+// what went, so the caller can write the table back and tell the user. Cleaning
+// the list is not cosmetic: playback matches these strings, so a stale
+// 「郭啸天的妻子李萍」 keeps handing his voice to her lines. Normalisation already
+// filters on load, but that only cleans the in-memory copy — the stored table
+// stays dirty until it is written back.
+export const pruneTableAliases = (
+  table: TTSRoleTable,
+): { table: TTSRoleTable; removed: { id: string; name: string; dropped: string[] }[] } => {
+  const removed: { id: string; name: string; dropped: string[] }[] = [];
+  const characters = table.characters.map((character) => {
+    const aliases = sanitizeAliases(character.aliases, character, table.characters);
+    const dropped = character.aliases.filter((alias) => !aliases.includes(alias));
+    if (!dropped.length) return character;
+    removed.push({ id: character.id, name: character.name, dropped });
+    return { ...character, aliases };
+  });
+  if (!removed.length) return { table, removed: [] };
+  return { table: { ...table, characters, updatedAt: Date.now() }, removed };
 };
 
 export const normalizeRoleTable = (raw: Partial<TTSRoleTable> | null): TTSRoleTable | null => {
@@ -225,6 +246,11 @@ export const normalizeRoleTable = (raw: Partial<TTSRoleTable> | null): TTSRoleTa
   const characters = (Array.isArray(raw.characters) ? raw.characters : [])
     .map((character) => normalizeRoleCharacter(character))
     .filter((character): character is TTSRoleCharacter => !!character);
+  // Now that the whole table is known, drop aliases that describe two people
+  // (`李萍的丈夫郭啸天`) — the per-character pass cannot see the other names.
+  for (const character of characters) {
+    character.aliases = sanitizeAliases(character.aliases, character, characters);
+  }
   const speakerMap = normalizeSpeakerMap(raw.speakerMap);
   return {
     id: String(raw.id || makeRoleId()),

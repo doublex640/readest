@@ -27,7 +27,7 @@ import type {
   TTSRoleTableScope,
 } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import { suggestCharacterNames } from '@/services/tts/roleDetect';
+import { excludedSpeakersByParagraph, suggestCharacterNames } from '@/services/tts/roleDetect';
 import {
   aiCleanupCharacters,
   aiCreateCharacters,
@@ -37,6 +37,7 @@ import {
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
+import { planCleanupCandidates } from '@/services/tts/roleCleanup';
 import { planVoiceAssignments } from '@/services/tts/roleAssign';
 import { isSameCharacterName } from '@/services/tts/roleNames';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
@@ -45,6 +46,7 @@ import {
   bookHashOf,
   bookScopeRival,
   listRoleTables,
+  pruneTableAliases,
   voiceForLang,
 } from '@/services/tts/roleStore';
 import { resolveSpeakerMap, useTTSRoleStore } from '@/store/ttsRoleStore';
@@ -149,9 +151,13 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   // that table instead of silently landing on the book's newest one.
   const [ruleTargetId, setRuleTargetId] = useState<string | null>(null);
   // AI cleanup only proposes names; nothing is deleted until the user confirms.
+  // `names` is everything to delete (evidence + model), `aiNames` is the model's
+  // half alone so the dialog can show why each name is on the list.
   const [cleanupProposal, setCleanupProposal] = useState<{
     tableId: string;
     names: string[];
+    aiNames: string[];
+    pruned: { id: string; name: string; dropped: string[] }[];
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProgress, setAiProgress] = useState('');
@@ -208,6 +214,25 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
     return Array.from(doc.body.querySelectorAll('p, li, blockquote, h1, h2, h3, h4'))
       .map((el) => el.textContent?.trim() ?? '')
       .filter((text) => text.length > 0);
+  };
+
+  // Every section the renderer currently holds, not just the first one. Used
+  // only as EVIDENCE when cleaning the cast: foliate renders a few sections at a
+  // time, so "absent here" is not "absent from the book" and must never delete
+  // on its own.
+  const loadedParagraphs = (): string[] => {
+    const view = bookKey ? useReaderStore.getState().getView(bookKey) : null;
+    const contents = view?.renderer?.getContents?.() ?? [];
+    const out: string[] = [];
+    for (const content of contents) {
+      const body = content?.doc?.body;
+      if (!body) continue;
+      for (const el of Array.from(body.querySelectorAll('p, li, blockquote, h1, h2, h3, h4'))) {
+        const text = el.textContent?.trim();
+        if (text) out.push(text);
+      }
+    }
+    return out;
   };
 
   // Suggestions land on the card that ran the extraction; with no card picked
@@ -300,14 +325,15 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   };
 
   // The cleanup button belongs on the card because it edits that card's cast.
-  // The model only proposes names; the user confirms the exact list before any
-  // character is deleted.
+  // Three passes, ordered cheapest-and-safest first, the same split the browser
+  // reading plugin arrived at:
+  //   ① aliases  — a wrong alias is never a character, so it is dropped and
+  //      written back immediately, with no model and no confirmation.
+  //   ② evidence — a name this chapter contains, or one the rule scan already
+  //      heard speaking, is real. It is never proposed, whatever the model says.
+  //   ③ model    — only the remaining suspects go to the model, and the user
+  //      still confirms every deletion.
   const handleCleanup = async (table: TTSRoleTable) => {
-    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-    if (!aiCreateReady(aiSettings)) {
-      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
-      return;
-    }
     if (!table.characters.length) {
       toast('warning', _('No characters to clean in this table'));
       return;
@@ -319,38 +345,76 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
       toast('warning', _('Open a chapter with text first'));
       return;
     }
-    // The chapter is the evidence: a name the text contains is never proposed,
-    // which is what stops 「弗农姨夫」 from being read as a truncation of 「弗农」.
-    const flatBody = paragraphs.join('').replace(/\s+/g, '');
-    const hitsOf = (character: TTSRoleCharacter): number =>
-      [character.name, ...character.aliases]
-        .map((name) => String(name || '').replace(/\s+/g, ''))
-        .filter(Boolean)
-        .reduce((sum, name) => sum + Math.max(0, flatBody.split(name).length - 1), 0);
-    setAiBusy(true);
-    try {
-      const result = await aiCleanupCharacters({
-        characters: table.characters.map((item) => ({
-          name: item.name,
-          aliases: item.aliases,
-          hits: hitsOf(item),
-        })),
-        aiSettings,
-        bookPrompt,
-      });
-      if (!result.remove.length) {
-        toast('warning', _('Nothing to remove'));
-        return;
+
+    // ---- ① bad aliases -------------------------------------------------------
+    const pruned = pruneTableAliases(table);
+    if (pruned.removed.length) {
+      for (const item of pruned.removed) {
+        const fixed = pruned.table.characters.find((character) => character.id === item.id);
+        if (fixed) updateCharacter(envConfig, table.id, item.id, { aliases: fixed.aliases });
       }
-      setCleanupProposal({ tableId: table.id, names: result.remove });
-    } catch (err) {
       toast(
-        'error',
-        _('AI cleanup failed: {{error}}', { error: (err as Error).message || String(err) }),
+        'success',
+        _('Pruned {{count}} wrongly matched aliases', { count: pruned.removed.length }),
       );
-    } finally {
-      setAiBusy(false);
     }
+    const live = pruned.table;
+
+    // ---- ② local evidence ----------------------------------------------------
+    const chapterBody = paragraphs.join('').replace(/\s+/g, '');
+    const loadedBody = loadedParagraphs().join('').replace(/\s+/g, '') || chapterBody;
+    // The rules live in `roleCleanup` so they can be tested without a DOM: a
+    // name this chapter contains (or already heard speaking) is never a suspect,
+    // and one character always survives.
+    const plan = planCleanupCandidates(live.characters, {
+      chapterBody,
+      bookBody: loadedBody,
+      locatedOf: (id) => hits.byRole.get(id) || 0,
+    });
+    const { candidates, zeroHit } = plan;
+
+    // ---- ③ the model, on the suspects only -----------------------------------
+    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+    const aiReady = aiCreateReady(aiSettings);
+    let aiNames: string[] = [];
+    let aiFailed = '';
+    if (aiReady && candidates.length > 0) {
+      setAiBusy(true);
+      try {
+        const result = await aiCleanupCharacters({
+          characters: candidates.map((item) => ({
+            name: item.name,
+            aliases: item.aliases,
+            hits: plan.bookHits.get(item.id) ?? 0,
+          })),
+          aiSettings,
+          bookPrompt,
+        });
+        aiNames = result.remove;
+      } catch (err) {
+        aiFailed = (err as Error).message || String(err);
+      } finally {
+        setAiBusy(false);
+      }
+    }
+    if (aiFailed) {
+      toast('error', _('AI cleanup failed: {{error}}', { error: aiFailed }));
+    }
+
+    const names = [...new Set([...zeroHit, ...aiNames])];
+    if (!names.length) {
+      toast(
+        'warning',
+        aiReady ? _('Nothing to remove') : _('AI is not configured, so only the alias check ran'),
+      );
+      return;
+    }
+    setCleanupProposal({
+      tableId: table.id,
+      names,
+      aiNames: aiNames.filter((name) => !zeroHit.includes(name)),
+      pruned: pruned.removed,
+    });
   };
 
   const commitCleanup = () => {
@@ -533,6 +597,34 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
       // reports what the book will actually hear rather than what the registry
       // could resolve somewhere.
       const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+      // The rule layer's vetoes land before anything is stored: `“哼。”哈利认为…`
+      // ties 哈利 to listening, and the model names him because his name is right
+      // there. Landing that answer would hand the line a voice that never said
+      // it, so the block is left unanswered and falls to the generic dialogue
+      // voice — the same trade the reference plugin makes. A wrong-but-plausible
+      // voice is worse than an honest fallback: it is heard as a fact.
+      const excluded = excludedSpeakersByParagraph(
+        paragraphs,
+        tablesNow,
+        lang,
+        (code) => new Intl.Segmenter(code, { granularity: 'sentence' }),
+      );
+      let vetoed = 0;
+      if (excluded.size) {
+        for (const [key, answers] of Object.entries(detected.entries)) {
+          const ids = excluded.get(key);
+          if (!ids?.size) continue;
+          for (let index = 0; index < answers.length; index += 1) {
+            const answer = answers[index];
+            if (!answer) continue;
+            const hit = findCharacterByName(answer, tablesNow, lang);
+            if (hit && ids.has(hit.character.id)) {
+              answers[index] = null;
+              vetoed += 1;
+            }
+          }
+        }
+      }
       let named = 0;
       let unresolved = 0;
       // Paragraphs the model answered with nothing. Those lines fall back to
@@ -1371,16 +1463,46 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           <dialog className='modal modal-open' aria-modal='true'>
             <div className='modal-box max-w-sm'>
               <h3 className='text-base font-semibold'>{_('Clean Characters')}</h3>
+              {cleanupProposal.pruned.length > 0 && (
+                <div className='mt-2'>
+                  <p className='text-base-content/70 text-sm'>
+                    {_('Wrongly matched aliases were already removed:')}
+                  </p>
+                  <ul className='text-base-content/70 mt-1 space-y-0.5 text-[0.75em]'>
+                    {cleanupProposal.pruned.map((item) => (
+                      <li key={item.id} className='truncate'>
+                        {`${item.name}: ${item.dropped.join('、')}`}
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              )}
               <p className='text-base-content/70 mt-2 text-sm'>
-                {_('AI suggests removing these characters. Nothing is deleted until you confirm.')}
+                {_('Nothing is deleted until you confirm.')}
               </p>
-              <ul className='mt-2 flex flex-wrap gap-1.5'>
-                {cleanupProposal.names.map((name) => (
-                  <li key={name} className='badge badge-ghost eink-bordered'>
-                    {name}
-                  </li>
-                ))}
-              </ul>
+              {(() => {
+                const aiNames = cleanupProposal.aiNames;
+                const evidence = cleanupProposal.names.filter((name) => !aiNames.includes(name));
+                const group = (label: string, names: string[]) =>
+                  names.length > 0 && (
+                    <div className='mt-2'>
+                      <p className='text-base-content/60 text-[0.75em]'>{label}</p>
+                      <ul className='mt-1 flex flex-wrap gap-1.5'>
+                        {names.map((name) => (
+                          <li key={name} className='badge badge-ghost eink-bordered'>
+                            {name}
+                          </li>
+                        ))}
+                      </ul>
+                    </div>
+                  );
+                return (
+                  <>
+                    {group(_('Not found in the loaded text of this book'), evidence)}
+                    {group(_('AI suggests removing these characters'), aiNames)}
+                  </>
+                );
+              })()}
               <div className='modal-action'>
                 <button className='btn btn-ghost btn-sm' onClick={() => setCleanupProposal(null)}>
                   {_('Cancel')}

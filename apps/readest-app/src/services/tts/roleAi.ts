@@ -3,7 +3,7 @@ import { getAIProvider } from '@/services/ai/providers';
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRoleGender } from '@/types/book';
 import { speakerBlocksFor, speakerParagraphKey } from './speakerMap';
-import { isRelationPhrase } from './roleNames';
+import { sanitizeAliases } from './roleAliases';
 
 // LOCAL CUSTOMIZATION (not upstream): "create characters with AI" — the first
 // AI feature of the multi-role narration page. It asks the configured model
@@ -239,9 +239,13 @@ const parseRoles = (raw: string): AiCharacterSuggestion[] => {
       gender: normalizeSex((entry as { sex?: unknown })?.sex),
       aliases: [
         ...new Set(((entry as { aliases?: unknown[] })?.aliases ?? []).map(cleanName)),
-      ].filter((alias) => alias && alias !== name && !isRelationPhrase(name, alias)),
+      ].filter((alias) => alias && alias !== name),
     });
   }
+  // The batch is the table these names have to live in: an alias that wraps
+  // another character's full name (`李萍的丈夫郭啸天`) names two people, and the
+  // gender-conflicting kinship terms only show up once `sex` is known.
+  for (const role of out) role.aliases = sanitizeAliases(role.aliases, role, out);
   return out;
 };
 

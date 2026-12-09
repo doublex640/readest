@@ -33,6 +33,7 @@ import {
   voiceForLang,
   type RoleVoiceSource,
 } from '@/services/tts/roleStore';
+import { sanitizeAliases } from '@/services/tts/roleAliases';
 import {
   applyRoleImport,
   type RoleExportPayload,
@@ -533,9 +534,14 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
         if (character.id !== id) return character;
         const next = { ...character, ...patch };
         next.name = next.name.trim().slice(0, 24) || character.name;
-        next.aliases = [...new Set((patch.aliases ?? character.aliases).map((a) => a.trim()))]
-          .filter((alias) => alias && alias !== next.name)
-          .slice(0, 10);
+        // Hand editing goes through the same alias check as the cast pass: a
+        // phrase like 「李萍的丈夫郭啸天」 typed here would otherwise be matched
+        // at playback and read somebody else's lines in this voice.
+        next.aliases = sanitizeAliases(
+          patch.aliases ?? character.aliases,
+          next,
+          table.characters.filter((item) => item.id !== id),
+        );
         next.gender = (next.gender || '') as TTSRoleGender;
         return next;
       }),

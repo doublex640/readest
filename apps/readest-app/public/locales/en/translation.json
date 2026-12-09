@@ -337,5 +337,11 @@
   "Assign a voice to each character. \"Batch assign\" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty, and a voice you pick by hand is never overwritten.": "Assign a voice to each character. \"Batch assign\" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty, and a voice you pick by hand is never overwritten.",
   "Open a chapter with text first": "Open a chapter with text first",
   "{{count}} characters still have no voice — the pool has too few candidates; use \"Random fill\" to top it up": "{{count}} characters still have no voice — the pool has too few candidates; use \"Random fill\" to top it up",
-  "paragraphs the model left unnamed — they read with the generic dialogue voice": "paragraphs the model left unnamed — they read with the generic dialogue voice"
+  "paragraphs the model left unnamed — they read with the generic dialogue voice": "paragraphs the model left unnamed — they read with the generic dialogue voice",
+  "Wrongly matched aliases were already removed:": "Wrongly matched aliases were already removed:",
+  "Nothing is deleted until you confirm.": "Nothing is deleted until you confirm.",
+  "Not found in the loaded text of this book": "Not found in the loaded text of this book",
+  "AI suggests removing these characters": "AI suggests removing these characters",
+  "Pruned {{count}} wrongly matched aliases": "Pruned {{count}} wrongly matched aliases",
+  "AI is not configured, so only the alias check ran": "AI is not configured, so only the alias check ran"
 }

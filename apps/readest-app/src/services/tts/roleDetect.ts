@@ -1,7 +1,8 @@
-import type { TTSRoleGender, TTSRoleTable } from '@/types/book';
+import type { TTSRoleCharacter, TTSRoleGender, TTSRoleTable } from '@/types/book';
+import { sanitizeAliases } from './roleAliases';
 // `speakerMap` only imports types from this module, so this is not a runtime
 // cycle: the AI answers are applied with the same function playback uses.
-import { applySpeakerBlocks, type SpeakerBlock } from './speakerMap';
+import { applySpeakerBlocks, speakerParagraphKey, type SpeakerBlock } from './speakerMap';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration — speaker detection.
 //
@@ -71,6 +72,10 @@ export interface DetectedRole {
   gender: TTSRoleGender;
   // Quote block number: sentences inside one pair of quotes are one speaker.
   block: number;
+  // Set when this sentence is explicitly NOT this character's: the narration
+  // ties him to listening (`“哼。”哈利认为…`). An AI answer naming him here is
+  // dropped when it lands, the same veto the reference plugin applies per block.
+  avoidId?: string;
 }
 
 export interface RoleDetectCarry {
@@ -134,8 +139,33 @@ interface NameHit {
   gender: TTSRoleGender;
 }
 
-const namesOf = (character: { name: string; aliases: string[] }): string[] =>
-  [character.name, ...character.aliases]
+// LOCAL CUSTOMIZATION: a stored alias that describes somebody else must not be
+// matched here either. Cleaning the list alone is not enough — playback reads the
+// same `aliases` array, so 「郭啸天的妻子李萍」 kept matching 李萍's lines and gave
+// them 郭啸天's voice long after the user "fixed" the card. The check is the one
+// `roleAliases` applies everywhere; the MAIN name is never filtered (a character
+// that exists must still be recognisable).
+//
+// Per-table memo: `tables` are immutable snapshots (the store rebuilds the table
+// object on every edit), so the cache dies with the edit and costs one pass per
+// table per edit — not one per sentence.
+const aliasNameCache = new WeakMap<TTSRoleTable, Map<string, string[]>>();
+
+const aliasNamesOf = (table: TTSRoleTable, character: TTSRoleCharacter): string[] => {
+  let byId = aliasNameCache.get(table);
+  if (!byId) {
+    byId = new Map();
+    aliasNameCache.set(table, byId);
+  }
+  const cached = byId.get(character.id);
+  if (cached) return cached;
+  const kept = sanitizeAliases(character.aliases, character, table.characters);
+  byId.set(character.id, kept);
+  return kept;
+};
+
+const namesOf = (character: TTSRoleCharacter, table: TTSRoleTable): string[] =>
+  [character.name, ...aliasNamesOf(table, character)]
     .map((name) => String(name || '').trim())
     // Single-character names misfire far too often to be matched automatically.
     .filter((name) => name.length >= 2);
@@ -153,7 +183,7 @@ const matchName = (text: string, tables: readonly TTSRoleTable[]): NameHit | nul
   let bestLength = 0;
   for (const table of tables) {
     for (const character of table.characters) {
-      for (const name of namesOf(character)) {
+      for (const name of namesOf(character, table)) {
         if (haystack.includes(name) && name.length > bestLength) {
           best = hitOf(character, table);
           bestLength = name.length;
@@ -174,7 +204,7 @@ const matchNameLeftmost = (text: string, tables: readonly TTSRoleTable[]): NameH
   let bestLength = 0;
   for (const table of tables) {
     for (const character of table.characters) {
-      for (const name of namesOf(character)) {
+      for (const name of namesOf(character, table)) {
         let from = 0;
         while (from <= haystack.length) {
           const at = haystack.indexOf(name, from);
@@ -333,6 +363,8 @@ export const detectRolesInParagraph = (
     let speaker: NameHit | null = null;
     let gender: TTSRoleGender = '';
     let tagUnknown = false;
+    // A character the narration places as the LISTENER of this quote.
+    let avoid: NameHit | null = null;
 
     if (isDialogue) {
       // Backward first (`”哈利说` is this sentence's clearest clue), then forward.
@@ -399,6 +431,8 @@ export const detectRolesInParagraph = (
         }
         // A name followed by a cognitive verb in the next sentence is listening.
         if (speaker && observer && speaker.characterId === observer.characterId) speaker = null;
+        // Whichever way it resolved, the observer did not say this line.
+        if (observer && observer.characterId !== speaker?.characterId) avoid = observer;
       }
       // Inheritance: same paragraph only, at most three sentences, and never
       // when the tag pointed at someone else or the block's owner is unknown.
@@ -424,6 +458,7 @@ export const detectRolesInParagraph = (
       tableId: speaker?.tableId || '',
       gender,
       block,
+      ...(isDialogue && avoid ? { avoidId: avoid.characterId } : {}),
     });
 
     // Speaker-tag backfill into the sentence just pushed: `“对白。”` alone
@@ -433,7 +468,10 @@ export const detectRolesInParagraph = (
     if (!isDialogue && out[i - 1]?.dialogue && !out[i - 1]!.roleId && !/[：:]\s*$/.test(text)) {
       const tag = TAG_RE.exec(text);
       const found = tag ? matchName(tag[1] || '', tables) : null;
-      if (found) {
+      // 「哈利认为这很可笑。」 reads as `哈利…笑` to the speech-verb pattern, but
+      // 哈利 is the listener the previous sentence already vetoed. Filling him
+      // here is exactly how the listener ends up owning somebody else's line.
+      if (found && out[i - 1]!.avoidId !== found.characterId) {
         out[i - 1]!.roleId = found.characterId;
         out[i - 1]!.tableId = found.tableId;
         speaker = found;
@@ -539,6 +577,37 @@ export const detectChapterText = (
   lang: string,
   segmenterForLang: (lang: string) => Intl.Segmenter,
 ): DetectedRole[] => segmentChapter(paragraphs, tables, lang, segmenterForLang).detected;
+
+// LOCAL CUSTOMIZATION: the rule layer's vetoes, per paragraph and keyed the way
+// speaker answers are stored, so landing an answer can ask 「did the narration
+// say this line is specifically NOT his?」 and drop it. `“哼。”哈利认为…` is the
+// case: the model keeps naming 哈利 because his name is right there, and every
+// such line then gets a voice that never said it.
+export const excludedSpeakersByParagraph = (
+  paragraphs: readonly string[],
+  tables: readonly TTSRoleTable[],
+  lang: string,
+  segmenterForLang: (lang: string) => Intl.Segmenter,
+): Map<string, Set<string>> => {
+  const out = new Map<string, Set<string>>();
+  if (!tables.length) return out;
+  const segmenter = segmenterForLang(lang);
+  // One carry for the chapter, exactly like playback: a quote left open at a
+  // paragraph break keeps the next paragraph in dialogue.
+  const carry = createRoleDetectCarry();
+  for (const paragraph of paragraphs) {
+    const parts: RoleSentence[] = [...segmenter.segment(paragraph)]
+      .map((part, index) => ({ name: String(index), text: part.segment.trim() }))
+      .filter((sentence) => sentence.text.length > 0);
+    if (!parts.length) continue;
+    const ids = new Set<string>();
+    for (const item of detectRolesInParagraph(parts, tables, carry)) {
+      if (item.avoidId) ids.add(item.avoidId);
+    }
+    if (ids.size) out.set(speakerParagraphKey(paragraph), ids);
+  }
+  return out;
+};
 
 // Hit counts for the character list, with the AI's answers on top.
 //

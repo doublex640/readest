@@ -164,6 +164,36 @@ describe('detectRolesInParagraph', () => {
     // default-female bucket reads.
     expect(out[1]).toMatchObject({ dialogue: true, roleId: '', gender: 'female' });
   });
+  it('flags the listener the narration names, so an AI answer cannot use him', () => {
+    const t = table(['哈利', '罗恩']);
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“哼。”' },
+        { name: '1', text: '哈利认为这很可笑。' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    // Rule layer names nobody (the sentence only says who is listening), but the
+    // listener is recorded: the model keeps answering 哈利 for this line because
+    // his name is right there, and that answer must not land.
+    expect(out[0]).toMatchObject({ dialogue: true, roleId: '' });
+    expect(out[0]!.avoidId).toBe(byName(t, '哈利').id);
+  });
+
+  it('does not flag anyone when the next sentence names the speaker', () => {
+    const t = table(['哈利']);
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“哼。”' },
+        { name: '1', text: '哈利说。' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]!.roleId).toBe(byName(t, '哈利').id);
+    expect(out[0]!.avoidId).toBeUndefined();
+  });
 });
 
 describe('assignRoleVoices', () => {
