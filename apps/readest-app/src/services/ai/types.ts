@@ -82,6 +82,23 @@ export interface AISettings {
    */
   roleSystemPrompt?: string;
 
+  /**
+   * LOCAL CUSTOMIZATION: the other four role-AI tasks each get their own
+   * editable system prompt. Empty, or exactly the built-in text, means
+   * "use built-in" — the same rule `roleSystemPrompt` follows.
+   */
+  createSystemPrompt?: string;
+  genderSystemPrompt?: string;
+  voiceSystemPrompt?: string;
+  cleanupSystemPrompt?: string;
+  /**
+   * Named user hints for speaker recognition (name + prompt content). The
+   * selected scheme is appended after the system prompt; the per-book clue
+   * stays separate because it belongs to the book, not to the scheme.
+   */
+  hintProfiles?: { name: string; hint: string; savedAt: number }[];
+  hintName?: string;
+
   spoilerProtection: boolean;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';

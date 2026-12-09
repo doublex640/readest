@@ -36,6 +36,12 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
 
   disableThinking: false,
   roleSystemPrompt: '',
+  createSystemPrompt: '',
+  genderSystemPrompt: '',
+  voiceSystemPrompt: '',
+  cleanupSystemPrompt: '',
+  hintProfiles: [],
+  hintName: '',
 
   spoilerProtection: true,
   maxContextChunks: 10,

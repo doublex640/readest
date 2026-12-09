@@ -69,7 +69,7 @@ describe('role table registry (v2)', () => {
     expect(resumed[0]!.scope).toBe('global');
   });
 
-  it('attach merges by character name and carries the local voices along', () => {
+  it('attach merges by character name and keeps the book table itself', () => {
     const local = makeTable('local', 'book-1');
     local.characters[0]!.voiceByLang = {
       zh: { engineId: 'edge-tts', voiceUri: 'zh-CN-Xiaoxiao' },
@@ -77,13 +77,16 @@ describe('role table registry (v2)', () => {
     const foreign = makeTable('foreign', 'book-2');
     const result = attachRoleTableToBook([local, foreign], foreign.id, 'book-1');
     expect(result.moved).toBe(true);
-    expect(result.filled).toBe(1);
+    // The book's own card survives, so its voice needs no filling; the
+    // attached cast brings no voice of its own in this fixture.
+    expect(result.filled).toBe(0);
     expect(result.added).toBe(0);
-    // The attached card survives; the book's previous card folds into it, so
-    // the voices it held are carried over instead of being lost.
-    expect(result.tables.some((table) => table.id === foreign.id)).toBe(true);
-    expect(result.tables.some((table) => table.id === local.id)).toBe(false);
-    const merged = result.tables.find((table) => table.id === foreign.id)!;
+    // The book's own card survives with its title; the attached one folds in
+    // without overwriting the voice the book already had.
+    expect(result.tables.some((table) => table.id === local.id)).toBe(true);
+    expect(result.tables.some((table) => table.id === foreign.id)).toBe(false);
+    const merged = result.tables.find((table) => table.id === local.id)!;
+    expect(merged.title).toBe('local');
     expect(merged.bookKey).toBe('book-1');
     expect(merged.characters[0]!.voiceByLang['zh']?.voiceUri).toBe('zh-CN-Xiaoxiao');
   });
@@ -106,16 +109,17 @@ describe('role table registry (v2)', () => {
     expect(own[0]!.enabled).not.toBe(false);
   });
 
-  it('rebinding a table to a book keeps the previous holder older', () => {
-    // An empty holder takes the rebind path (a populated one would merge).
+  it('merging into an empty holder keeps that holder as the book table', () => {
+    // An empty holder still merges: choosing "Merge" keeps the book's name.
     const holder = { ...makeTable('holder', 'book-1'), characters: [], updatedAt: 100 };
     const incoming = { ...makeTable('incoming', 'book-2'), updatedAt: 90 };
     const result = attachRoleTableToBook([holder, incoming], incoming.id, 'book-1');
-    const bound = result.tables.find((table) => table.id === incoming.id)!;
-    expect(bound.enabled).not.toBe(false);
-    const parked = result.tables.find((table) => table.id === holder.id)!;
-    expect(parked.enabled).toBe(false);
-    expect(Number(parked.updatedAt)).toBeLessThanOrEqual(Number(bound.updatedAt));
+    expect(result.moved).toBe(true);
+    const kept = result.tables.find((table) => table.id === holder.id)!;
+    expect(kept.enabled).not.toBe(false);
+    expect(kept.title).toBe('holder');
+    expect(kept.characters.map((character) => character.name)).toEqual(['林黛玉']);
+    expect(result.tables.some((table) => table.id === incoming.id)).toBe(false);
   });
 
   it('re-attaching a parked table of this book revives it', () => {
@@ -217,16 +221,16 @@ describe('interop import/export', () => {
     scoped = setRoleTableEnabled(scoped, a.id, true);
     expect(byTitle(scoped, 'a').enabled).toBe(true);
     expect(byTitle(scoped, 'b').enabled).toBe(false);
-    // Attaching a foreign table folds the active one into it, never leaving a
+    // Attaching a foreign table folds into the active one, never leaving a
     // second enabled card behind.
     const foreign = makeTable('foreign', 'book-2');
     const attached = attachRoleTableToBook([...scoped, foreign], foreign.id, 'book-1');
     expect(
       attached.tables.filter((table) => table.bookKey === 'book-1' && table.enabled !== false),
     ).toHaveLength(1);
-    expect(attached.tables.some((table) => table.title === 'foreign')).toBe(true);
-    expect(attached.tables.some((table) => table.title === 'a')).toBe(false);
-    expect(attached.merged).toBe('a');
+    expect(attached.tables.some((table) => table.title === 'a')).toBe(true);
+    expect(attached.tables.some((table) => table.title === 'foreign')).toBe(false);
+    expect(attached.merged).toBe('foreign');
     expect(attached.moved).toBe(true);
   });
 

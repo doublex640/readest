@@ -30,6 +30,7 @@ import AIPanel from '@/components/settings/AIPanel';
 import RolesPage from './roles/RolesPage';
 import VoicePoolPage from './roles/VoicePoolPage';
 import AssignmentPage from './roles/AssignmentPage';
+import PromptPage from './roles/PromptPage';
 import { bookLangOf } from './roles/roleUi';
 
 // LOCAL CUSTOMIZATION (not upstream): the reader's own tool pages.
@@ -52,12 +53,13 @@ export const setReaderToolsVisibility = (visible: boolean, mode?: ReaderToolsMod
   dialog?.dispatchEvent(new CustomEvent(eventName, { detail: { visible, mode } }));
 };
 
-type RolesTab = 'characters' | 'pool' | 'assignment';
+type RolesTab = 'characters' | 'pool' | 'assignment' | 'prompts';
 
 const ROLES_TABS: { id: RolesTab; label: string }[] = [
   { id: 'characters', label: 'Character Table' },
   { id: 'pool', label: 'Voice Pool' },
   { id: 'assignment', label: 'Assignment' },
+  { id: 'prompts', label: 'Prompts' },
 ];
 
 const importSummaryText = (
@@ -453,7 +455,12 @@ const ReaderToolsDialog: React.FC = () => {
               </div>
 
               {rolesTab === 'characters' && (
-                <RolesPage bookKey={sideBarBookKey} lang={lang} groups={groups} />
+                <RolesPage
+                  bookKey={sideBarBookKey}
+                  lang={lang}
+                  groups={groups}
+                  onGoAssignment={() => setRolesTab('assignment')}
+                />
               )}
               {rolesTab === 'pool' && (
                 <VoicePoolPage
@@ -472,6 +479,7 @@ const ReaderToolsDialog: React.FC = () => {
                   onLangChange={setLang}
                 />
               )}
+              {rolesTab === 'prompts' && <PromptPage />}
             </>
           )}
 

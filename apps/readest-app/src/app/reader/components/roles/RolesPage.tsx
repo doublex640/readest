@@ -1,9 +1,10 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MdAdd,
   MdAutoFixHigh,
   MdChevronLeft,
+  MdCleaningServices,
   MdDelete,
   MdEdit,
   MdExpandMore,
@@ -28,9 +29,11 @@ import type { TTSVoicesGroup } from '@/services/tts/types';
 import { suggestCharacterNames } from '@/services/tts/roleDetect';
 import {
   AI_SPEAKER_SYSTEM_PROMPT,
+  aiCleanupCharacters,
   aiCreateCharacters,
   aiCreateReady,
   aiDetectSpeakers,
+  aiJudgeGenders,
   speakerPromptOf,
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
@@ -81,6 +84,7 @@ interface RolesPageProps {
   bookKey: string | null;
   lang: string;
   groups: TTSVoicesGroup[] | null;
+  onGoAssignment?: () => void;
 }
 
 interface SuggestionChip {
@@ -99,7 +103,7 @@ const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = 
 const tableScopeOf = (table: TTSRoleTable): TTSRoleTableScope | 'off' =>
   table.enabled === false ? 'off' : (table.scope ?? 'book');
 
-const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
+const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssignment }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const store = useTTSRoleStore();
@@ -147,6 +151,9 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
   const [ruleSuggestions, setRuleSuggestions] = useState<SuggestionChip[] | null>(null);
+  // Which card the last 「Extract Characters」 ran for, so the chips add to
+  // that table instead of silently landing on the book's newest one.
+  const [ruleTargetId, setRuleTargetId] = useState<string | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProgress, setAiProgress] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -164,6 +171,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
   const [promptDraft, setPromptDraft] = useState(() => speakerPromptOf({ roleSystemPrompt }));
   const [bookPromptOpen, setBookPromptOpen] = useState(false);
   const [bookPromptDraft, setBookPromptDraft] = useState('');
+  const addInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
   useEffect(() => {
     // The box shows the prompt that will actually be sent — the built-in text
@@ -241,10 +249,14 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
       .filter((text) => text.length > 0);
   };
 
-  // Suggestions land on the book's newest table (created on demand); a chip
-  // that carries AI gender/aliases writes them onto the fresh character.
-  const addSuggestion = (chip: SuggestionChip) => {
-    const table = ensureBookTable(envConfig);
+  // Suggestions land on the card that ran the extraction; with no card picked
+  // they fall back to the book's newest table (created on demand). A chip that
+  // carries gender/aliases writes them onto the fresh character.
+  const addSuggestion = (chip: SuggestionChip, tableId?: string) => {
+    const table = tableId
+      ? (useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === tableId) ??
+        ensureBookTable(envConfig))
+      : ensureBookTable(envConfig);
     if (!table || !bookKey) return;
     const created = addCharacter(envConfig, table.id, chip.name);
     if (created) {
@@ -263,17 +275,69 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
     chips: SuggestionChip[] | null,
     setter: (next: SuggestionChip[] | null) => void,
     chip: SuggestionChip,
+    tableId?: string,
   ) => {
-    addSuggestion(chip);
+    addSuggestion(chip, tableId);
     setter((chips ?? []).filter((item) => item.name !== chip.name));
   };
 
-  const handleExtract = () => {
+  const handleExtract = (tableId?: string) => {
     if (!bookKey) return;
     const paragraphs = chapterParagraphs();
     const names = suggestCharacterNames(paragraphs);
+    setRuleTargetId(tableId ?? null);
     setRuleSuggestions(names.map((item) => ({ name: item.name, count: item.count })));
     if (!names.length) toast('warning', _('No speaker names found in this chapter'));
+  };
+
+  const focusAddInput = (tableId: string) => {
+    setExpanded((prev) => ({ ...prev, [tableId]: true }));
+    setTimeout(() => addInputRefs.current[tableId]?.focus(), 0);
+  };
+
+  // The button belongs on the card because it edits that card's cast. The
+  // model only proposes names; removal still goes through the same store call
+  // a manual delete uses.
+  const handleCleanup = async (table: TTSRoleTable) => {
+    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+    if (!aiCreateReady(aiSettings)) {
+      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
+      return;
+    }
+    if (!table.characters.length) {
+      toast('warning', _('No characters to clean in this table'));
+      return;
+    }
+    setAiBusy(true);
+    try {
+      const result = await aiCleanupCharacters({
+        characters: table.characters.map((item) => ({
+          name: item.name,
+          aliases: item.aliases,
+        })),
+        aiSettings,
+        bookPrompt,
+      });
+      let removed = 0;
+      for (const character of table.characters) {
+        if (!result.remove.includes(character.name)) continue;
+        removeCharacter(envConfig, table.id, character.id);
+        removed += 1;
+      }
+      toast(
+        removed > 0 ? 'success' : 'warning',
+        removed > 0
+          ? _('Removed {{count}} false characters', { count: removed })
+          : _('Nothing to remove'),
+      );
+    } catch (err) {
+      toast(
+        'error',
+        _('AI cleanup failed: {{error}}', { error: (err as Error).message || String(err) }),
+      );
+    } finally {
+      setAiBusy(false);
+    }
   };
 
   // One "AI 识别" button for two steps, like the reference plugin: recognise
@@ -375,6 +439,26 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
           ...(role.gender ? { gender: role.gender } : {}),
         });
       }
+      // ---- Step 1b: fill in the genders the cast pass could not tell -----
+      // The cast prompt already carries a sex field, but an uncertain answer
+      // comes back null. A dedicated pass over just the unnamed characters
+      // fills those in so the voice pool's male/female buckets can be used.
+      const genderless = liveTable()
+        .characters.filter((character) => !character.gender)
+        .map((character) => ({ name: character.name, aliases: character.aliases }));
+      let genderFilled = 0;
+      if (genderless.length) {
+        setAiProgress(_('Judging genders…'));
+        const genders = await aiJudgeGenders({ characters: genderless, aiSettings, bookPrompt });
+        for (const character of liveTable().characters) {
+          const gender = !character.gender ? genders[character.name] : undefined;
+          if (gender) {
+            updateCharacter(envConfig, table.id, character.id, { gender });
+            genderFilled += 1;
+          }
+        }
+      }
+
       // ---- Step 2: who speaks each quoted block --------------------------
       // Local rules can only follow an explicit tag (`哈利说`); an untagged
       // reply like 「请问您用车送我一下行吗？」 falls back to the generic
@@ -458,7 +542,9 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
       const skipped = notInText > 0 ? `（${notInText} ${_('names not found in the text')}）` : '';
       const missing =
         unresolved > 0 ? `（${unresolved} ${_('lines whose speaker is not in the table')}）` : '';
-      toast('success', `${_('AI 识别完成')}：${summary}${skipped}${missing}`);
+      const genderPart =
+        genderFilled > 0 ? ` · ${_('{{count}} genders filled', { count: genderFilled })}` : '';
+      toast('success', `${_('AI 识别完成')}：${summary}${genderPart}${skipped}${missing}`);
     } catch (err) {
       toast('error', (err as Error)?.message || _('AI request failed'));
     } finally {
@@ -580,6 +666,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
     chips: SuggestionChip[] | null,
     setter: (next: SuggestionChip[] | null) => void,
     title: string,
+    tableId?: string,
   ) =>
     chips && (
       <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
@@ -599,7 +686,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
               <button
                 key={item.name}
                 className='btn btn-ghost btn-xs h-7 gap-1 border border-base-300'
-                onClick={() => consumeSuggestion(chips, setter, item)}
+                onClick={() => consumeSuggestion(chips, setter, item, tableId)}
               >
                 <MdAdd className='h-3.5 w-3.5' />
                 {item.name}
@@ -729,14 +816,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
           {_('New Character Table')}
         </button>
         <button
-          className='btn btn-ghost btn-sm h-9 gap-1.5 px-3'
-          disabled={!bookKey}
-          onClick={handleExtract}
-        >
-          <MdAutoFixHigh className='h-4 w-4' />
-          {_('Extract Characters')}
-        </button>
-        <button
           className={clsx('btn btn-ghost btn-sm h-9 gap-1.5 px-3', aiBusy && 'btn-disabled')}
           disabled={!bookKey || aiBusy}
           onClick={handleAiRecognize}
@@ -765,8 +844,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
           </span>
         )}
       </div>
-
-      {suggestionBlock(ruleSuggestions, setRuleSuggestions, _('Names found in this chapter'))}
 
       {tables.length === 0 && (
         <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
@@ -879,6 +956,47 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
                     </button>
                   )}
                 </div>
+
+                {/* Card-level actions, matching the reference plugin: every
+                    table owns its cast work instead of one global toolbar. */}
+                <div className='mt-2 flex flex-wrap items-center gap-1.5'>
+                  <button
+                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    onClick={() => focusAddInput(table.id)}
+                  >
+                    <MdAdd className='h-3.5 w-3.5' />
+                    {_('Add Character')}
+                  </button>
+                  <button
+                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    disabled={!bookKey}
+                    onClick={() => handleExtract(table.id)}
+                  >
+                    <MdAutoFixHigh className='h-3.5 w-3.5' />
+                    {_('Extract Characters')}
+                  </button>
+                  <button
+                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    onClick={() => handleCleanup(table)}
+                  >
+                    <MdCleaningServices className='h-3.5 w-3.5' />
+                    {_('Clean Characters')}
+                  </button>
+                  <button
+                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    onClick={() => onGoAssignment?.()}
+                  >
+                    <MdRecordVoiceOver className='h-3.5 w-3.5' />
+                    {_('Assign Voices')}
+                  </button>
+                </div>
+                {ruleTargetId === table.id &&
+                  suggestionBlock(
+                    ruleSuggestions,
+                    setRuleSuggestions,
+                    _('Names found in this chapter'),
+                    table.id,
+                  )}
 
                 <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y border-t pt-0 mt-3 -mx-3'>
                   {table.characters.length === 0 ? (
@@ -1108,6 +1226,9 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
 
                 <div className='mt-3 flex gap-2'>
                   <SettingsInput
+                    ref={(el) => {
+                      addInputRefs.current[table.id] = el;
+                    }}
                     className='max-w-none! flex-1'
                     placeholder={_('New character name')}
                     value={addName}
@@ -1144,7 +1265,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
             <div className='modal-box max-w-sm'>
               <h3 className='text-base font-semibold'>{_('Rename Table')}</h3>
               <SettingsInput
-                className='mt-3 w-full'
+                className='mt-3 w-full max-w-none! border border-base-300! bg-base-200/40! ps-3! pe-3! text-start!'
                 value={renameDraft}
                 aria-label={_('Table name')}
                 placeholder={_('Table name')}
@@ -1246,7 +1367,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
                   <h3 className='text-base font-semibold'>{_('Merge with the table in use?')}</h3>
                   <p className='text-base-content/70 mt-2 text-sm'>
                     {_(
-                      'This book already uses "{{title}}" ({{count}} characters). Merge them into "{{incoming}}", or keep "{{incoming}}" alone and park the other table.',
+                      'This book already uses "{{title}}" ({{count}} characters). Merge "{{incoming}}" into "{{title}}", or keep "{{incoming}}" alone and park the table in use.',
                       {
                         title: rival.title || _('Untitled Table'),
                         count: rival.characters.length,

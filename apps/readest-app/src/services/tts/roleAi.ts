@@ -25,7 +25,16 @@ import { speakerBlocksFor, speakerParagraphKey } from './speakerMap';
 type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]['providerOptions']>;
 
 /** Only the prompt field matters to the prompt builders; the UI holds no more. */
-type AiPromptSource = Pick<AISettings, 'roleSystemPrompt'>;
+type AiPromptSource = Pick<
+  AISettings,
+  | 'roleSystemPrompt'
+  | 'createSystemPrompt'
+  | 'genderSystemPrompt'
+  | 'voiceSystemPrompt'
+  | 'cleanupSystemPrompt'
+  | 'hintProfiles'
+  | 'hintName'
+>;
 
 const noThinkProviderOptions = (aiSettings: AISettings): ProviderOptions | undefined => {
   if (!aiSettings.disableThinking) return undefined;
@@ -40,16 +49,55 @@ const noThinkProviderOptions = (aiSettings: AISettings): ProviderOptions | undef
   return undefined;
 };
 
-const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你小说正文的若干段，每行格式为「段落编号|段落内容」，提取这些段落中实际出场的人物。规则：
-1. 角色名用人名或称呼，不要用「他」「她」等代词
-2. 主要名称必须在提供的段落原文中逐字出现；不要推测、翻译或生成原文中没有的名字
-3. 别名必须在段落原文中逐字出现，且与主要名称指向同一人；不要把其他角色名当作别名
-4. 别名去重，每个角色最多返回 10 个别名；没有就给空数组
-5. 每个角色必须带 sex 字段：0 表示女，1 表示男，无法判断填 null
-6. 只输出人物清单，不要逐段标注说话人
+// Built-in prompts for the five role-AI tasks. The speaker and cast ones are
+// this fork's own; gender / voice / cleanup follow the Reeden strings kept in
+// the OnlyRead reference plugin (see `01_Reeden多角色规则记录.md` §4.2).
+export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你小说正文的若干段，列出其中实际出场的人物。
+
+规则：
+1. 名字用人名或称呼，不要用"他""她"这类代词
+2. 别名必须在提供的原文中逐字出现，且与主名指向同一人；不要推测、翻译或编造
+3. 别名去重，每个角色最多 10 个
+4. sex 字段：0 表示女，1 表示男，无法判断填 null
+5. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名金兵"中的具名者）也算出场
 
 只返回 JSON，不要其他文字。格式：
 {"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1}]}`;
+
+export const AI_GENDER_PROMPT = `你是小说角色性别判断助手。根据角色名和别名判断性别。
+
+规则：
+1. 只判断给出的角色，不要新增角色
+2. 0 表示女，1 表示男；无法判断不要输出该角色
+3. 不要翻译或改名
+
+返回 JSON，不要包含其他文字：
+{"sex": {"角色名": 1}}`;
+
+export const AI_VOICE_PROMPT = `你是小说角色配音助手。根据角色性别和特征，从候选音色里分配声音。
+
+规则：
+1. 只给给出的角色分配，不要新增角色
+2. voiceAssignments 的值必须是候选音色 id
+3. 优先性别一致：男角色用男声，女角色用女声
+4. 不要使用候选之外的 id
+
+返回 JSON，不要包含其他文字：
+{"voices": {"角色名": "voice_id"}}`;
+
+export const AI_CLEANUP_PROMPT = `你是小说角色名单清洗器。下面是听书里已经保存的角色，可能含误报。
+
+任务：标出应该删除的错误角色。
+
+规则：
+1. 删除不是人名的词：地名、身份职位、身体部位、虚词、动作残片
+2. 同一人的前缀脏变体只删长的：同时有许瞒和许瞒迟时，删除许瞒迟
+3. 不要删除真正的人名
+4. 复姓不同人不要互删：令狐冲、令狐策都保留
+5. 不要新增角色
+
+返回 JSON，不要包含其他文字：
+{"remove":["许瞒迟","金库里"]}`;
 
 // LOCAL CUSTOMIZATION (not upstream): two layers, same split as the browser
 // reading plugin's AI page —
@@ -61,27 +109,77 @@ const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你小说�
 //     this book only, the plugin's 「本书提示词」: a hint, not a replacement.
 // Editing the rules per book is the supported path — the built-in constant is
 // the default, not something a single book's misreadings should rewrite.
-export const speakerPromptOf = (aiSettings: AiPromptSource | null | undefined): string => {
-  const custom = String(aiSettings?.roleSystemPrompt || '').trim();
-  if (!custom || custom === AI_SPEAKER_SYSTEM_PROMPT.trim()) return AI_SPEAKER_SYSTEM_PROMPT;
-  return custom;
+export type RolePromptKind = 'speaker' | 'create' | 'gender' | 'voice' | 'cleanup';
+
+const BUILTIN_PROMPT_OF = (kind: RolePromptKind): string => {
+  switch (kind) {
+    case 'speaker':
+      return AI_SPEAKER_SYSTEM_PROMPT;
+    case 'create':
+      return AI_CREATE_SYSTEM_PROMPT;
+    case 'gender':
+      return AI_GENDER_PROMPT;
+    case 'voice':
+      return AI_VOICE_PROMPT;
+    case 'cleanup':
+      return AI_CLEANUP_PROMPT;
+  }
 };
+
+const PROMPT_FIELD_OF = (kind: RolePromptKind): keyof AiPromptSource => {
+  switch (kind) {
+    case 'speaker':
+      return 'roleSystemPrompt';
+    case 'create':
+      return 'createSystemPrompt';
+    case 'gender':
+      return 'genderSystemPrompt';
+    case 'voice':
+      return 'voiceSystemPrompt';
+    case 'cleanup':
+      return 'cleanupSystemPrompt';
+  }
+};
+
+/** One rule for all five: empty or a verbatim built-in copy means "built-in". */
+export const rolePromptOf = (
+  kind: RolePromptKind,
+  aiSettings: AiPromptSource | null | undefined,
+): string => {
+  const builtIn = BUILTIN_PROMPT_OF(kind);
+  const custom = String(aiSettings?.[PROMPT_FIELD_OF(kind)] || '').trim();
+  return !custom || custom === builtIn.trim() ? builtIn : custom;
+};
+
+export const speakerPromptOf = (aiSettings: AiPromptSource | null | undefined): string =>
+  rolePromptOf('speaker', aiSettings);
 
 const bookCluesSuffix = (bookPrompt?: string): string => {
   const hint = String(bookPrompt ?? '').trim();
   return hint ? `\n\n针对本书的补充判断线索（必须遵守）：\n${hint}` : '';
 };
 
+/** The user scheme selected on the prompt page, appended to the speaker pass. */
+export const selectedSpeakerHint = (aiSettings: AiPromptSource | null | undefined): string => {
+  const name = String(aiSettings?.hintName || '').trim();
+  if (!name) return '';
+  return String(aiSettings?.hintProfiles?.find((item) => item.name === name)?.hint || '').trim();
+};
+
+const hintSuffix = (hint: string): string =>
+  hint ? `\n\n用户提示词方案（必须遵守）：\n${hint}` : '';
+
 /** The exact system prompt a speaker pass sends; also what the UI previews. */
 export const speakerSystemPrompt = (
   aiSettings: AiPromptSource | null | undefined,
   bookPrompt?: string,
-): string => `${speakerPromptOf(aiSettings)}${bookCluesSuffix(bookPrompt)}`;
+): string =>
+  `${speakerPromptOf(aiSettings)}${hintSuffix(selectedSpeakerHint(aiSettings))}${bookCluesSuffix(bookPrompt)}`;
 
-// The cast pass deliberately does not read `roleSystemPrompt`: that text is the
-// speaker prompt, and this one has a different reply shape.
-const systemPromptFor = (bookPrompt?: string): string =>
-  `${AI_CREATE_SYSTEM_PROMPT}${bookCluesSuffix(bookPrompt)}`;
+const systemPromptFor = (
+  aiSettings: AiPromptSource | null | undefined,
+  bookPrompt?: string,
+): string => `${rolePromptOf('create', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
 
 export interface AiCharacterSuggestion {
   name: string;
@@ -211,7 +309,7 @@ export async function aiCreateCharacters(
     throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
   }
   const providerOptions = noThinkProviderOptions(aiSettings);
-  const systemPrompt = systemPromptFor(bookPrompt);
+  const systemPrompt = systemPromptFor(aiSettings, bookPrompt);
 
   const results: AiCharacterSuggestion[][] = [];
   for (let index = 0; index < batches.length; index += 1) {
@@ -426,4 +524,160 @@ const parseRolesLeniently = (raw: string): AiCharacterSuggestion[] => {
   } catch {
     return [];
   }
+};
+
+// ---------------------------------------------------------------------------
+// Steps 3-5: gender, voice assignment and cast cleanup. Same two-layer prompt
+// rule as the passes above — empty or a verbatim built-in copy means built-in.
+// All three answer with one small JSON object, so no batching is needed.
+// ---------------------------------------------------------------------------
+
+const parseJsonObject = (raw: string): Record<string, unknown> => {
+  const text = stripCodeFences(raw);
+  const start = text.indexOf('{');
+  const end = text.lastIndexOf('}');
+  if (start < 0 || end <= start) throw new Error('AI 返回里没有 JSON');
+  return JSON.parse(text.slice(start, end + 1)) as Record<string, unknown>;
+};
+
+const askRoleAi = async (
+  aiSettings: AISettings,
+  system: string,
+  prompt: string,
+  timeoutMs = 180_000,
+): Promise<string> => {
+  if (!aiCreateReady(aiSettings)) {
+    throw new AiUnavailableError('AI 助手未启用或模型服务未配置：请先到 设置 → AI 助手 配置');
+  }
+  const provider = getAIProvider(aiSettings);
+  if (provider.isAvailable && !(await provider.isAvailable())) {
+    throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
+  }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    const result = await generateText({
+      model: provider.getModel(),
+      system,
+      prompt,
+      providerOptions: noThinkProviderOptions(aiSettings),
+      abortSignal: controller.signal,
+    });
+    return result.text;
+  } catch (err) {
+    if ((err as Error)?.name === 'AbortError') {
+      throw new Error(`AI 请求超时（单次上限 ${Math.round(timeoutMs / 1000)} 秒）`);
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
+};
+
+export interface AiRoleTaskOptions {
+  aiSettings: AISettings;
+  /** Per-book clues, appended after the system prompt. */
+  bookPrompt?: string;
+  timeoutMs?: number;
+}
+
+export interface AiGenderOptions extends AiRoleTaskOptions {
+  characters: { name: string; aliases?: string[] }[];
+}
+
+export const aiJudgeGenders = async (
+  options: AiGenderOptions,
+): Promise<Record<string, TTSRoleGender>> => {
+  const { aiSettings, characters, bookPrompt, timeoutMs } = options;
+  if (!characters.length) return {};
+  const system = `${rolePromptOf('gender', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
+  const prompt = `待判断角色（角色名 | 别名）：\n${characters
+    .map((item) => `${item.name}${item.aliases?.length ? `（${item.aliases.join('、')}）` : ''}`)
+    .join('\n')}\n\n按 JSON 返回角色名到性别的映射。`;
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
+  const answers = json['sex'] ?? json['genders'] ?? {};
+  const out: Record<string, TTSRoleGender> = {};
+  if (answers && typeof answers === 'object') {
+    for (const [name, value] of Object.entries(answers)) {
+      const gender = normalizeSex(value);
+      if (gender && name.trim()) out[name.trim()] = gender;
+    }
+  }
+  return out;
+};
+
+export interface AiVoiceCandidate {
+  engineId: string;
+  voiceUri: string;
+  name?: string;
+  gender?: string;
+}
+
+export interface AiVoiceOptions extends AiRoleTaskOptions {
+  characters: { name: string; gender?: TTSRoleGender; aliases?: string[] }[];
+  candidates: AiVoiceCandidate[];
+}
+
+// Candidates are handed to the model as c1..cN so a same-named voice from two
+// engines is still unambiguous; the returned id maps back to the pool key.
+export const aiAssignVoices = async (
+  options: AiVoiceOptions,
+): Promise<Record<string, { engineId: string; voiceUri: string }>> => {
+  const { aiSettings, characters, candidates, bookPrompt, timeoutMs } = options;
+  if (!characters.length || !candidates.length) return {};
+  const system = `${rolePromptOf('voice', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
+  const lines = candidates.map(
+    (item, index) =>
+      `c${index + 1} | ${item.name || item.voiceUri} | ${
+        item.gender === 'female' ? '女' : item.gender === 'male' ? '男' : '未知'
+      } | ${item.engineId}`,
+  );
+  const roles = characters.map(
+    (item) =>
+      `${item.name}${item.gender === 'female' ? '（女）' : item.gender === 'male' ? '（男）' : ''}`,
+  );
+  const prompt = `候选音色（id | 名称 | 性别 | 引擎，id 必须从这里选）：\n${lines.join(
+    '\n',
+  )}\n\n待分配角色：\n${roles.join('\n')}\n\n按 JSON 返回角色名到候选 id 的映射。`;
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
+  const answers = json['voices'] ?? json['voiceAssignments'] ?? json['assignments'] ?? {};
+  const out: Record<string, { engineId: string; voiceUri: string }> = {};
+  if (answers && typeof answers === 'object') {
+    for (const [name, rawId] of Object.entries(answers)) {
+      const id = String(rawId ?? '').trim();
+      const index = Number(id.replace(/^c/i, '')) - 1;
+      const picked = Number.isInteger(index) ? candidates[index] : undefined;
+      if (!picked || !name.trim()) continue;
+      out[name.trim()] = { engineId: picked.engineId, voiceUri: picked.voiceUri };
+    }
+  }
+  return out;
+};
+
+export interface AiCleanupOptions extends AiRoleTaskOptions {
+  characters: { name: string; aliases?: string[] }[];
+}
+
+export interface AiCleanupResult {
+  remove: string[];
+}
+
+export const aiCleanupCharacters = async (options: AiCleanupOptions): Promise<AiCleanupResult> => {
+  const { aiSettings, characters, bookPrompt, timeoutMs } = options;
+  if (!characters.length) return { remove: [] };
+  const system = `${rolePromptOf('cleanup', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
+  const prompt = `已保存角色（角色名 | 别名）：\n${characters
+    .map((item) => `${item.name}${item.aliases?.length ? `（${item.aliases.join('、')}）` : ''}`)
+    .join('\n')}\n\n按 JSON 返回应删除的角色名数组。`;
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
+  const known = new Set(characters.map((item) => item.name.trim()));
+  const rawRemove = json['remove'];
+  const remove = Array.isArray(rawRemove)
+    ? [
+        ...new Set(
+          rawRemove.map((value) => String(value || '').trim()).filter((name) => known.has(name)),
+        ),
+      ]
+    : [];
+  return { remove };
 };

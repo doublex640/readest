@@ -92,13 +92,19 @@ describe('role tables stay bound across a book reopen', () => {
     expect(activeRoleTables(result.tables, KEY_OPEN2).map((table) => table.id)).toEqual(['t1']);
   });
 
-  it('parks an empty old holder by hash, not by raw key', () => {
-    // An empty holder takes the rebind path; a populated one would merge.
-    const holder = { ...mkTable('holder', KEY_OPEN1, KEY_OPEN1), characters: [] };
+  it("keeps an empty holder's name when the merge is accepted", () => {
+    // An empty holder still merges: "Merge" is an explicit ask to keep the
+    // book's own table, not permission to replace it with the attached one.
+    const holder = { ...mkTable('holder', '本书', KEY_OPEN1), characters: [] };
     const incoming = mkTable('incoming', '别的书', OTHER_KEY);
     const result = attachRoleTableToBook([holder, incoming], incoming.id, KEY_OPEN2);
-    expect(result.tables.find((table) => table.id === holder.id)?.enabled).toBe(false);
-    expect(result.tables.find((table) => table.id === incoming.id)?.enabled).toBe(true);
+    expect(result.moved).toBe(true);
+    expect(result.merged).toBe('别的书');
+    const kept = result.tables.find((table) => table.id === holder.id)!;
+    expect(kept.title).toBe('本书');
+    expect(kept.enabled).toBe(true);
+    expect(kept.characters.map((character) => character.name)).toEqual(['哈利']);
+    expect(result.tables.some((table) => table.id === incoming.id)).toBe(false);
   });
 
   // Regression (2026-12-08): a table switched off ("本书不参与") keeps its
@@ -177,7 +183,7 @@ describe('speakers travel with the table', () => {
     expect(result.table?.speakerMap?.blocks).toEqual([{ core: '你好。', speaker: '哈利' }]);
   });
 
-  it('merging folds the book table into the attached one, both maps kept', () => {
+  it('merging folds the attached table into the book one, both maps kept', () => {
     const holder: TTSRoleTable = {
       ...mkTable('holder', '本书', KEY_OPEN1),
       speakerMap: {
@@ -191,10 +197,11 @@ describe('speakers travel with the table', () => {
     };
     const incoming = speakerTable('t1', OTHER_KEY, '你好。');
     const result = attachRoleTableToBook([holder, incoming], 't1', KEY_OPEN1);
-    // The card the user attached survives; the book's previous card folds in.
-    expect(result.tables.some((table) => table.id === 'holder')).toBe(false);
-    expect(result.merged).toBe('本书');
-    const bound = result.tables.find((table) => table.id === 't1')!;
+    // The book's own card survives; the card the user attached folds in.
+    expect(result.tables.some((table) => table.id === 't1')).toBe(false);
+    expect(result.merged).toBe('某本书');
+    const bound = result.tables.find((table) => table.id === 'holder')!;
+    expect(bound.title).toBe('本书');
     expect(bound.speakerMap?.blocks).toEqual([
       { core: '你好。', speaker: '哈利' },
       { core: '再见。', speaker: '弗农' },

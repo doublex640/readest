@@ -758,25 +758,23 @@ export const attachRoleTableToBook = (
             bookHashOf(table.bookKey) === hash,
         )
       : undefined;
-  if (occupied && occupied.characters.length > 0) {
-    // Fold the book's table INTO the attached one, the same direction the scope
-    // select's merge takes: the card the user picked stays and keeps its own
-    // voices, the book's previous card is dropped after its cast lands. The
-    // other way round (absorbing the picked card) is what made "attach" look
-    // like the table the user chose had been deleted.
-    const folded = mergeRoleTables(target, occupied);
-    // The attached table's AI answers are the newer pass, so they win over the
-    // book's copy even though the cast merge keeps the attached card's own
-    // voices (target side). `mergeRoleTables` lets its `incoming` side win, so
-    // recompute the map with the attached table as the incoming one.
-    const speakerMap = mergeSpeakerMaps(occupied.speakerMap, target.speakerMap);
-    const mergedTable = speakerMap ? { ...folded.table, speakerMap } : folded.table;
+  if (occupied) {
+    // "Merge" keeps the book's own card — its id and title are what the user
+    // sees as this book's table — and folds the attached cast into it. The
+    // attached card is dropped after its characters, voices and AI answers
+    // land. The previous direction kept the incoming title, which made a
+    // freshly created empty book table vanish and the attached chapter table
+    // take its place.
+    //
+    // An empty book table still merges: choosing "Merge" is an explicit ask
+    // to keep that table's name, not permission to replace it.
+    const folded = mergeRoleTables(occupied, target);
     return {
       tables: tables
         .map((table) =>
-          table.id === tableId
+          table.id === occupied.id
             ? {
-                ...mergedTable,
+                ...folded.table,
                 bookKey,
                 scope: 'book' as const,
                 enabled: true,
@@ -784,13 +782,13 @@ export const attachRoleTableToBook = (
               }
             : table,
         )
-        .filter((table) => table.id !== occupied.id),
-      table: mergedTable,
+        .filter((table) => table.id !== target.id),
+      table: folded.table,
       moved: true,
-      merged: occupied.title,
+      merged: target.title,
       added: folded.added,
       filled: folded.filled,
-      speakers: mergedTable.speakerMap?.blocks?.length ?? targetSpeakers,
+      speakers: folded.table.speakerMap?.blocks?.length ?? targetSpeakers,
     };
   }
   const rebound = tables.map((table) =>

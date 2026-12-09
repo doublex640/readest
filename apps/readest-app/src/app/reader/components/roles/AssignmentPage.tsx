@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useMemo } from 'react';
+import React, { useMemo, useState } from 'react';
 import { MdCleaningServices, MdShuffle } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -7,6 +7,8 @@ import type { TTSRolePoolItem, TTSRoleVoice } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { bookHashOf, poolFallbackVoice, voiceForLang, voiceLang } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
+import { useSettingsStore } from '@/store/settingsStore';
+import { aiAssignVoices, aiCreateReady } from '@/services/tts/roleAi';
 import { eventDispatcher } from '@/utils/event';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
 import {
@@ -99,6 +101,53 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   const toast = (type: 'success' | 'warning', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 3000 });
 
+  const [assignBusy, setAssignBusy] = useState(false);
+
+  // AI picks by the character's gender and the candidate list first; whatever
+  // it cannot name falls through to the existing rule pass, which also never
+  // overwrites a voice that is already set.
+  const handleAssign = async () => {
+    if (!table || assignBusy) return;
+    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+    let aiApplied = 0;
+    if (aiSettings && aiCreateReady(aiSettings)) {
+      setAssignBusy(true);
+      try {
+        const answers = await aiAssignVoices({
+          characters: table.characters.map((item) => ({
+            name: item.name,
+            gender: item.gender,
+            aliases: item.aliases,
+          })),
+          candidates: candidates.map((item) => ({
+            engineId: item.engineId,
+            voiceUri: item.voiceUri,
+            name: item.name,
+            gender: item.gender,
+          })),
+          aiSettings,
+          bookPrompt: useTTSRoleStore.getState().bookConfig.bookPrompt ?? '',
+        });
+        for (const character of table.characters) {
+          const voice = answers[character.name];
+          if (!voice) continue;
+          setCharacterVoice(envConfig, table.id, character.id, lang, voice);
+          aiApplied += 1;
+        }
+      } catch {
+        // A failed AI pass is not an error for the user: the rules cover it.
+      } finally {
+        setAssignBusy(false);
+      }
+    }
+    const assigned = assignVoices(envConfig, table.id, lang);
+    const parts: string[] = [];
+    if (aiApplied > 0) parts.push(_('{{count}} voices assigned by AI', { count: aiApplied }));
+    if (assigned > 0) parts.push(_('Assigned {{count}} voices from the pool', { count: assigned }));
+    if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
+    toast(aiApplied + assigned > 0 ? 'success' : 'warning', parts.join(' · '));
+  };
+
   return (
     <div className='flex flex-col gap-4'>
       <p className='text-base-content/70 text-sm leading-relaxed'>
@@ -117,19 +166,15 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
         <>
           <div className='flex flex-wrap items-center gap-2'>
             <button
-              className='btn btn-ghost btn-sm h-9 gap-1.5 px-3'
-              onClick={() => {
-                const assigned = assignVoices(envConfig, table.id, lang);
-                toast(
-                  assigned > 0 ? 'success' : 'warning',
-                  assigned > 0
-                    ? _('Assigned {{count}} voices from the pool', { count: assigned })
-                    : _('Nothing to assign: add candidate voices to the pool first'),
-                );
-              }}
+              className={clsx(
+                'btn btn-ghost btn-sm h-9 gap-1.5 px-3',
+                assignBusy && 'btn-disabled',
+              )}
+              disabled={assignBusy}
+              onClick={handleAssign}
             >
               <MdShuffle className='h-4 w-4' />
-              {_('Assign from Pool')}
+              {assignBusy ? _('Assigning voices…') : _('Assign from Pool')}
             </button>
             <button
               className='btn btn-ghost btn-sm h-9 gap-1.5 px-3'

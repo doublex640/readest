@@ -54,6 +54,8 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   const [category, setCategory] = useState<TTSRolePoolCategory>('narrator');
   const [engine, setEngine] = useState('');
   const [query, setQuery] = useState('');
+  // The search-and-add surface is optional; the pool itself is the page.
+  const [addOpen, setAddOpen] = useState(false);
   // The entry whose editor is open. One at a time: the pool is edited row by
   // row and two open panels would push the list around.
   const [editing, setEditing] = useState('');
@@ -212,81 +214,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         })}
       </div>
 
-      <BoxedList title={_('Available Voices')}>
-        <SettingsRow label={_('Engine')}>
-          <SettingsSelect
-            value={engine}
-            ariaLabel={_('Engine')}
-            onChange={(event) => setEngine(event.target.value)}
-            options={[
-              { value: '', label: _('All') },
-              ...engines.map(([id, name]) => ({ value: id, label: name })),
-            ]}
-          />
-        </SettingsRow>
-        <SettingsRow label={_('Search')}>
-          <div className='flex items-center gap-1.5'>
-            <MdSearch className='text-base-content/50 h-4 w-4' />
-            <SettingsInput
-              className='max-w-none! w-36'
-              placeholder={_('Voice name or style')}
-              value={query}
-              onChange={(event) => setQuery(event.target.value)}
-            />
-          </div>
-        </SettingsRow>
-      </BoxedList>
-
-      {filtered.length === 0 ? (
-        <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-5 text-center'>
-          <p className='text-base-content/60 text-sm'>
-            {languages.length === 0 ? _('Loading voices...') : _('No voice matches this filter.')}
-          </p>
-        </div>
-      ) : (
-        <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 max-h-[40vh] divide-y overflow-y-auto rounded-lg border'>
-          {filtered.map((item) => {
-            const key = `${item.engineId}\u0000${item.voice.id}`;
-            const added = inPool.has(key);
-            const style = currentStyleLabel(item);
-            const voiceLanguage =
-              langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
-              langLabel(lang.split('-')[0]!);
-            return (
-              <div key={key} className='flex items-center gap-2 p-2.5'>
-                <div className='min-w-0 flex-1'>
-                  <div className='flex items-center gap-1.5'>
-                    <GenderMark gender={item.voice.gender} label={_} />
-                    <span className='truncate text-sm'>{item.voice.name}</span>
-                  </div>
-                  <div className='text-base-content/55 truncate text-xs'>
-                    {metaLine([item.engineName, voiceLanguage, !!style && style])}
-                  </div>
-                </div>
-                <RoleVoicePreviewButton
-                  engineId={item.engineId}
-                  voiceUri={item.voice.id}
-                  voices={voices}
-                  preview={preview}
-                  label={_}
-                />
-                <button
-                  className={clsx(
-                    'btn btn-sm h-8 px-2.5 text-xs',
-                    added ? 'btn-disabled' : 'btn-ghost',
-                  )}
-                  onClick={() => addVoice(item)}
-                  disabled={added}
-                >
-                  <MdAdd className='h-4 w-4' />
-                  {_('Add')}
-                </button>
-              </div>
-            );
-          })}
-        </div>
-      )}
-
       <div className='flex flex-col gap-2'>
         <div className='text-base-content/60 px-1 text-xs'>
           {_('In the pool for this language')} · {langLabel(lang.split('-')[0]!) || lang}
@@ -412,6 +339,101 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           );
         })}
       </div>
+
+      <button
+        type='button'
+        className='btn btn-ghost btn-sm h-9 mt-3 w-full justify-between px-3'
+        aria-expanded={addOpen}
+        onClick={() => setAddOpen((open) => !open)}
+      >
+        <span className='flex items-center gap-1.5'>
+          <MdAdd className='h-4 w-4' />
+          {_('Add Voices')}
+        </span>
+        <span className='text-base-content/55 text-xs'>
+          {addOpen ? _('Collapse') : _('Filter by engine, search and preview')}
+        </span>
+      </button>
+      {addOpen && (
+        <>
+          <BoxedList title={_('Available Voices')}>
+            <SettingsRow label={_('Engine')}>
+              <SettingsSelect
+                value={engine}
+                ariaLabel={_('Engine')}
+                onChange={(event) => setEngine(event.target.value)}
+                options={[
+                  { value: '', label: _('All') },
+                  ...engines.map(([id, name]) => ({ value: id, label: name })),
+                ]}
+              />
+            </SettingsRow>
+            <SettingsRow label={_('Search')}>
+              <div className='flex items-center gap-1.5'>
+                <MdSearch className='text-base-content/50 h-4 w-4' />
+                <SettingsInput
+                  className='max-w-none! w-36'
+                  placeholder={_('Voice name or style')}
+                  value={query}
+                  onChange={(event) => setQuery(event.target.value)}
+                />
+              </div>
+            </SettingsRow>
+          </BoxedList>
+
+          {filtered.length === 0 ? (
+            <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-5 text-center'>
+              <p className='text-base-content/60 text-sm'>
+                {languages.length === 0
+                  ? _('Loading voices...')
+                  : _('No voice matches this filter.')}
+              </p>
+            </div>
+          ) : (
+            <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 max-h-[32vh] divide-y overflow-y-auto rounded-lg border'>
+              {filtered.map((item) => {
+                const key = `${item.engineId}\u0000${item.voice.id}`;
+                const added = inPool.has(key);
+                const style = currentStyleLabel(item);
+                const voiceLanguage =
+                  langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
+                  langLabel(lang.split('-')[0]!);
+                return (
+                  <div key={key} className='flex items-center gap-2 p-2.5'>
+                    <div className='min-w-0 flex-1'>
+                      <div className='flex items-center gap-1.5'>
+                        <GenderMark gender={item.voice.gender} label={_} />
+                        <span className='truncate text-sm'>{item.voice.name}</span>
+                      </div>
+                      <div className='text-base-content/55 truncate text-xs'>
+                        {metaLine([item.engineName, voiceLanguage, !!style && style])}
+                      </div>
+                    </div>
+                    <RoleVoicePreviewButton
+                      engineId={item.engineId}
+                      voiceUri={item.voice.id}
+                      voices={voices}
+                      preview={preview}
+                      label={_}
+                    />
+                    <button
+                      className={clsx(
+                        'btn btn-sm h-8 px-2.5 text-xs',
+                        added ? 'btn-disabled' : 'btn-ghost',
+                      )}
+                      onClick={() => addVoice(item)}
+                      disabled={added}
+                    >
+                      <MdAdd className='h-4 w-4' />
+                      {_('Add')}
+                    </button>
+                  </div>
+                );
+              })}
+            </div>
+          )}
+        </>
+      )}
     </div>
   );
 };
