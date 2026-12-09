@@ -14,9 +14,37 @@ export interface AIProvider {
   healthCheck(): Promise<boolean>;
 }
 
+/**
+ * LOCAL CUSTOMIZATION (not upstream): a named, complete provider setup that can
+ * be recalled from the AI panel in one click. Only provider-specific fields are
+ * captured — global switches (enabled, disableThinking, roleSystemPrompt,
+ * spoilerProtection, reedy, …) stay outside so switching profiles never
+ * silently changes how the rest of the app behaves.
+ */
+export interface AIProviderProfile {
+  id: string;
+  name: string;
+  provider: AIProviderName;
+  ollamaBaseUrl: string;
+  ollamaModel: string;
+  ollamaEmbeddingModel: string;
+  aiGatewayApiKey?: string;
+  aiGatewayModel?: string;
+  aiGatewayCustomModel?: string;
+  openrouterApiKey?: string;
+  openrouterBaseUrl?: string;
+  openrouterModel?: string;
+  openrouterEmbeddingModel?: string;
+}
+
 export interface AISettings {
   enabled: boolean;
   provider: AIProviderName;
+
+  /** Saved provider setups. Absent means only the built-in default exists. */
+  profiles?: AIProviderProfile[];
+  /** Empty / absent means the built-in default profile is active. */
+  activeProfileId?: string;
 
   ollamaBaseUrl: string;
   ollamaModel: string;

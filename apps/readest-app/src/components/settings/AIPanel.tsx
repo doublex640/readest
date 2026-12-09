@@ -14,6 +14,19 @@ import { DEFAULT_AI_SETTINGS, GATEWAY_MODELS, MODEL_PRICING } from '@/services/a
 import { ollamaRootUrl } from '@/services/ai/utils/ollamaUrl';
 import { getAIFetch } from '@/services/ai/utils/httpFetch';
 import type { AISettings, AIProviderName } from '@/services/ai/types';
+import {
+  DEFAULT_PROFILE_ID,
+  NEW_PROFILE_ID,
+  fieldsFromState,
+  fieldsOfProfile,
+  makeProfile,
+  newProfileId,
+  profileNameError,
+  removeProfile,
+  upsertProfile,
+  type ProfileFields,
+} from '@/services/ai/profiles';
+import { eventDispatcher } from '@/utils/event';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
@@ -109,6 +122,34 @@ const AIPanel: React.FC = () => {
   const [openrouterFetchingModels, setOpenrouterFetchingModels] = useState(false);
   const [openrouterModelsError, setOpenrouterModelsError] = useState('');
 
+  // ---- Provider profiles (LOCAL CUSTOMIZATION, not upstream) ----
+  // The built-in default is a snapshot of the fields as they were when the
+  // panel opened; it is never persisted and can never be deleted. Saved
+  // profiles live in aiSettings.profiles and carry their own full setup.
+  const savedProfiles = aiSettings.profiles ?? [];
+  const initialActiveProfileId = aiSettings.activeProfileId ?? DEFAULT_PROFILE_ID;
+  const [activeProfileId, setActiveProfileId] = useState(initialActiveProfileId);
+  const [profileName, setProfileName] = useState('');
+  const defaultFieldsRef = useRef<ProfileFields | null>(null);
+  if (!defaultFieldsRef.current) {
+    defaultFieldsRef.current = fieldsFromState({
+      provider: aiSettings.provider,
+      ollamaBaseUrl: aiSettings.ollamaBaseUrl,
+      ollamaModel: aiSettings.ollamaModel,
+      ollamaEmbeddingModel: aiSettings.ollamaEmbeddingModel,
+      aiGatewayApiKey: aiSettings.aiGatewayApiKey ?? '',
+      aiGatewayModel: aiSettings.aiGatewayModel ?? '',
+      aiGatewayCustomModel: aiSettings.aiGatewayCustomModel ?? '',
+      openrouterApiKey: aiSettings.openrouterApiKey ?? '',
+      openrouterBaseUrl:
+        aiSettings.openrouterBaseUrl ?? DEFAULT_AI_SETTINGS.openrouterBaseUrl ?? '',
+      openrouterModel: aiSettings.openrouterModel ?? '',
+      openrouterEmbeddingModel: aiSettings.openrouterEmbeddingModel ?? '',
+    });
+  }
+  const toast = (message: string, type: 'info' | 'error' | 'success' = 'info') =>
+    eventDispatcher.dispatch('toast', { message, type, timeout: 2500 });
+
   const savedCustomModel = aiSettings.aiGatewayCustomModel ?? '';
   const savedModel = aiSettings.aiGatewayModel ?? DEFAULT_AI_SETTINGS.aiGatewayModel ?? '';
   const isCustomModelSaved = savedCustomModel.length > 0;
@@ -150,6 +191,164 @@ const AIPanel: React.FC = () => {
     },
     [envConfig, setSettings, saveSettings],
   );
+
+  // Write a whole provider setup in one shot. The per-field effects below
+  // compare state against aiSettings, so once this lands they see equal values
+  // and skip their own writes — no interleaved saves, no lost profile list.
+  const saveProfileBatch = useCallback(
+    async (fields: ProfileFields, activeId: string, profiles?: AISettings['profiles']) => {
+      const current = settingsRef.current;
+      if (!current) return;
+      const currentAi: AISettings = current.aiSettings ?? DEFAULT_AI_SETTINGS;
+      const customModel = fields.aiGatewayCustomModel;
+      const newAi: AISettings = {
+        ...currentAi,
+        provider: fields.provider,
+        ollamaBaseUrl: fields.ollamaBaseUrl,
+        ollamaModel: fields.ollamaModel,
+        ollamaEmbeddingModel: fields.ollamaEmbeddingModel,
+        aiGatewayApiKey: fields.aiGatewayApiKey,
+        aiGatewayModel: customModel || fields.aiGatewayModel,
+        aiGatewayCustomModel: customModel,
+        openrouterApiKey: fields.openrouterApiKey,
+        openrouterBaseUrl: fields.openrouterBaseUrl,
+        openrouterModel: fields.openrouterModel,
+        openrouterEmbeddingModel: fields.openrouterEmbeddingModel,
+        activeProfileId: activeId,
+      };
+      if (profiles) newAi.profiles = profiles;
+      const newSettings = { ...current, aiSettings: newAi };
+      settingsRef.current = newSettings;
+      setSettings(newSettings);
+      await saveSettings(envConfig, newSettings);
+    },
+    [envConfig, setSettings, saveSettings],
+  );
+
+  const collectFields = useCallback((): ProfileFields => {
+    const customModel =
+      selectedModel === CUSTOM_MODEL_VALUE && customModelStatus === 'valid' ? customModelInput : '';
+    return fieldsFromState({
+      provider,
+      ollamaBaseUrl: ollamaUrl,
+      ollamaModel,
+      ollamaEmbeddingModel,
+      aiGatewayApiKey: gatewayKey,
+      aiGatewayModel: customModel || selectedModel,
+      aiGatewayCustomModel: customModel,
+      openrouterApiKey: openrouterKey,
+      openrouterBaseUrl: openrouterUrl,
+      openrouterModel,
+      openrouterEmbeddingModel,
+    });
+  }, [
+    provider,
+    ollamaUrl,
+    ollamaModel,
+    ollamaEmbeddingModel,
+    gatewayKey,
+    selectedModel,
+    customModelStatus,
+    customModelInput,
+    openrouterKey,
+    openrouterUrl,
+    openrouterModel,
+    openrouterEmbeddingModel,
+  ]);
+
+  const applyFieldsToState = useCallback((fields: ProfileFields) => {
+    setProvider(fields.provider);
+    setOllamaUrl(fields.ollamaBaseUrl);
+    setOllamaModel(fields.ollamaModel);
+    setOllamaEmbeddingModel(fields.ollamaEmbeddingModel);
+    setGatewayKey(fields.aiGatewayApiKey);
+    if (fields.aiGatewayCustomModel) {
+      setSelectedModel(CUSTOM_MODEL_VALUE);
+      setCustomModelInput(fields.aiGatewayCustomModel);
+      setCustomModelStatus('valid');
+      setCustomModelPricing({ input: '?', output: '?' });
+    } else {
+      setSelectedModel(fields.aiGatewayModel || DEFAULT_AI_SETTINGS.aiGatewayModel || '');
+      setCustomModelInput('');
+      setCustomModelStatus('idle');
+      setCustomModelPricing(null);
+    }
+    setCustomModelError('');
+    setOpenrouterKey(fields.openrouterApiKey);
+    setOpenrouterUrl(fields.openrouterBaseUrl);
+    setOpenrouterModel(fields.openrouterModel);
+    setOpenrouterEmbeddingModel(fields.openrouterEmbeddingModel);
+  }, []);
+
+  const handleSelectProfile = useCallback(
+    async (id: string) => {
+      let fields: ProfileFields;
+      if (id === DEFAULT_PROFILE_ID) {
+        const snapshot = defaultFieldsRef.current;
+        if (!snapshot) return;
+        fields = snapshot;
+      } else {
+        const target = savedProfiles.find((p) => p.id === id);
+        if (!target) return;
+        fields = fieldsOfProfile(target);
+        setProfileName(target.name);
+      }
+      applyFieldsToState(fields);
+      setActiveProfileId(id);
+      if (id === DEFAULT_PROFILE_ID) setProfileName('');
+      await saveProfileBatch(fields, id);
+    },
+    [savedProfiles, applyFieldsToState, saveProfileBatch],
+  );
+
+  const handleNewProfile = () => {
+    setActiveProfileId(NEW_PROFILE_ID);
+    setProfileName('');
+  };
+
+  const handleSaveProfile = useCallback(async () => {
+    const name = profileName.trim();
+    const isNew = activeProfileId === NEW_PROFILE_ID || activeProfileId === DEFAULT_PROFILE_ID;
+    const id = isNew ? newProfileId() : activeProfileId;
+    const error = profileNameError(name, savedProfiles, id);
+    if (error) {
+      toast(
+        error === 'empty'
+          ? _('Enter a profile name')
+          : _('A profile with this name already exists'),
+        'error',
+      );
+      return;
+    }
+    const previous = savedProfiles.find((p) => p.id === id);
+    const renaming = !!previous && previous.name !== name;
+    let prompt = _('Save the current settings as profile "{{name}}"?', { name });
+    if (renaming) {
+      prompt = _('Rename profile "{{old}}" to "{{name}}"?', { old: previous!.name, name });
+    }
+    if (!(await appService?.ask(prompt))) return;
+
+    const fields = collectFields();
+    const profile = makeProfile(id, name, fields);
+    const next = upsertProfile(savedProfiles, profile);
+    setActiveProfileId(id);
+    await saveProfileBatch(fields, id, next);
+    toast(_('Profile saved'), 'success');
+  }, [profileName, activeProfileId, savedProfiles, collectFields, saveProfileBatch, appService]);
+
+  const handleDeleteProfile = useCallback(async () => {
+    if (activeProfileId === DEFAULT_PROFILE_ID || activeProfileId === NEW_PROFILE_ID) return;
+    const profile = savedProfiles.find((p) => p.id === activeProfileId);
+    if (!profile) return;
+    if (!(await appService?.ask(_('Delete profile "{{name}}"?', { name: profile.name })))) return;
+    const next = removeProfile(savedProfiles, activeProfileId);
+    const fields = defaultFieldsRef.current!;
+    applyFieldsToState(fields);
+    setActiveProfileId(DEFAULT_PROFILE_ID);
+    setProfileName('');
+    await saveProfileBatch(fields, DEFAULT_PROFILE_ID, next);
+    toast(_('Profile deleted'), 'success');
+  }, [activeProfileId, savedProfiles, applyFieldsToState, saveProfileBatch, appService]);
 
   const fetchOllamaModels = useCallback(async () => {
     if (!ollamaUrl || !enabled) return;
@@ -476,6 +675,64 @@ const AIPanel: React.FC = () => {
         />
       </BoxedList>
 
+      {/* LOCAL CUSTOMIZATION (not upstream): named provider profiles. The
+          dropdown sits above the provider radios so switching is one action. */}
+      <BoxedList
+        title={_('Saved profiles')}
+        description={_('Save the current provider setup and switch between setups quickly.')}
+        className={disabledSection}
+      >
+        <div className='flex flex-col gap-2 px-4 py-3'>
+          <div className='flex w-full items-center justify-between gap-2'>
+            <SettingLabel>{_('Active profile')}</SettingLabel>
+            <span className='text-base-content/60 text-xs'>
+              {_('{{count}} saved', { count: savedProfiles.length })}
+            </span>
+          </div>
+          <div className='dropdown w-full'>
+            <div tabIndex={0} role='button' className='select select-sm w-full'>
+              <span className='flex items-center justify-between gap-2'>
+                <span className='truncate'>
+                  {activeProfileId === DEFAULT_PROFILE_ID
+                    ? _('Default profile')
+                    : activeProfileId === NEW_PROFILE_ID
+                      ? _('New profile')
+                      : (savedProfiles.find((p) => p.id === activeProfileId)?.name ??
+                        _('Default profile'))}
+                </span>
+                <span aria-hidden='true'>▾</span>
+              </span>
+            </div>
+            <ul
+              tabIndex={0}
+              className='dropdown-content bgcolor-base-200 eink-bordered no-triangle menu rounded-box z-[1] mt-1 w-full shadow-sm'
+            >
+              <li>
+                <button
+                  className={clsx(activeProfileId === DEFAULT_PROFILE_ID && 'active')}
+                  onClick={() => void handleSelectProfile(DEFAULT_PROFILE_ID)}
+                >
+                  {_('Default profile')}
+                </button>
+              </li>
+              {savedProfiles.map((p) => (
+                <li key={p.id}>
+                  <button
+                    className={clsx(activeProfileId === p.id && 'active')}
+                    onClick={() => void handleSelectProfile(p.id)}
+                  >
+                    {p.name}
+                  </button>
+                </li>
+              ))}
+              <li className='border-base-300 border-t'>
+                <button onClick={handleNewProfile}>＋ {_('New profile')}</button>
+              </li>
+            </ul>
+          </div>
+        </div>
+      </BoxedList>
+
       <BoxedList title={_('Provider')} className={disabledSection}>
         <SettingsRow label={_('Ollama (Local)')} asLabel>
           <input
@@ -702,6 +959,24 @@ const AIPanel: React.FC = () => {
           )}
           className={disabledSection}
         >
+          {/* Profile name — sits above the API key so a new setup can be
+              named before it is saved into the dropdown above. */}
+          <div className='flex flex-col gap-2 pe-4 py-3'>
+            <SettingLabel>{_('Profile name')}</SettingLabel>
+            <input
+              type='text'
+              className='input input-sm w-full'
+              value={profileName}
+              onChange={(e) => setProfileName(e.target.value)}
+              placeholder={_('Name this setup')}
+              disabled={!enabled}
+              autoComplete='off'
+            />
+            <span className='text-base-content/60 text-xs'>
+              {_('Saving keeps the current provider, keys and models together.')}
+            </span>
+          </div>
+
           {/* API key */}
           <div className='flex flex-col gap-2 pe-4 py-3'>
             <div className='flex w-full items-center justify-between'>
@@ -830,6 +1105,29 @@ const AIPanel: React.FC = () => {
                 'Optional. Leave blank if your endpoint does not support embeddings — chat will still work but RAG features will be unavailable.',
               )}
             </span>
+          </div>
+
+          {/* Save / delete row — bottom-right, next to each other. */}
+          <div className='flex items-center justify-end gap-2 px-4 py-3'>
+            <button
+              className='btn btn-outline btn-sm'
+              onClick={() => void handleDeleteProfile()}
+              disabled={
+                !enabled ||
+                activeProfileId === DEFAULT_PROFILE_ID ||
+                activeProfileId === NEW_PROFILE_ID
+              }
+              title={_('Delete profile')}
+            >
+              {_('Delete profile')}
+            </button>
+            <button
+              className='btn btn-primary btn-sm'
+              onClick={() => void handleSaveProfile()}
+              disabled={!enabled}
+            >
+              {_('Save profile')}
+            </button>
           </div>
         </BoxedList>
       )}
