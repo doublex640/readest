@@ -898,9 +898,15 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
                           {!isEditing ? (
                             <div className='flex items-start gap-2'>
                               <div className='min-w-0 flex-1'>
-                                <div className='flex flex-wrap items-center gap-1.5'>
+                                {/* The voice rides on the name line: the two
+                                    belong together (who reads with what), and
+                                    the line below is left to the aliases, which
+                                    are the only part that needs real width. */}
+                                <div className='flex min-w-0 items-center gap-1.5'>
                                   <GenderMark gender={character.gender} label={_} />
-                                  <span className='truncate font-medium'>{character.name}</span>
+                                  <span className='max-w-[50%] truncate font-medium'>
+                                    {character.name}
+                                  </span>
                                   {hits.byRole.get(character.id) ? (
                                     <span
                                       className='badge badge-sm badge-ghost eink-bordered shrink-0'
@@ -913,17 +919,24 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups }) => {
                                       })}
                                     </span>
                                   ) : null}
-                                </div>
-                                <div className='text-base-content/65 mt-1 truncate text-xs'>
-                                  {character.aliases.length > 0 && (
-                                    <span className='me-2'>{character.aliases.join(' / ')}</span>
-                                  )}
-                                  <span>
+                                  <span
+                                    className={clsx(
+                                      'min-w-0 truncate text-xs',
+                                      voice?.voiceUri
+                                        ? 'text-base-content/55'
+                                        : 'text-base-content/40',
+                                    )}
+                                  >
                                     {voice?.voiceUri
                                       ? voiceMeta(voice, { voiceName, label: _ })
                                       : _('No voice assigned')}
                                   </span>
                                 </div>
+                                {character.aliases.length > 0 && (
+                                  <div className='text-base-content/55 mt-1 truncate text-xs'>
+                                    {character.aliases.join(' / ')}
+                                  </div>
+                                )}
                               </div>
                               {voice?.voiceUri && (
                                 <RoleVoicePreviewButton

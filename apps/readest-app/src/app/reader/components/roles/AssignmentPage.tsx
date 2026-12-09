@@ -18,6 +18,7 @@ import {
   voicesForLang,
   voiceOptionValue,
   RoleVoicePreviewButton,
+  RoleVoiceSelect,
   useRoleVoicePreview,
 } from './roleUi';
 
@@ -214,38 +215,40 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       </span>
                     ) : null}
                   </div>
-                  <div className='flex shrink-0 items-center gap-1.5'>
-                    {outsidePool && (
-                      <span
-                        className='bg-warning h-1.5 w-1.5 rounded-full'
-                        title={_('Outside the pool for this language')}
-                      />
-                    )}
-                    <SettingsSelect
-                      value={voiceOptionValue(voice)}
-                      ariaLabel={_('Voice')}
-                      onChange={(event) => {
-                        const picked = picks.find((item) => item.value === event.target.value);
-                        setCharacterVoice(
-                          envConfig,
-                          table.id,
-                          character.id,
-                          lang,
-                          picked?.voice ?? null,
-                        );
-                      }}
-                      options={picks}
-                    />
-                  </div>
-                  {voice?.voiceUri && (
-                    <RoleVoicePreviewButton
-                      engineId={voice.engineId}
-                      voiceUri={voice.voiceUri}
-                      voices={voices}
-                      preview={preview}
-                      label={_}
+                  {outsidePool && (
+                    <span
+                      className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
+                      title={_('Outside the pool for this language')}
                     />
                   )}
+                  <RoleVoiceSelect
+                    value={voiceOptionValue(voice)}
+                    label={_}
+                    onChange={(next) => {
+                      const picked = picks.find((item) => item.value === next);
+                      setCharacterVoice(
+                        envConfig,
+                        table.id,
+                        character.id,
+                        lang,
+                        picked?.voice ?? null,
+                      );
+                    }}
+                    options={picks}
+                  />
+                  {/* The trailing slot is a real button on every row: a voice-less
+                      row shows it dimmed and inert so the picker column stays put
+                      when a voice is picked or cleared. */}
+                  <RoleVoicePreviewButton
+                    engineId={voice?.engineId ?? ''}
+                    voiceUri={voice?.voiceUri ?? ''}
+                    voices={voices}
+                    preview={preview}
+                    label={_}
+                    disabledReason={
+                      voice?.voiceUri ? undefined : _('No voice assigned, cannot preview')
+                    }
+                  />
                 </div>
               );
             })}

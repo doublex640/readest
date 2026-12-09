@@ -3149,6 +3149,7 @@
   "In the pool for this language": "該語言的聲音池",
   "Available Voices": "可選音色",
   "No voice assigned": "未分配音色",
+  "No voice assigned, cannot preview": "未分配音色，無法試聽",
   "{{count}} sentences": "{{count}} 句",
   "The voices multi-role narration may draw from, shared by every book. Group by group, the first enabled entry is the one playback uses.": "多角色朗讀可以動用的音色，全書庫共用一份。每組裡第一條啟用的音色就是播放時使用的那條。",
   "Assign a voice to each character. \"Assign from pool\" hands out the candidate voices once, avoiding repeats; a voice you pick by hand is never overwritten.": "給每個角色指定音色。「依池分配」把候選音色一次性分發下去並盡量不重複；手動指定的音色不會被覆蓋。",

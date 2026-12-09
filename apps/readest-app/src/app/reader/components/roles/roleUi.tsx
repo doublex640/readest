@@ -1,6 +1,6 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useState } from 'react';
-import { MdPlayArrow, MdStop } from 'react-icons/md';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { MdArrowDropDown, MdPlayArrow, MdStop } from 'react-icons/md';
 import type { TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
@@ -233,7 +233,11 @@ export interface VoiceMetaContext {
 //
 // The style prints as the bare name (冷漠, not 风格冷漠): every surface is
 // narrow, and the field name adds nothing a reader can't infer from the value.
-// The strength keeps its slot name (语速 1.0) — a naked `1.0` reads as a typo.
+// It is shown whenever a voice carries one, even when the engine's catalog is
+// unavailable (the dev browser has no voice plugins) — the saved code is a
+// better fallback than silently dropping the field. The strength keeps its
+// slot name (语速 1.2) — a naked `1.2` reads as a typo — but 1.0 is the
+// catalog's natural value, not a change, so it is left out.
 //
 // `compact` drops the language segment: the assignment page picks one language
 // for the whole table, so repeating it on every option is noise.
@@ -249,25 +253,21 @@ export const voiceMetaLine = (
     voiceLang({ voiceUri: voice.voiceUri, lang: flat?.voice.lang ?? ctx.lang }) || '',
   );
   if (language && !ctx.compact) parts.push(language);
-  if (!flat) return parts.join(' · ');
 
   const saved = ctx.styleSettings.getOptions(voice.voiceUri);
   const style = saved?.style || voice.style;
-  if (style && style !== 'Default') {
-    const styles = ctx.styleSettings.getStyles(flat.group, flat.voice);
-    // A lone 默认 is not a style: printing it on every row would only add
-    // noise, exactly like the pool's candidate list.
-    const label =
-      styles && styles.length > 1 ? styles.find((option) => option.code === style)?.label : '';
-    if (label) parts.push(label);
+  if (style && style !== 'Default' && style !== '默认') {
+    const styles = flat ? ctx.styleSettings.getStyles(flat.group, flat.voice) : null;
+    parts.push(styles?.find((option) => option.code === style)?.label || style);
   }
   const degree = saved?.styleDegree || voice.styleDegree;
-  if (degree) {
-    const degrees = ctx.styleSettings.getDegrees(flat.group, flat.voice);
-    const label = degrees?.find((option) => option.code === degree)?.label;
+  if (degree && degree !== '1.0' && degree !== '1') {
+    const degrees = flat ? ctx.styleSettings.getDegrees(flat.group, flat.voice) : null;
+    const label = degrees?.find((option) => option.code === degree)?.label || degree;
     // 语速 for engines that use the slot for pace; 风格强度 otherwise.
-    const slot = ctx.styleSettings.getDegreesLabel(flat.group) || ctx.label('Style Strength');
-    if (label) parts.push(`${slot} ${label}`);
+    const slot =
+      (flat && ctx.styleSettings.getDegreesLabel(flat.group)) || ctx.label('Style Strength');
+    parts.push(`${slot} ${label}`);
   }
   return parts.join(' · ');
 };
@@ -345,6 +345,11 @@ interface RoleVoicePreviewButtonProps {
   preview: ReturnType<typeof useRoleVoicePreview>;
   label: (key: string) => string;
   className?: string;
+  // A row with no assigned voice still renders the button at the trailing
+  // edge, dimmed and inert, so the preview column stays put when a voice is
+  // picked or cleared. The reason is carried by the caller instead of being
+  // guessed from empty ids.
+  disabledReason?: string;
 }
 
 export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
@@ -354,18 +359,109 @@ export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
   preview,
   label,
   className,
+  disabledReason,
 }) => {
   const installed = voices.some((item) => item.engineId === engineId && item.voice.id === voiceUri);
   const playing = preview.statusOf(voices, engineId, voiceUri);
+  const disabled = !!disabledReason || !installed;
+  const tip =
+    disabledReason || (installed ? label('Preview') : label('Voice engine not installed'));
   return (
-    <button
-      className={clsx('btn btn-ghost btn-sm h-8 w-8 shrink-0 p-0', className)}
-      aria-label={label('Preview')}
-      title={installed ? label('Preview') : label('Voice engine not installed')}
-      disabled={!installed}
-      onClick={() => preview.toggle(voices, engineId, voiceUri)}
+    // Chromium does not show `title` on a natively disabled button, so the
+    // tooltip belongs to this wrapper. It also keeps the 32px slot identical
+    // whether or not the row has a voice.
+    <span className='inline-flex shrink-0' title={tip}>
+      <button
+        className={clsx(
+          'btn btn-ghost btn-sm h-8 w-8 shrink-0 p-0',
+          disabledReason && 'opacity-30',
+          className,
+        )}
+        aria-label={label('Preview')}
+        disabled={disabled}
+        onClick={() => preview.toggle(voices, engineId, voiceUri)}
+      >
+        {playing ? <MdStop className='h-4 w-4' /> : <MdPlayArrow className='h-4 w-4' />}
+      </button>
+    </span>
+  );
+};
+
+interface RoleVoiceSelectProps {
+  value: string;
+  onChange: (value: string) => void;
+  options: { value: string; label: string }[];
+  label: (key: string) => string;
+  className?: string;
+}
+
+// Chromeless voice picker for a row that is *not* a `<SettingsRow>`.
+//
+// `SettingsSelect` is built for a full-width settings row and caps its wrapper
+// at `max-w-[60%]`. Inside the assignment row — a shrink-to-fit flex box — that
+// percentage resolves against the control's own content width, so every label
+// was clipped to 60% of what it needed: 「阳光男生 · 豆包 TTS · 冷漠」 printed as
+// 「阳光男生 · 豆…」, and 「无」 came out narrower than its own padding, putting the
+// text behind the chevron. The cap here is an absolute `rem` value, so it can
+// never collapse against the control's own size: the picker hugs its text, the
+// chevron sits in the trailing `pe-6` with the same tight gap as a settings
+// row, and only a very long label reaches the cap and ellipsizes.
+//
+// Escape is claimed the same way `SettingsSelect` claims it: while the in-page
+// picker is open the key belongs to the picker, not to the dialog behind it.
+export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
+  value,
+  onChange,
+  options,
+  label,
+  className,
+}) => {
+  const selectRef = useRef<HTMLSelectElement>(null);
+
+  useEffect(() => {
+    const select = selectRef.current;
+    if (!select) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      try {
+        if (select.matches(':open')) event.stopPropagation();
+      } catch {
+        // `:open` is unknown to engines without the in-page picker (WebKit);
+        // their popup is OS-drawn and takes the key itself.
+      }
+    };
+    select.addEventListener('keydown', onKeyDown);
+    return () => select.removeEventListener('keydown', onKeyDown);
+  }, []);
+
+  return (
+    // Same anchor pairing as `SettingsSelect`, so the picker lines up with the
+    // control the user sees (chevron included) and each row resolves its own.
+    <div
+      className={clsx(
+        '[anchor-name:--settings-select] [anchor-scope:--settings-select] flex max-w-[19rem] min-w-0 items-center',
+        className,
+      )}
     >
-      {playing ? <MdStop className='h-4 w-4' /> : <MdPlayArrow className='h-4 w-4' />}
-    </button>
+      <select
+        ref={selectRef}
+        value={value}
+        onChange={(event) => onChange(event.target.value)}
+        onKeyDown={(event) => event.stopPropagation()}
+        aria-label={label('Voice')}
+        className='select settings-content h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
+        style={{ textAlignLast: 'end' }}
+      >
+        {options.map((option) => (
+          <option key={option.value} value={option.value}>
+            {option.label}
+          </option>
+        ))}
+      </select>
+      <MdArrowDropDown
+        aria-hidden='true'
+        className='text-base-content/55 pointer-events-none -ms-5 h-5 w-5 shrink-0'
+      />
+    </div>
   );
 };
