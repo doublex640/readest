@@ -214,7 +214,7 @@ export const engineDisplayName = (id: string, groups: TTSVoicesGroup[] | null): 
 
 export type RoleVoiceMeta = (
   voice: TTSRoleVoice | null,
-  opts: { voiceName?: string; label: (key: string) => string },
+  opts: { voiceName?: string; label: (key: string) => string; compact?: boolean },
 ) => string;
 
 export interface VoiceMetaContext {
@@ -230,9 +230,16 @@ export interface VoiceMetaContext {
 // ships ~90 such pairs), so a surface that drops them shows two rows that look
 // identical. The style read here is the one synthesis will actually use — the
 // voice's saved per-voice option first, the copy stored on the role second.
+//
+// The style prints as the bare name (冷漠, not 风格冷漠): every surface is
+// narrow, and the field name adds nothing a reader can't infer from the value.
+// The strength keeps its slot name (语速 1.0) — a naked `1.0` reads as a typo.
+//
+// `compact` drops the language segment: the assignment page picks one language
+// for the whole table, so repeating it on every option is noise.
 export const voiceMetaLine = (
   voice: TTSRoleVoice | null,
-  ctx: VoiceMetaContext & { voiceName?: string; label: (key: string) => string },
+  ctx: VoiceMetaContext & { voiceName?: string; label: (key: string) => string; compact?: boolean },
 ): string => {
   if (!voice?.voiceUri) return '';
   const flat = ctx.catalog.get(poolVoiceKey(voice.engineId, voice.voiceUri));
@@ -241,7 +248,7 @@ export const voiceMetaLine = (
   const language = langLabel(
     voiceLang({ voiceUri: voice.voiceUri, lang: flat?.voice.lang ?? ctx.lang }) || '',
   );
-  if (language) parts.push(language);
+  if (language && !ctx.compact) parts.push(language);
   if (!flat) return parts.join(' · ');
 
   const saved = ctx.styleSettings.getOptions(voice.voiceUri);
@@ -252,7 +259,7 @@ export const voiceMetaLine = (
     // noise, exactly like the pool's candidate list.
     const label =
       styles && styles.length > 1 ? styles.find((option) => option.code === style)?.label : '';
-    if (label) parts.push(`${ctx.label('Voice Style')} ${label}`);
+    if (label) parts.push(label);
   }
   const degree = saved?.styleDegree || voice.styleDegree;
   if (degree) {

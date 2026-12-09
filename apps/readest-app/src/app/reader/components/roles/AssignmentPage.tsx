@@ -3,12 +3,12 @@ import React, { useMemo } from 'react';
 import { MdCleaningServices, MdShuffle } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
-import type { TTSRolePoolItem } from '@/types/book';
+import type { TTSRolePoolItem, TTSRoleVoice } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import { bookHashOf, poolFallbackVoice, voiceForLang } from '@/services/tts/roleStore';
+import { bookHashOf, poolFallbackVoice, voiceForLang, voiceLang } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
-import { SettingsSelect } from '@/components/settings/primitives';
+import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
 import {
   GenderMark,
   ROLE_FALLBACK_ROWS,
@@ -29,14 +29,27 @@ import {
 // are edited on their own card. Assignment is a one-off action (manual pick,
 // or "assign from the pool" once) and the result is stored on the character —
 // playback never draws a voice per sentence.
+//
+// One language at a time, picked at the top of the page: the table shows the
+// voices of that language only, and both bulk actions edit that language's
+// slots alone (the store calls already take `lang`; the picker makes it
+// visible). Every voice picker therefore drops the language from its label.
 
 interface AssignmentPageProps {
   bookKey: string | null;
   lang: string;
   groups: TTSVoicesGroup[] | null;
+  languages: string[];
+  onLangChange: (lang: string) => void;
 }
 
-const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }) => {
+const AssignmentPage: React.FC<AssignmentPageProps> = ({
+  bookKey,
+  lang,
+  groups,
+  languages,
+  onLangChange,
+}) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const {
@@ -68,8 +81,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
   // so two same-named voices never read as two identical rows.
   const voiceMeta = useRoleVoiceMeta(groups, lang);
 
+  // Same bucket rule as the pool page: an entry without a stored language
+  // falls back to the language its voice id resolves to, so older entries do
+  // not vanish from the pickers once the page is scoped to one language.
+  const langCode = lang.split('-')[0]!;
   const poolForLang: TTSRolePoolItem[] = (globalConfig.pool ?? []).filter(
-    (item) => (item.lang || '') === lang.split('-')[0],
+    (item) => (item.lang || voiceLang(item)) === langCode,
   );
   // Candidates first (what assignment draws from), then everything else the
   // user put in the pool for this language.
@@ -126,10 +143,23 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
             <span className='text-base-content/55 ms-auto truncate text-xs'>
               {table.title || _('Untitled Table')}
             </span>
-            <span className='text-base-content/55 text-xs'>
-              {langLabel(lang.split('-')[0]!) || lang}
-            </span>
           </div>
+
+          {/* The whole page is scoped to one language: the table below shows
+              that language's voices, and both bulk actions edit its slots. */}
+          <BoxedList title={_('Language')}>
+            <SettingsRow label={_('Language')}>
+              <SettingsSelect
+                value={langCode}
+                ariaLabel={_('Language')}
+                onChange={(event) => onLangChange(event.target.value)}
+                options={languages.map((code) => ({
+                  value: code,
+                  label: langLabel(code) || code,
+                }))}
+              />
+            </SettingsRow>
+          </BoxedList>
 
           <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 divide-y rounded-lg border'>
             {table.characters.map((character) => {
@@ -140,35 +170,72 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
               const inPool = candidates.some(
                 (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
               );
+              // A voice that left the pool is still the one this character
+              // reads with, so it stays in the picker — selectable — instead of
+              // leaving the control blank. Re-picking it must not clear the
+              // slot, which is why the resolution goes through `picks` rather
+              // than through the pool candidates.
+              const outsidePool = !!voice?.voiceUri && !inPool;
+              const picks: { value: string; label: string; voice: TTSRoleVoice | null }[] = [
+                ...(outsidePool
+                  ? [
+                      {
+                        value: voiceOptionValue(voice),
+                        label: voiceMeta(voice, { voiceName, label: _, compact: true }),
+                        voice,
+                      },
+                    ]
+                  : []),
+                { value: '', label: _('None'), voice: null },
+                ...candidates.map((item) => ({
+                  value: `${item.engineId}\u0000${item.voiceUri}`,
+                  label: voiceMeta(item, { voiceName: item.name, label: _, compact: true }),
+                  voice: {
+                    engineId: item.engineId,
+                    voiceUri: item.voiceUri,
+                    ...(item.style ? { style: item.style } : {}),
+                    ...(item.styleDegree ? { styleDegree: item.styleDegree } : {}),
+                  } as TTSRoleVoice,
+                })),
+              ];
               return (
-                <div key={character.id} className='flex items-center gap-2 px-3 py-2.5'>
-                  <div className='min-w-0 flex-1'>
-                    <div className='flex items-center gap-1.5'>
-                      <GenderMark gender={character.gender} label={_} />
-                      <span className='truncate text-sm'>{character.name}</span>
-                      {hits.byRole.get(character.id) ? (
-                        <span
-                          className='badge badge-sm badge-ghost eink-bordered shrink-0'
-                          title={_(
-                            'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
-                          )}
-                        >
-                          {_('{{count}} sentences', { count: hits.byRole.get(character.id) })}
-                        </span>
-                      ) : null}
-                    </div>
-                    <div
-                      className={clsx(
-                        'truncate text-xs',
-                        voice && !inPool ? 'text-warning' : 'text-base-content/55',
-                      )}
-                    >
-                      {voice
-                        ? inPool
-                          ? voiceMeta(voice, { voiceName, label: _ })
-                          : _('Outside the pool for this language')
-                        : _('No voice assigned')}
-                    </div>
+                <div key={character.id} className='flex items-center gap-3 px-3 py-3'>
+                  <div className='flex min-w-0 flex-1 items-center gap-1.5'>
+                    <GenderMark gender={character.gender} label={_} />
+                    <span className='truncate text-sm'>{character.name}</span>
+                    {hits.byRole.get(character.id) ? (
+                      <span
+                        className='badge badge-sm badge-ghost eink-bordered shrink-0'
+                        title={_(
+                          'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
+                        )}
+                      >
+                        {_('{{count}} sentences', { count: hits.byRole.get(character.id) })}
+                      </span>
+                    ) : null}
+                  </div>
+                  <div className='flex shrink-0 items-center gap-1.5'>
+                    {outsidePool && (
+                      <span
+                        className='bg-warning h-1.5 w-1.5 rounded-full'
+                        title={_('Outside the pool for this language')}
+                      />
+                    )}
+                    <SettingsSelect
+                      value={voiceOptionValue(voice)}
+                      ariaLabel={_('Voice')}
+                      onChange={(event) => {
+                        const picked = picks.find((item) => item.value === event.target.value);
+                        setCharacterVoice(
+                          envConfig,
+                          table.id,
+                          character.id,
+                          lang,
+                          picked?.voice ?? null,
+                        );
+                      }}
+                      options={picks}
+                    />
                   </div>
                   {voice?.voiceUri && (
                     <RoleVoicePreviewButton
@@ -179,36 +246,6 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
                       label={_}
                     />
                   )}
-                  <SettingsSelect
-                    value={voiceOptionValue(voice)}
-                    ariaLabel={_('Voice')}
-                    onChange={(event) => {
-                      const picked = candidates.find(
-                        (item) => `${item.engineId}\u0000${item.voiceUri}` === event.target.value,
-                      );
-                      setCharacterVoice(
-                        envConfig,
-                        table.id,
-                        character.id,
-                        lang,
-                        picked
-                          ? {
-                              engineId: picked.engineId,
-                              voiceUri: picked.voiceUri,
-                              ...(picked.style ? { style: picked.style } : {}),
-                              ...(picked.styleDegree ? { styleDegree: picked.styleDegree } : {}),
-                            }
-                          : null,
-                      );
-                    }}
-                    options={[
-                      { value: '', label: _('None') },
-                      ...candidates.map((item) => ({
-                        value: `${item.engineId}\u0000${item.voiceUri}`,
-                        label: voiceMeta(item, { voiceName: item.name, label: _ }),
-                      })),
-                    ]}
-                  />
                 </div>
               );
             })}
@@ -239,7 +276,9 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups }
                   item ? 'text-base-content/70' : 'text-warning',
                 )}
               >
-                {item ? voiceMeta(item, { voiceName: item.name, label: _ }) : _('Not set')}
+                {item
+                  ? voiceMeta(item, { voiceName: item.name, label: _, compact: true })
+                  : _('Not set')}
               </span>
               {item?.voiceUri && (
                 <RoleVoicePreviewButton

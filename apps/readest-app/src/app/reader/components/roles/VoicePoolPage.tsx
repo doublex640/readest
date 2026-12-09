@@ -260,11 +260,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                     <span className='truncate text-sm'>{item.voice.name}</span>
                   </div>
                   <div className='text-base-content/55 truncate text-xs'>
-                    {metaLine([
-                      item.engineName,
-                      voiceLanguage,
-                      !!style && `${_('Voice Style')} ${style}`,
-                    ])}
+                    {metaLine([item.engineName, voiceLanguage, !!style && style])}
                   </div>
                 </div>
                 <RoleVoicePreviewButton
@@ -351,7 +347,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                               {metaLine([
                                 engineDisplayName(entry.engineId, groups),
                                 langLabel(entry.lang) || '',
-                                !!labels.style && `${_('Voice Style')} ${labels.style}`,
+                                !!labels.style && labels.style,
                                 !!labels.degree && `${labels.degreeName} ${labels.degree}`,
                               ])}
                             </div>

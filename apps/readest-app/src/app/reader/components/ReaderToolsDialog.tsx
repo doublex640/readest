@@ -464,7 +464,13 @@ const ReaderToolsDialog: React.FC = () => {
                 />
               )}
               {rolesTab === 'assignment' && (
-                <AssignmentPage bookKey={sideBarBookKey} lang={lang} groups={groups} />
+                <AssignmentPage
+                  bookKey={sideBarBookKey}
+                  lang={lang}
+                  groups={groups}
+                  languages={languages}
+                  onLangChange={setLang}
+                />
               )}
             </>
           )}
