@@ -84,7 +84,7 @@ interface RolesPageProps {
   bookKey: string | null;
   lang: string;
   groups: TTSVoicesGroup[] | null;
-  onGoAssignment?: () => void;
+  onGoAssignment?: (tableId: string) => void;
 }
 
 interface SuggestionChip {
@@ -984,7 +984,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
                   </button>
                   <button
                     className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
-                    onClick={() => onGoAssignment?.()}
+                    onClick={() => onGoAssignment?.(table.id)}
                   >
                     <MdRecordVoiceOver className='h-3.5 w-3.5' />
                     {_('Assign Voices')}

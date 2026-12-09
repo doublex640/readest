@@ -266,6 +266,9 @@ const ReaderToolsDialog: React.FC = () => {
   const [mode, setMode] = useState<ReaderToolsMode>('replace');
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [rolesTab, setRolesTab] = useState<RolesTab>('characters');
+  // Set by a card's 「Assign Voices」 button so the assignment page opens on
+  // the table the user actually clicked, not just the newest one for the book.
+  const [assignmentTableId, setAssignmentTableId] = useState<string | null>(null);
   const [library, setLibrary] = useState<VoiceLibrary | null>(null);
   const [groups, setGroups] = useState<TTSVoicesGroup[] | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
@@ -459,7 +462,10 @@ const ReaderToolsDialog: React.FC = () => {
                   bookKey={sideBarBookKey}
                   lang={lang}
                   groups={groups}
-                  onGoAssignment={() => setRolesTab('assignment')}
+                  onGoAssignment={(tableId) => {
+                    setAssignmentTableId(tableId);
+                    setRolesTab('assignment');
+                  }}
                 />
               )}
               {rolesTab === 'pool' && (
@@ -477,6 +483,7 @@ const ReaderToolsDialog: React.FC = () => {
                   groups={groups}
                   languages={languages}
                   onLangChange={setLang}
+                  tableId={assignmentTableId}
                 />
               )}
               {rolesTab === 'prompts' && <PromptPage />}

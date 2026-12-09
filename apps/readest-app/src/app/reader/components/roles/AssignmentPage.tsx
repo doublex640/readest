@@ -44,6 +44,8 @@ interface AssignmentPageProps {
   groups: TTSVoicesGroup[] | null;
   languages: string[];
   onLangChange: (lang: string) => void;
+  /** Set when the user came from a card's 「Assign Voices」 button. */
+  tableId?: string | null;
 }
 
 const AssignmentPage: React.FC<AssignmentPageProps> = ({
@@ -52,6 +54,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   groups,
   languages,
   onLangChange,
+  tableId,
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -74,7 +77,16 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
       .filter((table) => !!hash && bookHashOf(table.bookKey) === hash)
       .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
   }, [globalConfig.tables, currentBookKey]);
-  const table = ownTables.find((item) => item.enabled !== false) ?? ownTables[0] ?? null;
+  // A card can hand us the exact table it wants edited; a global table has no
+  // slot in this book's list, so it falls back to the book's active one.
+  const table = useMemo(
+    () =>
+      (tableId ? ownTables.find((item) => item.id === tableId) : null) ??
+      ownTables.find((item) => item.enabled !== false) ??
+      ownTables[0] ??
+      null,
+    [ownTables, tableId],
+  );
   const tables = useMemo(() => (table ? [table] : []), [table]);
   const hits = useChapterRoleHits(currentBookKey, tables, lang);
   const voices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
