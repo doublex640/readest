@@ -28,13 +28,11 @@ import type {
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { suggestCharacterNames } from '@/services/tts/roleDetect';
 import {
-  AI_SPEAKER_SYSTEM_PROMPT,
   aiCleanupCharacters,
   aiCreateCharacters,
   aiCreateReady,
   aiDetectSpeakers,
   aiJudgeGenders,
-  speakerPromptOf,
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
@@ -114,7 +112,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
   const setSettings = useSettingsStore((s) => s.setSettings);
   const saveSettings = useSettingsStore((s) => s.saveSettings);
   const disableThinking = useSettingsStore((s) => s.settings?.aiSettings?.disableThinking ?? false);
-  const roleSystemPrompt = useSettingsStore((s) => s.settings?.aiSettings?.roleSystemPrompt ?? '');
 
   const {
     setEnabled,
@@ -172,17 +169,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
   const [attachMerge, setAttachMerge] = useState<{ tableId: string; rivalId: string } | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
-  const [promptOpen, setPromptOpen] = useState(false);
-  const [promptDraft, setPromptDraft] = useState(() => speakerPromptOf({ roleSystemPrompt }));
-  const [bookPromptOpen, setBookPromptOpen] = useState(false);
-  const [bookPromptDraft, setBookPromptDraft] = useState('');
   const addInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
-
-  useEffect(() => {
-    // The box shows the prompt that will actually be sent — the built-in text
-    // until the user edits it, exactly like the reference plugin's AI page.
-    setPromptDraft(speakerPromptOf({ roleSystemPrompt }));
-  }, [roleSystemPrompt]);
 
   const voiceChoices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
   // Same description the pool prints — name · engine · language · style ·
@@ -196,11 +183,9 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
     () => resolveSpeakerMap(activeTables, store.bookConfig.speakerMap),
     [activeTables, store.bookConfig.speakerMap],
   );
+  // Read-only here: the per-book clue is edited on the Prompts page, but the
+  // AI passes below still append it to every system prompt.
   const bookPrompt = store.bookConfig.bookPrompt ?? '';
-
-  useEffect(() => {
-    setBookPromptDraft(bookPrompt);
-  }, [bookPrompt, bookKey]);
 
   // Shared per-voice preview (roles / pool / assignment all use the same sample
   // sentence and stop button semantics).
@@ -229,20 +214,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
 
   const handleDisableThinking = async (value: boolean) => {
     await saveAiSettings({ disableThinking: value });
-  };
-  // The system prompt is written on blur, not on every keystroke: saving the
-  // whole settings object per character would thrash IndexedDB. Storing the
-  // built-in text verbatim is the same as storing nothing, so an upgrade is not
-  // pinned to the copy the box happened to hold today.
-  const handleSaveSystemPrompt = async (value: string) => {
-    const next = value.trim() === AI_SPEAKER_SYSTEM_PROMPT.trim() ? '' : value;
-    if (next === roleSystemPrompt) return;
-    await saveAiSettings({ roleSystemPrompt: next });
-  };
-  // Per-book clues: stored with the book's own config, like the plugin does.
-  const handleSaveBookPrompt = (value: string) => {
-    if (!bookKey || value === bookPrompt) return;
-    store.setBookPrompt(envConfig, value);
   };
 
   const chapterParagraphs = (): string[] => {
@@ -741,86 +712,8 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
             onChange={(event) => handleDisableThinking(event.target.checked)}
           />
         </SettingsRow>
-        {/* LOCAL CUSTOMIZATION: the speaker prompt, same box semantics as the
-            reference plugin's AI page — it holds the prompt itself (prefilled
-            with the built-in text), not an "extra rules" field. Clearing it,
-            or leaving the built-in text untouched, means "built-in". */}
-        <SettingsRow
-          asLabel
-          label={_('System prompt')}
-          description={
-            roleSystemPrompt.trim()
-              ? _('Custom rules in use for every book')
-              : _('Built-in rules — edit here to change them for every book')
-          }
-          className='pe-0'
-        >
-          <button
-            type='button'
-            className='btn btn-ghost btn-sm h-9 px-3'
-            onClick={() => setPromptOpen((open) => !open)}
-          >
-            {promptOpen ? _('Collapse') : _('Edit')}
-          </button>
-        </SettingsRow>
-        {promptOpen && (
-          <div className='py-3 pe-4'>
-            <textarea
-              aria-label={_('System prompt')}
-              className='textarea w-full font-mono text-xs leading-relaxed'
-              rows={13}
-              value={promptDraft}
-              onChange={(event) => setPromptDraft(event.target.value)}
-              onBlur={() => handleSaveSystemPrompt(promptDraft)}
-            />
-            <p className='text-base-content/60 mt-1 text-[0.72em]'>
-              {_(
-                'This is the whole prompt sent with every recognition. Saved when you click outside the box; clear it to restore the built-in rules.',
-              )}
-            </p>
-          </div>
-        )}
-        {/* LOCAL CUSTOMIZATION: the reference plugin's 「本书提示词」. The system
-            prompt above applies to every book; this one carries the clues only
-            this book needs (who the protagonist is, how untagged turns
-            alternate), and is stored with the book's own config. */}
-        <SettingsRow
-          asLabel
-          label={_('Prompt for this book')}
-          description={
-            bookPrompt.trim() ? _('Clues in use for this book') : _('Added only for this book')
-          }
-          className='pe-0'
-        >
-          <button
-            type='button'
-            className='btn btn-ghost btn-sm h-9 px-3'
-            onClick={() => setBookPromptOpen((open) => !open)}
-          >
-            {bookPromptOpen ? _('Collapse') : _('Edit')}
-          </button>
-        </SettingsRow>
-        {bookPromptOpen && (
-          <div className='py-3 pe-4'>
-            <textarea
-              aria-label={_('Prompt for this book')}
-              className='textarea w-full font-mono text-xs leading-relaxed'
-              rows={5}
-              value={bookPromptDraft}
-              placeholder={_(
-                'Clues for this book, e.g. the protagonist, or how untagged dialogue alternates.',
-              )}
-              onChange={(event) => setBookPromptDraft(event.target.value)}
-              onBlur={() => handleSaveBookPrompt(bookPromptDraft)}
-            />
-            <p className='text-base-content/60 mt-1 text-[0.72em]'>
-              {_('Clues for this book are appended after the system prompt above.')}
-            </p>
-            <p className='text-base-content/60 mt-1 text-[0.72em]'>
-              {_('Saved when you click outside the box. Added for this book only.')}
-            </p>
-          </div>
-        )}
+        {/* System / per-book prompts live on the Prompts tab now. This page
+            only reads `bookPrompt` to append it to the AI calls. */}
       </BoxedList>
 
       <div className='flex flex-wrap items-center gap-2'>

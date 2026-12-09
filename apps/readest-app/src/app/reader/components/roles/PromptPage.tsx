@@ -4,6 +4,7 @@ import { MdAdd, MdDelete, MdRestore } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
+import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 import type { AISettings } from '@/services/ai/types';
 import { rolePromptOf, type RolePromptKind } from '@/services/tts/roleAi';
@@ -29,9 +30,16 @@ const FIELD_OF: Record<RolePromptKind, keyof AISettings> = {
   cleanup: 'cleanupSystemPrompt',
 };
 
-const PromptPage: React.FC = () => {
+interface PromptPageProps {
+  bookKey: string | null;
+}
+
+const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
+  const bookPrompt = useTTSRoleStore((state) => state.bookConfig.bookPrompt ?? '');
+  const setBookPrompt = useTTSRoleStore((state) => state.setBookPrompt);
+  const [bookPromptDraft, setBookPromptDraft] = useState('');
   const aiSettings = useSettingsStore((state) => state.settings?.aiSettings);
   const setSettings = useSettingsStore((state) => state.setSettings);
   const saveSettings = useSettingsStore((state) => state.saveSettings);
@@ -53,6 +61,18 @@ const PromptPage: React.FC = () => {
     setHintName(selected?.name ?? '');
     setHintDraft(selected?.hint ?? '');
   }, [selected?.name, selected?.hint]);
+
+  useEffect(() => {
+    if (!bookKey) return;
+    const store = useTTSRoleStore.getState();
+    // The dialog can be opened on a different book than the one last loaded.
+    if (store.bookKey !== bookKey) store.load(envConfig, bookKey);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookKey]);
+
+  useEffect(() => {
+    setBookPromptDraft(bookPrompt);
+  }, [bookPrompt, bookKey]);
 
   const toast = (type: 'success' | 'warning', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 3000 });
@@ -83,6 +103,14 @@ const PromptPage: React.FC = () => {
     setDraft(rolePromptOf(kind, { ...aiSettings, [field]: '' }));
     await patchAi({ [field]: '' });
     toast('success', _('Restored the built-in prompt'));
+  };
+
+  // Per-book clue: written on blur like the old roles-page box, but stored on
+  // the book's own config so each book keeps its own cast hints.
+  const saveBookPrompt = () => {
+    if (!bookKey || bookPromptDraft === bookPrompt) return;
+    setBookPrompt(envConfig, bookPromptDraft);
+    toast('success', _('Prompt saved'));
   };
 
   const saveProfile = async () => {
@@ -233,6 +261,32 @@ const PromptPage: React.FC = () => {
           </p>
         </div>
       )}
+
+      <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
+        <div className='mb-2 flex items-center justify-between gap-2'>
+          <span className='text-sm font-medium'>{_('Prompt for this book')}</span>
+          <span className='text-base-content/55 text-xs'>
+            {bookPrompt.trim() ? _('Clues in use for this book') : _('Added only for this book')}
+          </span>
+        </div>
+        <textarea
+          aria-label={_('Prompt for this book')}
+          className='textarea w-full text-xs leading-relaxed'
+          rows={5}
+          placeholder={_(
+            'Clues for this book, e.g. the protagonist, or how untagged dialogue alternates.',
+          )}
+          value={bookPromptDraft}
+          onChange={(event) => setBookPromptDraft(event.target.value)}
+          onBlur={saveBookPrompt}
+        />
+        <p className='text-base-content/60 mt-1 text-[0.72em]'>
+          {_('Clues for this book are appended after the system prompt above.')}
+        </p>
+        <p className='text-base-content/60 mt-1 text-[0.72em]'>
+          {_('Saved when you click outside the box. Added for this book only.')}
+        </p>
+      </div>
     </div>
   );
 };

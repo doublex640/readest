@@ -486,7 +486,7 @@ const ReaderToolsDialog: React.FC = () => {
                   tableId={assignmentTableId}
                 />
               )}
-              {rolesTab === 'prompts' && <PromptPage />}
+              {rolesTab === 'prompts' && <PromptPage bookKey={sideBarBookKey} />}
             </>
           )}
 
