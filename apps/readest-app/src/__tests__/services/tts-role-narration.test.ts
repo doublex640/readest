@@ -13,6 +13,7 @@ import {
   countRoleHits,
   createRoleDetectCarry,
   detectRolesInParagraph,
+  excludedSpeakersByParagraph,
 } from '@/services/tts/roleDetect';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration — pure-logic tests.
@@ -193,6 +194,25 @@ describe('detectRolesInParagraph', () => {
     );
     expect(out[0]!.roleId).toBe(byName(t, '哈利').id);
     expect(out[0]!.avoidId).toBeUndefined();
+  });
+});
+
+describe('excludedSpeakersByParagraph', () => {
+  const segmenterFor = (lang: string) => new Intl.Segmenter(lang, { granularity: 'sentence' });
+
+  it('keys the veto by paragraph so a landing answer can consult it', () => {
+    const t = table(['哈利']);
+    const paragraph = '“哼。”哈利认为这很可笑。';
+    const excluded = excludedSpeakersByParagraph([paragraph], [t], 'zh', segmenterFor);
+    const ids = [...excluded.values()][0]!;
+    expect(ids.has(byName(t, '哈利').id)).toBe(true);
+    expect(excluded.size).toBe(1);
+  });
+
+  it('says nothing about a paragraph that names its speaker', () => {
+    const t = table(['哈利']);
+    const excluded = excludedSpeakersByParagraph(['“你好。”哈利说。'], [t], 'zh', segmenterFor);
+    expect(excluded.size).toBe(0);
   });
 });
 
