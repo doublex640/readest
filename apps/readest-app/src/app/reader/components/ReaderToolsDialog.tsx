@@ -440,8 +440,11 @@ const ReaderToolsDialog: React.FC = () => {
             // Four tabs share one dialog: the pool page (two rows) used to
             // collapse the box while the assignment table filled the screen, so
             // switching tabs resized the window under the pointer. A fixed
-            // height with its own scroll keeps every tab the same size.
-            mode === 'roles' && 'sm:h-[68vh] sm:overflow-y-auto',
+            // height keeps every tab the same size — and the scroll lives on the
+            // tab's CONTENT, never on this column: when the column scrolled, the
+            // tab strip rolled out of view with the long pool list and there was
+            // no way left to switch tabs.
+            mode === 'roles' && 'sm:h-[68vh] sm:overflow-hidden',
           )}
         >
           {mode === 'replace' && (
@@ -455,7 +458,7 @@ const ReaderToolsDialog: React.FC = () => {
 
           {mode === 'roles' && (
             <>
-              <div className='bg-base-100 border-base-300 eink-bordered flex overflow-hidden rounded-lg border'>
+              <div className='bg-base-100 border-base-300 eink-bordered flex shrink-0 overflow-hidden rounded-lg border'>
                 {ROLES_TABS.map((tab, index) => (
                   <button
                     key={tab.id}
@@ -473,35 +476,41 @@ const ReaderToolsDialog: React.FC = () => {
                 ))}
               </div>
 
-              {rolesTab === 'characters' && (
-                <RolesPage
-                  bookKey={sideBarBookKey}
-                  lang={lang}
-                  groups={groups}
-                  onOpenAiSettings={() => {
-                    setAiFromRoles(true);
-                    setMode('ai');
-                  }}
-                />
-              )}
-              {rolesTab === 'pool' && (
-                <VoicePoolPage
-                  lang={lang}
-                  groups={groups}
-                  languages={languages}
-                  onLangChange={setLang}
-                />
-              )}
-              {rolesTab === 'assignment' && (
-                <AssignmentPage
-                  bookKey={sideBarBookKey}
-                  lang={lang}
-                  groups={groups}
-                  languages={languages}
-                  onLangChange={setLang}
-                />
-              )}
-              {rolesTab === 'prompts' && <PromptPage bookKey={sideBarBookKey} />}
+              {/* One scroll container under the strip: only the tab's own content
+                  moves, so the strip stays reachable at any scroll offset. Plain
+                  block flow inside — the pages lay themselves out exactly as
+                  they did when they owned the scroll. */}
+              <div className='min-h-0 flex-1 overflow-y-auto'>
+                {rolesTab === 'characters' && (
+                  <RolesPage
+                    bookKey={sideBarBookKey}
+                    lang={lang}
+                    groups={groups}
+                    onOpenAiSettings={() => {
+                      setAiFromRoles(true);
+                      setMode('ai');
+                    }}
+                  />
+                )}
+                {rolesTab === 'pool' && (
+                  <VoicePoolPage
+                    lang={lang}
+                    groups={groups}
+                    languages={languages}
+                    onLangChange={setLang}
+                  />
+                )}
+                {rolesTab === 'assignment' && (
+                  <AssignmentPage
+                    bookKey={sideBarBookKey}
+                    lang={lang}
+                    groups={groups}
+                    languages={languages}
+                    onLangChange={setLang}
+                  />
+                )}
+                {rolesTab === 'prompts' && <PromptPage bookKey={sideBarBookKey} />}
+              </div>
             </>
           )}
 
