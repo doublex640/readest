@@ -269,6 +269,9 @@ const ReaderToolsDialog: React.FC = () => {
   // Set by a card's 「Assign Voices」 button so the assignment page opens on
   // the table the user actually clicked, not just the newest one for the book.
   const [assignmentTableId, setAssignmentTableId] = useState<string | null>(null);
+  // Set when the AI settings were opened from the multi-role page: back must
+  // return there, not close the whole dialog. An external open clears it.
+  const [aiFromRoles, setAiFromRoles] = useState(false);
   const [library, setLibrary] = useState<VoiceLibrary | null>(null);
   const [groups, setGroups] = useState<TTSVoicesGroup[] | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
@@ -283,6 +286,8 @@ const ReaderToolsDialog: React.FC = () => {
       const detail = event.detail as { visible?: boolean; mode?: ReaderToolsMode } | undefined;
       if (detail?.mode) setMode(detail.mode);
       if (detail?.mode === 'replace') setReplaceSubView('list');
+      // Opened from the reader's view menu means a fresh entry, not a return.
+      if (detail?.visible) setAiFromRoles(false);
       // Drop the cached voice library on close. A plugin imported from the
       // settings page while this dialog was shut would otherwise never appear
       // in the pool/assignment pickers — the `if (library) return` guard kept
@@ -342,6 +347,20 @@ const ReaderToolsDialog: React.FC = () => {
     };
   }, [library, lang]);
 
+  // One back path for the header arrow, Escape and the Android back button.
+  const handleBack = () => {
+    if (mode === 'ai' && aiFromRoles) {
+      setAiFromRoles(false);
+      setMode('roles');
+      return;
+    }
+    if (mode === 'replace' && replaceSubView === 'import') {
+      setReplaceSubView('list');
+      return;
+    }
+    setIsOpen(false);
+  };
+
   const title =
     mode === 'replace'
       ? _('Replace Rules')
@@ -353,13 +372,7 @@ const ReaderToolsDialog: React.FC = () => {
     <div className='relative flex h-11 w-full items-center justify-between'>
       <button
         aria-label={_('Back')}
-        onClick={() => {
-          if (mode === 'replace' && replaceSubView === 'import') {
-            setReplaceSubView('list');
-            return;
-          }
-          setIsOpen(false);
-        }}
+        onClick={handleBack}
         className='btn btn-ghost btn-circle h-8 min-h-8 w-8 hover:bg-transparent focus:outline-hidden sm:hidden'
       >
         <MdArrowBackIosNew size={16} className='rtl:-scale-x-100' />
@@ -414,10 +427,7 @@ const ReaderToolsDialog: React.FC = () => {
       id={dialogId}
       isOpen={isOpen}
       onClose={() => setIsOpen(false)}
-      onBack={() => {
-        if (mode === 'replace' && replaceSubView === 'import') setReplaceSubView('list');
-        else setIsOpen(false);
-      }}
+      onBack={handleBack}
       title={title}
       header={header}
       boxClassName={clsx(
@@ -465,6 +475,10 @@ const ReaderToolsDialog: React.FC = () => {
                   onGoAssignment={(tableId) => {
                     setAssignmentTableId(tableId);
                     setRolesTab('assignment');
+                  }}
+                  onOpenAiSettings={() => {
+                    setAiFromRoles(true);
+                    setMode('ai');
                   }}
                 />
               )}

@@ -3301,5 +3301,6 @@
   "AI cleanup failed: {{error}}": "角色清洗失敗：{{error}}",
   "{{count}} voices assigned by AI": "AI 分配了 {{count}} 個音色",
   "Assigning voices…": "正在分配音色…",
-  "AI suggests removing these characters. Nothing is deleted until you confirm.": "AI 建議刪除以下角色。確認前不會刪除任何內容。"
+  "AI suggests removing these characters. Nothing is deleted until you confirm.": "AI 建議刪除以下角色。確認前不會刪除任何內容。",
+  "AI Settings": "AI 設定"
 }

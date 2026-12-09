@@ -11,6 +11,7 @@ import {
   MdOpenInNew,
   MdOutlineAutoAwesome,
   MdRecordVoiceOver,
+  MdSettings,
   MdTableChart,
 } from 'react-icons/md';
 import ModalPortal from '@/components/ModalPortal';
@@ -46,8 +47,6 @@ import {
   voiceForLang,
 } from '@/services/tts/roleStore';
 import { resolveSpeakerMap, useTTSRoleStore } from '@/store/ttsRoleStore';
-import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
-import type { AISettings } from '@/services/ai/types';
 import { eventDispatcher } from '@/utils/event';
 import {
   BoxedList,
@@ -83,6 +82,8 @@ interface RolesPageProps {
   lang: string;
   groups: TTSVoicesGroup[] | null;
   onGoAssignment?: (tableId: string) => void;
+  /** Opens the AI Assistant settings; the dialog returns here on back. */
+  onOpenAiSettings?: () => void;
 }
 
 interface SuggestionChip {
@@ -101,17 +102,19 @@ const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = 
 const tableScopeOf = (table: TTSRoleTable): TTSRoleTableScope | 'off' =>
   table.enabled === false ? 'off' : (table.scope ?? 'book');
 
-const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssignment }) => {
+const RolesPage: React.FC<RolesPageProps> = ({
+  bookKey,
+  lang,
+  groups,
+  onGoAssignment,
+  onOpenAiSettings,
+}) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const store = useTTSRoleStore();
   const book = useBookData(bookKey)?.book;
-  // The "disable thinking mode" switch is a machine-wide AI preference (a
-  // model trait, not a property of this book), so it lives in AISettings next
-  // to the provider config rather than in the per-book role config.
-  const setSettings = useSettingsStore((s) => s.setSettings);
-  const saveSettings = useSettingsStore((s) => s.saveSettings);
-  const disableThinking = useSettingsStore((s) => s.settings?.aiSettings?.disableThinking ?? false);
+  // The "disable thinking mode" switch moved out of this page: it is a
+  // machine-wide AI preference that the AI Assistant settings already own.
 
   const {
     setEnabled,
@@ -200,21 +203,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
 
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 4000 });
-
-  const saveAiSettings = async (patch: Partial<AISettings>) => {
-    const current = useSettingsStore.getState().settings;
-    if (!current) return;
-    const next = {
-      ...current,
-      aiSettings: { ...(current.aiSettings ?? DEFAULT_AI_SETTINGS), ...patch },
-    };
-    setSettings(next);
-    await saveSettings(envConfig, next);
-  };
-
-  const handleDisableThinking = async (value: boolean) => {
-    await saveAiSettings({ disableThinking: value });
-  };
 
   const chapterParagraphs = (): string[] => {
     const view = bookKey ? useReaderStore.getState().getView(bookKey) : null;
@@ -695,25 +683,10 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
             onChange={(event) => setEnabled(envConfig, event.target.checked)}
           />
         </SettingsRow>
-        {/* LOCAL CUSTOMIZATION: same option as the reference plugin's AI page.
-            Reasoning models otherwise spend a long time thinking before the
-            cast list comes back, which makes one chapter take minutes. */}
-        <SettingsRow
-          asLabel
-          label={_('Disable thinking mode')}
-          description={_('Skips the reasoning step — much faster for reasoning models')}
-          className='pe-0'
-        >
-          <input
-            type='checkbox'
-            aria-label={_('Disable thinking mode')}
-            className='toggle'
-            checked={disableThinking}
-            onChange={(event) => handleDisableThinking(event.target.checked)}
-          />
-        </SettingsRow>
         {/* System / per-book prompts live on the Prompts tab now. This page
-            only reads `bookPrompt` to append it to the AI calls. */}
+            only reads `bookPrompt` to append it to the AI calls. The thinking
+            switch lives in the AI Assistant settings, which the button below
+            opens — keeping a second copy here only invited them to drift. */}
       </BoxedList>
 
       <div className='flex flex-wrap items-center gap-2'>
@@ -729,6 +702,12 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
           <MdOutlineAutoAwesome className='h-4 w-4' />
           {aiBusy ? _('Asking AI… {{progress}}', { progress: aiProgress }) : _('AI Recognize')}
         </button>
+        {onOpenAiSettings && (
+          <button className='btn btn-ghost btn-sm h-9 gap-1.5 px-3' onClick={onOpenAiSettings}>
+            <MdSettings className='h-4 w-4' />
+            {_('AI Settings')}
+          </button>
+        )}
         <span className='text-base-content/55 w-full text-xs'>
           {hits.ready
             ? _('{{located}} of {{dialogue}} dialogue sentences match a character', {
