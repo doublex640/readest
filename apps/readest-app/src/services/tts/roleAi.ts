@@ -3,6 +3,7 @@ import { getAIProvider } from '@/services/ai/providers';
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRoleGender } from '@/types/book';
 import { speakerBlocksFor, speakerParagraphKey } from './speakerMap';
+import { isRelationPhrase } from './roleNames';
 
 // LOCAL CUSTOMIZATION (not upstream): "create characters with AI" — the first
 // AI feature of the multi-role narration page. It asks the configured model
@@ -60,6 +61,7 @@ export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你�
 3. 别名去重，每个角色最多 10 个
 4. sex 字段：0 表示女，1 表示男，无法判断填 null
 5. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名金兵"中的具名者）也算出场
+6. 「郭啸天的妻子李氏」这类带「的」的领属说法指的是另一个人，不能当成郭啸天的别名；「郭啸天夫妇」「郭啸天一家」指多人，同样不是别名
 
 只返回 JSON，不要其他文字。格式：
 {"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1}]}`;
@@ -237,7 +239,7 @@ const parseRoles = (raw: string): AiCharacterSuggestion[] => {
       gender: normalizeSex((entry as { sex?: unknown })?.sex),
       aliases: [
         ...new Set(((entry as { aliases?: unknown[] })?.aliases ?? []).map(cleanName)),
-      ].filter((alias) => alias && alias !== name),
+      ].filter((alias) => alias && alias !== name && !isRelationPhrase(name, alias)),
     });
   }
   return out;

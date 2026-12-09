@@ -86,3 +86,37 @@ export const isSameCharacterName = (a: string, b: string): boolean => {
   const long = short === left.stem ? right.stem : left.stem;
   return short.length >= 2 && long.startsWith(short);
 };
+
+// LOCAL CUSTOMIZATION (not upstream): 「郭啸天的妻子李氏」 is not another name
+// for 郭啸天 — it names somebody else (his wife). The model reads such a phrase
+// in the text and files it as an alias, and playback then hands 郭啸天's voice
+// to his wife's lines. A phrase built as `<name>的…` or `<name>夫妇/一家…` is a
+// relation, never an alias.
+const RELATION_HEADS = [
+  '夫妇',
+  '夫妻',
+  '一家',
+  '家人',
+  '全家',
+  '父子',
+  '兄弟',
+  '二人',
+  '两人',
+  '俩人',
+  '两口子',
+  '家里',
+  '家中',
+  '他们',
+  '她们',
+];
+
+export const isRelationPhrase = (primary: string, alias: string): boolean => {
+  const base = String(primary || '').replace(/\s+/g, '');
+  const other = String(alias || '').replace(/\s+/g, '');
+  if (!base || !other || base === other) return false;
+  if (!other.startsWith(base)) return false;
+  const rest = other.slice(base.length);
+  if (!rest) return false;
+  if (/^[的之]/.test(rest)) return true;
+  return RELATION_HEADS.some((head) => rest.startsWith(head));
+};

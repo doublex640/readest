@@ -10,6 +10,7 @@ import type {
   TTSRoleVoicesConfig,
 } from '@/types/book';
 import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
+import { isRelationPhrase } from './roleNames';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration.
 //
@@ -209,7 +210,9 @@ export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleC
     id: String(raw.id || makeRoleId()),
     name,
     aliases: [...new Set((raw.aliases || []).map((alias) => String(alias || '').trim()))]
-      .filter((alias) => alias.length > 0 && alias !== name)
+      // 「郭啸天的妻子李氏」 describes somebody else; keeping it as his alias
+      // would read his wife's lines in his voice.
+      .filter((alias) => alias.length > 0 && alias !== name && !isRelationPhrase(name, alias))
       .slice(0, 10),
     gender: normalizeGender(raw.gender),
     color: String(raw.color || ''),

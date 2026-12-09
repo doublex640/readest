@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { characterNameCore, isSameCharacterName } from '@/services/tts/roleNames';
+import { characterNameCore, isRelationPhrase, isSameCharacterName } from '@/services/tts/roleNames';
 
 describe('characterNameCore', () => {
   test('drops the middle dots, spaces and honorific', () => {
@@ -43,5 +43,29 @@ describe('isSameCharacterName', () => {
 
   test('a single character is not a name', () => {
     expect(isSameCharacterName('哈', '哈利')).toBe(false);
+  });
+});
+
+describe('isRelationPhrase', () => {
+  test('a possessive phrase names somebody else', () => {
+    // The real aliases the model filed under 郭啸天 (male) in 射雕英雄传 — all of
+    // them describe his wife or the couple, so keeping them read her lines in
+    // his voice.
+    expect(isRelationPhrase('郭啸天', '郭啸天的浑家')).toBe(true);
+    expect(isRelationPhrase('郭啸天', '郭啸天的妻子')).toBe(true);
+    expect(isRelationPhrase('郭啸天', '郭啸天的妻子李氏')).toBe(true);
+    expect(isRelationPhrase('郭啸天', '郭啸天的妻子李萍')).toBe(true);
+    expect(isRelationPhrase('郭啸天', '郭啸天夫妇')).toBe(true);
+  });
+
+  test('ordinary aliases and other characters stay', () => {
+    expect(isRelationPhrase('郭啸天', '郭兄')).toBe(false);
+    expect(isRelationPhrase('郭啸天', '郭啸天')).toBe(false);
+    expect(isRelationPhrase('郭啸天', '啸天')).toBe(false);
+    expect(isRelationPhrase('郭啸天', '李萍')).toBe(false);
+    // 郭杨二人 is a pair of people, not a possessive — leave that call to the
+    // model rather than guessing here.
+    expect(isRelationPhrase('郭啸天', '郭杨二人')).toBe(false);
+    expect(isRelationPhrase('', '郭啸天的妻子')).toBe(false);
   });
 });
