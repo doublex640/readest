@@ -8,7 +8,7 @@ import type { TTSVoicesGroup } from '@/services/tts/types';
 import { bookHashOf, poolFallbackVoice, voiceForLang, voiceLang } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { aiAssignVoices, aiCreateReady } from '@/services/tts/roleAi';
+import { planVoiceAssignments } from '@/services/tts/roleAssign';
 import { eventDispatcher } from '@/utils/event';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
 import {
@@ -44,8 +44,6 @@ interface AssignmentPageProps {
   groups: TTSVoicesGroup[] | null;
   languages: string[];
   onLangChange: (lang: string) => void;
-  /** Set when the user came from a card's 「Assign Voices」 button. */
-  tableId?: string | null;
 }
 
 const AssignmentPage: React.FC<AssignmentPageProps> = ({
@@ -54,17 +52,10 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   groups,
   languages,
   onLangChange,
-  tableId,
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const {
-    bookKey: storeBookKey,
-    globalConfig,
-    setCharacterVoice,
-    assignVoices,
-    clearVoices,
-  } = useTTSRoleStore();
+  const { bookKey: storeBookKey, globalConfig, setCharacterVoice, clearVoices } = useTTSRoleStore();
 
   const currentBookKey = bookKey ?? storeBookKey;
   // The book's own bound tables, newest first. Edits land on the ENABLED one
@@ -77,15 +68,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
       .filter((table) => !!hash && bookHashOf(table.bookKey) === hash)
       .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0));
   }, [globalConfig.tables, currentBookKey]);
-  // A card can hand us the exact table it wants edited; a global table has no
-  // slot in this book's list, so it falls back to the book's active one.
+  // The table this page edits: the book's enabled one. A parked (本书不参与)
+  // table can carry a newer `updatedAt` from an earlier park, and writing voices
+  // into it would never reach playback or the "current book" card.
   const table = useMemo(
-    () =>
-      (tableId ? ownTables.find((item) => item.id === tableId) : null) ??
-      ownTables.find((item) => item.enabled !== false) ??
-      ownTables[0] ??
-      null,
-    [ownTables, tableId],
+    () => ownTables.find((item) => item.enabled !== false) ?? ownTables[0] ?? null,
+    [ownTables],
   );
   const tables = useMemo(() => (table ? [table] : []), [table]);
   const hits = useChapterRoleHits(currentBookKey, tables, lang);
@@ -110,61 +98,54 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
     ...poolForLang.filter((item) => item.category !== 'female' && item.category !== 'male'),
   ].filter((item) => item.enabled !== false && item.voiceUri);
 
-  const toast = (type: 'success' | 'warning', message: string) =>
+  const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 3000 });
 
   const [assignBusy, setAssignBusy] = useState(false);
 
-  // AI picks by the character's gender and the candidate list first; whatever
-  // it cannot name falls through to the existing rule pass, which also never
-  // overwrites a voice that is already set.
+  // 「批量分配音色」: one pass over every character table this book owns, AI first
+  // and the pool rule filling the rest — the same pass a card's button runs for
+  // its own table, and the same prompt. Voices already assigned (still in the
+  // pool) stay put; a parked table is covered too, so un-parking it later does
+  // not reveal an unassigned cast.
   const handleAssign = async () => {
-    if (!table || assignBusy) return;
+    if (!ownTables.length || assignBusy) return;
+    const state = useTTSRoleStore.getState();
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-    let aiApplied = 0;
-    if (aiSettings && aiCreateReady(aiSettings)) {
-      setAssignBusy(true);
-      try {
-        const answers = await aiAssignVoices({
-          characters: table.characters.map((item) => ({
-            name: item.name,
-            gender: item.gender,
-            aliases: item.aliases,
-          })),
-          candidates: candidates.map((item) => ({
-            engineId: item.engineId,
-            voiceUri: item.voiceUri,
-            name: item.name,
-            gender: item.gender,
-          })),
-          aiSettings,
-          bookPrompt: useTTSRoleStore.getState().bookConfig.bookPrompt ?? '',
-        });
-        for (const character of table.characters) {
-          const voice = answers[character.name];
-          if (!voice) continue;
-          setCharacterVoice(envConfig, table.id, character.id, lang, voice);
-          aiApplied += 1;
-        }
-      } catch {
-        // A failed AI pass is not an error for the user: the rules cover it.
-      } finally {
-        setAssignBusy(false);
-      }
+    setAssignBusy(true);
+    try {
+      const plan = await planVoiceAssignments({
+        tables: ownTables,
+        pool: state.globalConfig.pool ?? [],
+        lang,
+        avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
+        groupEnabled: state.globalConfig.groupEnabled,
+        aiSettings,
+        bookPrompt: state.bookConfig.bookPrompt ?? '',
+      });
+      state.applyVoiceAssignments(envConfig, plan.entries);
+      const parts: string[] = [];
+      if (plan.aiApplied > 0)
+        parts.push(_('{{count}} voices assigned by AI', { count: plan.aiApplied }));
+      if (plan.ruleApplied > 0)
+        parts.push(_('Assigned {{count}} voices from the pool', { count: plan.ruleApplied }));
+      if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
+      toast(plan.aiApplied + plan.ruleApplied > 0 ? 'success' : 'warning', parts.join(' · '));
+    } catch (err) {
+      toast(
+        'error',
+        _('Assigning voices failed: {{error}}', { error: (err as Error).message || String(err) }),
+      );
+    } finally {
+      setAssignBusy(false);
     }
-    const assigned = assignVoices(envConfig, table.id, lang);
-    const parts: string[] = [];
-    if (aiApplied > 0) parts.push(_('{{count}} voices assigned by AI', { count: aiApplied }));
-    if (assigned > 0) parts.push(_('Assigned {{count}} voices from the pool', { count: assigned }));
-    if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
-    toast(aiApplied + assigned > 0 ? 'success' : 'warning', parts.join(' · '));
   };
 
   return (
     <div className='flex flex-col gap-4'>
       <p className='text-base-content/70 text-sm leading-relaxed'>
         {_(
-          'Assign a voice to each character. "Assign from pool" hands out the candidate voices once, avoiding repeats; a voice you pick by hand is never overwritten.',
+          'Assign a voice to each character. "Batch assign" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty, and a voice you pick by hand is never overwritten.',
         )}
       </p>
 
@@ -186,7 +167,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               onClick={handleAssign}
             >
               <MdShuffle className='h-4 w-4' />
-              {assignBusy ? _('Assigning voices…') : _('Assign from Pool')}
+              {assignBusy ? _('Assigning voices…') : _('Batch Assign Voices')}
             </button>
             <button
               className='btn btn-ghost btn-sm h-9 gap-1.5 px-3'
@@ -257,7 +238,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                 })),
               ];
               return (
-                <div key={character.id} className='flex items-center gap-3 px-3 py-3'>
+                <div key={character.id} className='flex items-center gap-3 px-3 py-2'>
                   <div className='flex min-w-0 flex-1 items-center gap-1.5'>
                     <GenderMark gender={character.gender} label={_} />
                     <span className='truncate text-sm'>{character.name}</span>
@@ -323,11 +304,11 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             lang,
           );
           return (
-            <div key={row.category} className='flex items-center gap-3 px-3 py-2.5'>
+            <div key={row.category} className='flex items-center gap-3 px-3 py-2'>
               {/* The label takes the slack so the voice description hugs the
                   preview button instead of floating in the middle. */}
               <div className='min-w-0 flex-1'>
-                <div className='text-sm'>{_(row.label)}</div>
+                <div className='text-xs'>{_(row.label)}</div>
                 <div className='text-base-content/55 truncate text-xs'>{_(row.hint)}</div>
               </div>
               <span

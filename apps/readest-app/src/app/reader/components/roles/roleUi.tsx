@@ -1,12 +1,13 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MdArrowDropDown, MdPlayArrow, MdStop } from 'react-icons/md';
-import type { TTSRoleTable, TTSRoleVoice } from '@/types/book';
+import type { TTSRoleAge, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { useVoicePreview } from '@/hooks/useVoicePreview';
 import { useReaderStore } from '@/store/readerStore';
 import { countChapterRoleHits } from '@/services/tts/roleDetect';
 import { ROLE_POOL_CATEGORIES, voiceLang } from '@/services/tts/roleStore';
+import { VOICE_AGE_LABEL } from '@/services/tts/voiceAge';
 import {
   createVoiceStyleSettings,
   type VoiceStyleSettings,
@@ -180,6 +181,28 @@ export const GenderMark: React.FC<{
 export const CATEGORY_LABEL_KEYS: Record<string, string> = Object.fromEntries(
   ROLE_POOL_CATEGORIES.map((category) => [category.id, category.label]),
 );
+
+// LOCAL CUSTOMIZATION (not upstream): the age band as a small capsule beside a
+// voice name. Neutral on purpose — age narrows a choice, it never marks a state
+// the way the gender mark or a warning dot does.
+export const AgeBadge: React.FC<{
+  age?: TTSRoleAge | '';
+  label: (key: string) => string;
+  className?: string;
+}> = ({ age, label, className }) => {
+  const key = age ? VOICE_AGE_LABEL[age] : '';
+  if (!key) return null;
+  return (
+    <span
+      className={clsx(
+        'border-base-300 text-base-content/60 flex-none rounded-full border px-1.5 py-px text-[10px] leading-normal',
+        className,
+      )}
+    >
+      {label(key)}
+    </span>
+  );
+};
 
 // The buckets playback reads when a sentence has no assigned voice.
 export const ROLE_FALLBACK_ROWS = ROLE_POOL_CATEGORIES.filter(
@@ -449,7 +472,7 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.stopPropagation()}
         aria-label={label('Voice')}
-        className='select settings-content h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
+        className='select settings-content h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
         style={{ textAlignLast: 'end' }}
       >
         {options.map((option) => (

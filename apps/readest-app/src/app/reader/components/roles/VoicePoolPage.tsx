@@ -1,12 +1,14 @@
 import clsx from 'clsx';
 import React, { useMemo, useState } from 'react';
-import { MdAdd, MdDelete, MdEdit, MdSearch } from 'react-icons/md';
+import { MdAdd, MdCasino, MdDelete, MdEdit, MdSearch } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSRolePoolCategory, TTSRolePoolItem } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { ROLE_POOL_CATEGORIES, isPoolGroupEnabled, voiceLang } from '@/services/tts/roleStore';
 import { createVoiceStyleSettings, styleLabelsOf } from '@/services/tts/voiceStyleSettings';
+import { voiceAgeOf } from '@/services/tts/voiceAge';
+import { randomFillPool } from '@/services/tts/poolRandom';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import {
@@ -16,6 +18,7 @@ import {
   SettingsSelect,
 } from '@/components/settings/primitives';
 import {
+  AgeBadge,
   GenderMark,
   langLabel,
   voicesForLang,
@@ -49,13 +52,13 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     togglePoolItem,
     updatePoolItem,
     setPoolGroupEnabled,
+    setAllowRepeatVoices,
+    setPoolRandomCount,
   } = useTTSRoleStore();
 
   const [category, setCategory] = useState<TTSRolePoolCategory>('narrator');
   const [engine, setEngine] = useState('');
   const [query, setQuery] = useState('');
-  // The search-and-add surface is optional; the pool itself is the page.
-  const [addOpen, setAddOpen] = useState(false);
   // The entry whose editor is open. One at a time: the pool is edited row by
   // row and two open panels would push the list around.
   const [editing, setEditing] = useState('');
@@ -69,6 +72,11 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
 
   const preview = useRoleVoicePreview(lang);
   const styleSettings = useMemo(createVoiceStyleSettings, []);
+
+  // Bulk switches live on the global config; the pool is one list for the whole
+  // library, so 「允许重复」 and the fill count are not per book.
+  const allowRepeat = globalConfig.allowRepeatVoices === true;
+  const randomCount = Math.max(1, Math.min(8, Number(globalConfig.poolRandomCount) || 2));
 
   const filtered = voices.filter((item) => {
     if (engine && item.engineId !== engine) return false;
@@ -95,11 +103,66 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
       voiceUri: item.voice.id,
       name: item.voice.name,
       gender: item.voice.gender ?? '',
+      // Carried from the reference catalog, so the pool shows an age the moment
+      // a voice is added instead of asking for one first.
+      age: voiceAgeOf(item.engineId, item.voice.id),
       lang: voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || lang.split('-')[0]!,
       category,
       enabled: true,
     };
     addPoolItems(envConfig, [poolItem]);
+  };
+
+  // 「随机新增」: tops each (gender × age) band of the candidate groups up to the
+  // configured count, drawing from every engine that actually loaded here.
+  // Disabled engines are left out — their voices are still in `voices`, but a
+  // disabled group is one the user switched off, not one to fill from.
+  const handleRandomFill = () => {
+    const result = randomFillPool({
+      lang,
+      target: randomCount,
+      pool: globalConfig.pool ?? [],
+      voices: voices
+        .filter((item) => !item.group.disabled)
+        .map((item) => ({
+          engineId: item.engineId,
+          voiceUri: item.voice.id,
+          name: item.voice.name,
+          gender: item.voice.gender,
+          age: voiceAgeOf(item.engineId, item.voice.id),
+        })),
+      groupEnabled: globalConfig.groupEnabled,
+    });
+    if (result.reason === 'unsupported-lang') {
+      void eventDispatcher.dispatch('toast', {
+        type: 'warning',
+        message: _('Random fill is only supported for the Chinese pool'),
+        timeout: 3000,
+      });
+      return;
+    }
+    if (!result.added.length) {
+      void eventDispatcher.dispatch('toast', {
+        type: 'warning',
+        message: result.short.length
+          ? _('Nothing left to draw: {{detail}}', { detail: result.short.join('、') })
+          : _('No voice to draw from — check that its engine is enabled'),
+        timeout: 4000,
+      });
+      return;
+    }
+    addPoolItems(envConfig, result.added);
+    const addedLabel = _('Added {{count}} voices to the candidate groups', {
+      count: result.added.length,
+    });
+    const suffix = result.short.length
+      ? ` · ${_('short of target: {{detail}}', { detail: result.short.join('、') })}`
+      : '';
+    void eventDispatcher.dispatch('toast', {
+      type: 'success',
+      message: `${addedLabel}${suffix}`,
+      timeout: 4000,
+    });
   };
 
   // What the second line of a row prints: engine · language · style · strength.
@@ -192,6 +255,63 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         </SettingsRow>
       </BoxedList>
 
+      {/* LOCAL CUSTOMIZATION (not upstream): the reference plugin's bulk block —
+          one switch that decides whether a voice may serve several characters,
+          and 「随机新增」 with the count it tops each (gender × age) band up to.
+          Laid out as rows rather than one line: the reader's side panel is too
+          narrow to hold three controls side by side. */}
+      <BoxedList title={_('Bulk')}>
+        <SettingsRow
+          label={_('Allow the same voice for several characters')}
+          description={_('Off: each voice is handed out once per assignment')}
+        >
+          <input
+            type='checkbox'
+            aria-label={_('Allow the same voice for several characters')}
+            className='toggle'
+            checked={allowRepeat}
+            onChange={(event) => setAllowRepeatVoices(envConfig, event.target.checked)}
+          />
+        </SettingsRow>
+        <SettingsRow
+          label={_('Per age band')}
+          description={_('Random fill tops each gender × age band up to this count')}
+        >
+          <div className='border-base-300 flex items-center rounded-md border'>
+            <button
+              type='button'
+              className='btn btn-ghost btn-xs h-7 w-7 p-0'
+              aria-label={_('Fewer')}
+              onClick={() => setPoolRandomCount(envConfig, randomCount - 1)}
+            >
+              −
+            </button>
+            <span className='w-7 text-center text-xs'>{randomCount}</span>
+            <button
+              type='button'
+              className='btn btn-ghost btn-xs h-7 w-7 p-0'
+              aria-label={_('More')}
+              onClick={() => setPoolRandomCount(envConfig, randomCount + 1)}
+            >
+              +
+            </button>
+          </div>
+        </SettingsRow>
+        <SettingsRow
+          label={_('Random fill')}
+          description={_('Chinese only: draws from the enabled engines into the candidate groups')}
+        >
+          <button
+            type='button'
+            className='btn btn-ghost btn-sm h-9 px-3'
+            onClick={handleRandomFill}
+          >
+            <MdCasino className='h-4 w-4' />
+            {_('Random Fill')}
+          </button>
+        </SettingsRow>
+      </BoxedList>
+
       <div className='flex flex-wrap gap-1.5'>
         {ROLE_POOL_CATEGORIES.map((item) => {
           const active = category === item.id;
@@ -261,7 +381,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                     const labels = optionLabels(entry);
                     return (
                       <div key={key}>
-                        <div className='flex items-center gap-2 px-3 py-1.5'>
+                        <div className='flex items-center gap-2 px-3 py-2'>
                           <span className='text-base-content/45 w-4 shrink-0 text-xs'>
                             {index + 1}
                           </span>
@@ -269,8 +389,9 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                             <div className='flex items-center gap-1.5'>
                               <GenderMark gender={entry.gender} label={_} />
                               <span className='truncate text-xs'>{entry.name}</span>
+                              <AgeBadge age={entry.age} label={_} />
                             </div>
-                            <div className='text-base-content/55 truncate text-[11px]'>
+                            <div className='text-base-content/55 truncate text-xs'>
                               {metaLine([
                                 engineDisplayName(entry.engineId, groups),
                                 langLabel(entry.lang) || '',
@@ -340,100 +461,91 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         })}
       </div>
 
-      <button
-        type='button'
-        className='btn btn-ghost btn-sm h-9 mt-3 w-full justify-between px-3'
-        aria-expanded={addOpen}
-        onClick={() => setAddOpen((open) => !open)}
-      >
-        <span className='flex items-center gap-1.5'>
-          <MdAdd className='h-4 w-4' />
-          {_('Add Voices')}
-        </span>
-        <span className='text-base-content/55 text-xs'>
-          {addOpen ? _('Collapse') : _('Filter by engine, search and preview')}
-        </span>
-      </button>
-      {addOpen && (
-        <>
-          <BoxedList title={_('Available Voices')}>
-            <SettingsRow label={_('Engine')}>
-              <SettingsSelect
-                value={engine}
-                ariaLabel={_('Engine')}
-                onChange={(event) => setEngine(event.target.value)}
-                options={[
-                  { value: '', label: _('All') },
-                  ...engines.map(([id, name]) => ({ value: id, label: name })),
-                ]}
+      {/* The add surface is always open: it is how a voice gets into the pool,
+          and hiding it behind a toggle made the page read as "two rows and a
+          button". The panel scrolls with the page like every other section. */}
+      <div className='text-base-content/60 flex items-center gap-1.5 px-1 pt-1 text-xs'>
+        <MdAdd className='h-4 w-4' />
+        {_('Add Voices')}
+        <span className='text-base-content/45'>· {_('Filter by engine, search and preview')}</span>
+      </div>
+      <>
+        <BoxedList title={_('Available Voices')}>
+          <SettingsRow label={_('Engine')}>
+            <SettingsSelect
+              value={engine}
+              ariaLabel={_('Engine')}
+              onChange={(event) => setEngine(event.target.value)}
+              options={[
+                { value: '', label: _('All') },
+                ...engines.map(([id, name]) => ({ value: id, label: name })),
+              ]}
+            />
+          </SettingsRow>
+          <SettingsRow label={_('Search')}>
+            <div className='flex items-center gap-1.5'>
+              <MdSearch className='text-base-content/50 h-4 w-4' />
+              <SettingsInput
+                className='max-w-none! w-36'
+                placeholder={_('Voice name or style')}
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
               />
-            </SettingsRow>
-            <SettingsRow label={_('Search')}>
-              <div className='flex items-center gap-1.5'>
-                <MdSearch className='text-base-content/50 h-4 w-4' />
-                <SettingsInput
-                  className='max-w-none! w-36'
-                  placeholder={_('Voice name or style')}
-                  value={query}
-                  onChange={(event) => setQuery(event.target.value)}
-                />
-              </div>
-            </SettingsRow>
-          </BoxedList>
+            </div>
+          </SettingsRow>
+        </BoxedList>
 
-          {filtered.length === 0 ? (
-            <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-5 text-center'>
-              <p className='text-base-content/60 text-sm'>
-                {languages.length === 0
-                  ? _('Loading voices...')
-                  : _('No voice matches this filter.')}
-              </p>
-            </div>
-          ) : (
-            <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 max-h-[32vh] divide-y overflow-y-auto rounded-lg border'>
-              {filtered.map((item) => {
-                const key = `${item.engineId}\u0000${item.voice.id}`;
-                const added = inPool.has(key);
-                const style = currentStyleLabel(item);
-                const voiceLanguage =
-                  langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
-                  langLabel(lang.split('-')[0]!);
-                return (
-                  <div key={key} className='flex items-center gap-2 p-2.5'>
-                    <div className='min-w-0 flex-1'>
-                      <div className='flex items-center gap-1.5'>
-                        <GenderMark gender={item.voice.gender} label={_} />
-                        <span className='truncate text-sm'>{item.voice.name}</span>
-                      </div>
-                      <div className='text-base-content/55 truncate text-xs'>
-                        {metaLine([item.engineName, voiceLanguage, !!style && style])}
-                      </div>
+        {filtered.length === 0 ? (
+          <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-5 text-center'>
+            <p className='text-base-content/60 text-sm'>
+              {languages.length === 0 ? _('Loading voices...') : _('No voice matches this filter.')}
+            </p>
+          </div>
+        ) : (
+          <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 max-h-[32vh] divide-y overflow-y-auto rounded-lg border'>
+            {filtered.map((item) => {
+              const key = `${item.engineId}\u0000${item.voice.id}`;
+              const added = inPool.has(key);
+              const style = currentStyleLabel(item);
+              const voiceLanguage =
+                langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
+                langLabel(lang.split('-')[0]!);
+              return (
+                <div key={key} className='flex items-center gap-2 px-3 py-2'>
+                  <div className='min-w-0 flex-1'>
+                    <div className='flex items-center gap-1.5'>
+                      <GenderMark gender={item.voice.gender} label={_} />
+                      <span className='truncate text-xs'>{item.voice.name}</span>
+                      <AgeBadge age={voiceAgeOf(item.engineId, item.voice.id)} label={_} />
                     </div>
-                    <RoleVoicePreviewButton
-                      engineId={item.engineId}
-                      voiceUri={item.voice.id}
-                      voices={voices}
-                      preview={preview}
-                      label={_}
-                    />
-                    <button
-                      className={clsx(
-                        'btn btn-sm h-8 px-2.5 text-xs',
-                        added ? 'btn-disabled' : 'btn-ghost',
-                      )}
-                      onClick={() => addVoice(item)}
-                      disabled={added}
-                    >
-                      <MdAdd className='h-4 w-4' />
-                      {_('Add')}
-                    </button>
+                    <div className='text-base-content/55 truncate text-xs'>
+                      {metaLine([item.engineName, voiceLanguage, !!style && style])}
+                    </div>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </>
-      )}
+                  <RoleVoicePreviewButton
+                    engineId={item.engineId}
+                    voiceUri={item.voice.id}
+                    voices={voices}
+                    preview={preview}
+                    label={_}
+                  />
+                  <button
+                    className={clsx(
+                      'btn btn-sm h-8 px-2.5 text-xs',
+                      added ? 'btn-disabled' : 'btn-ghost',
+                    )}
+                    onClick={() => addVoice(item)}
+                    disabled={added}
+                  >
+                    <MdAdd className='h-4 w-4' />
+                    {_('Add')}
+                  </button>
+                </div>
+              );
+            })}
+          </div>
+        )}
+      </>
     </div>
   );
 };

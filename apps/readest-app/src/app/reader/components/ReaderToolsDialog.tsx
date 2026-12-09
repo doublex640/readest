@@ -266,9 +266,6 @@ const ReaderToolsDialog: React.FC = () => {
   const [mode, setMode] = useState<ReaderToolsMode>('replace');
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [rolesTab, setRolesTab] = useState<RolesTab>('characters');
-  // Set by a card's 「Assign Voices」 button so the assignment page opens on
-  // the table the user actually clicked, not just the newest one for the book.
-  const [assignmentTableId, setAssignmentTableId] = useState<string | null>(null);
   // Set when the AI settings were opened from the multi-role page: back must
   // return there, not close the whole dialog. An external open clears it.
   const [aiFromRoles, setAiFromRoles] = useState(false);
@@ -437,7 +434,15 @@ const ReaderToolsDialog: React.FC = () => {
       contentClassName='px-0! min-h-0'
     >
       {isOpen && (
-        <div className='flex flex-col gap-4 p-4 sm:p-6'>
+        <div
+          className={clsx(
+            'flex flex-col gap-4 p-4 sm:p-6',
+            // Four tabs share one dialog: without a floor the pool page (two
+            // rows) collapses the box while the assignment table fills the
+            // screen, so switching tabs resizes the window under the pointer.
+            mode === 'roles' && 'sm:min-h-[68vh]',
+          )}
+        >
           {mode === 'replace' && (
             <TTSReplaceRulesPage
               onBack={() => setIsOpen(false)}
@@ -472,10 +477,6 @@ const ReaderToolsDialog: React.FC = () => {
                   bookKey={sideBarBookKey}
                   lang={lang}
                   groups={groups}
-                  onGoAssignment={(tableId) => {
-                    setAssignmentTableId(tableId);
-                    setRolesTab('assignment');
-                  }}
                   onOpenAiSettings={() => {
                     setAiFromRoles(true);
                     setMode('ai');
@@ -497,7 +498,6 @@ const ReaderToolsDialog: React.FC = () => {
                   groups={groups}
                   languages={languages}
                   onLangChange={setLang}
-                  tableId={assignmentTableId}
                 />
               )}
               {rolesTab === 'prompts' && <PromptPage bookKey={sideBarBookKey} />}

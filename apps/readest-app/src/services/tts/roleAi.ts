@@ -78,12 +78,13 @@ export const AI_VOICE_PROMPT = `你是小说角色配音助手。根据角色性
 
 规则：
 1. 只给给出的角色分配，不要新增角色
-2. voiceAssignments 的值必须是候选音色 id
+2. voices 的值必须原样照抄候选音色的 id（形如 engineId|voiceUri），不要改写、不要只写名称
 3. 优先性别一致：男角色用男声，女角色用女声
-4. 不要使用候选之外的 id
+4. 候选音色带年龄段（孩子/青年/中年/老年）时，角色的年龄特征明显就优先匹配
+5. 不要使用候选之外的 id
 
 返回 JSON，不要包含其他文字：
-{"voices": {"角色名": "voice_id"}}`;
+{"voices": {"角色名": "候选音色 id"}}`;
 
 export const AI_CLEANUP_PROMPT = `你是小说角色名单清洗器。下面是听书里已经保存的角色，可能含误报。
 
@@ -611,6 +612,8 @@ export interface AiVoiceCandidate {
   voiceUri: string;
   name?: string;
   gender?: string;
+  /** Age band from the pool entry, so the model can match an obvious elder. */
+  age?: string;
 }
 
 export interface AiVoiceOptions extends AiRoleTaskOptions {
@@ -618,8 +621,18 @@ export interface AiVoiceOptions extends AiRoleTaskOptions {
   candidates: AiVoiceCandidate[];
 }
 
-// Candidates are handed to the model as c1..cN so a same-named voice from two
-// engines is still unambiguous; the returned id maps back to the pool key.
+const AGE_TEXT: Record<string, string> = {
+  child: '孩子',
+  youth: '青年',
+  middle: '中年',
+  elder: '老年',
+};
+
+// Candidates are handed to the model as `<engineId>|<voiceUri>` — the exact id
+// stored on a character. The reference plugin does the same, and the prompt says
+// so, so the answer can be used verbatim. The reply is still read leniently: a
+// model that writes only the uri, only the name, or a `cN` index (what this code
+// used to send) must not cost the whole assignment.
 export const aiAssignVoices = async (
   options: AiVoiceOptions,
 ): Promise<Record<string, { engineId: string; voiceUri: string }>> => {
@@ -628,30 +641,57 @@ export const aiAssignVoices = async (
   const system = `${rolePromptOf('voice', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
   const lines = candidates.map(
     (item, index) =>
-      `c${index + 1} | ${item.name || item.voiceUri} | ${
+      `${item.engineId}|${item.voiceUri} | c${index + 1} | ${item.name || item.voiceUri} | ${
         item.gender === 'female' ? '女' : item.gender === 'male' ? '男' : '未知'
-      } | ${item.engineId}`,
+      }${item.age && AGE_TEXT[item.age] ? ` | ${AGE_TEXT[item.age]}` : ''}`,
   );
   const roles = characters.map(
     (item) =>
       `${item.name}${item.gender === 'female' ? '（女）' : item.gender === 'male' ? '（男）' : ''}`,
   );
-  const prompt = `候选音色（id | 名称 | 性别 | 引擎，id 必须从这里选）：\n${lines.join(
+  const prompt = `候选音色（id | 序号 | 名称 | 性别 | 年龄，id 必须从这里选）：\n${lines.join(
     '\n',
-  )}\n\n待分配角色：\n${roles.join('\n')}\n\n按 JSON 返回角色名到候选 id 的映射。`;
+  )}\n\n待分配角色：\n${roles.join('\n')}\n\n按 JSON 返回角色名到候选音色 id 的映射。`;
   const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
   const answers = json['voices'] ?? json['voiceAssignments'] ?? json['assignments'] ?? {};
+  const byId = new Map(candidates.map((item) => [`${item.engineId}|${item.voiceUri}`, item]));
   const out: Record<string, { engineId: string; voiceUri: string }> = {};
   if (answers && typeof answers === 'object') {
     for (const [name, rawId] of Object.entries(answers)) {
-      const id = String(rawId ?? '').trim();
-      const index = Number(id.replace(/^c/i, '')) - 1;
-      const picked = Number.isInteger(index) ? candidates[index] : undefined;
+      const picked = resolveVoiceCandidate(rawId, candidates, byId);
       if (!picked || !name.trim()) continue;
       out[name.trim()] = { engineId: picked.engineId, voiceUri: picked.voiceUri };
     }
   }
   return out;
+};
+
+// Answer shapes seen from real models (the reference plugin accepts the same
+// set): the exact `engineId|voiceUri`, a bare voiceUri, the voice name, a `cN`
+// index, a 1-based number, or `{\"id\": ...}`.
+const resolveVoiceCandidate = (
+  raw: unknown,
+  candidates: AiVoiceCandidate[],
+  byId: Map<string, AiVoiceCandidate>,
+): AiVoiceCandidate | null => {
+  let text = String(raw ?? '').trim();
+  if ((!text || text === '[object Object]') && raw && typeof raw === 'object') {
+    const object = raw as Record<string, unknown>;
+    text = String(
+      object['id'] || object['voiceUri'] || object['voice_id'] || object['name'] || '',
+    ).trim();
+  }
+  if (!text) return null;
+  const exact = byId.get(text);
+  if (exact) return exact;
+  const indexed = Number(text.replace(/^c/i, ''));
+  if (Number.isInteger(indexed) && indexed >= 1 && indexed <= candidates.length) {
+    return candidates[indexed - 1] ?? null;
+  }
+  const byUri = candidates.find((item) => item.voiceUri === text);
+  if (byUri) return byUri;
+  const byName = candidates.find((item) => String(item.name || '').trim() === text);
+  return byName ?? null;
 };
 
 export interface AiCleanupOptions extends AiRoleTaskOptions {

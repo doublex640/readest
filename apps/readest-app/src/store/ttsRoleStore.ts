@@ -274,8 +274,19 @@ interface TTSRoleState {
     category: string,
     enabled: boolean,
   ) => void;
+  // LOCAL CUSTOMIZATION (not upstream): the two bulk-pool switches. They live on
+  // the global config because the pool is one library-wide list.
+  setAllowRepeatVoices: (envConfig: EnvConfigType | null, allow: boolean) => void;
+  setPoolRandomCount: (envConfig: EnvConfigType | null, count: number) => void;
 
   assignVoices: (envConfig: EnvConfigType | null, tableId: string, lang: string) => number;
+  // LOCAL CUSTOMIZATION (not upstream): one write for many characters at once.
+  // A bulk pass touches dozens of characters across tables; writing them one by
+  // one re-persists the whole registry per character.
+  applyVoiceAssignments: (
+    envConfig: EnvConfigType | null,
+    entries: { tableId: string; characterId: string; lang: string; voice: TTSRoleVoice }[],
+  ) => number;
   clearVoices: (envConfig: EnvConfigType | null, tableId: string, lang: string) => void;
 
   importRoles: (envConfig: EnvConfigType | null, payload: RoleExportPayload) => RoleImportSummary;
@@ -299,7 +310,12 @@ const updateGlobal = (
   envConfig: EnvConfigType | null,
   state: Pick<TTSRoleState, 'globalConfig'>,
   set: (partial: Partial<TTSRoleState>) => void,
-  patch: Partial<Pick<TTSRoleVoicesConfig, 'pool' | 'groupEnabled' | 'tables'>>,
+  patch: Partial<
+    Pick<
+      TTSRoleVoicesConfig,
+      'pool' | 'groupEnabled' | 'tables' | 'allowRepeatVoices' | 'poolRandomCount'
+    >
+  >,
 ): void => {
   const globalConfig: TTSRoleVoicesConfig = { ...state.globalConfig, ...patch };
   persistGlobal(envConfig, globalConfig);
@@ -636,19 +652,57 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     updateGlobal(envConfig, state, set, { groupEnabled });
   },
 
+  setAllowRepeatVoices: (envConfig, allow) => {
+    const state = get();
+    // Off is the default, and storing it explicitly costs one boolean.
+    updateGlobal(envConfig, state, set, { allowRepeatVoices: allow === true });
+  },
+
+  setPoolRandomCount: (envConfig, count) => {
+    const state = get();
+    const next = Math.max(1, Math.min(8, Math.round(Number(count) || 0) || 2));
+    updateGlobal(envConfig, state, set, { poolRandomCount: next });
+  },
+
   assignVoices: (envConfig, tableId, lang) => {
     const state = get();
     let assigned = 0;
     mutateTable(envConfig, state, set, tableId, (table) => {
       const result = assignRoleVoices(table, state.globalConfig.pool ?? [], {
         lang,
-        avoidRepeat: true,
+        // The pool-wide switch: off (the default) hands each voice out once.
+        avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
         groupEnabled: state.globalConfig.groupEnabled,
       });
       assigned = result.assigned;
       return result.assigned > 0 ? result.table : null;
     });
     return assigned;
+  },
+
+  applyVoiceAssignments: (envConfig, entries) => {
+    if (!entries.length) return 0;
+    const byTable = new Map<string, Map<string, { lang: string; voice: TTSRoleVoice }>>();
+    for (const entry of entries) {
+      const rows = byTable.get(entry.tableId) ?? new Map();
+      rows.set(entry.characterId, { lang: entry.lang, voice: entry.voice });
+      byTable.set(entry.tableId, rows);
+    }
+    let applied = 0;
+    updateRegistry(envConfig, get(), set, (tables) =>
+      tables.map((table) => {
+        const rows = byTable.get(table.id);
+        if (!rows) return table;
+        const characters = table.characters.map((character) => {
+          const patch = rows.get(character.id);
+          if (!patch) return character;
+          applied += 1;
+          return setVoiceForLang(character, patch.lang, patch.voice);
+        });
+        return { ...table, characters, updatedAt: Date.now() };
+      }),
+    );
+    return applied;
   },
 
   clearVoices: (envConfig, tableId, lang) =>

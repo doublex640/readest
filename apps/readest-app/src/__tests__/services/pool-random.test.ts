@@ -1,0 +1,108 @@
+import { describe, expect, it } from 'vitest';
+import type { TTSRolePoolItem } from '@/types/book';
+import { randomFillPool } from '@/services/tts/poolRandom';
+import { voiceAgeOf } from '@/services/tts/voiceAge';
+
+const voice = (
+  engineId: string,
+  voiceUri: string,
+  gender: 'female' | 'male',
+  age: 'child' | 'youth' | 'middle' | 'elder',
+) => ({ engineId, voiceUri, name: voiceUri, gender, age });
+
+const poolItem = (over: Partial<TTSRolePoolItem>): TTSRolePoolItem => ({
+  engineId: 'baidu-tts',
+  voiceUri: 'v1',
+  name: 'v1',
+  gender: 'female',
+  lang: 'zh',
+  category: 'female',
+  enabled: true,
+  ...over,
+});
+
+describe('voiceAgeOf', () => {
+  it('reads the reference catalog by engine and uri', () => {
+    // 4118_12 is 度小鹿·标准女声, tagged 青年 in the reference plugin's data.
+    expect(voiceAgeOf('baidu-tts', '4118_12')).toBe('youth');
+  });
+
+  it('returns empty for an engine the catalog does not cover', () => {
+    expect(voiceAgeOf('edge-tts', 'zh-CN-XiaoxiaoNeural')).toBe('');
+    expect(voiceAgeOf('', '4118_12')).toBe('');
+  });
+});
+
+describe('randomFillPool', () => {
+  const voices = [
+    voice('baidu-tts', 'f-child', 'female', 'child'),
+    voice('baidu-tts', 'f-youth', 'female', 'youth'),
+    voice('baidu-tts', 'm-youth', 'male', 'youth'),
+    // Unknown age: must never be dropped into a band.
+    { engineId: 'baidu-tts', voiceUri: 'f-unknown', name: 'f-unknown', gender: 'female' },
+  ];
+
+  it('tops each gender × age band up to the target', () => {
+    const result = randomFillPool({ lang: 'zh-CN', target: 1, pool: [], voices });
+    expect(result.reason).toBeUndefined();
+    expect(result.added.map((item) => item.voiceUri).sort()).toEqual([
+      'f-child',
+      'f-youth',
+      'm-youth',
+    ]);
+    // Candidates only, and every entry says which band it fills.
+    for (const item of result.added) {
+      expect(item.category).toBe(item.gender);
+      expect(item.enabled).toBe(true);
+      expect(item.lang).toBe('zh');
+    }
+  });
+
+  it('counts what the pool already holds against the target', () => {
+    const result = randomFillPool({
+      lang: 'zh-CN',
+      target: 1,
+      pool: [poolItem({ voiceUri: 'f-youth', gender: 'female', age: 'youth' })],
+      voices,
+    });
+    expect(result.added.map((item) => item.voiceUri).sort()).toEqual(['f-child', 'm-youth']);
+  });
+
+  it('never adds a voice the pool already has, even under another category', () => {
+    const result = randomFillPool({
+      lang: 'zh-CN',
+      target: 2,
+      pool: [poolItem({ voiceUri: 'f-youth', category: 'narrator' })],
+      voices,
+    });
+    expect(result.added.some((item) => item.voiceUri === 'f-youth')).toBe(false);
+  });
+
+  it('reports the bands it could not fill', () => {
+    const result = randomFillPool({ lang: 'zh-CN', target: 2, pool: [], voices });
+    expect(result.short.length).toBeGreaterThan(0);
+    expect(result.short[0]).toMatch(/\(1\/2\)/);
+  });
+
+  it('refuses a language the age catalog does not cover', () => {
+    const result = randomFillPool({ lang: 'en', target: 2, pool: [], voices });
+    expect(result.reason).toBe('unsupported-lang');
+    expect(result.added).toHaveLength(0);
+  });
+
+  it('leaves a disabled candidate group alone', () => {
+    const result = randomFillPool({
+      lang: 'zh-CN',
+      target: 1,
+      pool: [],
+      voices,
+      groupEnabled: { 'zh|male': false },
+    });
+    expect(result.added.every((item) => item.gender === 'female')).toBe(true);
+  });
+
+  it('says so when nothing can be drawn', () => {
+    const result = randomFillPool({ lang: 'zh-CN', target: 1, pool: [], voices: [] });
+    expect(result.reason).toBe('no-candidates');
+  });
+});

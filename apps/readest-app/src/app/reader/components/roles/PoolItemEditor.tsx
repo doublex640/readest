@@ -1,9 +1,15 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
-import type { TTSRoleGender, TTSRolePoolCategory, TTSRolePoolItem } from '@/types/book';
+import type { TTSRoleAge, TTSRoleGender, TTSRolePoolCategory, TTSRolePoolItem } from '@/types/book';
 import type { VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { ROLE_POOL_CATEGORIES, voiceLang } from '@/services/tts/roleStore';
+import {
+  VOICE_AGES,
+  VOICE_AGE_LABEL,
+  normalizeVoiceAge,
+  voiceAgeOf,
+} from '@/services/tts/voiceAge';
 import { langLabel, type FlatVoice } from './roleUi';
 
 // LOCAL CUSTOMIZATION (not upstream): inline editor for one pool entry.
@@ -74,6 +80,11 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
   const [voiceUri, setVoiceUri] = useState(item.voiceUri);
   const [query, setQuery] = useState('');
   const [gender, setGender] = useState<TTSRoleGender>(item.gender);
+  // Age comes from the reference catalog unless the entry already carries one;
+  // an engine the catalog does not cover simply starts empty.
+  const [age, setAge] = useState<TTSRoleAge>(
+    normalizeVoiceAge(item.age) || voiceAgeOf(item.engineId, item.voiceUri),
+  );
   const [category, setCategory] = useState<TTSRolePoolCategory>(item.category);
   const [lang, setLang] = useState(item.lang);
   const [style, setStyle] = useState(initialStyle?.style ?? item.style ?? 'Default');
@@ -132,6 +143,8 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
     if (flat.voice.gender === 'female' || flat.voice.gender === 'male') {
       setGender(flat.voice.gender);
     }
+    // Age follows the voice the same way; '' means the catalog has no answer.
+    setAge(voiceAgeOf(flat.engineId, flat.voice.id));
     const options = styleSettings.getOptions(flat.voice.id);
     setStyle(options?.style ?? 'Default');
     setStyleDegree(options?.styleDegree ?? '1.0');
@@ -145,7 +158,7 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
     // from, and clearing them would silently reset the engine's own defaults.
     if (!flat) {
       if (!voiceUri) return;
-      onSave({ ...item, engineId, voiceUri, gender, lang: lang || item.lang, category });
+      onSave({ ...item, engineId, voiceUri, gender, age, lang: lang || item.lang, category });
       return;
     }
     const nextLang = lang || voiceLang({ voiceUri, lang: flat.voice.lang }) || item.lang;
@@ -161,6 +174,7 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
       voiceUri,
       name: flat.voice.name,
       gender,
+      age,
       lang: nextLang,
       category,
       style: hasStyleChoices ? style : '',
@@ -311,6 +325,25 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
             {(languages.includes(lang) || !lang ? languages : [lang, ...languages]).map((code) => (
               <option key={code} value={code}>
                 {langLabel(code) || code}
+              </option>
+            ))}
+          </select>
+        </Field>
+
+        {/* LOCAL CUSTOMIZATION (not upstream): the age band. Prefilled from the
+            reference plugin's voice catalog; 「随机新增」 groups by it and the
+            voice-assignment prompt is told about it. */}
+        <Field label={_('Age')} className='col-span-2'>
+          <select
+            className={controlClass}
+            value={age}
+            aria-label={_('Age')}
+            onChange={(event) => setAge(event.target.value as TTSRoleAge)}
+          >
+            <option value=''>{_('Unknown')}</option>
+            {VOICE_AGES.map((option) => (
+              <option key={option} value={option}>
+                {_(VOICE_AGE_LABEL[option]!)}
               </option>
             ))}
           </select>

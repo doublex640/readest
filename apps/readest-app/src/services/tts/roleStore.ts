@@ -9,6 +9,7 @@ import type {
   TTSRoleVoice,
   TTSRoleVoicesConfig,
 } from '@/types/book';
+import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration.
 //
@@ -19,20 +20,24 @@ import type {
 //    character. Playback only reads the table; it never draws a random voice
 //    per sentence, or a character changes voice mid-conversation.
 
-// The six fixed buckets, per language. The first four are read directly by
-// playback (narrator / dialogue fallback / default female / default male); the
-// last two only feed the assignment picker.
+// The six fixed buckets, per language. narrator / dialogue / default female /
+// default male are read directly by playback as fallbacks; female and male only
+// feed the assignment picker.
+//
+// Order is the reference plugin's, so the tabs read 旁白 → 候选 → 默认 → 通用对白:
+// the candidate buckets the user curates sit right after the narrator, and the
+// two playback fallbacks follow. Nothing keys off this order except the UI.
 export const ROLE_POOL_CATEGORIES: {
   id: TTSRolePoolCategory;
   label: string;
   hint: string;
 }[] = [
   { id: 'narrator', label: 'Narrator', hint: 'Every non-dialogue sentence' },
-  { id: 'dialogue', label: 'Generic Dialogue', hint: 'Dialogue with no known speaker' },
-  { id: 'mismatch-female', label: 'Default Female', hint: 'Female, no own voice yet' },
-  { id: 'mismatch-male', label: 'Default Male', hint: 'Male, no own voice yet' },
   { id: 'female', label: 'Female Candidates', hint: 'Drawn from when assigning' },
   { id: 'male', label: 'Male Candidates', hint: 'Drawn from when assigning' },
+  { id: 'mismatch-female', label: 'Default Female', hint: 'Female, no own voice yet' },
+  { id: 'mismatch-male', label: 'Default Male', hint: 'Male, no own voice yet' },
+  { id: 'dialogue', label: 'Generic Dialogue', hint: 'Dialogue with no known speaker' },
 ];
 
 export const ROLE_POOL_CATEGORY_IDS: TTSRolePoolCategory[] = ROLE_POOL_CATEGORIES.map(
@@ -175,6 +180,15 @@ export const normalizeRolePool = (pool: unknown): TTSRolePoolItem[] => {
       category,
       ...(item.style ? { style: String(item.style) } : {}),
       ...(item.styleDegree ? { styleDegree: String(item.styleDegree) } : {}),
+      // An age the user never set falls back to the reference catalog, so
+      // entries added before this field existed still get one for free.
+      ...(normalizeVoiceAge(item.age) || voiceAgeOf(String(item.engineId), String(item.voiceUri))
+        ? {
+            age:
+              normalizeVoiceAge(item.age) ||
+              voiceAgeOf(String(item.engineId), String(item.voiceUri)),
+          }
+        : {}),
       enabled: item.enabled !== false,
     });
   }
@@ -361,6 +375,9 @@ export const findSpeaker = (tables: readonly TTSRoleTable[], name: string) => {
 // `avoidRepeat` keeps one pool entry from landing on two characters; a gender
 // match wins, then any free entry. `existing` voices that are still in the pool
 // are respected (a hand-picked voice is never overwritten).
+//
+// `used` lets a caller assign several tables in one pass and still hand each
+// voice out once: the set survives across tables instead of starting empty.
 export const assignRoleVoices = (
   table: TTSRoleTable,
   pool: readonly TTSRolePoolItem[],
@@ -369,9 +386,10 @@ export const assignRoleVoices = (
     avoidRepeat?: boolean;
     categories?: readonly TTSRolePoolCategory[];
     groupEnabled?: Record<string, boolean>;
+    used?: Map<string, Set<string>>;
   } = {},
 ): { table: TTSRoleTable; assigned: number } => {
-  const { lang = '', avoidRepeat = true, categories, groupEnabled } = options;
+  const { lang = '', avoidRepeat = true, categories, groupEnabled, used: usedByLang } = options;
   const allowed = new Set(categories?.length ? categories : ['female', 'male']);
   const usable = pool.filter((item) => {
     if (!item.enabled || !item.voiceUri) return false;
@@ -397,25 +415,34 @@ export const assignRoleVoices = (
   for (const code of codes) {
     const candidates = byLang.get(code) || [];
     if (!candidates.length) continue;
-    const used = new Set(
-      avoidRepeat
-        ? characters.map((character) => voiceForLang(character, code)?.voiceUri).filter(Boolean)
-        : [],
-    );
+    // A caller handling several tables keeps the set between calls, so the
+    // second table does not start over and re-use the first table's voices.
+    let used = usedByLang?.get(code);
+    if (!used) {
+      used = new Set<string>(
+        avoidRepeat
+          ? characters
+              .map((character) => voiceForLang(character, code)?.voiceUri)
+              .filter((uri): uri is string => !!uri)
+          : [],
+      );
+      usedByLang?.set(code, used);
+    }
+    const usedSet = used;
     characters = characters.map((character) => {
       const existing = voiceForLang(character, code);
       if (existing?.voiceUri && candidates.some((item) => item.voiceUri === existing.voiceUri)) {
         return character;
       }
       const gender = String(character.gender || '').toLowerCase();
-      const free = candidates.filter((item) => !used.has(item.voiceUri));
+      const free = candidates.filter((item) => !usedSet.has(item.voiceUri));
       const matched =
         (gender && free.find((item) => item.gender === gender)) ||
         (gender && candidates.find((item) => item.gender === gender)) ||
         free[0] ||
         candidates[0];
       if (!matched) return character;
-      if (avoidRepeat) used.add(matched.voiceUri);
+      if (avoidRepeat) usedSet.add(matched.voiceUri);
       assigned += 1;
       return setVoiceForLang(character, code, matched);
     });

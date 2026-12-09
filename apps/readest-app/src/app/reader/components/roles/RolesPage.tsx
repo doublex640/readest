@@ -37,6 +37,7 @@ import {
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
+import { planVoiceAssignments } from '@/services/tts/roleAssign';
 import { isSameCharacterName } from '@/services/tts/roleNames';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import {
@@ -81,7 +82,6 @@ interface RolesPageProps {
   bookKey: string | null;
   lang: string;
   groups: TTSVoicesGroup[] | null;
-  onGoAssignment?: (tableId: string) => void;
   /** Opens the AI Assistant settings; the dialog returns here on back. */
   onOpenAiSettings?: () => void;
 }
@@ -102,13 +102,7 @@ const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = 
 const tableScopeOf = (table: TTSRoleTable): TTSRoleTableScope | 'off' =>
   table.enabled === false ? 'off' : (table.scope ?? 'book');
 
-const RolesPage: React.FC<RolesPageProps> = ({
-  bookKey,
-  lang,
-  groups,
-  onGoAssignment,
-  onOpenAiSettings,
-}) => {
+const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSettings }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const store = useTTSRoleStore();
@@ -161,6 +155,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProgress, setAiProgress] = useState('');
+  // Which card is running its own 「分配音色」 pass; the buttons share one busy
+  // slot so two passes never write the same table at once.
+  const [assigningId, setAssigningId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
   // Set when narrowing a table to 「This Book」 would park another table that is
   // already in use here: the user picks merge or plain switch before we write.
@@ -259,8 +256,44 @@ const RolesPage: React.FC<RolesPageProps> = ({
     setTimeout(() => addInputRefs.current[tableId]?.focus(), 0);
   };
 
-  // The button belongs on the card because it edits that card's cast. The
-  // model only proposes names; the user confirms the exact list before any
+  // The card-level 「分配音色」 runs the pass itself instead of navigating: same
+  // prompt, same fallback as the assignment page's bulk button, just scoped to
+  // this one table.
+  const handleAssignVoices = async (table: TTSRoleTable) => {
+    if (assigningId) return;
+    const state = useTTSRoleStore.getState();
+    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+    setAssigningId(table.id);
+    try {
+      const plan = await planVoiceAssignments({
+        tables: [table],
+        pool: state.globalConfig.pool ?? [],
+        lang,
+        avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
+        groupEnabled: state.globalConfig.groupEnabled,
+        aiSettings,
+        bookPrompt: state.bookConfig.bookPrompt ?? '',
+      });
+      state.applyVoiceAssignments(envConfig, plan.entries);
+      const parts: string[] = [];
+      if (plan.aiApplied > 0)
+        parts.push(_('{{count}} voices assigned by AI', { count: plan.aiApplied }));
+      if (plan.ruleApplied > 0)
+        parts.push(_('Assigned {{count}} voices from the pool', { count: plan.ruleApplied }));
+      if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
+      toast(plan.aiApplied + plan.ruleApplied > 0 ? 'success' : 'warning', parts.join(' · '));
+    } catch (err) {
+      toast(
+        'error',
+        _('Assigning voices failed: {{error}}', { error: (err as Error).message || String(err) }),
+      );
+    } finally {
+      setAssigningId(null);
+    }
+  };
+
+  // The cleanup button belongs on the card because it edits that card's cast.
+  // The model only proposes names; the user confirms the exact list before any
   // character is deleted.
   const handleCleanup = async (table: TTSRoleTable) => {
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
@@ -868,11 +901,15 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     {_('Clean Characters')}
                   </button>
                   <button
-                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
-                    onClick={() => onGoAssignment?.(table.id)}
+                    className={clsx(
+                      'btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs',
+                      assigningId === table.id && 'btn-disabled',
+                    )}
+                    disabled={!!assigningId}
+                    onClick={() => handleAssignVoices(table)}
                   >
                     <MdRecordVoiceOver className='h-3.5 w-3.5' />
-                    {_('Assign Voices')}
+                    {assigningId === table.id ? _('Assigning voices…') : _('Assign Voices')}
                   </button>
                 </div>
                 {ruleTargetId === table.id &&
@@ -897,7 +934,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                       )?.name;
                       const isEditing = editingId === character.id;
                       return (
-                        <div key={character.id} className='p-3'>
+                        <div key={character.id} className='px-3 py-2'>
                           {!isEditing ? (
                             <div className='flex items-start gap-2'>
                               <div className='min-w-0 flex-1'>

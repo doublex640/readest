@@ -553,9 +553,17 @@ export interface TTSRoleVoice {
   // on assignment silently resets every character to the engine's default.
   style?: string;
   styleDegree?: string;
+  // LOCAL CUSTOMIZATION (not upstream): the age band the voice reads as, for
+  // 「随机新增」 and as a hint the voice-assignment prompt can use. Comes from
+  // the reference plugin's voice catalog (`services/tts/voiceAge.ts`) and can be
+  // overridden per pool entry; '' means unknown.
+  age?: TTSRoleAge;
 }
 
 export type TTSRoleGender = '' | 'female' | 'male';
+
+// The four age bands the reference plugin tags Chinese voices with.
+export type TTSRoleAge = '' | 'child' | 'youth' | 'middle' | 'elder';
 
 // The six fixed buckets of the pool, per language. The first four are the
 // fallbacks playback reads directly; the last two only feed assignment.
@@ -650,6 +658,13 @@ export interface TTSRoleVoicesConfig {
   pool?: TTSRolePoolItem[];
   // Pool group switches keyed `lang|category`; an absent key means enabled.
   groupEnabled?: Record<string, boolean>;
+  // LOCAL CUSTOMIZATION (not upstream): lets one pool voice land on several
+  // characters. Absent/false keeps the reference plugin's default — a voice is
+  // handed out once per pass, so two characters never sound the same.
+  allowRepeatVoices?: boolean;
+  // LOCAL CUSTOMIZATION (not upstream): how many voices 「随机新增」 tops each
+  // (gender × age) bucket up to. Absent means 2, the plugin's default.
+  poolRandomCount?: number;
   // v2 registry: every character table of the library, on the global config
   // only. A book config never carries a registry.
   tables?: TTSRoleTable[];
