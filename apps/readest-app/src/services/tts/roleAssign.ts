@@ -28,6 +28,8 @@ export interface VoiceAssignPlan {
   aiApplied: number;
   /** Characters the local rule pass covered (AI answers included elsewhere). */
   ruleApplied: number;
+  /** Characters still without a voice afterwards — the pool ran out. */
+  unassigned: number;
   usedAi: boolean;
   /** Why AI was skipped, for the toast. */
   reason?: string;
@@ -162,6 +164,7 @@ export const planVoiceAssignments = async (
   // The rule pass fills every character the AI did not name, and never
   // overwrites a voice that is already set.
   let ruleApplied = 0;
+  let unassigned = 0;
   for (const table of working) {
     const result = assignRoleVoices(table, pool, {
       lang,
@@ -170,6 +173,12 @@ export const planVoiceAssignments = async (
       used: usedByLang,
     });
     ruleApplied += result.assigned;
+    // Reported so the caller can say why a row still reads 「未分配音色」: with
+    // two candidates per gender and seven characters, running out is the
+    // expected outcome, not a silent failure.
+    unassigned += result.table.characters.filter(
+      (character) => !voiceForLang(character, code)?.voiceUri,
+    ).length;
     for (const character of result.table.characters) {
       const voice = voiceForLang(character, code);
       if (!voice?.voiceUri) continue;
@@ -182,5 +191,5 @@ export const planVoiceAssignments = async (
     }
   }
 
-  return { entries, aiApplied, ruleApplied, usedAi, reason };
+  return { entries, aiApplied, ruleApplied, unassigned, usedAi, reason };
 };

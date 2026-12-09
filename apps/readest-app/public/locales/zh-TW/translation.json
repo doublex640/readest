@@ -3324,5 +3324,7 @@
   "Elderly": "老年",
   "Batch Assign Voices": "批次分配音色",
   "Assigning voices failed: {{error}}": "分配音色失敗：{{error}}",
-  "Assign a voice to each character. \"Batch assign\" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty, and a voice you pick by hand is never overwritten.": "給每個角色指定音色。「批次分配音色」一次跑完本書所有角色表：AI 按性別挑選，剩下的由聲音池規則補齊，手動指定的音色不會被覆蓋。"
+  "Assign a voice to each character. \"Batch assign\" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty, and a voice you pick by hand is never overwritten.": "給每個角色指定音色。「批次分配音色」一次跑完本書所有角色表：AI 按性別挑選，剩下的由聲音池規則補齊，手動指定的音色不會被覆蓋。",
+  "{{count}} characters still have no voice — the pool has too few candidates; use \"Random fill\" to top it up": "{{count}} 個角色仍無音色：候選音色不足，可用「隨機新增」補足",
+  "paragraphs the model left unnamed — they read with the generic dialogue voice": "段沒有判出說話人，會用通用對白朗讀"
 }

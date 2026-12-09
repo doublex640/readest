@@ -281,6 +281,13 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
       if (plan.ruleApplied > 0)
         parts.push(_('Assigned {{count}} voices from the pool', { count: plan.ruleApplied }));
       if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
+      if (plan.unassigned > 0)
+        parts.push(
+          _(
+            '{{count}} characters still have no voice — the pool has too few candidates; use "Random fill" to top it up',
+            { count: plan.unassigned },
+          ),
+        );
       toast(plan.aiApplied + plan.ruleApplied > 0 ? 'success' : 'warning', parts.join(' · '));
     } catch (err) {
       toast(
@@ -305,12 +312,28 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
       toast('warning', _('No characters to clean in this table'));
       return;
     }
+    // Without the chapter's text every name counts as "not in the text", so a
+    // pass here would propose the whole cast. Refuse instead.
+    const paragraphs = chapterParagraphs();
+    if (!paragraphs.length) {
+      toast('warning', _('Open a chapter with text first'));
+      return;
+    }
+    // The chapter is the evidence: a name the text contains is never proposed,
+    // which is what stops 「弗农姨夫」 from being read as a truncation of 「弗农」.
+    const flatBody = paragraphs.join('').replace(/\s+/g, '');
+    const hitsOf = (character: TTSRoleCharacter): number =>
+      [character.name, ...character.aliases]
+        .map((name) => String(name || '').replace(/\s+/g, ''))
+        .filter(Boolean)
+        .reduce((sum, name) => sum + Math.max(0, flatBody.split(name).length - 1), 0);
     setAiBusy(true);
     try {
       const result = await aiCleanupCharacters({
         characters: table.characters.map((item) => ({
           name: item.name,
           aliases: item.aliases,
+          hits: hitsOf(item),
         })),
         aiSettings,
         bookPrompt,
@@ -512,7 +535,12 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
       const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
       let named = 0;
       let unresolved = 0;
+      // Paragraphs the model answered with nothing. Those lines fall back to
+      // the generic dialogue voice, and the user cannot tell why by listening —
+      // say the count.
+      let unnamed = 0;
       for (const answers of Object.values(detected.entries)) {
+        if (!answers.some(Boolean)) unnamed += 1;
         for (const answer of answers) {
           if (!answer) continue;
           if (findCharacterByName(answer, tablesNow, lang)) named += 1;
@@ -547,9 +575,13 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
       const skipped = notInText > 0 ? `（${notInText} ${_('names not found in the text')}）` : '';
       const missing =
         unresolved > 0 ? `（${unresolved} ${_('lines whose speaker is not in the table')}）` : '';
+      const blank =
+        unnamed > 0
+          ? `（${unnamed} ${_('paragraphs the model left unnamed — they read with the generic dialogue voice')}）`
+          : '';
       const genderPart =
         genderFilled > 0 ? ` · ${_('{{count}} genders filled', { count: genderFilled })}` : '';
-      toast('success', `${_('AI 识别完成')}：${summary}${genderPart}${skipped}${missing}`);
+      toast('success', `${_('AI 识别完成')}：${summary}${genderPart}${skipped}${missing}${blank}`);
     } catch (err) {
       toast('error', (err as Error)?.message || _('AI request failed'));
     } finally {

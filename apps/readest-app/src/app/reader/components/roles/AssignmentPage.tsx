@@ -130,6 +130,13 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
       if (plan.ruleApplied > 0)
         parts.push(_('Assigned {{count}} voices from the pool', { count: plan.ruleApplied }));
       if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
+      if (plan.unassigned > 0)
+        parts.push(
+          _(
+            '{{count}} characters still have no voice — the pool has too few candidates; use "Random fill" to top it up',
+            { count: plan.unassigned },
+          ),
+        );
       toast(plan.aiApplied + plan.ruleApplied > 0 ? 'success' : 'warning', parts.join(' · '));
     } catch (err) {
       toast(

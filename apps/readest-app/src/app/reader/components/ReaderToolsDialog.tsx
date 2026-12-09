@@ -437,10 +437,11 @@ const ReaderToolsDialog: React.FC = () => {
         <div
           className={clsx(
             'flex flex-col gap-4 p-4 sm:p-6',
-            // Four tabs share one dialog: without a floor the pool page (two
-            // rows) collapses the box while the assignment table fills the
-            // screen, so switching tabs resizes the window under the pointer.
-            mode === 'roles' && 'sm:min-h-[68vh]',
+            // Four tabs share one dialog: the pool page (two rows) used to
+            // collapse the box while the assignment table filled the screen, so
+            // switching tabs resized the window under the pointer. A fixed
+            // height with its own scroll keeps every tab the same size.
+            mode === 'roles' && 'sm:h-[68vh] sm:overflow-y-auto',
           )}
         >
           {mode === 'replace' && (

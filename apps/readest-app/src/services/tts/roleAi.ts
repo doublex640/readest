@@ -86,16 +86,17 @@ export const AI_VOICE_PROMPT = `你是小说角色配音助手。根据角色性
 返回 JSON，不要包含其他文字：
 {"voices": {"角色名": "候选音色 id"}}`;
 
-export const AI_CLEANUP_PROMPT = `你是小说角色名单清洗器。下面是听书里已经保存的角色，可能含误报。
+export const AI_CLEANUP_PROMPT = `你是小说角色名单清洗器。下面是听书里已经保存的角色，每条都带「在本章正文出现的次数」。
 
 任务：标出应该删除的错误角色。
 
 规则：
-1. 删除不是人名的词：地名、身份职位、身体部位、虚词、动作残片
-2. 同一人的前缀脏变体只删长的：同时有许瞒和许瞒迟时，删除许瞒迟
-3. 不要删除真正的人名
-4. 复姓不同人不要互删：令狐冲、令狐策都保留
-5. 不要新增角色
+1. 出现次数为 0 的才可能删除；出现次数大于 0 的一律保留，绝不删除
+2. 出现次数为 0 且明显不是人名的删掉：地名、身份职位、身体部位、虚词、动作残片、语气词
+3. 出现次数为 0、像真实人名的也删掉——它是别的书或上一轮识别带进来的，正文里没有这个人
+4. 同一人的多个残缺写法：正文出现过的那种保留，没出现过的删掉
+5. 复姓不同人不要互删：令狐冲、令狐策都保留
+6. 不要新增角色
 
 返回 JSON，不要包含其他文字：
 {"remove":["许瞒迟","金库里"]}`;
@@ -695,7 +696,11 @@ const resolveVoiceCandidate = (
 };
 
 export interface AiCleanupOptions extends AiRoleTaskOptions {
-  characters: { name: string; aliases?: string[] }[];
+  // `hits` is how many times the name (or an alias) occurs in the chapter being
+  // read. The prompt turns it into a hard rule — a name that appears is never
+  // removed — so 「弗农姨夫」 stops being mistaken for a truncation of 「弗农」
+  // while a name the text does not contain at all gets proposed.
+  characters: { name: string; aliases?: string[]; hits?: number }[];
 }
 
 export interface AiCleanupResult {
@@ -706,16 +711,25 @@ export const aiCleanupCharacters = async (options: AiCleanupOptions): Promise<Ai
   const { aiSettings, characters, bookPrompt, timeoutMs } = options;
   if (!characters.length) return { remove: [] };
   const system = `${rolePromptOf('cleanup', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
-  const prompt = `已保存角色（角色名 | 别名）：\n${characters
-    .map((item) => `${item.name}${item.aliases?.length ? `（${item.aliases.join('、')}）` : ''}`)
+  const prompt = `已保存角色（角色名 | 别名 | 本章出现次数）：\n${characters
+    .map(
+      (item) =>
+        `${item.name}${item.aliases?.length ? `（${item.aliases.join('、')}）` : ''} | ${
+          item.hits ?? 0
+        }`,
+    )
     .join('\n')}\n\n按 JSON 返回应删除的角色名数组。`;
   const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
-  const known = new Set(characters.map((item) => item.name.trim()));
+  const known = new Map(characters.map((item) => [item.name.trim(), item.hits ?? 0]));
   const rawRemove = json['remove'];
   const remove = Array.isArray(rawRemove)
     ? [
         ...new Set(
-          rawRemove.map((value) => String(value || '').trim()).filter((name) => known.has(name)),
+          rawRemove
+            .map((value) => String(value || '').trim())
+            // The local count is the final say: a name the chapter contains is
+            // never proposed, whatever the model answered.
+            .filter((name) => known.has(name) && (known.get(name) ?? 0) <= 0),
         ),
       ]
     : [];
