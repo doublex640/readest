@@ -1534,6 +1534,7 @@
   "Enter a profile name": "请输入方案名称",
   "A profile with this name already exists": "已存在同名方案",
   "Save the current settings as profile \"{{name}}\"?": "将当前设置保存为方案「{{name}}」？",
+  "Rename profile": "重命名方案",
   "Rename profile \"{{old}}\" to \"{{name}}\"?": "将方案「{{old}}」重命名为「{{name}}」？",
   "Delete profile \"{{name}}\"?": "确定删除方案「{{name}}」？删除后不可恢复。",
   "Profile saved": "方案已保存",

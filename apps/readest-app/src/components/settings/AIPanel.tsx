@@ -5,6 +5,7 @@ import { PiCheckCircle, PiWarningCircle, PiArrowsClockwise, PiSpinner } from 're
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useEnv } from '@/context/EnvContext';
+import ModalPortal from '@/components/ModalPortal';
 import { getAIProvider } from '@/services/ai/providers';
 import {
   fetchOpenRouterModels,
@@ -130,6 +131,16 @@ const AIPanel: React.FC = () => {
   const initialActiveProfileId = aiSettings.activeProfileId ?? DEFAULT_PROFILE_ID;
   const [activeProfileId, setActiveProfileId] = useState(initialActiveProfileId);
   const [profileName, setProfileName] = useState('');
+  // In-app confirmation instead of appService.ask: the native dialog is a
+  // Windows-style box that breaks the settings surface (same as VoicePlugins).
+  const [pendingConfirm, setPendingConfirm] = useState<{
+    title: string;
+    message: string;
+    confirmLabel: string;
+    isDanger?: boolean;
+    onConfirm: () => void;
+  } | null>(null);
+  const profileDropdownRef = useRef<HTMLDivElement>(null);
   const defaultFieldsRef = useRef<ProfileFields | null>(null);
   if (!defaultFieldsRef.current) {
     defaultFieldsRef.current = fieldsFromState({
@@ -282,6 +293,7 @@ const AIPanel: React.FC = () => {
 
   const handleSelectProfile = useCallback(
     async (id: string) => {
+      closeProfileDropdown();
       let fields: ProfileFields;
       if (id === DEFAULT_PROFILE_ID) {
         const snapshot = defaultFieldsRef.current;
@@ -301,7 +313,13 @@ const AIPanel: React.FC = () => {
     [savedProfiles, applyFieldsToState, saveProfileBatch],
   );
 
+  // daisyUI's dropdown opens on `:focus` of the tabIndex=0 trigger. Clicking an
+  // <li> button leaves that focus in place, so the menu stays open — blur the
+  // trigger explicitly after a choice.
+  const closeProfileDropdown = () => profileDropdownRef.current?.blur();
+
   const handleNewProfile = () => {
+    closeProfileDropdown();
     setActiveProfileId(NEW_PROFILE_ID);
     setProfileName('');
   };
@@ -322,33 +340,44 @@ const AIPanel: React.FC = () => {
     }
     const previous = savedProfiles.find((p) => p.id === id);
     const renaming = !!previous && previous.name !== name;
-    let prompt = _('Save the current settings as profile "{{name}}"?', { name });
-    if (renaming) {
-      prompt = _('Rename profile "{{old}}" to "{{name}}"?', { old: previous!.name, name });
-    }
-    if (!(await appService?.ask(prompt))) return;
+    const message = renaming
+      ? _('Rename profile "{{old}}" to "{{name}}"?', { old: previous!.name, name })
+      : _('Save the current settings as profile "{{name}}"?', { name });
+    setPendingConfirm({
+      title: renaming ? _('Rename profile') : _('Save profile'),
+      message,
+      confirmLabel: renaming ? _('Rename') : _('Save'),
+      onConfirm: () => {
+        const fields = collectFields();
+        const profile = makeProfile(id, name, fields);
+        const next = upsertProfile(savedProfiles, profile);
+        setActiveProfileId(id);
+        void saveProfileBatch(fields, id, next).then(() => toast(_('Profile saved'), 'success'));
+      },
+    });
+  }, [profileName, activeProfileId, savedProfiles, collectFields, saveProfileBatch]);
 
-    const fields = collectFields();
-    const profile = makeProfile(id, name, fields);
-    const next = upsertProfile(savedProfiles, profile);
-    setActiveProfileId(id);
-    await saveProfileBatch(fields, id, next);
-    toast(_('Profile saved'), 'success');
-  }, [profileName, activeProfileId, savedProfiles, collectFields, saveProfileBatch, appService]);
-
-  const handleDeleteProfile = useCallback(async () => {
+  const handleDeleteProfile = useCallback(() => {
     if (activeProfileId === DEFAULT_PROFILE_ID || activeProfileId === NEW_PROFILE_ID) return;
     const profile = savedProfiles.find((p) => p.id === activeProfileId);
     if (!profile) return;
-    if (!(await appService?.ask(_('Delete profile "{{name}}"?', { name: profile.name })))) return;
-    const next = removeProfile(savedProfiles, activeProfileId);
-    const fields = defaultFieldsRef.current!;
-    applyFieldsToState(fields);
-    setActiveProfileId(DEFAULT_PROFILE_ID);
-    setProfileName('');
-    await saveProfileBatch(fields, DEFAULT_PROFILE_ID, next);
-    toast(_('Profile deleted'), 'success');
-  }, [activeProfileId, savedProfiles, applyFieldsToState, saveProfileBatch, appService]);
+    setPendingConfirm({
+      title: _('Delete profile'),
+      message: _('Delete profile "{{name}}"?', { name: profile.name }),
+      confirmLabel: _('Delete'),
+      isDanger: true,
+      onConfirm: () => {
+        const next = removeProfile(savedProfiles, activeProfileId);
+        const fields = defaultFieldsRef.current!;
+        applyFieldsToState(fields);
+        setActiveProfileId(DEFAULT_PROFILE_ID);
+        setProfileName('');
+        void saveProfileBatch(fields, DEFAULT_PROFILE_ID, next).then(() =>
+          toast(_('Profile deleted'), 'success'),
+        );
+      },
+    });
+  }, [activeProfileId, savedProfiles, applyFieldsToState, saveProfileBatch]);
 
   const fetchOllamaModels = useCallback(async () => {
     if (!ollamaUrl || !enabled) return;
@@ -690,7 +719,12 @@ const AIPanel: React.FC = () => {
             </span>
           </div>
           <div className='dropdown w-full'>
-            <div tabIndex={0} role='button' className='select select-sm w-full'>
+            <div
+              ref={profileDropdownRef}
+              tabIndex={0}
+              role='button'
+              className='select select-sm w-full'
+            >
               <span className='flex items-center justify-between gap-2'>
                 <span className='truncate'>
                   {activeProfileId === DEFAULT_PROFILE_ID
@@ -1224,6 +1258,46 @@ const AIPanel: React.FC = () => {
           </div>
         </div>
       </BoxedList>
+
+      {pendingConfirm && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-md'>
+              <h3 className='text-base font-semibold'>{pendingConfirm.title}</h3>
+              <p className='mt-3 text-sm whitespace-pre-line'>{pendingConfirm.message}</p>
+              <div className='modal-action'>
+                <button
+                  type='button'
+                  className='btn btn-ghost btn-sm'
+                  onClick={() => setPendingConfirm(null)}
+                >
+                  {_('Cancel')}
+                </button>
+                <button
+                  type='button'
+                  className={clsx(
+                    'btn btn-sm',
+                    pendingConfirm.isDanger ? 'btn-error' : 'btn-primary',
+                  )}
+                  onClick={() => {
+                    const action = pendingConfirm.onConfirm;
+                    setPendingConfirm(null);
+                    action();
+                  }}
+                >
+                  {pendingConfirm.confirmLabel}
+                </button>
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setPendingConfirm(null)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
     </div>
   );
 };
