@@ -154,6 +154,11 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
   // Which card the last 「Extract Characters」 ran for, so the chips add to
   // that table instead of silently landing on the book's newest one.
   const [ruleTargetId, setRuleTargetId] = useState<string | null>(null);
+  // AI cleanup only proposes names; nothing is deleted until the user confirms.
+  const [cleanupProposal, setCleanupProposal] = useState<{
+    tableId: string;
+    names: string[];
+  } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   const [aiProgress, setAiProgress] = useState('');
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
@@ -296,8 +301,8 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
   };
 
   // The button belongs on the card because it edits that card's cast. The
-  // model only proposes names; removal still goes through the same store call
-  // a manual delete uses.
+  // model only proposes names; the user confirms the exact list before any
+  // character is deleted.
   const handleCleanup = async (table: TTSRoleTable) => {
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
     if (!aiCreateReady(aiSettings)) {
@@ -318,18 +323,11 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
         aiSettings,
         bookPrompt,
       });
-      let removed = 0;
-      for (const character of table.characters) {
-        if (!result.remove.includes(character.name)) continue;
-        removeCharacter(envConfig, table.id, character.id);
-        removed += 1;
+      if (!result.remove.length) {
+        toast('warning', _('Nothing to remove'));
+        return;
       }
-      toast(
-        removed > 0 ? 'success' : 'warning',
-        removed > 0
-          ? _('Removed {{count}} false characters', { count: removed })
-          : _('Nothing to remove'),
-      );
+      setCleanupProposal({ tableId: table.id, names: result.remove });
     } catch (err) {
       toast(
         'error',
@@ -338,6 +336,21 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
     } finally {
       setAiBusy(false);
     }
+  };
+
+  const commitCleanup = () => {
+    if (!cleanupProposal) return;
+    const table = useTTSRoleStore
+      .getState()
+      .globalConfig.tables?.find((item) => item.id === cleanupProposal.tableId);
+    let removed = 0;
+    for (const character of table?.characters ?? []) {
+      if (!cleanupProposal.names.includes(character.name)) continue;
+      removeCharacter(envConfig, cleanupProposal.tableId, character.id);
+      removed += 1;
+    }
+    setCleanupProposal(null);
+    toast('success', _('Removed {{count}} false characters', { count: removed }));
   };
 
   // One "AI 识别" button for two steps, like the reference plugin: recognise
@@ -1411,6 +1424,40 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onGoAssign
             </ModalPortal>
           );
         })()}
+
+      {cleanupProposal && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-sm'>
+              <h3 className='text-base font-semibold'>{_('Clean Characters')}</h3>
+              <p className='text-base-content/70 mt-2 text-sm'>
+                {_('AI suggests removing these characters. Nothing is deleted until you confirm.')}
+              </p>
+              <ul className='mt-2 flex flex-wrap gap-1.5'>
+                {cleanupProposal.names.map((name) => (
+                  <li key={name} className='badge badge-ghost eink-bordered'>
+                    {name}
+                  </li>
+                ))}
+              </ul>
+              <div className='modal-action'>
+                <button className='btn btn-ghost btn-sm' onClick={() => setCleanupProposal(null)}>
+                  {_('Cancel')}
+                </button>
+                <button className='btn btn-error btn-sm' onClick={commitCleanup}>
+                  {_('Delete')}
+                </button>
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setCleanupProposal(null)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
 
       {confirmDeleteId &&
         (() => {

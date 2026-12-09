@@ -308,5 +308,6 @@
   "Nothing to remove": "Nothing to remove",
   "AI cleanup failed: {{error}}": "AI cleanup failed: {{error}}",
   "{{count}} voices assigned by AI": "{{count}} voices assigned by AI",
-  "Assigning voices…": "Assigning voices…"
+  "Assigning voices…": "Assigning voices…",
+  "AI suggests removing these characters. Nothing is deleted until you confirm.": "AI suggests removing these characters. Nothing is deleted until you confirm."
 }
