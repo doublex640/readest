@@ -136,9 +136,9 @@ describe('assignRoleVoices with ages', () => {
       pool,
     );
     const byId = new Map(assigned.characters.map((item) => [item.id, item]));
-    expect(byId.get('a')!.voiceByLang.zh!.voiceUri).toBe('m-elder');
-    expect(byId.get('b')!.voiceByLang.zh!.voiceUri).toBe('f-youth');
-    expect(byId.get('c')!.voiceByLang.zh!.voiceUri).toBe('f-elder');
+    expect(byId.get('a')!.voiceByLang['zh']!.voiceUri).toBe('m-elder');
+    expect(byId.get('b')!.voiceByLang['zh']!.voiceUri).toBe('f-youth');
+    expect(byId.get('c')!.voiceByLang['zh']!.voiceUri).toBe('f-elder');
   });
 
   test('an age the pool lacks degrades to the sex rule, not to an empty row', () => {
@@ -146,7 +146,7 @@ describe('assignRoleVoices with ages', () => {
       table([character({ id: 'a', name: '小孩', gender: 'female', age: 'child' })]),
       [poolEntry({ voiceUri: 'f-youth', age: 'youth' })],
     );
-    expect(assigned.characters[0]!.voiceByLang.zh!.voiceUri).toBe('f-youth');
+    expect(assigned.characters[0]!.voiceByLang['zh']!.voiceUri).toBe('f-youth');
   });
 
   test('a hand-picked voice is still untouched, age or no age', () => {
@@ -160,7 +160,7 @@ describe('assignRoleVoices with ages', () => {
       },
     });
     const { table: assigned, assigned: count } = assignRoleVoices(table([pinned]), pool);
-    expect(assigned.characters[0]!.voiceByLang.zh!.voiceUri).toBe('f-youth');
+    expect(assigned.characters[0]!.voiceByLang['zh']!.voiceUri).toBe('f-youth');
     expect(count).toBe(0);
   });
 
@@ -177,7 +177,7 @@ describe('assignRoleVoices with ages', () => {
       { avoidRepeat: true },
     );
     expect(count).toBe(1);
-    expect(assigned.characters[1]!.voiceByLang.zh).toBeUndefined();
+    expect(assigned.characters[1]!.voiceByLang['zh']).toBeUndefined();
     // With repetition allowed the second elder finds the same voice again.
     const repeated = assignRoleVoices(
       table([
@@ -188,7 +188,7 @@ describe('assignRoleVoices with ages', () => {
       { avoidRepeat: false },
     );
     expect(repeated.assigned).toBe(2);
-    expect(repeated.table.characters[1]!.voiceByLang.zh!.voiceUri).toBe('m-elder');
+    expect(repeated.table.characters[1]!.voiceByLang['zh']!.voiceUri).toBe('m-elder');
   });
 });
 
