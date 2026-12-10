@@ -155,6 +155,9 @@ export const planVoiceAssignments = async (
           characters: targets.map((item) => ({
             name: item.name,
             gender: item.gender,
+            // The role's age band travels with its name so the model can pick a
+            // same-sex, same-age voice; empty means it was never judged.
+            age: item.age,
             aliases: item.aliases,
           })),
           candidates: candidates.map((item) => ({

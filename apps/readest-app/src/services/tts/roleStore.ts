@@ -226,6 +226,7 @@ export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleC
     if (normalized.voiceUri) voiceByLang[lang] = normalized;
   }
   const gender = normalizeGender(raw.gender);
+  const age = normalizeVoiceAge(raw.age);
   return {
     id: String(raw.id || makeRoleId()),
     name,
@@ -234,6 +235,7 @@ export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleC
     // here — `normalizeRoleTable` re-runs the check with every character in hand.
     aliases: sanitizeAliases(raw.aliases, { name, gender }),
     gender,
+    ...(age ? { age } : {}),
     color: String(raw.color || ''),
     voiceByLang,
   };
@@ -500,10 +502,37 @@ export const findSpeaker = (tables: readonly TTSRoleTable[], name: string) => {
   return null;
 };
 
+// LOCAL CUSTOMIZATION (not upstream): sex first, then age. A role whose age is
+// known gets a voice tagged with that same band when the pool offers one — an
+// elder must not read in a child's voice just because that voice came first.
+// An unknown role age, or a pool with no such band (Edge tags no ages at all),
+// falls back to the old sex-only order, so the pass still fills the row.
+export const pickPoolMatch = (
+  candidates: readonly TTSRolePoolItem[],
+  gender: string,
+  age: string,
+): TTSRolePoolItem | undefined => {
+  if (gender) {
+    const sameSex = candidates.filter((item) => item.gender === gender);
+    if (age) {
+      const sameAge = sameSex.find((item) => normalizeVoiceAge(item.age) === age);
+      if (sameAge) return sameAge;
+    }
+    if (sameSex.length) return sameSex[0];
+  }
+  // Unknown sex (a role nobody judged): an age match is still better than the
+  // first free entry, which is what this used to return unconditionally.
+  if (age) {
+    const sameAge = candidates.find((item) => normalizeVoiceAge(item.age) === age);
+    if (sameAge) return sameAge;
+  }
+  return candidates[0];
+};
+
 // One-off assignment from the pool into the characters, written back.
-// `avoidRepeat` keeps one pool entry from landing on two characters; a gender
-// match wins, then any free entry. `existing` voices that are still in the pool
-// are respected (a hand-picked voice is never overwritten).
+// `avoidRepeat` keeps one pool entry from landing on two characters; sex+age
+// match wins, then a sex match, then any free entry. `existing` voices that are
+// still in the pool are respected (a hand-picked voice is never overwritten).
 //
 // `used` lets a caller assign several tables in one pass and still hand each
 // voice out once: the set survives across tables instead of starting empty.
@@ -577,13 +606,14 @@ export const assignRoleVoices = (
       // what makes a second run able to correct the first one.
       if (existing?.voiceUri && !overwrite && isProtectedVoice(existing)) return character;
       const gender = String(character.gender || '').toLowerCase();
+      const age = normalizeVoiceAge(character.age);
       const free = candidates.filter((item) => !usedSet.has(item.voiceUri));
-      let matched = (gender && free.find((item) => item.gender === gender)) || free[0];
+      let matched = pickPoolMatch(free, gender, age);
       // 「不允许重复」 means exactly that: when every candidate is taken the row
       // stays empty and the UI asks whether to top the pool up, instead of
       // handing out a second copy and silently ignoring the switch.
       if (!matched && !avoidRepeat) {
-        matched = (gender && candidates.find((item) => item.gender === gender)) || candidates[0];
+        matched = pickPoolMatch(candidates, gender, age);
       }
       if (!matched) return character;
       if (avoidRepeat) usedSet.add(matched.voiceUri);

@@ -113,9 +113,11 @@ const adoptRoles = (
   if (!table) return { created: 0, capped: 0 };
 
   const genderByName = new Map<string, AiCharacterSuggestion['gender']>();
+  const ageByName = new Map<string, AiCharacterSuggestion['age']>();
   const aliasByName = new Map<string, string[]>();
   for (const role of roles) {
     if (role.gender && !genderByName.has(role.name)) genderByName.set(role.name, role.gender);
+    if (role.age && !ageByName.has(role.name)) ageByName.set(role.name, role.age);
     if (role.aliases.length) aliasByName.set(role.name, role.aliases);
   }
   const known = (name: string) =>
@@ -153,14 +155,16 @@ const adoptRoles = (
     if (!character) continue;
     created += 1;
     const gender = genderByName.get(name);
+    const age = ageByName.get(name);
     const aliases = (aliasByName.get(name) ?? [])
       .filter((alias) => alias.trim() && alias !== name && inText(alias))
       .slice(0, 10);
     const clean = sanitizeAliases(aliases, { name, gender }, live.characters);
-    if (clean.length || gender) {
+    if (clean.length || gender || age) {
       useTTSRoleStore.getState().updateCharacter(envConfig, tableId, character.id, {
         ...(clean.length ? { aliases: clean } : {}),
         ...(gender ? { gender } : {}),
+        ...(age ? { age } : {}),
       });
     }
   }

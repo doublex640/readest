@@ -27,6 +27,40 @@ export const normalizeVoiceAge = (value: unknown): TTSRoleAge => {
   return age && AGE_SET.has(age) ? (age as TTSRoleAge) : '';
 };
 
+// A character's age comes back from the model in Chinese (the prompt names the
+// four bands in Chinese), while a voice's age is stored as the code. Both have
+// to collapse to the same four values, otherwise an assigned role can never be
+// matched against the pool: this table is the one place that translation lives.
+const AGE_WORDS: Record<string, TTSRoleAge> = {
+  child: 'child',
+  孩子: 'child',
+  儿童: 'child',
+  小孩: 'child',
+  孩童: 'child',
+  youth: 'youth',
+  青年: 'youth',
+  少年: 'youth',
+  青少年: 'youth',
+  年轻人: 'youth',
+  middle: 'middle',
+  中年: 'middle',
+  中年人: 'middle',
+  壮年: 'middle',
+  elder: 'elder',
+  老年: 'elder',
+  老人: 'elder',
+  老者: 'elder',
+  年迈: 'elder',
+};
+
+/** A character's age band from a model answer (Chinese word or code), or ''. */
+export const normalizeRoleAge = (value: unknown): TTSRoleAge => {
+  const text = String(value ?? '')
+    .trim()
+    .toLowerCase();
+  return text ? (AGE_WORDS[text] ?? '') : '';
+};
+
 /** Translation key for an age band; '' when unknown. */
 export const VOICE_AGE_LABEL: Record<string, string> = {
   child: 'Child',

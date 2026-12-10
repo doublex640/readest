@@ -597,6 +597,11 @@ export interface TTSRoleCharacter {
   name: string;
   aliases: string[];
   gender: TTSRoleGender;
+  // LOCAL CUSTOMIZATION (not upstream): the age band the role reads as, using
+  // the same four values as `TTSRoleVoice.age`, so assignment can pick a voice
+  // of the same sex AND the same age. Absent or '' means unknown, which falls
+  // back to the sex-only rule.
+  age?: TTSRoleAge;
   // Palette key for the character list; empty means "pick by order".
   color?: string;
   // A character speaks a language-specific voice: 云希 in Chinese, Guy in English.

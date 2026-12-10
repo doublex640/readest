@@ -21,6 +21,7 @@ import { useBookData } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useReaderStore } from '@/store/readerStore';
 import type {
+  TTSRoleAge,
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRoleTable,
@@ -31,6 +32,7 @@ import { suggestCharacterNames } from '@/services/tts/roleDetect';
 import { aiCleanupCharacters, aiCreateReady } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
+import { VOICE_AGE_LABEL, VOICE_AGES } from '@/services/tts/voiceAge';
 import {
   bookHashOf,
   bookScopeRival,
@@ -48,6 +50,7 @@ import {
   SettingsSelect,
 } from '@/components/settings/primitives';
 import {
+  AgeBadge,
   GenderMark,
   useChapterRoleHits,
   useRoleVoiceMeta,
@@ -828,6 +831,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                   <span className='max-w-[50%] truncate font-medium'>
                                     {character.name}
                                   </span>
+                                  <AgeBadge age={character.age} label={_} />
                                   {hits.byRole.get(character.id) ? (
                                     <span
                                       className='badge badge-sm badge-ghost eink-bordered shrink-0'
@@ -910,6 +914,24 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                     { value: '', label: _('Unknown') },
                                     { value: 'female', label: _('Female') },
                                     { value: 'male', label: _('Male') },
+                                  ]}
+                                />
+                              </SettingsRow>
+                              <SettingsRow label={_('Age')} className='pe-0 py-1'>
+                                <SettingsSelect
+                                  value={character.age || ''}
+                                  ariaLabel={_('Age')}
+                                  onChange={(event) =>
+                                    updateCharacter(envConfig, table.id, character.id, {
+                                      age: event.target.value as TTSRoleAge,
+                                    })
+                                  }
+                                  options={[
+                                    { value: '', label: _('Unknown') },
+                                    ...VOICE_AGES.filter(Boolean).map((age) => ({
+                                      value: age,
+                                      label: _(VOICE_AGE_LABEL[age]!),
+                                    })),
                                   ]}
                                 />
                               </SettingsRow>

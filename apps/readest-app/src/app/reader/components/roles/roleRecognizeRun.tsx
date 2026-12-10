@@ -8,6 +8,7 @@ import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import type {
   RoleRecognizeStage,
   RoleScanProgress,
+  TTSRoleAge,
   TTSRoleGender,
   TTSRoleTable,
 } from '@/types/book';
@@ -17,7 +18,7 @@ import {
   aiCreateCharacters,
   aiCreateReady,
   aiDetectSpeakers,
-  aiJudgeGenders,
+  aiJudgeGenderAndAge,
   roleBatchOf,
   roleMaxCharactersOf,
   roleTimeoutOf,
@@ -594,25 +595,41 @@ const recognizeSection = async (args: {
     useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, {
       ...(aliases.length ? { aliases } : {}),
       ...(role.gender ? { gender: role.gender } : {}),
+      ...(role.age ? { age: role.age } : {}),
     });
   }
 
-  // Step 1b: genders the cast pass could not tell
-  const genderless = live()
-    .characters.filter((character) => !character.gender)
-    .map((character) => ({ name: character.name, aliases: character.aliases }));
+  // Step 1b: sexes and ages the cast pass could not tell. Both go out in one
+  // request — they need the same input, and each answer is optional, so a
+  // model that only judges 性别 still fills that half.
+  const unjudged = live()
+    .characters.filter((character) => !character.gender || !character.age)
+    .map((character) => ({
+      name: character.name,
+      aliases: character.aliases,
+      needsGender: !character.gender,
+      needsAge: !character.age,
+    }));
   let genderFilled = 0;
-  if (genderless.length) {
+  let ageFilled = 0;
+  if (unjudged.length) {
     phase(_('Judging genders…'));
-    const genders = await aiJudgeGenders({ characters: genderless, aiSettings, bookPrompt });
+    const judged = await aiJudgeGenderAndAge({
+      characters: unjudged.map((item) => ({ name: item.name, aliases: item.aliases })),
+      aiSettings,
+      bookPrompt,
+    });
     for (const character of live().characters) {
-      const gender: TTSRoleGender | undefined = !character.gender
-        ? genders[character.name]
-        : undefined;
-      if (gender) {
-        useTTSRoleStore.getState().updateCharacter(envConfig, table.id, character.id, { gender });
-        genderFilled += 1;
-      }
+      const ask = unjudged.find((item) => item.name === character.name);
+      if (!ask) continue;
+      const patch: { gender?: TTSRoleGender; age?: TTSRoleAge } = {};
+      if (ask.needsGender && judged.genders[character.name])
+        patch.gender = judged.genders[character.name];
+      if (ask.needsAge && judged.ages[character.name]) patch.age = judged.ages[character.name];
+      if (!patch.gender && !patch.age) continue;
+      useTTSRoleStore.getState().updateCharacter(envConfig, table.id, character.id, patch);
+      if (patch.gender) genderFilled += 1;
+      if (patch.age) ageFilled += 1;
     }
   }
 
@@ -628,8 +645,10 @@ const recognizeSection = async (args: {
   });
   const model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
   const genderByName = new Map<string, TTSRoleGender>();
+  const ageByName = new Map<string, TTSRoleAge>();
   for (const role of [...characters, ...detected.roles]) {
     if (role.gender && !genderByName.has(role.name)) genderByName.set(role.name, role.gender);
+    if (role.age && !ageByName.has(role.name)) ageByName.set(role.name, role.age);
   }
   const answerNames = new Set<string>();
   for (const answers of Object.values(detected.entries)) {
@@ -639,13 +658,22 @@ const recognizeSection = async (args: {
   for (const name of answerNames) {
     if (!inText(name) || findKnown(name)) continue;
     if (findCharacterByName(name, activeNow(), lang)) continue;
-    const made = addCharacter(name, { name, gender: genderByName.get(name) ?? '', aliases: [] });
+    const made = addCharacter(name, {
+      name,
+      gender: genderByName.get(name) ?? '',
+      age: ageByName.get(name) ?? '',
+      aliases: [],
+    });
     if (!made) continue;
     recognised += 1;
     added += 1;
     const gender = genderByName.get(name);
-    if (gender) {
-      useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, { gender });
+    const age = ageByName.get(name);
+    if (gender || age) {
+      useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, {
+        ...(gender ? { gender } : {}),
+        ...(age ? { age } : {}),
+      });
     }
   }
 
@@ -720,10 +748,11 @@ const recognizeSection = async (args: {
       : '';
   const genderPart =
     genderFilled > 0 ? ` · ${_('{{count}} genders filled', { count: genderFilled })}` : '';
+  const agePart = ageFilled > 0 ? ` · ${_('{{count}} ages filled', { count: ageFilled })}` : '';
   const vetoPart =
     vetoed > 0 ? ` · ${_('{{count}} lines left to the generic voice', { count: vetoed })}` : '';
   return {
-    text: `${summary}${genderPart}${vetoPart}${skipped}${missing}${blank}${cappedNote}`,
+    text: `${summary}${genderPart}${agePart}${vetoPart}${skipped}${missing}${blank}${cappedNote}`,
     added,
     recognised,
   };

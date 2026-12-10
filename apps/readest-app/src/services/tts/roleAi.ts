@@ -2,7 +2,7 @@ import { generateText } from 'ai';
 import { getAIProvider } from '@/services/ai/providers';
 import { noThinkProviderOptions } from '@/services/ai/noThink';
 import type { AISettings } from '@/services/ai/types';
-import type { TTSRoleGender, TTSRoleTable } from '@/types/book';
+import type { TTSRoleAge, TTSRoleGender, TTSRoleTable } from '@/types/book';
 import {
   findCharacterByName,
   speakerBlockTexts,
@@ -10,6 +10,7 @@ import {
   speakerParagraphKey,
 } from './speakerMap';
 import { sanitizeAliases } from './roleAliases';
+import { normalizeRoleAge } from './voiceAge';
 
 // LOCAL CUSTOMIZATION (not upstream): "create characters with AI" — the first
 // AI feature of the multi-role narration page. It asks the configured model
@@ -47,30 +48,34 @@ export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你�
 2. 别名必须在提供的原文中逐字出现，且与主名指向同一人；不要推测、翻译或编造
 3. 别名去重，每个角色最多 10 个
 4. sex 字段：0 表示女，1 表示男，无法判断填 null
-5. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名金兵"中的具名者）也算出场
-6. 「郭啸天的妻子李氏」这类带「的」的领属说法指的是另一个人，不能当成郭啸天的别名；「郭啸天夫妇」「郭啸天一家」指多人，同样不是别名
+5. age 字段：只能填「孩子」「青年」「中年」「老年」之一。只有称谓或正文线索明确时才填（如"老头""老妇""老者"→老年，"少年""姑娘""年轻人"→青年，"孩童""小孩"→孩子）；主角年龄靠猜、没有明确线索时一律填 null，不要按常识推断
+6. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名金兵"中的具名者）也算出场
+7. 「郭啸天的妻子李氏」这类带「的」的领属说法指的是另一个人，不能当成郭啸天的别名；「郭啸天夫妇」「郭啸天一家」指多人，同样不是别名
 
 只返回 JSON，不要其他文字。格式：
-{"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1}]}`;
+{"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1, "age": "老年"}]}`;
 
-export const AI_GENDER_PROMPT = `你是小说角色性别判断助手。根据角色名和别名判断性别。
+export const AI_GENDER_PROMPT = `你是小说角色性别与年龄判断助手。根据角色名、别名判断性别，并在线索明确时给出年龄段。
 
 规则：
 1. 只判断给出的角色，不要新增角色
-2. 0 表示女，1 表示男；无法判断不要输出该角色
-3. 不要翻译或改名
+2. sex：0 表示女，1 表示男；无法判断不要输出该角色
+3. age：只能填「孩子」「青年」「中年」「老年」之一。称谓或上下文明确时才输出（"老头""老妇""老者"→老年，"少年""姑娘""年轻人"→青年，"孩童""小孩"→孩子）；只是常见人名、拿不到年龄线索时不要输出该角色，绝不按常识猜
+4. sex 和 age 各自独立：能判断一个就只输出那一个
+5. 不要翻译或改名
 
 返回 JSON，不要包含其他文字：
-{"sex": {"角色名": 1}}`;
+{"sex": {"角色名": 1}, "age": {"角色名": "老年"}}`;
 
-export const AI_VOICE_PROMPT = `你是小说角色配音助手。根据角色性别和特征，从候选音色里分配声音。
+export const AI_VOICE_PROMPT = `你是小说角色配音助手。根据角色性别和年龄特征，从候选音色里分配声音。
 
 规则：
 1. 只给给出的角色分配，不要新增角色
 2. voices 的值必须原样照抄候选音色的 id（形如 engineId|voiceUri），不要改写、不要只写名称
 3. 优先性别一致：男角色用男声，女角色用女声
-4. 候选音色带年龄段（孩子/青年/中年/老年）时，角色的年龄特征明显就优先匹配
-5. 不要使用候选之外的 id
+4. 角色标了年龄（孩子/青年/中年/老年）时，优先在同性别的同龄音色里选；最接近的年龄档也比错得远的好
+5. 角色没标年龄时只按性别选；候选音色没有标注年龄时也只按性别选
+6. 不要使用候选之外的 id
 
 返回 JSON，不要包含其他文字：
 {"voices": {"角色名": "候选音色 id"}}`;
@@ -176,6 +181,10 @@ export interface AiCharacterSuggestion {
   name: string;
   gender: TTSRoleGender;
   aliases: string[];
+  // LOCAL CUSTOMIZATION (not upstream): the model's age guess, same four bands
+  // as a voice. '' means it had no clear clue — assignment then falls back to
+  // the sex-only rule, which is the old behaviour.
+  age: TTSRoleAge;
 }
 
 export interface AiCreateOptions {
@@ -209,7 +218,9 @@ const stripCodeFences = (raw: string): string =>
     .replace(/\s*```\s*$/, '')
     .trim();
 
-const parseRoles = (raw: string): AiCharacterSuggestion[] => {
+// Exported for the unit tests: the age field's parsing rules (Chinese word or
+// code, unknown → '') are what decides whether assignment can match at all.
+export const parseRoles = (raw: string): AiCharacterSuggestion[] => {
   const text = stripCodeFences(raw);
   const start = text.indexOf('{');
   if (start < 0) throw new Error('AI 返回里没有 JSON');
@@ -226,6 +237,10 @@ const parseRoles = (raw: string): AiCharacterSuggestion[] => {
     out.push({
       name,
       gender: normalizeSex((entry as { sex?: unknown })?.sex),
+      // The prompt asks for a Chinese band; `normalizeRoleAge` also accepts the
+      // English code, so a model answering either way still lands on a value
+      // the pool can be matched against.
+      age: normalizeRoleAge((entry as { age?: unknown })?.age),
       aliases: [
         ...new Set(((entry as { aliases?: unknown[] })?.aliases ?? []).map(cleanName)),
       ].filter((alias) => alias && alias !== name),
@@ -248,6 +263,9 @@ const mergeSuggestions = (batches: AiCharacterSuggestion[][]): AiCharacterSugges
         continue;
       }
       if (!existing.gender && suggestion.gender) existing.gender = suggestion.gender;
+      // Batches rarely disagree on age; the first answer that has one wins so a
+      // later batch without the clue cannot erase it.
+      if (!existing.age && suggestion.age) existing.age = suggestion.age;
       existing.aliases = [...new Set([...existing.aliases, ...suggestion.aliases])].slice(0, 10);
     }
   }
@@ -789,25 +807,38 @@ export interface AiGenderOptions extends AiRoleTaskOptions {
   characters: { name: string; aliases?: string[] }[];
 }
 
-export const aiJudgeGenders = async (
+// LOCAL CUSTOMIZATION (not upstream): the same request answers sex AND age.
+// The two questions take the same input (name + aliases) and a local model
+// pays per request, so asking twice for the same list would double the wait
+// for a pass the user already perceives as slow. Either half may come back
+// empty; each is parsed on its own so a bad age answer cannot lose the sexes.
+export const aiJudgeGenderAndAge = async (
   options: AiGenderOptions,
-): Promise<Record<string, TTSRoleGender>> => {
+): Promise<{ genders: Record<string, TTSRoleGender>; ages: Record<string, TTSRoleAge> }> => {
   const { aiSettings, characters, bookPrompt, timeoutMs, signal } = options;
-  if (!characters.length) return {};
+  if (!characters.length) return { genders: {}, ages: {} };
   const system = `${rolePromptOf('gender', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
   const prompt = `待判断角色（角色名 | 别名）：\n${characters
     .map((item) => `${item.name}${item.aliases?.length ? `（${item.aliases.join('、')}）` : ''}`)
-    .join('\n')}\n\n按 JSON 返回角色名到性别的映射。`;
+    .join('\n')}\n\n按 JSON 返回角色名到性别、年龄的映射。`;
   const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
-  const answers = json['sex'] ?? json['genders'] ?? {};
-  const out: Record<string, TTSRoleGender> = {};
-  if (answers && typeof answers === 'object') {
-    for (const [name, value] of Object.entries(answers)) {
+  const genders: Record<string, TTSRoleGender> = {};
+  const ages: Record<string, TTSRoleAge> = {};
+  const sexAnswers = json['sex'] ?? json['genders'] ?? {};
+  if (sexAnswers && typeof sexAnswers === 'object') {
+    for (const [name, value] of Object.entries(sexAnswers)) {
       const gender = normalizeSex(value);
-      if (gender && name.trim()) out[name.trim()] = gender;
+      if (gender && name.trim()) genders[name.trim()] = gender;
     }
   }
-  return out;
+  const ageAnswers = json['age'] ?? json['ages'] ?? {};
+  if (ageAnswers && typeof ageAnswers === 'object') {
+    for (const [name, value] of Object.entries(ageAnswers)) {
+      const age = normalizeRoleAge(value);
+      if (age && name.trim()) ages[name.trim()] = age;
+    }
+  }
+  return { genders, ages };
 };
 
 export interface AiVoiceCandidate {
@@ -820,7 +851,7 @@ export interface AiVoiceCandidate {
 }
 
 export interface AiVoiceOptions extends AiRoleTaskOptions {
-  characters: { name: string; gender?: TTSRoleGender; aliases?: string[] }[];
+  characters: { name: string; gender?: TTSRoleGender; age?: TTSRoleAge; aliases?: string[] }[];
   candidates: AiVoiceCandidate[];
 }
 
@@ -848,10 +879,15 @@ export const aiAssignVoices = async (
         item.gender === 'female' ? '女' : item.gender === 'male' ? '男' : '未知'
       }${item.age && AGE_TEXT[item.age] ? ` | ${AGE_TEXT[item.age]}` : ''}`,
   );
-  const roles = characters.map(
-    (item) =>
-      `${item.name}${item.gender === 'female' ? '（女）' : item.gender === 'male' ? '（男）' : ''}`,
-  );
+  // The role line carries the same two dimensions the candidates do, so the
+  // model can honour rule 4: `哈利（男·孩子）`. Either half may be missing.
+  const roles = characters.map((item) => {
+    const traits = [
+      item.gender === 'female' ? '女' : item.gender === 'male' ? '男' : '',
+      item.age && AGE_TEXT[item.age] ? AGE_TEXT[item.age] : '',
+    ].filter(Boolean);
+    return `${item.name}${traits.length ? `（${traits.join('·')}）` : ''}`;
+  });
   const prompt = `候选音色（id | 序号 | 名称 | 性别 | 年龄，id 必须从这里选）：\n${lines.join(
     '\n',
   )}\n\n待分配角色：\n${roles.join('\n')}\n\n按 JSON 返回角色名到候选音色 id 的映射。`;

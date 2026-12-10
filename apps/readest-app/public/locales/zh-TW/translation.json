@@ -3437,5 +3437,6 @@
   "Untitled Book": "未命名書籍",
   "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.": "本節 {{paragraphs}} 段，需要 {{requests}} 次 AI 請求（每次最多 {{batch}} 段）。",
   "Off: sections already read are skipped. On: every section is read again — remembered next time.": "不勾：已掃過的章節跳過。勾上：每一節都重讀——並記住這個選擇。",
-  "This book has one section, so there is nothing else to re-read.": "本書只有一節，沒有別的章節可重掃。"
+  "This book has one section, so there is nothing else to re-read.": "本書只有一節，沒有別的章節可重掃。",
+  "{{count}} ages filled": "補齊 {{count}} 個年齡"
 }
