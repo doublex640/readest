@@ -14,6 +14,7 @@ import {
   aiDetectSpeakers,
   aiJudgeGenders,
   roleBatchOf,
+  roleMaxCharactersOf,
   roleTimeoutOf,
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
@@ -42,13 +43,8 @@ import { voicesForLang } from './roleUi';
 const toast = (type: 'success' | 'warning' | 'error', message: string) =>
   eventDispatcher.dispatch('toast', { type, message, timeout: 5000 });
 
-const DEFAULT_MAX_CHARACTERS = 60;
-
-export const maxCharactersOf = (): number => {
-  const configured = Number(useTTSRoleStore.getState().bookConfig.maxCharactersPerTable);
-  const limit = Math.round(configured || DEFAULT_MAX_CHARACTERS);
-  return Math.max(10, Math.min(300, limit));
-};
+export const maxCharactersOf = (): number =>
+  roleMaxCharactersOf(useSettingsStore.getState().settings?.aiSettings);
 
 export type RecognizeScope = 'section' | 'book';
 
@@ -121,6 +117,9 @@ export interface RecognizeRun {
   /** 「先挂载到本书」: narrow the global table to this book, then start. */
   attachAndStart: (options?: { rescan?: boolean }) => Promise<void>;
   scan: RoleScanProgress | null;
+  /** 「重新扫描已扫过的章节」 — remembered in AI settings, not per run. */
+  rescan: boolean;
+  setRescan: (next: boolean) => void;
   scanning: boolean;
   stopScan: () => void;
   resumeScan: () => Promise<void>;
@@ -140,6 +139,24 @@ export const useRoleRecognize = (options: {
   const [phase, setPhase] = React.useState('');
   const [plan, setPlan] = React.useState<RecognizePlan | null>(null);
   const scan = useTTSRoleStore((state) => state.scan);
+  // A working preference, not a per-run decision: someone who switched model
+  // provider still wants the untouched chapters to be the only work, so the
+  // box keeps its state instead of forgetting it every time.
+  const rescan = useSettingsStore((state) => state.settings?.aiSettings?.roleRescanAll === true);
+  const setRescan = React.useCallback(
+    (next: boolean) => {
+      const store = useSettingsStore.getState();
+      const current = store.settings;
+      if (!current) return;
+      const nextSettings = {
+        ...current,
+        aiSettings: { ...current.aiSettings, roleRescanAll: next },
+      } as typeof current;
+      store.setSettings(nextSettings);
+      void store.saveSettings(envConfig, nextSettings);
+    },
+    [envConfig],
+  );
 
   const makePlan = React.useCallback((): RecognizePlan | null => {
     if (!bookKey) return null;
@@ -248,7 +265,7 @@ export const useRoleRecognize = (options: {
             bookKey,
             lang,
             table,
-            rescan: options?.rescan === true,
+            rescan: options?.rescan ?? rescan,
             _,
           });
         }
@@ -262,7 +279,7 @@ export const useRoleRecognize = (options: {
         setPhase('');
       }
     },
-    [bookKey, busy, envConfig, groups, lang, assignVoices, _],
+    [bookKey, busy, envConfig, groups, lang, assignVoices, rescan, _],
   );
 
   const attachAndStart = React.useCallback(
@@ -312,6 +329,8 @@ export const useRoleRecognize = (options: {
     start,
     attachAndStart,
     scan,
+    rescan,
+    setRescan,
     scanning: !!scan?.running,
     stopScan,
     resumeScan,
@@ -582,6 +601,9 @@ const recognizeSection = async (args: {
 interface RecognizeDialogProps {
   plan: RecognizePlan;
   busy: boolean;
+  /** Remembered in AI settings; the box reflects it and writes back on toggle. */
+  rescan: boolean;
+  onRescanChange: (next: boolean) => void;
   onStart: (scope: RecognizeScope, rescan: boolean) => void;
   onAttachAndStart: (rescan: boolean) => void;
   onCancel: () => void;
@@ -591,15 +613,18 @@ interface RecognizeDialogProps {
 export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
   plan,
   busy,
+  rescan,
+  onRescanChange,
   onStart,
   onAttachAndStart,
   onCancel,
 }) => {
   const _ = useTranslation();
-  // Off by default, and only shown when there is something a rescan could
-  // redo: the ledger normally skips sections it already read, which is what
-  // keeps a second run cheap.
-  const [rescan, setRescan] = React.useState(false);
+  // A one-section book has nothing to re-read: the open section is always read
+  // again by 「开始识别」. The box still shows, so the feature is discoverable,
+  // but it cannot be ticked and says why.
+  const canRescan = plan.totalSections > 1;
+  const wantsRescan = canRescan && rescan;
   const fixed = plan.fallback.items.map((item) =>
     _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'),
   );
@@ -681,21 +706,24 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
               )}
             </li>
           </ul>
-          {plan.totalSections > 1 && !plan.globalTable && (
+          {!plan.globalTable && (
             <label className='mt-3 flex items-start gap-2 text-sm'>
               <input
                 type='checkbox'
                 className='checkbox checkbox-sm mt-0.5'
-                checked={rescan}
+                checked={wantsRescan}
+                disabled={!canRescan || busy}
                 aria-label={_('Rescan sections already recognised')}
-                onChange={(event) => setRescan(event.target.checked)}
+                onChange={(event) => onRescanChange(event.target.checked)}
               />
               <span className='min-w-0'>
                 <span className='block'>{_('Rescan sections already recognised')}</span>
                 <span className='text-base-content/55 block text-xs leading-snug'>
-                  {_(
-                    'Off: sections already read are skipped, so a second run is cheap. On: every section is read again with the current prompt and model.',
-                  )}
+                  {canRescan
+                    ? _(
+                        'Off: sections already read are skipped. On: every section is read again — remembered next time.',
+                      )
+                    : _('This book has one section, so there is nothing else to re-read.')}
                 </span>
               </span>
             </label>
@@ -709,19 +737,19 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
                 <button
                   className='btn btn-ghost btn-sm'
                   disabled={busy}
-                  onClick={() => onStart('section', rescan)}
+                  onClick={() => onStart('section', wantsRescan)}
                 >
                   {_('This Section Only')}
                 </button>
                 <button
                   className='btn btn-primary btn-sm'
                   disabled={busy}
-                  onClick={() => onAttachAndStart(rescan)}
+                  onClick={() => onAttachAndStart(wantsRescan)}
                 >
                   {_('Attach to This Book and Start')}
                 </button>
               </>
-            ) : plan.sections === 0 && !rescan ? (
+            ) : plan.sections === 0 && !wantsRescan ? (
               // One section, or everything already scanned: the two scopes would
               // do exactly the same thing, so there is only one button.
               <button
@@ -753,7 +781,7 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
                 <button
                   className='btn btn-primary btn-sm'
                   disabled={busy}
-                  onClick={() => onStart('book', rescan)}
+                  onClick={() => onStart('book', wantsRescan)}
                 >
                   {_('This Section, Then the Whole Book')}
                 </button>

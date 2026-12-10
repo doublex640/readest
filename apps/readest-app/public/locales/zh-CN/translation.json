@@ -3513,5 +3513,7 @@
   "Rescan sections already recognised": "重新扫描已扫过的章节",
   "Off: sections already read are skipped, so a second run is cheap. On: every section is read again with the current prompt and model.": "不勾：已扫过的章节跳过，第二次更快。勾上：用当前提示词与模型把每一节重读一遍。",
   "Untitled Book": "未命名书籍",
-  "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.": "本节 {{paragraphs}} 段，需要 {{requests}} 次 AI 请求（每次最多 {{batch}} 段）。"
+  "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.": "本节 {{paragraphs}} 段，需要 {{requests}} 次 AI 请求（每次最多 {{batch}} 段）。",
+  "Off: sections already read are skipped. On: every section is read again — remembered next time.": "不勾：已扫过的章节跳过。勾上：每一节都重读——并记住这个选择。",
+  "This book has one section, so there is nothing else to re-read.": "本书只有一节，没有别的章节可重扫。"
 }

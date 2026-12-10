@@ -30,13 +30,16 @@ import {
 import { eventDispatcher } from '@/utils/event';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
-import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import {
   ROLE_BATCH_DEFAULT,
   ROLE_BATCH_MAX,
   ROLE_BATCH_MIN,
+  ROLE_MAX_CHARACTERS_DEFAULT,
+  ROLE_MAX_CHARACTERS_MAX,
+  ROLE_MAX_CHARACTERS_MIN,
   ROLE_TIMEOUT_DEFAULT_SEC,
   roleBatchOf,
+  roleMaxCharactersOf,
   roleTimeoutOf,
 } from '@/services/tts/roleAi';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
@@ -157,10 +160,7 @@ const AIPanel: React.FC = () => {
     Math.round(roleTimeoutOf(aiSettings) / 1000) || ROLE_TIMEOUT_DEFAULT_SEC,
   );
   const [roleBatch, setRoleBatch] = useState(roleBatchOf(aiSettings));
-  const roleBookKey = useTTSRoleStore((state) => state.bookKey);
-  const roleMaxStored = useTTSRoleStore((state) => state.bookConfig.maxCharactersPerTable);
-  const setMaxCharactersPerTable = useTTSRoleStore((state) => state.setMaxCharactersPerTable);
-  const [roleMax, setRoleMax] = useState(Math.max(10, Math.min(300, Number(roleMaxStored) || 60)));
+  const [roleMax, setRoleMax] = useState(roleMaxCharactersOf(aiSettings));
   const defaultFieldsRef = useRef<ProfileFields | null>(null);
   if (!defaultFieldsRef.current) {
     defaultFieldsRef.current = fieldsFromState({
@@ -222,8 +222,9 @@ const AIPanel: React.FC = () => {
   }, [aiSettings.roleBatchSize]);
 
   useEffect(() => {
-    setRoleMax(Math.max(10, Math.min(300, Number(roleMaxStored) || 60)));
-  }, [roleMaxStored, roleBookKey]);
+    setRoleMax(roleMaxCharactersOf(aiSettings));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiSettings.roleMaxCharacters]);
 
   const saveAiSetting = useCallback(
     async (key: keyof AISettings, value: AISettings[keyof AISettings]) => {
@@ -1351,29 +1352,26 @@ const AIPanel: React.FC = () => {
 
         <SettingsRow
           label={_('Character limit per book')}
-          description={
-            roleBookKey
-              ? _('Further names are not created; their lines read as generic dialogue')
-              : _('Open a book to change this — it is stored per book')
-          }
-          disabled={!roleBookKey}
+          description={_('Further names are not created; their lines read as generic dialogue')}
         >
           <input
             type='number'
             className='input w-24 text-end'
-            min={10}
-            max={300}
+            min={ROLE_MAX_CHARACTERS_MIN}
+            max={ROLE_MAX_CHARACTERS_MAX}
             step={5}
             value={roleMax}
-            disabled={!roleBookKey}
             aria-label={_('Character limit per book')}
             onChange={(event) => setRoleMax(Number(event.target.value) || 0)}
-            onBlur={() => {
-              if (!roleBookKey) return;
-              const next = Math.max(10, Math.min(300, roleMax || 60));
-              setMaxCharactersPerTable(envConfig, next);
-              setRoleMax(next);
-            }}
+            onBlur={() =>
+              saveAiSetting(
+                'roleMaxCharacters',
+                Math.max(
+                  ROLE_MAX_CHARACTERS_MIN,
+                  Math.min(ROLE_MAX_CHARACTERS_MAX, roleMax || ROLE_MAX_CHARACTERS_DEFAULT),
+                ),
+              )
+            }
           />
         </SettingsRow>
       </BoxedList>

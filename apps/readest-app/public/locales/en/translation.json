@@ -424,5 +424,7 @@
   "Rescan sections already recognised": "Rescan sections already recognised",
   "Off: sections already read are skipped, so a second run is cheap. On: every section is read again with the current prompt and model.": "Off: sections already read are skipped, so a second run is cheap. On: every section is read again with the current prompt and model.",
   "Untitled Book": "Untitled Book",
-  "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.": "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each."
+  "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.": "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.",
+  "Off: sections already read are skipped. On: every section is read again — remembered next time.": "Off: sections already read are skipped. On: every section is read again — remembered next time.",
+  "This book has one section, so there is nothing else to re-read.": "This book has one section, so there is nothing else to re-read."
 }

@@ -311,6 +311,20 @@ export const roleBatchOf = (aiSettings: AISettings | undefined): number => {
   return Math.max(ROLE_BATCH_MIN, Math.min(ROLE_BATCH_MAX, size || ROLE_BATCH_DEFAULT));
 };
 
+// Characters one table may hold before recognition stops creating new ones.
+// Library-wide, so a new book does not start from a number nobody remembers.
+export const ROLE_MAX_CHARACTERS_DEFAULT = 60;
+export const ROLE_MAX_CHARACTERS_MIN = 10;
+export const ROLE_MAX_CHARACTERS_MAX = 300;
+
+export const roleMaxCharactersOf = (aiSettings: AISettings | undefined): number => {
+  const limit = Math.round(Number(aiSettings?.roleMaxCharacters) || 0);
+  return Math.max(
+    ROLE_MAX_CHARACTERS_MIN,
+    Math.min(ROLE_MAX_CHARACTERS_MAX, limit || ROLE_MAX_CHARACTERS_DEFAULT),
+  );
+};
+
 /**
  * One abort signal for both the per-request timeout and the caller's own
  * cancellation (the whole-book scan's 「中断」). `abortedByCaller` lets a caller

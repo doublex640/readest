@@ -113,6 +113,23 @@ export interface AISettings {
    */
   roleBatchSize?: number;
 
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): how many characters one table may hold
+   * before recognition stops creating new ones (default 60, clamped 10–300).
+   * Library-wide: the cast of a novel does not change because you opened a
+   * different book, and a per-book value meant the same number had to be
+   * re-typed for every new book.
+   */
+  roleMaxCharacters?: number;
+
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): the 「重新扫描已扫过的章节」 box of the
+   * recognition dialog. Remembered because it is a working preference, not a
+   * per-run decision — someone who switched model provider still wants the
+   * untouched chapters to be the only work.
+   */
+  roleRescanAll?: boolean;
+
   spoilerProtection: boolean;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';

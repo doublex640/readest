@@ -50,6 +50,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan()}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={onStart}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
@@ -70,6 +72,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan({ paragraphs: 23, sections: 0, totalSections: 1, requests: 1 })}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
@@ -88,6 +92,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan({ sections: 0, totalSections: 1 })}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={onStart}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
@@ -100,38 +106,65 @@ describe('RecognizeDialog', () => {
     expect(onStart).toHaveBeenCalledWith('section', false);
   });
 
-  it('reads sections again only when the rescan box is ticked', () => {
-    // The 「清除扫描记录」 button is gone: a section read with the same rules is
-    // still skipped, but the run can be told to redo everything.
+  it('reports the box state instead of keeping it locally', () => {
+    // It is a remembered preference (AI settings), so the dialog only reflects
+    // it: ticking must go through the callback, not internal state.
+    const onRescanChange = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan({ sections: 0, totalSections: 9 })}
+        busy={false}
+        rescan={false}
+        onRescanChange={onRescanChange}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    fireEvent.click(screen.getByLabelText('Rescan sections already recognised'));
+    expect(onRescanChange).toHaveBeenCalledWith(true);
+  });
+
+  it('with everything scanned, a remembered rescan turns the single button into the whole book', () => {
     const onStart = vi.fn();
     render(
       <RecognizeDialog
         plan={plan({ sections: 0, totalSections: 9 })}
         busy={false}
+        rescan={true}
+        onRescanChange={vi.fn()}
         onStart={onStart}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
       />,
     );
     expect(screen.queryByText('This Section Only')).toBeNull();
-    fireEvent.click(screen.getByLabelText('Rescan sections already recognised'));
-    // With everything already scanned, a rescan is only meaningful as the
-    // whole book, so the single button follows the box.
     fireEvent.click(screen.getByText('This Section, Then the Whole Book'));
     expect(onStart).toHaveBeenCalledWith('book', true);
   });
 
-  it('hides the rescan box on a one-section book', () => {
+  it('shows the box on a one-section book, disabled and explained', () => {
+    // Hiding it made the feature undiscoverable on a single-section book, which
+    // is exactly the book the user was testing on.
     render(
       <RecognizeDialog
         plan={plan({ sections: 0, totalSections: 1 })}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
       />,
     );
-    expect(screen.queryByLabelText('Rescan sections already recognised')).toBeNull();
+    const box = screen.getByLabelText('Rescan sections already recognised') as HTMLInputElement;
+    expect(box.disabled).toBe(true);
+    expect(
+      screen.getByText('This book has one section, so there is nothing else to re-read.'),
+    ).toBeTruthy();
+    // And the single button stays a single button.
+    expect(screen.queryByText('This Section, Then the Whole Book')).toBeNull();
+    expect(screen.getByText('Start')).toBeTruthy();
   });
 
   it('says the rest is already scanned only when there is a rest', () => {
@@ -139,6 +172,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan({ sections: 0, totalSections: 9 })}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
@@ -152,6 +187,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan()}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
@@ -169,6 +206,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan({ willEnable: true })}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
@@ -192,6 +231,8 @@ describe('RecognizeDialog', () => {
           },
         })}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={vi.fn()}
         onCancel={vi.fn()}
@@ -207,6 +248,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan({ globalTable: table as never })}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={onAttach}
         onCancel={vi.fn()}
@@ -223,6 +266,8 @@ describe('RecognizeDialog', () => {
       <RecognizeDialog
         plan={plan()}
         busy={false}
+        rescan={false}
+        onRescanChange={vi.fn()}
         onStart={vi.fn()}
         onAttachAndStart={vi.fn()}
         onCancel={onCancel}

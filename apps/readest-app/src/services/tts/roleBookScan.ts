@@ -21,12 +21,11 @@
 //     book closes, and keeps everything already flushed when interrupted.
 
 import type { EnvConfigType } from '@/services/environment';
-import type { AISettings } from '@/services/ai/types';
 import type { RoleScanProgress, TTSRoleScanEntry, TTSRoleTable } from '@/types/book';
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
-import { aiDetectSpeakers, rolePromptOf, type AiCharacterSuggestion } from './roleAi';
+import { aiDetectSpeakers, roleMaxCharactersOf, type AiCharacterSuggestion } from './roleAi';
 import { sanitizeAliases } from './roleAliases';
 import { waitForForegroundAi } from './roleAiLock';
 import { activeRoleTables } from './roleStore';
@@ -69,43 +68,8 @@ export interface RoleScanSummary {
 
 const tasks = new Map<string, AbortController>();
 
-const DEFAULT_MAX_CHARACTERS = 60;
-
-const maxCharactersOf = (): number => {
-  const configured = Number(useTTSRoleStore.getState().bookConfig.maxCharactersPerTable);
-  const limit = Math.round(configured || DEFAULT_MAX_CHARACTERS);
-  return Math.max(10, Math.min(300, limit));
-};
-
-/**
- * Fingerprint of the rules a section is read with: provider, model, the speaker
- * system prompt actually sent (built-in or the user's own edit) and this book's
- * clues.
- *
- * Batch size is deliberately left out. Splitting the same text into 40- or
- * 100-paragraph calls does not change what the model is asked, and someone
- * tuning 「每次请求的段数」 should not silently trigger a whole-book re-read.
- */
-export const scanRuleSignature = (
-  aiSettings: AISettings | undefined,
-  bookPrompt: string,
-): string => {
-  const raw = [
-    aiSettings?.provider ?? '',
-    aiSettings?.openrouterModel ?? '',
-    aiSettings?.ollamaModel ?? '',
-    aiSettings?.openrouterBaseUrl ?? '',
-    aiSettings?.ollamaBaseUrl ?? '',
-    rolePromptOf('speaker', aiSettings),
-    bookPrompt,
-  ].join('\u0001');
-  let hash = 0x811c9dc5;
-  for (let index = 0; index < raw.length; index += 1) {
-    hash ^= raw.charCodeAt(index);
-    hash = Math.imul(hash, 0x01000193);
-  }
-  return (hash >>> 0).toString(36);
-};
+const maxCharactersOf = (): number =>
+  roleMaxCharactersOf(useSettingsStore.getState().settings?.aiSettings);
 
 export const roleScanRunning = (bookKey: string): boolean => tasks.has(bookKey);
 
@@ -253,17 +217,11 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
     entry: TTSRoleScanEntry;
   };
   const pending: PendingChapter[] = [];
-  // Entries written before the rules were fingerprinted. They are accepted once
-  // (so upgrading does not silently re-read a 300-chapter book) and stamped
-  // with the current rules here, which only touches the ledger — never the
-  // speaker answers, which is why they cannot ride along with `pending`.
-  const backfill: Record<string, TTSRoleScanEntry> = {};
   let lastFlush = Date.now();
 
   const flush = () => {
+    if (!pending.length) return;
     const state = useTTSRoleStore.getState();
-    const written = Object.keys(backfill).length > 0;
-    if (!pending.length && !written) return;
     const table = tableOf(tableId);
     if (table) {
       const model =
@@ -277,13 +235,12 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       for (const chapter of pending) {
         map = replaceChapterSpeakerAnswers(map, chapter.paragraphs, chapter.detected, model);
       }
-      if (pending.length && map) state.setSpeakerMap(envConfig, tableId, map);
+      if (map) state.setSpeakerMap(envConfig, tableId, map);
     }
-    const entries: Record<string, TTSRoleScanEntry> = { ...backfill };
+    const entries: Record<string, TTSRoleScanEntry> = {};
     for (const chapter of pending) entries[chapter.key] = chapter.entry;
     state.setRoleScanEntries(envConfig, entries);
     pending.length = 0;
-    for (const key of Object.keys(backfill)) delete backfill[key];
     lastFlush = Date.now();
   };
 
@@ -307,10 +264,6 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       progress.index = index;
       progress.paragraphs += paragraphs.length;
       const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-      const promptSig = scanRuleSignature(
-        aiSettings,
-        useTTSRoleStore.getState().bookConfig.bookPrompt ?? '',
-      );
       if (!paragraphs.length || !hasQuotedDialogue(paragraphs)) {
         // Nothing to attribute: record it so a later run does not re-read it.
         summary.skipped += 1;
@@ -325,7 +278,6 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
             sig: sectionSignature(paragraphs),
             paras: paragraphs.length,
             answered: 0,
-            promptSig,
           },
         });
         publish();
@@ -333,17 +285,14 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         continue;
       }
       const sig = sectionSignature(paragraphs);
-      const prior = useTTSRoleStore.getState().bookConfig.roleScan?.[key];
-      // An entry without `promptSig` predates the rule fingerprint; it is
-      // trusted once and stamped below rather than invalidated wholesale.
-      const sameRules = !!prior && (!prior.promptSig || prior.promptSig === promptSig);
-      if (!rescan && prior?.sig === sig && sameRules) {
-        if (prior && !prior.promptSig) backfill[key] = { ...prior, promptSig };
+      // Skipped on the paragraphs alone. Changing the prompt or the model does
+      // NOT invalidate a chapter: 「重新扫描已扫过的章节」 in the dialog is the one
+      // switch for that, because re-reading a whole book is the user's call.
+      if (!rescan && useTTSRoleStore.getState().bookConfig.roleScan?.[key]?.sig === sig) {
         summary.cached += 1;
         progress.cached += 1;
         progress.done += 1;
         publish();
-        if (Object.keys(backfill).length >= 3 || Date.now() - lastFlush > 15_000) flush();
         continue;
       }
 
@@ -404,7 +353,7 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         key,
         paragraphs,
         detected,
-        entry: { at: Date.now(), sig, paras: paragraphs.length, answered, promptSig },
+        entry: { at: Date.now(), sig, paras: paragraphs.length, answered },
       });
       publish();
       if (pending.length >= 3 || Date.now() - lastFlush > 15_000) flush();

@@ -384,9 +384,6 @@ export const normalizeRoleConfig = (
           poolRandomCount: Math.max(1, Math.min(8, Math.round(Number(raw?.poolRandomCount)))),
         }
       : {}),
-    ...(Number(raw?.maxCharactersPerTable) > 0
-      ? { maxCharactersPerTable: Math.round(Number(raw?.maxCharactersPerTable)) }
-      : {}),
     ...(raw?.roleScan && typeof raw.roleScan === 'object'
       ? { roleScan: normalizeRoleScan(raw.roleScan) }
       : {}),
@@ -431,7 +428,6 @@ const normalizeRoleScan = (raw: unknown): Record<string, TTSRoleScanEntry> => {
       sig,
       paras: Math.max(0, Number(entry?.paras) || 0),
       answered: Math.max(0, Number(entry?.answered) || 0),
-      ...(entry?.promptSig ? { promptSig: String(entry.promptSig) } : {}),
     };
   }
   return out;

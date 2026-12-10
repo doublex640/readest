@@ -720,8 +720,9 @@ export interface TTSRoleVoicesConfig {
   // and off by default, because on means a single click rewrites every
   // hand-picked voice.
   assignOverwriteVoices?: boolean;
-  // LOCAL CUSTOMIZATION (not upstream): how many characters one book's table
-  // may hold before AI recognition stops creating new ones (default 60).
+  // Removed: the character cap moved to `AISettings.roleMaxCharacters` (one
+  // value for the whole library). Kept in the type only so an old config still
+  // parses; nothing reads it any more.
   maxCharactersPerTable?: number;
   // LOCAL CUSTOMIZATION (not upstream): per-book ledger of the whole-book
   // scan. Kept on the BOOK config, not on the table: a table can be global and
@@ -736,15 +737,6 @@ export interface TTSRoleScanEntry {
   sig: string;
   paras: number;
   answered: number;
-  /**
-   * LOCAL CUSTOMIZATION (not upstream): fingerprint of the rules this section
-   * was read with — provider, model and the speaker prompt (built-in or edited,
-   * plus this book's clues). A section read with an older prompt is not
-   * "already done": the answer would be the old prompt's, which is exactly the
-   * case the manual 「清除扫描记录」 button used to cover. Entries written before
-   * this field existed carry no value and are backfilled on the next run.
-   */
-  promptSig?: string;
 }
 
 /** Live progress of the whole-book scan (never persisted). */

@@ -232,8 +232,6 @@ interface TTSRoleState {
     entries: Record<string, TTSRoleScanEntry>,
   ) => void;
   clearRoleScan: (envConfig: EnvConfigType | null) => void;
-  /** Per-book cap on automatically created characters (default 60). */
-  setMaxCharactersPerTable: (envConfig: EnvConfigType | null, limit: number) => void;
   // Transient (never persisted): what the progress bar reads.
   scan: RoleScanProgress | null;
   setScan: (scan: RoleScanProgress | null) => void;
@@ -403,14 +401,6 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       ...state.bookConfig,
       roleScan: { ...(state.bookConfig.roleScan ?? {}), ...entries },
     };
-    persistBook(envConfig, state.bookKey, bookConfig);
-    set({ bookConfig });
-  },
-
-  setMaxCharactersPerTable: (envConfig, limit) => {
-    const state = get();
-    const next = Math.max(10, Math.min(300, Math.round(Number(limit) || 0) || 60));
-    const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig, maxCharactersPerTable: next };
     persistBook(envConfig, state.bookKey, bookConfig);
     set({ bookConfig });
   },

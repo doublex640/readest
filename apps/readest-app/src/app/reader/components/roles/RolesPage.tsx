@@ -1306,6 +1306,8 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
         <RecognizeDialog
           plan={recognize.plan}
           busy={recognize.busy}
+          rescan={recognize.rescan}
+          onRescanChange={recognize.setRescan}
           onStart={(scope, rescan) => void recognize.start(scope, { rescan })}
           onAttachAndStart={(rescan) => void recognize.attachAndStart({ rescan })}
           onCancel={recognize.close}
