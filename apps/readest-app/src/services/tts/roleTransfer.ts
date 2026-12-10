@@ -295,7 +295,7 @@ export const applyRoleImport = (
     summary.groupKeys += 1;
   }
 
-  let tables = [...current.tables];
+  const tables = [...current.tables];
   const byTitle = new Map(tables.map((table, index) => [table.title, index]));
   for (const raw of payload.tables ?? []) {
     const source = (raw ?? {}) as Partial<TTSRoleTable>;

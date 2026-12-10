@@ -1,4 +1,5 @@
 import type {
+  TTSBookPromptProfile,
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRolePoolCategory,
@@ -367,6 +368,10 @@ export const normalizeRoleConfig = (
     speakerMap: normalizeSpeakerMap(raw?.speakerMap),
     // LOCAL CUSTOMIZATION: this book's recognition clues (see `bookPrompt`).
     ...(raw?.bookPrompt ? { bookPrompt: String(raw.bookPrompt) } : {}),
+    ...(raw?.bookPromptProfileId ? { bookPromptProfileId: String(raw.bookPromptProfileId) } : {}),
+    ...(Array.isArray(raw?.bookPromptProfiles)
+      ? { bookPromptProfiles: normalizeBookPromptProfiles(raw.bookPromptProfiles) }
+      : {}),
     // LOCAL CUSTOMIZATION: the assignment page's overwrite switch and the
     // per-book whole-book scan ledger. Both are book-scope fields.
     ...(raw?.assignOverwriteVoices === true ? { assignOverwriteVoices: true } : {}),
@@ -388,6 +393,31 @@ export const normalizeRoleConfig = (
   };
 };
 
+// A saved scheme without a name, a body or an id could never be picked or
+// deleted from the list, so it is dropped instead of rendered as a dead chip.
+const normalizeBookPromptProfiles = (raw: unknown): TTSBookPromptProfile[] => {
+  if (!Array.isArray(raw)) return [];
+  const out: TTSBookPromptProfile[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const value = item as Partial<TTSBookPromptProfile> | null;
+    const id = String(value?.id ?? '');
+    const name = String(value?.name ?? '').trim();
+    const prompt = typeof value?.prompt === 'string' ? value.prompt : '';
+    if (!id || !name || !prompt.trim() || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      name,
+      prompt,
+      bookHash: String(value?.bookHash ?? ''),
+      bookTitle: String(value?.bookTitle ?? ''),
+      savedAt: Number(value?.savedAt) || 0,
+    });
+  }
+  return out;
+};
+
 // A ledger entry without a usable signature would skip a section forever, so
 // anything malformed is dropped instead of kept.
 const normalizeRoleScan = (raw: unknown): Record<string, TTSRoleScanEntry> => {
@@ -401,6 +431,7 @@ const normalizeRoleScan = (raw: unknown): Record<string, TTSRoleScanEntry> => {
       sig,
       paras: Math.max(0, Number(entry?.paras) || 0),
       answered: Math.max(0, Number(entry?.answered) || 0),
+      ...(entry?.promptSig ? { promptSig: String(entry.promptSig) } : {}),
     };
   }
   return out;

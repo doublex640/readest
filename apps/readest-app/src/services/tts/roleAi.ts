@@ -298,6 +298,19 @@ export const roleTimeoutOf = (aiSettings: AISettings | undefined): number => {
   return clamped * 1000;
 };
 
+// Paragraphs per request. 60 was hard-coded: enough that a chapter usually goes
+// out in one call, few enough that a slow local model still finishes before the
+// timeout. Making it a setting lets a small model take 20 and a cloud model take
+// 150; the default stays 60 so nothing changes for anyone who never opens it.
+export const ROLE_BATCH_DEFAULT = 60;
+export const ROLE_BATCH_MIN = 10;
+export const ROLE_BATCH_MAX = 200;
+
+export const roleBatchOf = (aiSettings: AISettings | undefined): number => {
+  const size = Math.round(Number(aiSettings?.roleBatchSize) || 0);
+  return Math.max(ROLE_BATCH_MIN, Math.min(ROLE_BATCH_MAX, size || ROLE_BATCH_DEFAULT));
+};
+
 /**
  * One abort signal for both the per-request timeout and the caller's own
  * cancellation (the whole-book scan's 「中断」). `abortedByCaller` lets a caller
@@ -334,7 +347,7 @@ export async function aiCreateCharacters(
     paragraphs,
     aiSettings,
     bookPrompt,
-    batchSize = 60,
+    batchSize,
     timeoutMs = roleTimeoutOf(aiSettings),
     signal,
     onProgress,
@@ -345,9 +358,10 @@ export async function aiCreateCharacters(
     );
   }
 
+  const perRequest = batchSize ?? roleBatchOf(aiSettings);
   const batches: string[][] = [];
-  for (let index = 0; index < paragraphs.length; index += batchSize) {
-    batches.push(paragraphs.slice(index, index + batchSize));
+  for (let index = 0; index < paragraphs.length; index += perRequest) {
+    batches.push(paragraphs.slice(index, index + perRequest));
   }
   if (!batches.length) return [];
   if (batches.length === 1 && batches[0]!.join('').length > 240_000) {
@@ -619,7 +633,7 @@ export async function aiDetectSpeakers(
     paragraphs,
     aiSettings,
     bookPrompt,
-    batchSize = 60,
+    batchSize,
     timeoutMs = roleTimeoutOf(aiSettings),
     signal,
     tables,
@@ -699,8 +713,9 @@ export async function aiDetectSpeakers(
     onProgress?.(Math.min(offset + texts.length, paragraphs.length), paragraphs.length);
   };
 
-  for (let start = 0; start < paragraphs.length; start += batchSize) {
-    await runBatch(paragraphs.slice(start, start + batchSize), start);
+  const perRequest = batchSize ?? roleBatchOf(aiSettings);
+  for (let start = 0; start < paragraphs.length; start += perRequest) {
+    await runBatch(paragraphs.slice(start, start + perRequest), start);
   }
   onProgress?.(paragraphs.length, paragraphs.length);
   return { entries, blocks, roles: mergeSuggestions([roles]), answered };

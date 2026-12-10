@@ -106,6 +106,13 @@ export interface AISettings {
    */
   roleTimeoutSec?: number;
 
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): paragraphs sent to the model per
+   * request (default 60, clamped 10–200). Only the three batched role calls
+   * read it — create / speakers / cleanup; gender and voice are one-shot.
+   */
+  roleBatchSize?: number;
+
   spoilerProtection: boolean;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';

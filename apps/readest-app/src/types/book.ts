@@ -651,6 +651,27 @@ export type TTSRoleScope = 'off' | 'book' | 'global';
 // A table's own scope: only its book, or every book (one at a time).
 export type TTSRoleTableScope = 'book' | 'global';
 
+/**
+ * LOCAL CUSTOMIZATION (not upstream): a saved 「本书提示词」 scheme.
+ *
+ * Schemes live in ONE library-wide list on the global config, but each one
+ * remembers the book it was written for and only takes effect on that book.
+ * That is deliberate: the user asked to see every scheme from every book when
+ * they open this page ("just not applied here by default"), which is how a
+ * recurring cast sheet can be reused by clicking it — while a scheme written
+ * for 哈利·波特 still cannot leak into 射雕 on its own.
+ */
+export interface TTSBookPromptProfile {
+  id: string;
+  name: string;
+  prompt: string;
+  /** Book this scheme was written for (`bookHashOf(bookKey)`). */
+  bookHash: string;
+  /** Title at save time, for the picker; a rename elsewhere does not rewrite it. */
+  bookTitle: string;
+  savedAt: number;
+}
+
 export interface TTSRoleVoicesConfig {
   // Book-level master switch. Absent/true = on; `false` reads the book
   // entirely with the language's default voice, cards and data untouched.
@@ -682,6 +703,13 @@ export interface TTSRoleVoicesConfig {
   // guide written for 《哈利·波特》 ("哈利 is the protagonist, the name inside a
   // quote is usually the person being addressed") never leaks into another book.
   bookPrompt?: string;
+  // LOCAL CUSTOMIZATION (not upstream): the saved scheme the book's clue text
+  // came from, if it still matches. Cleared as soon as the text is edited, so
+  // 「已选中的方案」 never claims a text it no longer holds.
+  bookPromptProfileId?: string;
+  // LOCAL CUSTOMIZATION (not upstream): every saved scheme of the whole
+  // library. Global config only — a book config never carries the list.
+  bookPromptProfiles?: TTSBookPromptProfile[];
   // LOCAL CUSTOMIZATION (not upstream): AI speaker answers of this book. Kept
   // only for data written before speakers moved into the character table; the
   // load path migrates it into the book's table, and playback falls back to it
@@ -708,6 +736,15 @@ export interface TTSRoleScanEntry {
   sig: string;
   paras: number;
   answered: number;
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): fingerprint of the rules this section
+   * was read with — provider, model and the speaker prompt (built-in or edited,
+   * plus this book's clues). A section read with an older prompt is not
+   * "already done": the answer would be the old prompt's, which is exactly the
+   * case the manual 「清除扫描记录」 button used to cover. Entries written before
+   * this field existed carry no value and are backfilled on the next run.
+   */
+  promptSig?: string;
 }
 
 /** Live progress of the whole-book scan (never persisted). */

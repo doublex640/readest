@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { hasQuotedDialogue, paragraphsOfBody, sectionSignature } from '@/services/tts/chapterText';
+import { scanRuleSignature } from '@/services/tts/roleBookScan';
 
 // LOCAL CUSTOMIZATION (not upstream): the whole-book scan's two cheap gates.
 // Both are load-bearing: a wrong "no dialogue" verdict permanently skips a
@@ -41,5 +42,44 @@ describe('sectionSignature', () => {
   it('keeps the paragraph count in the key so a truncated section is not cached', () => {
     expect(sectionSignature(['a']).split(':')[0]).toBe('1');
     expect(sectionSignature(['a', 'b']).split(':')[0]).toBe('2');
+  });
+});
+
+// The scan used to skip a section when its PARAGRAPHS were unchanged, even if
+// the prompt or the model had been replaced — which is why 「清除扫描记录」 had to
+// exist. The rules are fingerprinted now; this is what makes that button go.
+describe('scanRuleSignature', () => {
+  const base = (over: Record<string, unknown> = {}) =>
+    ({
+      provider: 'openai-compatible',
+      ollamaModel: 'Qwen4-35B-A3B',
+      ollamaBaseUrl: 'http://127.0.0.1:1234',
+      ...over,
+    }) as never;
+
+  it('is stable for the same rules and the same clues', () => {
+    expect(scanRuleSignature(base(), '主角哈利')).toBe(scanRuleSignature(base(), '主角哈利'));
+  });
+
+  it('changes when this book’s clues change', () => {
+    expect(scanRuleSignature(base(), '主角哈利')).not.toBe(scanRuleSignature(base(), '主角郭靖'));
+  });
+
+  it('changes when the model changes', () => {
+    expect(scanRuleSignature(base(), '主角哈利')).not.toBe(
+      scanRuleSignature(base({ ollamaModel: 'Qwen4-72B' }), '主角哈利'),
+    );
+  });
+
+  it('changes when the speaker prompt is edited', () => {
+    expect(scanRuleSignature(base(), '主角哈利')).not.toBe(
+      scanRuleSignature(base({ roleSystemPrompt: '你是标注助手' }), '主角哈利'),
+    );
+  });
+
+  it('ignores the batch size: splitting the same text differently asks the same question', () => {
+    expect(scanRuleSignature(base(), '主角哈利')).toBe(
+      scanRuleSignature(base({ roleBatchSize: 150 }), '主角哈利'),
+    );
   });
 });

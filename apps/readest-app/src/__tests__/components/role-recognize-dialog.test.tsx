@@ -23,6 +23,7 @@ const plan = (over: Partial<RecognizePlan> = {}): RecognizePlan => ({
   sections: 42,
   totalSections: 43,
   requests: 2,
+  batch: 60,
   willEnable: false,
   fallback: { items: [], skipped: [] },
   globalTable: null,
@@ -57,9 +58,9 @@ describe('RecognizeDialog', () => {
     expect(screen.getByText(/This section: 120 paragraphs/)).toBeTruthy();
     expect(screen.getByText(/Characters: 12 of 60/)).toBeTruthy();
     fireEvent.click(screen.getByText('This Section, Then the Whole Book'));
-    expect(onStart).toHaveBeenCalledWith('book');
+    expect(onStart).toHaveBeenCalledWith('book', false);
     fireEvent.click(screen.getByText('This Section Only'));
-    expect(onStart).toHaveBeenCalledWith('section');
+    expect(onStart).toHaveBeenCalledWith('section', false);
   });
 
   it('states the request count exactly, without hedging', () => {
@@ -75,7 +76,9 @@ describe('RecognizeDialog', () => {
       />,
     );
     expect(
-      screen.getByText('This section: 23 paragraphs, 1 AI request(s) of up to 60 paragraphs each.'),
+      screen.getByText(
+        'This section: 23 paragraphs, 1 AI request(s) of at most 60 paragraphs each.',
+      ),
     ).toBeTruthy();
   });
 
@@ -94,7 +97,41 @@ describe('RecognizeDialog', () => {
     expect(screen.queryByText('This Section, Then the Whole Book')).toBeNull();
     expect(screen.queryByText('Every other section is already scanned.')).toBeNull();
     fireEvent.click(screen.getByText('Start'));
-    expect(onStart).toHaveBeenCalledWith('section');
+    expect(onStart).toHaveBeenCalledWith('section', false);
+  });
+
+  it('reads sections again only when the rescan box is ticked', () => {
+    // The 「清除扫描记录」 button is gone: a section read with the same rules is
+    // still skipped, but the run can be told to redo everything.
+    const onStart = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan({ sections: 0, totalSections: 9 })}
+        busy={false}
+        onStart={onStart}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('This Section Only')).toBeNull();
+    fireEvent.click(screen.getByLabelText('Rescan sections already recognised'));
+    // With everything already scanned, a rescan is only meaningful as the
+    // whole book, so the single button follows the box.
+    fireEvent.click(screen.getByText('This Section, Then the Whole Book'));
+    expect(onStart).toHaveBeenCalledWith('book', true);
+  });
+
+  it('hides the rescan box on a one-section book', () => {
+    render(
+      <RecognizeDialog
+        plan={plan({ sections: 0, totalSections: 1 })}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByLabelText('Rescan sections already recognised')).toBeNull();
   });
 
   it('says the rest is already scanned only when there is a rest', () => {

@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { EnvConfigType } from '@/services/environment';
 import type {
   RoleScanProgress,
+  TTSBookPromptProfile,
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRolePoolItem,
@@ -206,6 +207,18 @@ interface TTSRoleState {
   // LOCAL CUSTOMIZATION: store one AI speaker pass for this book.
   setBookPrompt: (envConfig: EnvConfigType | null, prompt: string) => void;
 
+  // LOCAL CUSTOMIZATION (not upstream): named 「本书提示词」 schemes. The list is
+  // library-wide so every book's schemes are visible from any book, but a
+  // scheme only goes live on the book it belongs to until the user clicks it
+  // there — then that book's text is replaced and the scheme is remembered as
+  // its current one.
+  saveBookPromptProfile: (
+    envConfig: EnvConfigType | null,
+    input: { name: string; prompt: string; bookTitle: string },
+  ) => void;
+  applyBookPromptProfile: (envConfig: EnvConfigType | null, profileId: string) => void;
+  deleteBookPromptProfile: (envConfig: EnvConfigType | null, profileId: string) => void;
+
   // Speakers are part of the character table, so 「挂载到本书」 carries them and
   // a table recognised on another book keeps its attribution. One pass, one
   // table: the write replaces whatever the table held for the recognised text.
@@ -339,6 +352,7 @@ const updateGlobal = (
       | 'allowRepeatVoices'
       | 'poolRandomCount'
       | 'assignOverwriteVoices'
+      | 'bookPromptProfiles'
     >
   >,
 ): void => {
@@ -433,12 +447,84 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
 
   setBookPrompt: (envConfig, prompt) => {
     const state = get();
+    const text = String(prompt ?? '');
+    const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig, bookPrompt: text };
+    // Typing detaches the scheme: the chip must not keep claiming a text the
+    // book no longer holds.
+    if (bookConfig.bookPromptProfileId) {
+      const profile = (state.globalConfig.bookPromptProfiles ?? []).find(
+        (item) => item.id === bookConfig.bookPromptProfileId,
+      );
+      if (!profile || profile.prompt !== text) delete bookConfig.bookPromptProfileId;
+    }
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
+
+  saveBookPromptProfile: (envConfig, input) => {
+    const state = get();
+    const name = input.name.trim();
+    const prompt = input.prompt.trim();
+    if (!name || !prompt) return;
+    const bookHash = bookHashOf(state.bookKey);
+    const bookTitle = input.bookTitle.trim();
+    const existing = state.globalConfig.bookPromptProfiles ?? [];
+    // Same book + same name = an edit of that scheme, not a second one with the
+    // same label. A name used by ANOTHER book stays untouched: two books can
+    // both have a scheme called 「主角表」 and the picker tells them apart.
+    const clash = existing.find(
+      (item) => item.name === name && item.bookHash === bookHash && !!bookHash,
+    );
+    const profile: TTSBookPromptProfile = {
+      id: clash?.id ?? `bp${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`,
+      name,
+      prompt,
+      bookHash,
+      bookTitle,
+      savedAt: Date.now(),
+    };
+    const profiles = clash
+      ? existing.map((item) => (item.id === clash.id ? profile : item))
+      : [...existing, profile];
+    updateGlobal(envConfig, state, set, { bookPromptProfiles: profiles });
     const bookConfig: TTSRoleVoicesConfig = {
       ...state.bookConfig,
-      bookPrompt: String(prompt ?? ''),
+      bookPrompt: prompt,
+      bookPromptProfileId: profile.id,
     };
     persistBook(envConfig, state.bookKey, bookConfig);
     set({ bookConfig });
+  },
+
+  applyBookPromptProfile: (envConfig, profileId) => {
+    const state = get();
+    const profile = (state.globalConfig.bookPromptProfiles ?? []).find(
+      (item) => item.id === profileId,
+    );
+    if (!profile) return;
+    const bookConfig: TTSRoleVoicesConfig = {
+      ...state.bookConfig,
+      bookPrompt: profile.prompt,
+      bookPromptProfileId: profile.id,
+    };
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
+
+  deleteBookPromptProfile: (envConfig, profileId) => {
+    const state = get();
+    const profiles = (state.globalConfig.bookPromptProfiles ?? []).filter(
+      (item) => item.id !== profileId,
+    );
+    updateGlobal(envConfig, state, set, { bookPromptProfiles: profiles });
+    // The text stays put: deleting a saved copy must not silently change what
+    // this book's recognition is told.
+    if (state.bookConfig.bookPromptProfileId === profileId) {
+      const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig };
+      delete bookConfig.bookPromptProfileId;
+      persistBook(envConfig, state.bookKey, bookConfig);
+      set({ bookConfig });
+    }
   },
 
   setSpeakerMap: (envConfig, tableId, map) =>

@@ -13,6 +13,7 @@ import {
   aiCreateReady,
   aiDetectSpeakers,
   aiJudgeGenders,
+  roleBatchOf,
   roleTimeoutOf,
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
@@ -57,8 +58,10 @@ export interface RecognizePlan {
   sections: number;
   /** Sections in the book, so a one-section book is not told about "the rest". */
   totalSections: number;
-  /** Rough request count for the open section (60 paragraphs per call). */
+  /** Request count for the open section, at the configured batch size. */
   requests: number;
+  /** Paragraphs per request (settings → AI 助手 → 多角色朗读 AI 识别设置). */
+  batch: number;
   willEnable: boolean;
   fallback: FallbackFillPlan;
   /** Set when this book reads with a global table — writes would cross books. */
@@ -114,9 +117,9 @@ export interface RecognizeRun {
   plan: RecognizePlan | null;
   open: () => void;
   close: () => void;
-  start: (scope: RecognizeScope) => Promise<void>;
+  start: (scope: RecognizeScope, options?: { rescan?: boolean }) => Promise<void>;
   /** 「先挂载到本书」: narrow the global table to this book, then start. */
-  attachAndStart: () => Promise<void>;
+  attachAndStart: (options?: { rescan?: boolean }) => Promise<void>;
   scan: RoleScanProgress | null;
   scanning: boolean;
   stopScan: () => void;
@@ -159,7 +162,8 @@ export const useRoleRecognize = (options: {
       paragraphs: paragraphs.length,
       sections,
       totalSections: Math.max(total, 1),
-      requests: Math.max(1, Math.ceil(paragraphs.length / 60)),
+      requests: Math.max(1, Math.ceil(paragraphs.length / roleBatchOf(aiSettings))),
+      batch: roleBatchOf(aiSettings),
       willEnable: state.bookConfig.enabled === false,
       fallback: planFallbackFill({
         pool: state.globalConfig.pool ?? [],
@@ -193,7 +197,7 @@ export const useRoleRecognize = (options: {
   const close = React.useCallback(() => setPlan(null), []);
 
   const start = React.useCallback(
-    async (scope: RecognizeScope) => {
+    async (scope: RecognizeScope, options?: { rescan?: boolean }) => {
       if (!bookKey || busy) return;
       setPlan(null);
       setBusy(true);
@@ -239,7 +243,14 @@ export const useRoleRecognize = (options: {
 
         // ⑤ the rest of the book, in the background
         if (scope === 'book' && table) {
-          void runScan({ envConfig, bookKey, lang, table, _ });
+          void runScan({
+            envConfig,
+            bookKey,
+            lang,
+            table,
+            rescan: options?.rescan === true,
+            _,
+          });
         }
       } catch (err) {
         if (wasEnabled === false) useTTSRoleStore.getState().setEnabled(envConfig, false);
@@ -254,29 +265,32 @@ export const useRoleRecognize = (options: {
     [bookKey, busy, envConfig, groups, lang, assignVoices, _],
   );
 
-  const attachAndStart = React.useCallback(async () => {
-    if (!bookKey) return;
-    const table = plan?.globalTable ?? null;
-    if (!table) {
-      await start('book');
-      return;
-    }
-    const state = useTTSRoleStore.getState();
-    // Narrowing a global table parks whatever this book used; with a rival in
-    // place the scope select's merge question owns that decision, not this
-    // dialog — send the user there instead of silently dropping a cast.
-    if (bookScopeRival(state.globalConfig.tables ?? [], table.id, bookKey)) {
-      toast(
-        'warning',
-        _('This book already has a table in use — narrow the global table on its card first'),
-      );
+  const attachAndStart = React.useCallback(
+    async (options?: { rescan?: boolean }) => {
+      if (!bookKey) return;
+      const table = plan?.globalTable ?? null;
+      if (!table) {
+        await start('book', options);
+        return;
+      }
+      const state = useTTSRoleStore.getState();
+      // Narrowing a global table parks whatever this book used; with a rival in
+      // place the scope select's merge question owns that decision, not this
+      // dialog — send the user there instead of silently dropping a cast.
+      if (bookScopeRival(state.globalConfig.tables ?? [], table.id, bookKey)) {
+        toast(
+          'warning',
+          _('This book already has a table in use — narrow the global table on its card first'),
+        );
+        setPlan(null);
+        return;
+      }
+      state.setTableScope(envConfig, table.id, 'book', { merge: false });
       setPlan(null);
-      return;
-    }
-    state.setTableScope(envConfig, table.id, 'book', { merge: false });
-    setPlan(null);
-    await start('book');
-  }, [bookKey, plan, envConfig, start, _]);
+      await start('book', options);
+    },
+    [bookKey, plan, envConfig, start, _],
+  );
 
   const stopScan = React.useCallback(() => {
     if (bookKey) stopRoleScan(bookKey);
@@ -309,15 +323,18 @@ const runScan = async (args: {
   bookKey: string;
   lang: string;
   table: TTSRoleTable;
+  /** Ignore the scan ledger and read every section again. */
+  rescan?: boolean;
   _: (key: string, vars?: Record<string, string | number>) => string;
 }) => {
-  const { envConfig, bookKey, lang, table, _ } = args;
+  const { envConfig, bookKey, lang, table, rescan, _ } = args;
   const summary = await startRoleScan({
     envConfig,
     bookKey,
     lang,
     tableId: table.id,
     fromIndex: currentSectionIndex(bookKey),
+    rescan: rescan === true,
   });
   if (summary.error) {
     toast('error', _('Whole-book scan failed: {{error}}', { error: summary.error }));
@@ -565,8 +582,8 @@ const recognizeSection = async (args: {
 interface RecognizeDialogProps {
   plan: RecognizePlan;
   busy: boolean;
-  onStart: (scope: RecognizeScope) => void;
-  onAttachAndStart: () => void;
+  onStart: (scope: RecognizeScope, rescan: boolean) => void;
+  onAttachAndStart: (rescan: boolean) => void;
   onCancel: () => void;
 }
 
@@ -579,6 +596,10 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
   onCancel,
 }) => {
   const _ = useTranslation();
+  // Off by default, and only shown when there is something a rescan could
+  // redo: the ledger normally skips sections it already read, which is what
+  // keeps a second run cheap.
+  const [rescan, setRescan] = React.useState(false);
   const fixed = plan.fallback.items.map((item) =>
     _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'),
   );
@@ -601,10 +622,11 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
             )}
             <li>
               {_(
-                'This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of up to 60 paragraphs each.',
+                'This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.',
                 {
                   paragraphs: plan.paragraphs,
                   requests: plan.requests,
+                  batch: plan.batch,
                 },
               )}
             </li>
@@ -659,6 +681,25 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
               )}
             </li>
           </ul>
+          {plan.totalSections > 1 && !plan.globalTable && (
+            <label className='mt-3 flex items-start gap-2 text-sm'>
+              <input
+                type='checkbox'
+                className='checkbox checkbox-sm mt-0.5'
+                checked={rescan}
+                aria-label={_('Rescan sections already recognised')}
+                onChange={(event) => setRescan(event.target.checked)}
+              />
+              <span className='min-w-0'>
+                <span className='block'>{_('Rescan sections already recognised')}</span>
+                <span className='text-base-content/55 block text-xs leading-snug'>
+                  {_(
+                    'Off: sections already read are skipped, so a second run is cheap. On: every section is read again with the current prompt and model.',
+                  )}
+                </span>
+              </span>
+            </label>
+          )}
           <div className='modal-action flex-wrap'>
             <button className='btn btn-ghost btn-sm' disabled={busy} onClick={onCancel}>
               {_('Cancel')}
@@ -668,41 +709,51 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
                 <button
                   className='btn btn-ghost btn-sm'
                   disabled={busy}
-                  onClick={() => onStart('section')}
+                  onClick={() => onStart('section', rescan)}
                 >
                   {_('This Section Only')}
                 </button>
                 <button
                   className='btn btn-primary btn-sm'
                   disabled={busy}
-                  onClick={onAttachAndStart}
+                  onClick={() => onAttachAndStart(rescan)}
                 >
                   {_('Attach to This Book and Start')}
                 </button>
               </>
-            ) : plan.sections === 0 ? (
+            ) : plan.sections === 0 && !rescan ? (
               // One section, or everything already scanned: the two scopes would
               // do exactly the same thing, so there is only one button.
               <button
                 className='btn btn-primary btn-sm'
                 disabled={busy}
-                onClick={() => onStart('section')}
+                onClick={() => onStart('section', false)}
               >
                 {_('Start')}
+              </button>
+            ) : plan.sections === 0 ? (
+              // Everything is scanned and a rescan was asked for: the only
+              // useful scope left is the whole book.
+              <button
+                className='btn btn-primary btn-sm'
+                disabled={busy}
+                onClick={() => onStart('book', true)}
+              >
+                {_('This Section, Then the Whole Book')}
               </button>
             ) : (
               <>
                 <button
                   className='btn btn-ghost btn-sm'
                   disabled={busy}
-                  onClick={() => onStart('section')}
+                  onClick={() => onStart('section', false)}
                 >
                   {_('This Section Only')}
                 </button>
                 <button
                   className='btn btn-primary btn-sm'
                   disabled={busy}
-                  onClick={() => onStart('book')}
+                  onClick={() => onStart('book', rescan)}
                 >
                   {_('This Section, Then the Whole Book')}
                 </button>

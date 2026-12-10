@@ -30,6 +30,15 @@ import {
 import { eventDispatcher } from '@/utils/event';
 import { exportReedyMetricsBundle } from '@/services/reedy/instrumentation';
 import { isTauriAppPlatform } from '@/services/environment';
+import { useTTSRoleStore } from '@/store/ttsRoleStore';
+import {
+  ROLE_BATCH_DEFAULT,
+  ROLE_BATCH_MAX,
+  ROLE_BATCH_MIN,
+  ROLE_TIMEOUT_DEFAULT_SEC,
+  roleBatchOf,
+  roleTimeoutOf,
+} from '@/services/tts/roleAi';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
 
 type ConnectionStatus = 'idle' | 'testing' | 'success' | 'error';
@@ -141,6 +150,17 @@ const AIPanel: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
+  // LOCAL CUSTOMIZATION: the multi-role recognition block. Timeout and batch
+  // size are global AI settings; the character cap is per book, so it writes to
+  // the tts role store instead and is only editable while a book is loaded.
+  const [roleTimeout, setRoleTimeout] = useState(
+    Math.round(roleTimeoutOf(aiSettings) / 1000) || ROLE_TIMEOUT_DEFAULT_SEC,
+  );
+  const [roleBatch, setRoleBatch] = useState(roleBatchOf(aiSettings));
+  const roleBookKey = useTTSRoleStore((state) => state.bookKey);
+  const roleMaxStored = useTTSRoleStore((state) => state.bookConfig.maxCharactersPerTable);
+  const setMaxCharactersPerTable = useTTSRoleStore((state) => state.setMaxCharactersPerTable);
+  const [roleMax, setRoleMax] = useState(Math.max(10, Math.min(300, Number(roleMaxStored) || 60)));
   const defaultFieldsRef = useRef<ProfileFields | null>(null);
   if (!defaultFieldsRef.current) {
     defaultFieldsRef.current = fieldsFromState({
@@ -188,6 +208,22 @@ const AIPanel: React.FC = () => {
   useEffect(() => {
     settingsRef.current = settings;
   }, [settings]);
+
+  // Keep the multi-role boxes in step when settings change elsewhere (profile
+  // switch, import, reset) — but only those fields, so typing is not clobbered.
+  useEffect(() => {
+    setRoleTimeout(Math.round(roleTimeoutOf(aiSettings) / 1000) || ROLE_TIMEOUT_DEFAULT_SEC);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiSettings.roleTimeoutSec]);
+
+  useEffect(() => {
+    setRoleBatch(roleBatchOf(aiSettings));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiSettings.roleBatchSize]);
+
+  useEffect(() => {
+    setRoleMax(Math.max(10, Math.min(300, Number(roleMaxStored) || 60)));
+  }, [roleMaxStored, roleBookKey]);
 
   const saveAiSetting = useCallback(
     async (key: keyof AISettings, value: AISettings[keyof AISettings]) => {
@@ -1257,6 +1293,89 @@ const AIPanel: React.FC = () => {
             )}
           </div>
         </div>
+      </BoxedList>
+
+      {/* LOCAL CUSTOMIZATION: the multi-role recognition block, right under
+          「测试连接」. Only 「AI 识别」 and the whole-book scan read these —
+          narration itself is unaffected, which is why they are not in the
+          multi-role panel next to the switch. */}
+      <BoxedList
+        title={_('Multi-role narration AI recognition')}
+        description={_(
+          'Applies to the 「AI Recognize」 button and the whole-book scan. Narration itself is not affected.',
+        )}
+      >
+        <SettingsRow
+          label={_('Timeout per AI request (seconds)')}
+          description={_('A local model can take longer; a timeout stops the run')}
+        >
+          <input
+            type='number'
+            className='input w-24 text-end'
+            min={30}
+            max={900}
+            step={10}
+            value={roleTimeout}
+            aria-label={_('Timeout per AI request (seconds)')}
+            onChange={(event) => setRoleTimeout(Number(event.target.value) || 0)}
+            onBlur={() =>
+              saveAiSetting(
+                'roleTimeoutSec',
+                Math.max(30, Math.min(900, roleTimeout || ROLE_TIMEOUT_DEFAULT_SEC)),
+              )
+            }
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          label={_('Paragraphs per request')}
+          description={_('Fewer paragraphs per call means more calls')}
+        >
+          <input
+            type='number'
+            className='input w-24 text-end'
+            min={ROLE_BATCH_MIN}
+            max={ROLE_BATCH_MAX}
+            step={10}
+            value={roleBatch}
+            aria-label={_('Paragraphs per request')}
+            onChange={(event) => setRoleBatch(Number(event.target.value) || 0)}
+            onBlur={() =>
+              saveAiSetting(
+                'roleBatchSize',
+                Math.max(ROLE_BATCH_MIN, Math.min(ROLE_BATCH_MAX, roleBatch || ROLE_BATCH_DEFAULT)),
+              )
+            }
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          label={_('Character limit per book')}
+          description={
+            roleBookKey
+              ? _('Further names are not created; their lines read as generic dialogue')
+              : _('Open a book to change this — it is stored per book')
+          }
+          disabled={!roleBookKey}
+        >
+          <input
+            type='number'
+            className='input w-24 text-end'
+            min={10}
+            max={300}
+            step={5}
+            value={roleMax}
+            disabled={!roleBookKey}
+            aria-label={_('Character limit per book')}
+            onChange={(event) => setRoleMax(Number(event.target.value) || 0)}
+            onBlur={() => {
+              if (!roleBookKey) return;
+              const next = Math.max(10, Math.min(300, roleMax || 60));
+              setMaxCharactersPerTable(envConfig, next);
+              setRoleMax(next);
+            }}
+          />
+        </SettingsRow>
       </BoxedList>
 
       {pendingConfirm && (
