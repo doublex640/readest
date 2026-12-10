@@ -558,7 +558,15 @@ export interface TTSRoleVoice {
   // the reference plugin's voice catalog (`services/tts/voiceAge.ts`) and can be
   // overridden per pool entry; '' means unknown.
   age?: TTSRoleAge;
+  // LOCAL CUSTOMIZATION (not upstream): who put this voice here. Only 'manual'
+  // is protected from an automatic pass; without this field the old rule
+  // ("the voice is still in the pool") protected every assignment ever made, so
+  // a wrong automatic pick could never be corrected. Absent means manual, so a
+  // user's past hand-picks survive the upgrade.
+  source?: TTSRoleVoiceSource;
 }
+
+export type TTSRoleVoiceSource = 'manual' | 'ai' | 'rule';
 
 export type TTSRoleGender = '' | 'female' | 'male';
 
@@ -679,6 +687,54 @@ export interface TTSRoleVoicesConfig {
   // load path migrates it into the book's table, and playback falls back to it
   // while no active table carries its own map.
   speakerMap?: TTSRoleSpeakerMap;
+  // LOCAL CUSTOMIZATION (not upstream): the 「覆盖已有音色（含手选）」 switch of
+  // the assignment page. Remembered between runs — the user asked for that —
+  // and off by default, because on means a single click rewrites every
+  // hand-picked voice.
+  assignOverwriteVoices?: boolean;
+  // LOCAL CUSTOMIZATION (not upstream): how many characters one book's table
+  // may hold before AI recognition stops creating new ones (default 60).
+  maxCharactersPerTable?: number;
+  // LOCAL CUSTOMIZATION (not upstream): per-book ledger of the whole-book
+  // scan. Kept on the BOOK config, not on the table: a table can be global and
+  // serve several books, and the ledger must never leak between them.
+  roleScan?: Record<string, TTSRoleScanEntry>;
+}
+
+/** One section the whole-book scan already read. */
+export interface TTSRoleScanEntry {
+  at: number;
+  /** Fingerprint of the section's paragraph keys; a changed section rescans. */
+  sig: string;
+  paras: number;
+  answered: number;
+}
+
+/** Live progress of the whole-book scan (never persisted). */
+export interface RoleScanProgress {
+  bookKey: string;
+  /** Sections the queue will visit. */
+  total: number;
+  /** Sections already visited (scanned, skipped or failed). */
+  done: number;
+  /** How many of those actually called the model. */
+  scanned: number;
+  /** Sections with no quoted dialogue — nothing to attribute. */
+  skipped: number;
+  /** Sections the ledger says are already up to date. */
+  cached: number;
+  failed: number;
+  /** Section being read now, and its position in the book. */
+  index: number;
+  /** Paragraphs and attributed lines accumulated so far. */
+  paragraphs: number;
+  answered: number;
+  /** Characters created by this run, and names left out by the cap. */
+  created: number;
+  capped: number;
+  running: boolean;
+  stopped: boolean;
+  error?: string;
 }
 
 export interface TranslatorConfig {

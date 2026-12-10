@@ -13,7 +13,13 @@
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRolePoolItem, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import { aiAssignVoices, aiCreateReady } from './roleAi';
-import { assignRoleVoices, isPoolGroupEnabled, voiceForLang, voiceLang } from './roleStore';
+import {
+  assignRoleVoices,
+  isPoolGroupEnabled,
+  isProtectedVoice,
+  voiceForLang,
+  voiceLang,
+} from './roleStore';
 
 export interface VoiceAssignment {
   tableId: string;
@@ -30,6 +36,10 @@ export interface VoiceAssignPlan {
   ruleApplied: number;
   /** Characters still without a voice afterwards — the pool ran out. */
   unassigned: number;
+  /** The same shortfall split by gender, so the dialog can say what is missing. */
+  missing: { female: number; male: number; unknown: number };
+  /** Characters a hand-picked voice kept out of the pass. */
+  kept: number;
   usedAi: boolean;
   /** Why AI was skipped, for the toast. */
   reason?: string;
@@ -45,6 +55,12 @@ export interface VoiceAssignOptions {
   groupEnabled?: Record<string, boolean>;
   aiSettings?: AISettings | null;
   bookPrompt?: string;
+  /**
+   * The assignment page's 「覆盖已有音色（含手选）」 switch. Off (default) means a
+   * hand-picked voice is never touched, while a voice written by an earlier
+   * automatic pass may be replaced.
+   */
+  overwrite?: boolean;
 }
 
 const langCodeOf = (value: string): string =>
@@ -72,14 +88,24 @@ export const assignablePoolOf = (
 export const planVoiceAssignments = async (
   options: VoiceAssignOptions,
 ): Promise<VoiceAssignPlan> => {
-  const { tables, pool, lang, avoidRepeat, groupEnabled, aiSettings, bookPrompt } = options;
+  const {
+    tables,
+    pool,
+    lang,
+    avoidRepeat,
+    groupEnabled,
+    aiSettings,
+    bookPrompt,
+    overwrite = false,
+  } = options;
   const code = langCodeOf(lang);
   const candidates = assignablePoolOf(pool, lang, groupEnabled);
   const entries: VoiceAssignment[] = [];
   const usedByLang = new Map<string, Set<string>>();
   // A voice already on a character stays where the user put it, but it still
-  // occupies its slot for the rest of the pass.
-  if (avoidRepeat) {
+  // occupies its slot for the rest of the pass. An overwrite pass re-deals
+  // everything, so nothing stays occupied.
+  if (avoidRepeat && !overwrite) {
     const occupied = new Set<string>();
     for (const table of tables) {
       for (const character of table.characters) {
@@ -113,10 +139,16 @@ export const planVoiceAssignments = async (
       const targets = table.characters.filter((character) => {
         const existing = voiceForLang(character, code);
         if (!existing?.voiceUri) return true;
-        // Only a voice that is still in the pool counts as a hand-picked one.
-        return !candidates.some(
-          (item) => item.engineId === existing.engineId && item.voiceUri === existing.voiceUri,
-        );
+        if (overwrite) return true;
+        // A hand-picked voice is only left alone while it is still a candidate:
+        // one that left the pool must be re-assigned, or the row would keep a
+        // voice the assignment page can no longer offer.
+        if (isProtectedVoice(existing)) {
+          return !candidates.some(
+            (item) => item.engineId === existing.engineId && item.voiceUri === existing.voiceUri,
+          );
+        }
+        return true;
       });
       if (!targets.length) continue;
       try {
@@ -146,7 +178,7 @@ export const planVoiceAssignments = async (
           if (!hit) continue;
           const slot = table.characters.find((item) => item.id === character.id);
           if (!slot) continue;
-          slot.voiceByLang[code] = { ...voice };
+          slot.voiceByLang[code] = { ...voice, source: 'ai' };
           used.add(voice.voiceUri);
           aiApplied += 1;
         }
@@ -161,35 +193,44 @@ export const planVoiceAssignments = async (
     reason = !aiSettings || !aiCreateReady(aiSettings) ? 'ai-off' : 'no-candidates';
   }
 
-  // The rule pass fills every character the AI did not name, and never
-  // overwrites a voice that is already set.
+  // The rule pass fills every character the AI did not name, and leaves a
+  // hand-picked voice alone unless `overwrite` asked for a full re-deal.
   let ruleApplied = 0;
   let unassigned = 0;
+  let kept = 0;
+  const missing = { female: 0, male: 0, unknown: 0 };
   for (const table of working) {
     const result = assignRoleVoices(table, pool, {
       lang,
       avoidRepeat,
       groupEnabled,
       used: usedByLang,
+      overwrite,
     });
     ruleApplied += result.assigned;
-    // Reported so the caller can say why a row still reads 「未分配音色」: with
-    // two candidates per gender and seven characters, running out is the
-    // expected outcome, not a silent failure.
-    unassigned += result.table.characters.filter(
-      (character) => !voiceForLang(character, code)?.voiceUri,
-    ).length;
     for (const character of result.table.characters) {
       const voice = voiceForLang(character, code);
-      if (!voice?.voiceUri) continue;
+      if (!voice?.voiceUri) {
+        // Reported so the caller can say why a row still reads 「未分配音色」:
+        // with two candidates per gender and seven characters, running out is
+        // the expected outcome, not a silent failure.
+        unassigned += 1;
+        if (character.gender === 'female') missing.female += 1;
+        else if (character.gender === 'male') missing.male += 1;
+        else missing.unknown += 1;
+        continue;
+      }
       const before = table.characters.find((item) => item.id === character.id);
       const beforeVoice = before ? voiceForLang(before, code) : null;
       if (beforeVoice?.voiceUri === voice.voiceUri && beforeVoice?.engineId === voice.engineId) {
+        // Unchanged rows are not written back; count the protected ones so the
+        // toast can say how many hand-picked voices a pass left alone.
+        if (!overwrite && isProtectedVoice(beforeVoice)) kept += 1;
         continue;
       }
       entries.push({ tableId: table.id, characterId: character.id, lang: code, voice });
     }
   }
 
-  return { entries, aiApplied, ruleApplied, unassigned, usedAi, reason };
+  return { entries, aiApplied, ruleApplied, unassigned, missing, kept, usedAi, reason };
 };

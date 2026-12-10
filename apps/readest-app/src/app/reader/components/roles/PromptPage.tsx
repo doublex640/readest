@@ -7,7 +7,7 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 import type { AISettings } from '@/services/ai/types';
-import { rolePromptOf, type RolePromptKind } from '@/services/tts/roleAi';
+import { rolePromptOf, ROLE_TIMEOUT_DEFAULT_SEC, type RolePromptKind } from '@/services/tts/roleAi';
 import { eventDispatcher } from '@/utils/event';
 
 // LOCAL CUSTOMIZATION (not upstream): the fifth pane of the multi-role panel.
@@ -39,12 +39,17 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
   const { envConfig } = useEnv();
   const bookPrompt = useTTSRoleStore((state) => state.bookConfig.bookPrompt ?? '');
   const setBookPrompt = useTTSRoleStore((state) => state.setBookPrompt);
+  const setMaxCharactersPerTable = useTTSRoleStore((state) => state.setMaxCharactersPerTable);
+  const clearRoleScan = useTTSRoleStore((state) => state.clearRoleScan);
+  const storedMaxCharacters = useTTSRoleStore((state) => state.bookConfig.maxCharactersPerTable);
   const [bookPromptDraft, setBookPromptDraft] = useState('');
   const aiSettings = useSettingsStore((state) => state.settings?.aiSettings);
   const setSettings = useSettingsStore((state) => state.setSettings);
   const saveSettings = useSettingsStore((state) => state.saveSettings);
   const [kind, setKind] = useState<RolePromptKind>('speaker');
   const [draft, setDraft] = useState('');
+  const [timeoutSec, setTimeoutSec] = useState(ROLE_TIMEOUT_DEFAULT_SEC);
+  const [maxCharacters, setMaxCharacters] = useState(60);
   const [hintName, setHintName] = useState('');
   const [hintDraft, setHintDraft] = useState('');
 
@@ -61,6 +66,17 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
     setHintName(selected?.name ?? '');
     setHintDraft(selected?.hint ?? '');
   }, [selected?.name, selected?.hint]);
+
+  useEffect(() => {
+    const seconds = Math.round(Number(aiSettings?.roleTimeoutSec) || 0);
+    setTimeoutSec(Math.max(30, Math.min(900, seconds || ROLE_TIMEOUT_DEFAULT_SEC)));
+  }, [aiSettings?.roleTimeoutSec]);
+
+  useEffect(() => {
+    setMaxCharacters(
+      Math.max(10, Math.min(300, Math.round(Number(storedMaxCharacters) || 0) || 60)),
+    );
+  }, [storedMaxCharacters, bookKey]);
 
   useEffect(() => {
     if (!bookKey) return;
@@ -261,6 +277,75 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
           </p>
         </div>
       )}
+
+      <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
+        <div className='mb-2 flex items-center justify-between gap-2'>
+          <span className='text-sm font-medium'>{_('Recognition settings')}</span>
+          <span className='text-base-content/55 text-xs'>{_('Per book')}</span>
+        </div>
+        <label className='flex items-center justify-between gap-3 py-1 text-xs'>
+          <span className='min-w-0'>
+            <span className='text-base-content/80 block'>
+              {_('Timeout per AI request (seconds)')}
+            </span>
+            <span className='text-base-content/55 block'>
+              {_('A local model answering 60 paragraphs can take longer than three minutes.')}
+            </span>
+          </span>
+          <input
+            type='number'
+            className='input w-24 text-end'
+            min={30}
+            max={900}
+            step={10}
+            value={timeoutSec}
+            aria-label={_('Timeout per AI request (seconds)')}
+            onChange={(event) => setTimeoutSec(Number(event.target.value) || 0)}
+            onBlur={() =>
+              patchAi({ roleTimeoutSec: Math.max(30, Math.min(900, timeoutSec || 180)) })
+            }
+          />
+        </label>
+        <label className='flex items-center justify-between gap-3 py-1 text-xs'>
+          <span className='min-w-0'>
+            <span className='text-base-content/80 block'>{_('Character limit per book')}</span>
+            <span className='text-base-content/55 block'>
+              {_(
+                'Past this, recognition stops creating characters: extra names are not added and their lines read with the generic dialogue voice.',
+              )}
+            </span>
+          </span>
+          <input
+            type='number'
+            className='input w-24 text-end'
+            min={10}
+            max={300}
+            step={5}
+            value={maxCharacters}
+            aria-label={_('Character limit per book')}
+            onChange={(event) => setMaxCharacters(Number(event.target.value) || 0)}
+            onBlur={() => {
+              setMaxCharactersPerTable(envConfig, maxCharacters || 60);
+              setMaxCharacters(maxCharacters || 60);
+            }}
+          />
+        </label>
+        <div className='mt-1 flex items-center justify-between gap-3'>
+          <span className='text-base-content/55 text-[0.72em]'>
+            {_('The whole-book scan remembers which sections it already read.')}
+          </span>
+          <button
+            className='btn btn-ghost btn-xs h-8 px-2 text-xs'
+            onClick={() => {
+              clearRoleScan(envConfig);
+              toast('success', _('Scan progress cleared — the next run reads every section'));
+            }}
+          >
+            <MdRestore className='h-3.5 w-3.5' />
+            {_('Clear scan progress')}
+          </button>
+        </div>
+      </div>
 
       <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
         <div className='mb-2 flex items-center justify-between gap-2'>

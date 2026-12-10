@@ -1,9 +1,11 @@
 import { create } from 'zustand';
 import type { EnvConfigType } from '@/services/environment';
 import type {
+  RoleScanProgress,
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRolePoolItem,
+  TTSRoleScanEntry,
   TTSRoleSpeakerMap,
   TTSRoleTable,
   TTSRoleTableScope,
@@ -209,6 +211,20 @@ interface TTSRoleState {
   // table: the write replaces whatever the table held for the recognised text.
   setSpeakerMap: (envConfig: EnvConfigType | null, tableId: string, map: TTSRoleSpeakerMap) => void;
 
+  // LOCAL CUSTOMIZATION (not upstream): the whole-book scan's ledger, kept on
+  // the BOOK config so a global character table serving several books never
+  // mixes their progress.
+  setRoleScanEntries: (
+    envConfig: EnvConfigType | null,
+    entries: Record<string, TTSRoleScanEntry>,
+  ) => void;
+  clearRoleScan: (envConfig: EnvConfigType | null) => void;
+  /** Per-book cap on automatically created characters (default 60). */
+  setMaxCharactersPerTable: (envConfig: EnvConfigType | null, limit: number) => void;
+  // Transient (never persisted): what the progress bar reads.
+  scan: RoleScanProgress | null;
+  setScan: (scan: RoleScanProgress | null) => void;
+
   createTable: (envConfig: EnvConfigType | null, title: string) => void;
   renameTable: (envConfig: EnvConfigType | null, tableId: string, title: string) => void;
   removeTable: (envConfig: EnvConfigType | null, tableId: string) => void;
@@ -279,6 +295,9 @@ interface TTSRoleState {
   // the global config because the pool is one library-wide list.
   setAllowRepeatVoices: (envConfig: EnvConfigType | null, allow: boolean) => void;
   setPoolRandomCount: (envConfig: EnvConfigType | null, count: number) => void;
+  // LOCAL CUSTOMIZATION (not upstream): the assignment page's
+  // 「覆盖已有音色（含手选）」 switch. Remembered between runs, off by default.
+  setAssignOverwriteVoices: (envConfig: EnvConfigType | null, overwrite: boolean) => void;
 
   assignVoices: (envConfig: EnvConfigType | null, tableId: string, lang: string) => number;
   // LOCAL CUSTOMIZATION (not upstream): one write for many characters at once.
@@ -314,7 +333,12 @@ const updateGlobal = (
   patch: Partial<
     Pick<
       TTSRoleVoicesConfig,
-      'pool' | 'groupEnabled' | 'tables' | 'allowRepeatVoices' | 'poolRandomCount'
+      | 'pool'
+      | 'groupEnabled'
+      | 'tables'
+      | 'allowRepeatVoices'
+      | 'poolRandomCount'
+      | 'assignOverwriteVoices'
     >
   >,
 ): void => {
@@ -355,6 +379,36 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   globalConfig: normalizeRoleConfig(null),
   bookConfig: normalizeRoleConfig(null),
   loaded: false,
+  scan: null,
+
+  setScan: (scan) => set({ scan }),
+
+  setRoleScanEntries: (envConfig, entries) => {
+    const state = get();
+    const bookConfig: TTSRoleVoicesConfig = {
+      ...state.bookConfig,
+      roleScan: { ...(state.bookConfig.roleScan ?? {}), ...entries },
+    };
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
+
+  setMaxCharactersPerTable: (envConfig, limit) => {
+    const state = get();
+    const next = Math.max(10, Math.min(300, Math.round(Number(limit) || 0) || 60));
+    const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig, maxCharactersPerTable: next };
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
+
+  clearRoleScan: (envConfig) => {
+    const state = get();
+    if (!state.bookConfig.roleScan) return;
+    const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig };
+    delete bookConfig.roleScan;
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
 
   load: (envConfig, bookKey) => {
     set({ bookKey, ...migrateLegacy(envConfig, bookKey), loaded: true });
@@ -559,7 +613,11 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     mutateTable(envConfig, get(), set, tableId, (table) => ({
       ...table,
       characters: table.characters.map((character) =>
-        character.id === id ? setVoiceForLang(character, lang, voice) : character,
+        character.id === id
+          ? // A pick from any picker is the user's: it must outrank every
+            // automatic pass from here on.
+            setVoiceForLang(character, lang, voice ? { ...voice, source: 'manual' } : null)
+          : character,
       ),
       updatedAt: Date.now(),
     })),
@@ -629,7 +687,9 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
         for (const [lang, assigned] of Object.entries(voiceByLang)) {
           if (!assigned || assigned.engineId !== from.engineId) continue;
           if (assigned.voiceUri !== from.voiceUri) continue;
-          voiceByLang[lang] = { ...voice };
+          // Editing the pool entry keeps the row's provenance: a hand-picked
+          // voice must not silently become "automatic" (or the reverse).
+          voiceByLang[lang] = { ...voice, ...(assigned.source ? { source: assigned.source } : {}) };
           changed = true;
         }
         if (!changed) return character;
@@ -670,6 +730,11 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     updateGlobal(envConfig, state, set, { poolRandomCount: next });
   },
 
+  setAssignOverwriteVoices: (envConfig, overwrite) => {
+    const state = get();
+    updateGlobal(envConfig, state, set, { assignOverwriteVoices: overwrite === true });
+  },
+
   assignVoices: (envConfig, tableId, lang) => {
     const state = get();
     let assigned = 0;
@@ -703,7 +768,12 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
           const patch = rows.get(character.id);
           if (!patch) return character;
           applied += 1;
-          return setVoiceForLang(character, patch.lang, patch.voice);
+          // The plan already stamped each voice 'ai' or 'rule'; a caller that
+          // forgot is still an automatic write, never a hand-pick.
+          return setVoiceForLang(character, patch.lang, {
+            ...patch.voice,
+            source: patch.voice.source ?? 'rule',
+          });
         });
         return { ...table, characters, updatedAt: Date.now() };
       }),

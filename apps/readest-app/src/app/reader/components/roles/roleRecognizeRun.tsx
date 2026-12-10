@@ -1,0 +1,756 @@
+import React from 'react';
+import ModalPortal from '@/components/ModalPortal';
+import { useEnv } from '@/context/EnvContext';
+import { useTranslation } from '@/hooks/useTranslation';
+import { useReaderStore } from '@/store/readerStore';
+import { useSettingsStore } from '@/store/settingsStore';
+import { useTTSRoleStore } from '@/store/ttsRoleStore';
+import type { RoleScanProgress, TTSRoleGender, TTSRoleTable } from '@/types/book';
+import type { EnvConfigType } from '@/services/environment';
+import type { TTSVoicesGroup } from '@/services/tts/types';
+import {
+  aiCreateCharacters,
+  aiCreateReady,
+  aiDetectSpeakers,
+  aiJudgeGenders,
+  roleTimeoutOf,
+  type AiCharacterSuggestion,
+} from '@/services/tts/roleAi';
+import { withForegroundAi } from '@/services/tts/roleAiLock';
+import { activeRoleTables, bookHashOf, bookScopeRival } from '@/services/tts/roleStore';
+import { excludedSpeakersByParagraph } from '@/services/tts/roleDetect';
+import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
+import { isSameCharacterName } from '@/services/tts/roleNames';
+import { planFallbackFill, type FallbackFillPlan } from '@/services/tts/roleFallbackFill';
+import { startRoleScan, stopRoleScan } from '@/services/tts/roleBookScan';
+import { eventDispatcher } from '@/utils/event';
+import { voicesForLang } from './roleUi';
+
+// LOCAL CUSTOMIZATION (not upstream): 「AI 识别」 as ONE continuous action.
+//
+// The button used to run three model passes over the open section and stop
+// there: the book's master switch could still be off, nobody had a voice, and
+// narration had no fallback — so the user had to click four more things before
+// anything could be heard. This runner does all of it, in this order:
+//   ① confirm — what changes, what it costs, that the switch goes on
+//   ② top up 旁白 / 通用对白, so the section is audible at once
+//   ③ recognise the cast, fill genders, attribute dialogue in this section
+//   ④ assign voices (hand-picked ones protected)
+//   ⑤ keep reading the rest of the book in the background — visible, stoppable
+
+const toast = (type: 'success' | 'warning' | 'error', message: string) =>
+  eventDispatcher.dispatch('toast', { type, message, timeout: 5000 });
+
+const DEFAULT_MAX_CHARACTERS = 60;
+
+export const maxCharactersOf = (): number => {
+  const configured = Number(useTTSRoleStore.getState().bookConfig.maxCharactersPerTable);
+  const limit = Math.round(configured || DEFAULT_MAX_CHARACTERS);
+  return Math.max(10, Math.min(300, limit));
+};
+
+export type RecognizeScope = 'section' | 'book';
+
+export interface RecognizePlan {
+  paragraphs: number;
+  /** Sections the background queue would still visit. */
+  sections: number;
+  /** Rough request count for the open section (60 paragraphs per call). */
+  requests: number;
+  willEnable: boolean;
+  fallback: FallbackFillPlan;
+  /** Set when this book reads with a global table — writes would cross books. */
+  globalTable: TTSRoleTable | null;
+  cap: { used: number; limit: number };
+  model: string;
+  timeoutSec: number;
+}
+
+const paragraphsOfCurrentSection = (bookKey: string): string[] => {
+  const view = useReaderStore.getState().getView(bookKey);
+  const doc = view?.renderer?.getContents?.()[0]?.doc;
+  return Array.from(doc?.body?.querySelectorAll('p, li, blockquote, h1, h2, h3, h4') ?? [])
+    .map((el) => el.textContent?.trim() ?? '')
+    .filter((text) => text.length > 0);
+};
+
+const currentSectionIndex = (bookKey: string): number => {
+  const view = useReaderStore.getState().getView(bookKey);
+  const contents = view?.renderer?.getContents?.() ?? [];
+  const index = (contents[0] as { index?: number } | undefined)?.index;
+  return Number.isInteger(index) ? Number(index) : 0;
+};
+
+const bookTableOf = (
+  tables: TTSRoleTable[] | undefined,
+  bookKey: string | null,
+): TTSRoleTable | null => {
+  const hash = bookHashOf(bookKey);
+  if (!hash) return null;
+  return (
+    (tables ?? []).find((table) => bookHashOf(table.bookKey) === hash && table.enabled !== false) ??
+    null
+  );
+};
+
+const voiceCandidates = (groups: TTSVoicesGroup[] | null, lang: string) => {
+  const code = lang.split('-')[0]!.toLowerCase();
+  return voicesForLang(groups, lang)
+    .filter((item) => !item.group.disabled)
+    .map((item) => ({
+      engineId: item.engineId,
+      voiceUri: item.voice.id,
+      name: item.voice.name,
+      gender: item.voice.gender,
+      lang: item.voice.lang || code,
+    }));
+};
+
+export interface RecognizeRun {
+  busy: boolean;
+  phase: string;
+  plan: RecognizePlan | null;
+  open: () => void;
+  close: () => void;
+  start: (scope: RecognizeScope) => Promise<void>;
+  /** 「先挂载到本书」: narrow the global table to this book, then start. */
+  attachAndStart: () => Promise<void>;
+  scan: RoleScanProgress | null;
+  scanning: boolean;
+  stopScan: () => void;
+  resumeScan: () => Promise<void>;
+}
+
+export const useRoleRecognize = (options: {
+  bookKey: string | null;
+  lang: string;
+  groups: TTSVoicesGroup[] | null;
+  /** Runs the voice pass, including its own shortage dialog. */
+  assignVoices: (table: TTSRoleTable) => Promise<void>;
+}): RecognizeRun => {
+  const _ = useTranslation();
+  const { envConfig } = useEnv();
+  const { bookKey, lang, groups, assignVoices } = options;
+  const [busy, setBusy] = React.useState(false);
+  const [phase, setPhase] = React.useState('');
+  const [plan, setPlan] = React.useState<RecognizePlan | null>(null);
+  const scan = useTTSRoleStore((state) => state.scan);
+
+  const makePlan = React.useCallback((): RecognizePlan | null => {
+    if (!bookKey) return null;
+    const paragraphs = paragraphsOfCurrentSection(bookKey);
+    if (!paragraphs.length) return null;
+    const state = useTTSRoleStore.getState();
+    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+    const table = bookTableOf(state.globalConfig.tables, bookKey);
+    const view = useReaderStore.getState().getView(bookKey);
+    const total = view?.book?.sections?.length ?? 0;
+    const from = currentSectionIndex(bookKey);
+    const ledger = state.bookConfig.roleScan ?? {};
+    let sections = 0;
+    for (let index = 0; index < total; index += 1) {
+      if (index === from) continue;
+      const key = String(view?.book?.sections?.[index]?.id ?? index);
+      if (!ledger[key]) sections += 1;
+    }
+    return {
+      paragraphs: paragraphs.length,
+      sections,
+      requests: Math.max(1, Math.ceil(paragraphs.length / 60)),
+      willEnable: state.bookConfig.enabled === false,
+      fallback: planFallbackFill({
+        pool: state.globalConfig.pool ?? [],
+        voices: voiceCandidates(groups, lang),
+        lang,
+        groupEnabled: state.globalConfig.groupEnabled,
+      }),
+      globalTable: table && table.scope === 'global' ? table : null,
+      cap: { used: table?.characters.length ?? 0, limit: maxCharactersOf() },
+      model: aiSettings?.openrouterModel || aiSettings?.ollamaModel || '',
+      timeoutSec: Math.round(roleTimeoutOf(aiSettings) / 1000),
+    };
+  }, [bookKey, groups, lang]);
+
+  const open = React.useCallback(() => {
+    if (busy) return;
+    if (!bookKey) return;
+    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+    if (!paragraphsOfCurrentSection(bookKey).length) {
+      toast('warning', _('Open a chapter with text first'));
+      return;
+    }
+    if (!aiCreateReady(aiSettings)) {
+      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
+      return;
+    }
+    const next = makePlan();
+    if (next) setPlan(next);
+  }, [bookKey, busy, makePlan, _]);
+
+  const close = React.useCallback(() => setPlan(null), []);
+
+  const start = React.useCallback(
+    async (scope: RecognizeScope) => {
+      if (!bookKey || busy) return;
+      setPlan(null);
+      setBusy(true);
+      const state = useTTSRoleStore.getState();
+      const wasEnabled = state.bookConfig.enabled;
+      // The switch goes on BEFORE the pass: the background scan writes chapter
+      // by chapter, and a chapter written while the switch is off would play
+      // with the engine default until this page was opened again.
+      if (wasEnabled === false) state.setEnabled(envConfig, true);
+      try {
+        // ② fallbacks first, so the recognised section is audible on its own
+        setPhase(_('Filling fallback voices…'));
+        const fill = planFallbackFill({
+          pool: state.globalConfig.pool ?? [],
+          voices: voiceCandidates(groups, lang),
+          lang,
+          groupEnabled: state.globalConfig.groupEnabled,
+        });
+        if (fill.items.length) state.addPoolItems(envConfig, fill.items);
+        const fallbackNote = fill.items.length
+          ? ` · ${_('Filled {{count}} fallback voices', { count: fill.items.length })}`
+          : '';
+
+        const text = await withForegroundAi(async () => {
+          setPhase(_('Recognising characters…'));
+          const { text: summary } = await recognizeSection({
+            envConfig,
+            bookKey,
+            lang,
+            phase: setPhase,
+            _,
+          });
+          return summary;
+        });
+
+        // ④ voices, so the section can be listened to right away
+        const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+        if (table) {
+          setPhase(_('Assigning voices…'));
+          await assignVoices(table);
+        }
+        toast('success', `${_('AI recognition finished')}：${text}${fallbackNote}`);
+
+        // ⑤ the rest of the book, in the background
+        if (scope === 'book' && table) {
+          void runScan({ envConfig, bookKey, lang, table, _ });
+        }
+      } catch (err) {
+        if (wasEnabled === false) useTTSRoleStore.getState().setEnabled(envConfig, false);
+        if ((err as Error)?.name !== 'AbortError') {
+          toast('error', (err as Error)?.message || _('AI request failed'));
+        }
+      } finally {
+        setBusy(false);
+        setPhase('');
+      }
+    },
+    [bookKey, busy, envConfig, groups, lang, assignVoices, _],
+  );
+
+  const attachAndStart = React.useCallback(async () => {
+    if (!bookKey) return;
+    const table = plan?.globalTable ?? null;
+    if (!table) {
+      await start('book');
+      return;
+    }
+    const state = useTTSRoleStore.getState();
+    // Narrowing a global table parks whatever this book used; with a rival in
+    // place the scope select's merge question owns that decision, not this
+    // dialog — send the user there instead of silently dropping a cast.
+    if (bookScopeRival(state.globalConfig.tables ?? [], table.id, bookKey)) {
+      toast(
+        'warning',
+        _('This book already has a table in use — narrow the global table on its card first'),
+      );
+      setPlan(null);
+      return;
+    }
+    state.setTableScope(envConfig, table.id, 'book', { merge: false });
+    setPlan(null);
+    await start('book');
+  }, [bookKey, plan, envConfig, start, _]);
+
+  const stopScan = React.useCallback(() => {
+    if (bookKey) stopRoleScan(bookKey);
+  }, [bookKey]);
+
+  const resumeScan = React.useCallback(async () => {
+    if (!bookKey) return;
+    const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+    if (!table) return;
+    await runScan({ envConfig, bookKey, lang, table, _ });
+  }, [bookKey, envConfig, lang, _]);
+
+  return {
+    busy,
+    phase,
+    plan,
+    open,
+    close,
+    start,
+    attachAndStart,
+    scan,
+    scanning: !!scan?.running,
+    stopScan,
+    resumeScan,
+  };
+};
+
+const runScan = async (args: {
+  envConfig: EnvConfigType | null;
+  bookKey: string;
+  lang: string;
+  table: TTSRoleTable;
+  _: (key: string, vars?: Record<string, string | number>) => string;
+}) => {
+  const { envConfig, bookKey, lang, table, _ } = args;
+  const summary = await startRoleScan({
+    envConfig,
+    bookKey,
+    lang,
+    tableId: table.id,
+    fromIndex: currentSectionIndex(bookKey),
+  });
+  if (summary.error) {
+    toast('error', _('Whole-book scan failed: {{error}}', { error: summary.error }));
+    return;
+  }
+  if (summary.stopped) {
+    toast('warning', _('Whole-book scan stopped — everything already recognised is kept'));
+    return;
+  }
+  toast(
+    'success',
+    _('Whole-book scan finished: {{scanned}} sections recognised, {{cached}} already done', {
+      scanned: summary.scanned,
+      cached: summary.cached,
+    }),
+  );
+};
+
+/**
+ * The three passes over the open section — cast, genders, dialogue — plus the
+ * cap that keeps a runaway model from filling the table with bystanders.
+ */
+const recognizeSection = async (args: {
+  envConfig: EnvConfigType | null;
+  bookKey: string;
+  lang: string;
+  phase: (text: string) => void;
+  _: (key: string, vars?: Record<string, string | number>) => string;
+}): Promise<{ text: string; added: number; recognised: number }> => {
+  const { envConfig, bookKey, lang, phase, _ } = args;
+  const paragraphs = paragraphsOfCurrentSection(bookKey);
+  if (!paragraphs.length) return { text: '', added: 0, recognised: 0 };
+  const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+  if (!aiSettings) return { text: '', added: 0, recognised: 0 };
+  const store = useTTSRoleStore.getState();
+  const bookPrompt = store.bookConfig.bookPrompt ?? '';
+
+  const characters: AiCharacterSuggestion[] = await aiCreateCharacters({
+    paragraphs,
+    aiSettings,
+    bookPrompt,
+    onProgress: (done, total) => phase(`${_('Recognising characters…')} ${done}/${total}`),
+  });
+  const table = store.ensureBookTable(envConfig);
+  if (!table) return { text: _('No character table for this book'), added: 0, recognised: 0 };
+
+  const flatten = paragraphs.join('').replace(/\s+/g, '');
+  const inText = (value: string) => {
+    const name = String(value || '').replace(/\s+/g, '');
+    return name.length >= 2 && flatten.includes(name);
+  };
+  const live = () =>
+    useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ?? table;
+  const findKnown = (name: string) =>
+    live().characters.find((character) =>
+      [character.name, ...character.aliases].some((known) => isSameCharacterName(known, name)),
+    );
+  const limit = maxCharactersOf();
+
+  let recognised = 0;
+  let added = 0;
+  let notInText = 0;
+  let capped = 0;
+  const addCharacter = (name: string, role?: AiCharacterSuggestion) => {
+    if (live().characters.length >= limit) {
+      capped += 1;
+      return null;
+    }
+    const created = useTTSRoleStore.getState().addCharacter(envConfig, table.id, name);
+    return created ? { created, role } : null;
+  };
+
+  // Rank by how often the name is mentioned: the cap must hit walk-ons, not the
+  // protagonist whose name happens to arrive late in the model's reply.
+  const ranked = [...characters].sort(
+    (a, b) => flatten.split(b.name).length - flatten.split(a.name).length,
+  );
+  for (const role of ranked) {
+    const name = role.name.trim();
+    if (!name || !inText(name)) {
+      notInText += 1;
+      continue;
+    }
+    const target = findKnown(name);
+    if (target) recognised += 1;
+    const assignable = (alias: string) =>
+      !!alias.trim() && inText(alias) && !target?.aliases.includes(alias) && alias !== target?.name;
+    const freshAliases = role.aliases.filter(assignable);
+    if (target) {
+      const merged = [
+        ...new Set([...target.aliases, name === target.name ? '' : name, ...freshAliases]),
+      ]
+        .filter(Boolean)
+        .slice(0, 10);
+      if (merged.length !== target.aliases.length) {
+        useTTSRoleStore
+          .getState()
+          .updateCharacter(envConfig, table.id, target.id, { aliases: merged });
+      }
+      continue;
+    }
+    const made = addCharacter(name, role);
+    if (!made) continue;
+    recognised += 1;
+    added += 1;
+    const aliases = freshAliases.filter((alias) => alias !== name).slice(0, 10);
+    useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, {
+      ...(aliases.length ? { aliases } : {}),
+      ...(role.gender ? { gender: role.gender } : {}),
+    });
+  }
+
+  // Step 1b: genders the cast pass could not tell
+  const genderless = live()
+    .characters.filter((character) => !character.gender)
+    .map((character) => ({ name: character.name, aliases: character.aliases }));
+  let genderFilled = 0;
+  if (genderless.length) {
+    phase(_('Judging genders…'));
+    const genders = await aiJudgeGenders({ characters: genderless, aiSettings, bookPrompt });
+    for (const character of live().characters) {
+      const gender: TTSRoleGender | undefined = !character.gender
+        ? genders[character.name]
+        : undefined;
+      if (gender) {
+        useTTSRoleStore.getState().updateCharacter(envConfig, table.id, character.id, { gender });
+        genderFilled += 1;
+      }
+    }
+  }
+
+  // Step 2: who speaks each quoted block
+  phase(_('Attributing dialogue…'));
+  const detected = await aiDetectSpeakers({
+    paragraphs,
+    aiSettings,
+    bookPrompt,
+    onProgress: (done, total) => phase(`${_('Attributing dialogue…')} ${done}/${total}`),
+  });
+  const model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
+  const genderByName = new Map<string, TTSRoleGender>();
+  for (const role of [...characters, ...detected.roles]) {
+    if (role.gender && !genderByName.has(role.name)) genderByName.set(role.name, role.gender);
+  }
+  const answerNames = new Set<string>();
+  for (const answers of Object.values(detected.entries)) {
+    for (const answer of answers) if (answer?.trim()) answerNames.add(answer.trim());
+  }
+  const activeNow = () => activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+  for (const name of answerNames) {
+    if (!inText(name) || findKnown(name)) continue;
+    if (findCharacterByName(name, activeNow(), lang)) continue;
+    const made = addCharacter(name, { name, gender: genderByName.get(name) ?? '', aliases: [] });
+    if (!made) continue;
+    recognised += 1;
+    added += 1;
+    const gender = genderByName.get(name);
+    if (gender) {
+      useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, { gender });
+    }
+  }
+
+  // The rule layer's vetoes land before anything is stored — see the long note
+  // in the original implementation: a wrong-but-plausible voice is heard as a
+  // fact, so a line the rules tie to listening stays unanswered.
+  const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+  const excluded = excludedSpeakersByParagraph(
+    paragraphs,
+    tablesNow,
+    lang,
+    (code) => new Intl.Segmenter(code, { granularity: 'sentence' }),
+  );
+  let vetoed = 0;
+  for (const [key, answers] of Object.entries(detected.entries)) {
+    const ids = excluded.get(key);
+    if (!ids?.size) continue;
+    for (let index = 0; index < answers.length; index += 1) {
+      const answer = answers[index];
+      if (!answer) continue;
+      const hit = findCharacterByName(answer, tablesNow, lang);
+      if (hit && ids.has(hit.character.id)) {
+        answers[index] = null;
+        vetoed += 1;
+      }
+    }
+  }
+
+  let named = 0;
+  let unresolved = 0;
+  let unnamed = 0;
+  for (const answers of Object.values(detected.entries)) {
+    if (!answers.some(Boolean)) unnamed += 1;
+    for (const answer of answers) {
+      if (!answer) continue;
+      if (findCharacterByName(answer, tablesNow, lang)) named += 1;
+      else unresolved += 1;
+    }
+  }
+  useTTSRoleStore
+    .getState()
+    .setSpeakerMap(
+      envConfig,
+      live().id,
+      replaceChapterSpeakerAnswers(live().speakerMap, paragraphs, detected, model),
+    );
+
+  const summary =
+    added > 0
+      ? _('{{total}} characters ({{added}} new), {{blocks}} dialogue lines attributed', {
+          total: recognised,
+          added,
+          blocks: named,
+        })
+      : _('{{characters}} characters, {{blocks}} dialogue lines attributed', {
+          characters: recognised,
+          blocks: named,
+        });
+  const skipped = notInText > 0 ? `（${notInText} ${_('names not found in the text')}）` : '';
+  const missing =
+    unresolved > 0 ? `（${unresolved} ${_('lines whose speaker is not in the table')}）` : '';
+  const blank =
+    unnamed > 0
+      ? `（${unnamed} ${_('paragraphs the model left unnamed — they read with the generic dialogue voice')}）`
+      : '';
+  const cappedNote =
+    capped > 0
+      ? `（${_('{{count}} names were not created — the table already holds {{limit}} characters', {
+          count: capped,
+          limit,
+        })}）`
+      : '';
+  const genderPart =
+    genderFilled > 0 ? ` · ${_('{{count}} genders filled', { count: genderFilled })}` : '';
+  const vetoPart =
+    vetoed > 0 ? ` · ${_('{{count}} lines left to the generic voice', { count: vetoed })}` : '';
+  return {
+    text: `${summary}${genderPart}${vetoPart}${skipped}${missing}${blank}${cappedNote}`,
+    added,
+    recognised,
+  };
+};
+
+interface RecognizeDialogProps {
+  plan: RecognizePlan;
+  busy: boolean;
+  onStart: (scope: RecognizeScope) => void;
+  onAttachAndStart: () => void;
+  onCancel: () => void;
+}
+
+/** Everything the button is about to do, before it costs a single request. */
+export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
+  plan,
+  busy,
+  onStart,
+  onAttachAndStart,
+  onCancel,
+}) => {
+  const _ = useTranslation();
+  const fixed = plan.fallback.items.map((item) =>
+    _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'),
+  );
+  const offGroups = plan.fallback.skipped
+    .filter((item) => item.reason === 'group-off')
+    .map((item) => _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'));
+  const noVoice = plan.fallback.skipped
+    .filter((item) => item.reason === 'no-voice')
+    .map((item) => _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'));
+  return (
+    <ModalPortal>
+      <dialog className='modal modal-open' aria-modal='true'>
+        <div className='modal-box max-w-md'>
+          <h3 className='text-base font-semibold'>{_('AI Recognize')}</h3>
+          <ul className='text-base-content/70 mt-2 space-y-1 text-sm'>
+            {plan.willEnable && (
+              <li className='text-warning'>
+                {_('This book has multi-role narration switched off. Recognition turns it on.')}
+              </li>
+            )}
+            <li>
+              {_('This section: {{paragraphs}} paragraphs, about {{requests}} AI request(s).', {
+                paragraphs: plan.paragraphs,
+                requests: plan.requests,
+              })}
+            </li>
+            <li>
+              {plan.sections > 0
+                ? _(
+                    'Then {{count}} more sections are scanned in the background; you can stop at any time.',
+                    {
+                      count: plan.sections,
+                    },
+                  )
+                : _('Every other section is already scanned.')}
+            </li>
+            {fixed.length > 0 && (
+              <li>
+                {_('Fallback voices are filled first: {{voices}}', { voices: fixed.join('、') })}
+              </li>
+            )}
+            {offGroups.length > 0 && (
+              <li className='text-warning'>
+                {_('{{voices}} is switched off in the pool, so it is left empty.', {
+                  voices: offGroups.join('、'),
+                })}
+              </li>
+            )}
+            {noVoice.length > 0 && (
+              <li className='text-warning'>
+                {_('No enabled engine offers a voice for {{voices}}.', {
+                  voices: noVoice.join('、'),
+                })}
+              </li>
+            )}
+            {plan.globalTable && (
+              <li className='text-warning'>
+                {_(
+                  'This book reads with a global character table. Recognition writes into it, so other books see the result — attach it to this book first.',
+                )}
+              </li>
+            )}
+            <li>
+              {_('Characters: {{used}} of {{limit}}; further names are not created.', {
+                used: plan.cap.used,
+                limit: plan.cap.limit,
+              })}
+            </li>
+            <li className='text-base-content/55 text-xs'>
+              {plan.model || _('AI is not configured')} ·{' '}
+              {_('{{seconds}} s per request', { seconds: plan.timeoutSec })}
+            </li>
+          </ul>
+          <div className='modal-action flex-wrap'>
+            <button className='btn btn-ghost btn-sm' disabled={busy} onClick={onCancel}>
+              {_('Cancel')}
+            </button>
+            {plan.globalTable ? (
+              <>
+                <button
+                  className='btn btn-ghost btn-sm'
+                  disabled={busy}
+                  onClick={() => onStart('section')}
+                >
+                  {_('This Section Only')}
+                </button>
+                <button
+                  className='btn btn-primary btn-sm'
+                  disabled={busy}
+                  onClick={onAttachAndStart}
+                >
+                  {_('Attach to This Book and Start')}
+                </button>
+              </>
+            ) : (
+              <>
+                <button
+                  className='btn btn-ghost btn-sm'
+                  disabled={busy}
+                  onClick={() => onStart('section')}
+                >
+                  {_('This Section Only')}
+                </button>
+                <button
+                  className='btn btn-primary btn-sm'
+                  disabled={busy}
+                  onClick={() => onStart('book')}
+                >
+                  {_('This Section, Then the Whole Book')}
+                </button>
+              </>
+            )}
+          </div>
+        </div>
+        <button
+          type='button'
+          aria-label={_('Close')}
+          className='modal-backdrop'
+          onClick={onCancel}
+        />
+      </dialog>
+    </ModalPortal>
+  );
+};
+
+interface ScanBarProps {
+  scan: RoleScanProgress;
+  onStop: () => void;
+  onResume: () => void;
+}
+
+/** Progress of the background scan, and the two buttons that control it. */
+export const ScanBar: React.FC<ScanBarProps> = ({ scan, onStop, onResume }) => {
+  const _ = useTranslation();
+  const percent = scan.total > 0 ? Math.round((scan.done / scan.total) * 100) : 0;
+  return (
+    <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
+      <div className='flex items-center gap-2 text-xs'>
+        <span className='font-medium'>
+          {scan.running
+            ? _('Scanning the whole book… {{done}}/{{total}}', {
+                done: scan.done,
+                total: scan.total,
+              })
+            : scan.stopped
+              ? _('Scan stopped at {{done}}/{{total}}', { done: scan.done, total: scan.total })
+              : _('Scan finished: {{done}}/{{total}}', { done: scan.done, total: scan.total })}
+        </span>
+        <span className='text-base-content/55 ms-auto'>
+          {_('{{count}} lines attributed', { count: scan.answered })}
+        </span>
+      </div>
+      <progress className='progress progress-primary mt-2 h-1.5 w-full' value={percent} max={100} />
+      <div className='mt-2 flex flex-wrap items-center gap-2 text-xs'>
+        <span className='text-base-content/55'>
+          {_(
+            '{{scanned}} scanned · {{cached}} already done · {{skipped}} without dialogue · {{failed}} failed',
+            {
+              scanned: scan.scanned,
+              cached: scan.cached,
+              skipped: scan.skipped,
+              failed: scan.failed,
+            },
+          )}
+        </span>
+        {scan.running ? (
+          <button className='btn btn-ghost btn-xs ms-auto' onClick={onStop}>
+            {_('Stop')}
+          </button>
+        ) : (
+          scan.stopped && (
+            <button className='btn btn-ghost btn-xs ms-auto' onClick={onResume}>
+              {_('Continue the Whole Book')}
+            </button>
+          )
+        )}
+      </div>
+    </div>
+  );
+};

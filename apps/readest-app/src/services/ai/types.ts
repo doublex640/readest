@@ -99,6 +99,13 @@ export interface AISettings {
   hintProfiles?: { name: string; hint: string; savedAt: number }[];
   hintName?: string;
 
+  /**
+   * LOCAL CUSTOMIZATION (not upstream): per-request timeout of the multi-role
+   * AI calls, in seconds (default 180, clamped 30–900). A local model answering
+   * a 60-paragraph batch can take longer than the old fixed three minutes.
+   */
+  roleTimeoutSec?: number;
+
   spoilerProtection: boolean;
   maxContextChunks: number;
   indexingMode: 'on-demand' | 'background';

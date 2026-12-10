@@ -3,6 +3,7 @@ import type {
   TTSRoleGender,
   TTSRolePoolCategory,
   TTSRolePoolItem,
+  TTSRoleScanEntry,
   TTSRoleSpeakerMap,
   TTSRoleTable,
   TTSRoleTableScope,
@@ -148,7 +149,24 @@ const normalizeVoice = (voice: Partial<TTSRoleVoice> | null | undefined): TTSRol
   voiceUri: String(voice?.voiceUri || ''),
   ...(voice?.style ? { style: String(voice.style) } : {}),
   ...(voice?.styleDegree ? { styleDegree: String(voice.styleDegree) } : {}),
+  // The provenance decides whether an automatic pass may replace this voice.
+  // Absent = manual, which is also what every stored row written before this
+  // field existed means: those picks were the user's.
+  ...(voice?.source === 'ai' || voice?.source === 'rule' || voice?.source === 'manual'
+    ? { source: voice.source }
+    : {}),
 });
+
+/**
+ * Whether an automatic pass must leave this voice alone.
+ *
+ * Only a hand-picked one is protected. A voice written by a previous automatic
+ * pass ('ai' / 'rule') may be replaced — the old test ("the voice is still in
+ * the candidate pool") could not tell the two apart, so a wrong automatic pick
+ * survived every later run.
+ */
+export const isProtectedVoice = (voice: Partial<TTSRoleVoice> | null | undefined): boolean =>
+  !!voice?.voiceUri && voice.source !== 'ai' && voice.source !== 'rule';
 
 const migratePoolCategory = (item: Partial<TTSRolePoolItem>): TTSRolePoolCategory | '' => {
   if (item.category && ROLE_POOL_CATEGORY_IDS.includes(item.category)) return item.category;
@@ -349,7 +367,34 @@ export const normalizeRoleConfig = (
     speakerMap: normalizeSpeakerMap(raw?.speakerMap),
     // LOCAL CUSTOMIZATION: this book's recognition clues (see `bookPrompt`).
     ...(raw?.bookPrompt ? { bookPrompt: String(raw.bookPrompt) } : {}),
+    // LOCAL CUSTOMIZATION: the assignment page's overwrite switch and the
+    // per-book whole-book scan ledger. Both are book-scope fields.
+    ...(raw?.assignOverwriteVoices === true ? { assignOverwriteVoices: true } : {}),
+    ...(Number(raw?.maxCharactersPerTable) > 0
+      ? { maxCharactersPerTable: Math.round(Number(raw?.maxCharactersPerTable)) }
+      : {}),
+    ...(raw?.roleScan && typeof raw.roleScan === 'object'
+      ? { roleScan: normalizeRoleScan(raw.roleScan) }
+      : {}),
   };
+};
+
+// A ledger entry without a usable signature would skip a section forever, so
+// anything malformed is dropped instead of kept.
+const normalizeRoleScan = (raw: unknown): Record<string, TTSRoleScanEntry> => {
+  const out: Record<string, TTSRoleScanEntry> = {};
+  for (const [key, value] of Object.entries((raw ?? {}) as Record<string, unknown>)) {
+    const entry = value as Partial<TTSRoleScanEntry> | null;
+    const sig = String(entry?.sig ?? '');
+    if (!key || !sig) continue;
+    out[key] = {
+      at: Number(entry?.at) || 0,
+      sig,
+      paras: Math.max(0, Number(entry?.paras) || 0),
+      answered: Math.max(0, Number(entry?.answered) || 0),
+    };
+  }
+  return out;
 };
 
 // The voice a character speaks in a given language: the per-language entry
@@ -416,9 +461,18 @@ export const assignRoleVoices = (
     categories?: readonly TTSRolePoolCategory[];
     groupEnabled?: Record<string, boolean>;
     used?: Map<string, Set<string>>;
+    /** Replace hand-picked voices too (the assignment page's switch). */
+    overwrite?: boolean;
   } = {},
 ): { table: TTSRoleTable; assigned: number } => {
-  const { lang = '', avoidRepeat = true, categories, groupEnabled, used: usedByLang } = options;
+  const {
+    lang = '',
+    avoidRepeat = true,
+    categories,
+    groupEnabled,
+    used: usedByLang,
+    overwrite = false,
+  } = options;
   const allowed = new Set(categories?.length ? categories : ['female', 'male']);
   const usable = pool.filter((item) => {
     if (!item.enabled || !item.voiceUri) return false;
@@ -449,7 +503,10 @@ export const assignRoleVoices = (
     let used = usedByLang?.get(code);
     if (!used) {
       used = new Set<string>(
-        avoidRepeat
+        // An overwrite pass re-deals every character, so the old voices must
+        // not occupy slots — keeping them would force duplicates once the
+        // candidates run out.
+        avoidRepeat && !overwrite
           ? characters
               .map((character) => voiceForLang(character, code)?.voiceUri)
               .filter((uri): uri is string => !!uri)
@@ -460,20 +517,23 @@ export const assignRoleVoices = (
     const usedSet = used;
     characters = characters.map((character) => {
       const existing = voiceForLang(character, code);
-      if (existing?.voiceUri && candidates.some((item) => item.voiceUri === existing.voiceUri)) {
-        return character;
-      }
+      // A hand-picked voice stays where the user put it, unless the caller
+      // explicitly asked to overwrite. An automatic pick is fair game: that is
+      // what makes a second run able to correct the first one.
+      if (existing?.voiceUri && !overwrite && isProtectedVoice(existing)) return character;
       const gender = String(character.gender || '').toLowerCase();
       const free = candidates.filter((item) => !usedSet.has(item.voiceUri));
-      const matched =
-        (gender && free.find((item) => item.gender === gender)) ||
-        (gender && candidates.find((item) => item.gender === gender)) ||
-        free[0] ||
-        candidates[0];
+      let matched = (gender && free.find((item) => item.gender === gender)) || free[0];
+      // 「不允许重复」 means exactly that: when every candidate is taken the row
+      // stays empty and the UI asks whether to top the pool up, instead of
+      // handing out a second copy and silently ignoring the switch.
+      if (!matched && !avoidRepeat) {
+        matched = (gender && candidates.find((item) => item.gender === gender)) || candidates[0];
+      }
       if (!matched) return character;
       if (avoidRepeat) usedSet.add(matched.voiceUri);
       assigned += 1;
-      return setVoiceForLang(character, code, matched);
+      return setVoiceForLang(character, code, { ...matched, source: 'rule' });
     });
   }
   return { table: { ...table, characters, updatedAt: Date.now() }, assigned };

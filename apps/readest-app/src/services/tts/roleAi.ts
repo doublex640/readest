@@ -200,6 +200,8 @@ export interface AiCreateOptions {
   // larger than the speaker-attribution ones.
   batchSize?: number;
   timeoutMs?: number;
+  /** Caller cancellation — the whole-book scan's stop button. */
+  signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -279,6 +281,47 @@ export const aiCreateReady = (aiSettings: AISettings | undefined): boolean => {
 
 export class AiUnavailableError extends Error {}
 
+// LOCAL CUSTOMIZATION (not upstream): the per-request timeout is configurable
+// on the prompts page. A local 35B model answering a 60-paragraph batch can take
+// well over three minutes, and the old hard-coded 180 s aborted a request that
+// was still making progress.
+export const ROLE_TIMEOUT_DEFAULT_SEC = 180;
+
+export const roleTimeoutOf = (aiSettings: AISettings | undefined): number => {
+  const seconds = Math.round(Number(aiSettings?.roleTimeoutSec) || 0);
+  const clamped = Math.max(30, Math.min(900, seconds || ROLE_TIMEOUT_DEFAULT_SEC));
+  return clamped * 1000;
+};
+
+/**
+ * One abort signal for both the per-request timeout and the caller's own
+ * cancellation (the whole-book scan's 「中断」). `abortedByCaller` lets a caller
+ * tell "the user stopped me" from "the model did not answer in time", which are
+ * reported differently.
+ */
+const roleAbort = (timeoutMs: number, external?: AbortSignal) => {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const onAbort = () => controller.abort();
+  if (external) {
+    if (external.aborted) controller.abort();
+    else external.addEventListener('abort', onAbort, { once: true });
+  }
+  return {
+    signal: controller.signal,
+    dispose: () => {
+      clearTimeout(timer);
+      external?.removeEventListener('abort', onAbort);
+    },
+    abortedByCaller: () => external?.aborted === true,
+  };
+};
+
+const timeoutError = (timeoutMs: number) =>
+  new Error(`AI 请求超时（单次上限 ${Math.round(timeoutMs / 1000)} 秒）`);
+
+const cancelError = () => new DOMException('AI request cancelled', 'AbortError');
+
 export async function aiCreateCharacters(
   options: AiCreateOptions,
 ): Promise<AiCharacterSuggestion[]> {
@@ -287,7 +330,8 @@ export async function aiCreateCharacters(
     aiSettings,
     bookPrompt,
     batchSize = 60,
-    timeoutMs = 180_000,
+    timeoutMs = roleTimeoutOf(aiSettings),
+    signal,
     onProgress,
   } = options;
   if (!aiCreateReady(aiSettings)) {
@@ -323,24 +367,23 @@ export async function aiCreateCharacters(
   for (let index = 0; index < batches.length; index += 1) {
     onProgress?.(index, batches.length);
     const numbered = batches[index]!.map((text, order) => `${order}|${text}`).join('\n');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const gate = roleAbort(timeoutMs, signal);
     try {
       const result = await generateText({
         model: provider.getModel(),
         system: systemPrompt,
         prompt: numbered,
         providerOptions,
-        abortSignal: controller.signal,
+        abortSignal: gate.signal,
       });
       results.push(parseRoles(result.text));
     } catch (err) {
       if ((err as Error)?.name === 'AbortError') {
-        throw new Error(`AI 请求超时（单次上限 ${Math.round(timeoutMs / 1000)} 秒）`);
+        throw gate.abortedByCaller() ? cancelError() : timeoutError(timeoutMs);
       }
       throw err;
     } finally {
-      clearTimeout(timer);
+      gate.dispose();
     }
   }
   onProgress?.(batches.length, batches.length);
@@ -390,6 +433,8 @@ export interface AiDetectSpeakersOptions {
   bookPrompt?: string;
   batchSize?: number;
   timeoutMs?: number;
+  /** Caller cancellation — the whole-book scan's stop button. */
+  signal?: AbortSignal;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -446,7 +491,8 @@ export async function aiDetectSpeakers(
     aiSettings,
     bookPrompt,
     batchSize = 60,
-    timeoutMs = 180_000,
+    timeoutMs = roleTimeoutOf(aiSettings),
+    signal,
     onProgress,
   } = options;
   if (!aiCreateReady(aiSettings)) {
@@ -470,8 +516,7 @@ export async function aiDetectSpeakers(
 
   const runBatch = async (texts: string[], offset: number, depth = 0): Promise<void> => {
     const numbered = texts.map((text, order) => `${order}|${text}`).join('\n');
-    const controller = new AbortController();
-    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const gate = roleAbort(timeoutMs, signal);
     let raw: string;
     try {
       const result = await generateText({
@@ -479,17 +524,16 @@ export async function aiDetectSpeakers(
         system,
         prompt: numbered,
         providerOptions,
-        abortSignal: controller.signal,
+        abortSignal: gate.signal,
       });
       raw = result.text;
     } catch (err) {
-      clearTimeout(timer);
       if ((err as Error)?.name === 'AbortError') {
-        throw new Error(`AI 请求超时（单次上限 ${Math.round(timeoutMs / 1000)} 秒）`);
+        throw gate.abortedByCaller() ? cancelError() : timeoutError(timeoutMs);
       }
       throw err;
     } finally {
-      clearTimeout(timer);
+      gate.dispose();
     }
 
     let parsed: Record<number, SpeakerAnswers>;
@@ -552,7 +596,8 @@ const askRoleAi = async (
   aiSettings: AISettings,
   system: string,
   prompt: string,
-  timeoutMs = 180_000,
+  timeoutMs = roleTimeoutOf(aiSettings),
+  signal?: AbortSignal,
 ): Promise<string> => {
   if (!aiCreateReady(aiSettings)) {
     throw new AiUnavailableError('AI 助手未启用或模型服务未配置：请先到 设置 → AI 助手 配置');
@@ -561,24 +606,23 @@ const askRoleAi = async (
   if (provider.isAvailable && !(await provider.isAvailable())) {
     throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
   }
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  const gate = roleAbort(timeoutMs, signal);
   try {
     const result = await generateText({
       model: provider.getModel(),
       system,
       prompt,
       providerOptions: noThinkProviderOptions(aiSettings),
-      abortSignal: controller.signal,
+      abortSignal: gate.signal,
     });
     return result.text;
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') {
-      throw new Error(`AI 请求超时（单次上限 ${Math.round(timeoutMs / 1000)} 秒）`);
+      throw gate.abortedByCaller() ? cancelError() : timeoutError(timeoutMs);
     }
     throw err;
   } finally {
-    clearTimeout(timer);
+    gate.dispose();
   }
 };
 
@@ -587,6 +631,8 @@ export interface AiRoleTaskOptions {
   /** Per-book clues, appended after the system prompt. */
   bookPrompt?: string;
   timeoutMs?: number;
+  /** Caller cancellation — the whole-book scan's stop button. */
+  signal?: AbortSignal;
 }
 
 export interface AiGenderOptions extends AiRoleTaskOptions {
@@ -596,13 +642,13 @@ export interface AiGenderOptions extends AiRoleTaskOptions {
 export const aiJudgeGenders = async (
   options: AiGenderOptions,
 ): Promise<Record<string, TTSRoleGender>> => {
-  const { aiSettings, characters, bookPrompt, timeoutMs } = options;
+  const { aiSettings, characters, bookPrompt, timeoutMs, signal } = options;
   if (!characters.length) return {};
   const system = `${rolePromptOf('gender', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
   const prompt = `待判断角色（角色名 | 别名）：\n${characters
     .map((item) => `${item.name}${item.aliases?.length ? `（${item.aliases.join('、')}）` : ''}`)
     .join('\n')}\n\n按 JSON 返回角色名到性别的映射。`;
-  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
   const answers = json['sex'] ?? json['genders'] ?? {};
   const out: Record<string, TTSRoleGender> = {};
   if (answers && typeof answers === 'object') {
@@ -643,7 +689,7 @@ const AGE_TEXT: Record<string, string> = {
 export const aiAssignVoices = async (
   options: AiVoiceOptions,
 ): Promise<Record<string, { engineId: string; voiceUri: string }>> => {
-  const { aiSettings, characters, candidates, bookPrompt, timeoutMs } = options;
+  const { aiSettings, characters, candidates, bookPrompt, timeoutMs, signal } = options;
   if (!characters.length || !candidates.length) return {};
   const system = `${rolePromptOf('voice', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
   const lines = candidates.map(
@@ -659,7 +705,7 @@ export const aiAssignVoices = async (
   const prompt = `候选音色（id | 序号 | 名称 | 性别 | 年龄，id 必须从这里选）：\n${lines.join(
     '\n',
   )}\n\n待分配角色：\n${roles.join('\n')}\n\n按 JSON 返回角色名到候选音色 id 的映射。`;
-  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
   const answers = json['voices'] ?? json['voiceAssignments'] ?? json['assignments'] ?? {};
   const byId = new Map(candidates.map((item) => [`${item.engineId}|${item.voiceUri}`, item]));
   const out: Record<string, { engineId: string; voiceUri: string }> = {};
@@ -714,7 +760,7 @@ export interface AiCleanupResult {
 }
 
 export const aiCleanupCharacters = async (options: AiCleanupOptions): Promise<AiCleanupResult> => {
-  const { aiSettings, characters, bookPrompt, timeoutMs } = options;
+  const { aiSettings, characters, bookPrompt, timeoutMs, signal } = options;
   if (!characters.length) return { remove: [] };
   const system = `${rolePromptOf('cleanup', aiSettings)}${bookCluesSuffix(bookPrompt)}`;
   const prompt = `已保存角色（角色名 | 别名 | 本章出现次数）：\n${characters
@@ -725,7 +771,7 @@ export const aiCleanupCharacters = async (options: AiCleanupOptions): Promise<Ai
         }`,
     )
     .join('\n')}\n\n按 JSON 返回应删除的角色名数组。`;
-  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs));
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
   const known = new Map(characters.map((item) => [item.name.trim(), item.hits ?? 0]));
   const rawRemove = json['remove'];
   const remove = Array.isArray(rawRemove)

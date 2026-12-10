@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { MdCleaningServices, MdShuffle } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -7,10 +7,9 @@ import type { TTSRolePoolItem, TTSRoleVoice } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { bookHashOf, poolFallbackVoice, voiceForLang, voiceLang } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
-import { useSettingsStore } from '@/store/settingsStore';
-import { planVoiceAssignments } from '@/services/tts/roleAssign';
 import { eventDispatcher } from '@/utils/event';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
+import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
 import {
   GenderMark,
   ROLE_FALLBACK_ROWS,
@@ -55,7 +54,13 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const { bookKey: storeBookKey, globalConfig, setCharacterVoice, clearVoices } = useTTSRoleStore();
+  const {
+    bookKey: storeBookKey,
+    globalConfig,
+    setCharacterVoice,
+    clearVoices,
+    setAssignOverwriteVoices,
+  } = useTTSRoleStore();
 
   const currentBookKey = bookKey ?? storeBookKey;
   // The book's own bound tables, newest first. Edits land on the ENABLED one
@@ -101,58 +106,23 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 3000 });
 
-  const [assignBusy, setAssignBusy] = useState(false);
+  // Remembered between runs, off by default: on means one click rewrites every
+  // hand-picked voice in the book.
+  const overwrite = globalConfig.assignOverwriteVoices === true;
+  const assign = useVoiceAssign({ lang, groups });
+  const assignBusy = assign.busy;
 
   // 「批量分配音色」: one pass over every character table this book owns, AI first
-  // and the pool rule filling the rest — the same pass a card's button runs for
-  // its own table, and the same prompt. Voices already assigned (still in the
-  // pool) stay put; a parked table is covered too, so un-parking it later does
-  // not reveal an unassigned cast.
-  const handleAssign = async () => {
-    if (!ownTables.length || assignBusy) return;
-    const state = useTTSRoleStore.getState();
-    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-    setAssignBusy(true);
-    try {
-      const plan = await planVoiceAssignments({
-        tables: ownTables,
-        pool: state.globalConfig.pool ?? [],
-        lang,
-        avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
-        groupEnabled: state.globalConfig.groupEnabled,
-        aiSettings,
-        bookPrompt: state.bookConfig.bookPrompt ?? '',
-      });
-      state.applyVoiceAssignments(envConfig, plan.entries);
-      const parts: string[] = [];
-      if (plan.aiApplied > 0)
-        parts.push(_('{{count}} voices assigned by AI', { count: plan.aiApplied }));
-      if (plan.ruleApplied > 0)
-        parts.push(_('Assigned {{count}} voices from the pool', { count: plan.ruleApplied }));
-      if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
-      if (plan.unassigned > 0)
-        parts.push(
-          _(
-            '{{count}} characters still have no voice — the pool has too few candidates; use "Random fill" to top it up',
-            { count: plan.unassigned },
-          ),
-        );
-      toast(plan.aiApplied + plan.ruleApplied > 0 ? 'success' : 'warning', parts.join(' · '));
-    } catch (err) {
-      toast(
-        'error',
-        _('Assigning voices failed: {{error}}', { error: (err as Error).message || String(err) }),
-      );
-    } finally {
-      setAssignBusy(false);
-    }
-  };
+  // and the pool rule filling the rest. A hand-picked voice is left alone unless
+  // the overwrite switch is on; when the pool cannot cover the cast the dialog
+  // asks before anything is written.
+  const handleAssign = () => assign.run(ownTables, { overwrite });
 
   return (
     <div className='flex flex-col gap-4'>
       <p className='text-base-content/70 text-sm leading-relaxed'>
         {_(
-          'Assign a voice to each character. "Batch assign" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty, and a voice you pick by hand is never overwritten.',
+          'Assign a voice to each character. "Batch assign" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty. A voice you picked by hand is only replaced when the overwrite switch below is on.',
         )}
       </p>
 
@@ -190,6 +160,31 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               {table.title || _('Untitled Table')}
             </span>
           </div>
+
+          {/* Off: only empty rows are filled, and a voice written by an earlier
+              automatic pass may still be corrected. On: every row is re-dealt,
+              hand-picked voices included. Remembered between runs. */}
+          <label className='flex items-start gap-2 px-1 text-xs'>
+            <input
+              type='checkbox'
+              className='toggle toggle-sm mt-0.5'
+              checked={overwrite}
+              aria-label={_('Overwrite existing voices (including hand-picked)')}
+              onChange={(event) => setAssignOverwriteVoices(envConfig, event.target.checked)}
+            />
+            <span className='min-w-0'>
+              <span className='text-base-content/80 block'>
+                {_('Overwrite existing voices (including hand-picked)')}
+              </span>
+              <span className='text-base-content/55 block'>
+                {overwrite
+                  ? _('Every row is reassigned, even the voices you picked by hand.')
+                  : _(
+                      'Off: only empty rows are filled, and an earlier automatic pick may be corrected. Your hand-picked voices stay.',
+                    )}
+              </span>
+            </span>
+          </label>
 
           {/* The whole page is scoped to one language: the table below shows
               that language's voices, and both bulk actions edit its slots. */}
@@ -342,6 +337,14 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
           );
         })}
       </div>
+
+      {assign.shortage && (
+        <AssignShortageDialog
+          shortage={assign.shortage}
+          busy={assign.busy}
+          onChoose={assign.resolve}
+        />
+      )}
     </div>
   );
 };

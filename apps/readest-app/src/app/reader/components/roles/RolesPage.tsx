@@ -27,22 +27,11 @@ import type {
   TTSRoleTableScope,
 } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import { excludedSpeakersByParagraph, suggestCharacterNames } from '@/services/tts/roleDetect';
-import {
-  aiCleanupCharacters,
-  aiCreateCharacters,
-  aiCreateReady,
-  aiDetectSpeakers,
-  aiJudgeGenders,
-  type AiCharacterSuggestion,
-} from '@/services/tts/roleAi';
-import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
+import { suggestCharacterNames } from '@/services/tts/roleDetect';
+import { aiCleanupCharacters, aiCreateReady } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
-import { planVoiceAssignments } from '@/services/tts/roleAssign';
-import { isSameCharacterName } from '@/services/tts/roleNames';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import {
-  activeRoleTables,
   bookHashOf,
   bookScopeRival,
   listRoleTables,
@@ -68,6 +57,8 @@ import {
   useRoleVoicePreview,
   type FlatVoice,
 } from './roleUi';
+import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
+import { RecognizeDialog, ScanBar, useRoleRecognize } from './roleRecognizeRun';
 
 // LOCAL CUSTOMIZATION (not upstream): the character table page, rebuilt around
 // the registry model (v2) and the browser reading plugin's card layout.
@@ -126,7 +117,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
     updateCharacter,
     removeCharacter,
     setCharacterVoice,
-    setSpeakerMap,
   } = store;
 
   const tables = useMemo(
@@ -160,7 +150,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
     pruned: { id: string; name: string; dropped: string[] }[];
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
-  const [aiProgress, setAiProgress] = useState('');
   // Which card is running its own 「分配音色」 pass; the buttons share one busy
   // slot so two passes never write the same table at once.
   const [assigningId, setAssigningId] = useState<string | null>(null);
@@ -196,6 +185,9 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   // Shared per-voice preview (roles / pool / assignment all use the same sample
   // sentence and stop button semantics).
   const preview = useRoleVoicePreview(lang);
+  // Shared assignment runner: the card's 「分配音色」 and the assignment page's
+  // batch button use one implementation, including the shortage dialog.
+  const assign = useVoiceAssign({ lang, groups });
 
   useEffect(() => {
     if (!bookKey) return;
@@ -282,43 +274,15 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   };
 
   // The card-level 「分配音色」 runs the pass itself instead of navigating: same
-  // prompt, same fallback as the assignment page's bulk button, just scoped to
-  // this one table.
+  // prompt, same fallback and the same shortage dialog as the assignment page's
+  // bulk button, just scoped to this one table.
   const handleAssignVoices = async (table: TTSRoleTable) => {
     if (assigningId) return;
-    const state = useTTSRoleStore.getState();
-    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
     setAssigningId(table.id);
     try {
-      const plan = await planVoiceAssignments({
-        tables: [table],
-        pool: state.globalConfig.pool ?? [],
-        lang,
-        avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
-        groupEnabled: state.globalConfig.groupEnabled,
-        aiSettings,
-        bookPrompt: state.bookConfig.bookPrompt ?? '',
+      await assign.run([table], {
+        overwrite: useTTSRoleStore.getState().globalConfig.assignOverwriteVoices === true,
       });
-      state.applyVoiceAssignments(envConfig, plan.entries);
-      const parts: string[] = [];
-      if (plan.aiApplied > 0)
-        parts.push(_('{{count}} voices assigned by AI', { count: plan.aiApplied }));
-      if (plan.ruleApplied > 0)
-        parts.push(_('Assigned {{count}} voices from the pool', { count: plan.ruleApplied }));
-      if (!parts.length) parts.push(_('Nothing to assign: add candidate voices to the pool first'));
-      if (plan.unassigned > 0)
-        parts.push(
-          _(
-            '{{count}} characters still have no voice — the pool has too few candidates; use "Random fill" to top it up',
-            { count: plan.unassigned },
-          ),
-        );
-      toast(plan.aiApplied + plan.ruleApplied > 0 ? 'success' : 'warning', parts.join(' · '));
-    } catch (err) {
-      toast(
-        'error',
-        _('Assigning voices failed: {{error}}', { error: (err as Error).message || String(err) }),
-      );
     } finally {
       setAssigningId(null);
     }
@@ -432,255 +396,16 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
     toast('success', _('Removed {{count}} false characters', { count: removed }));
   };
 
-  // One "AI 识别" button for two steps, like the reference plugin: recognise
-  // the cast, then write it into this book's table. Existing characters are
-  // never removed or renamed; a recognised name that matches one already in
-  // the table only contributes its aliases. Names the chapter does not contain
-  // verbatim are dropped — the model is asked not to invent, but does.
-  const handleAiRecognize = async () => {
-    if (!bookKey || aiBusy) return;
-    const paragraphs = chapterParagraphs();
-    if (!paragraphs.length) {
-      toast('warning', _('Open a chapter with text first'));
-      return;
-    }
-    const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-    if (!aiCreateReady(aiSettings)) {
-      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
-      return;
-    }
-    setAiBusy(true);
-    setAiProgress('');
-    try {
-      const characters: AiCharacterSuggestion[] = await aiCreateCharacters({
-        paragraphs,
-        aiSettings,
-        bookPrompt,
-        onProgress: (done, total) => setAiProgress(`${done}/${total}`),
-      });
-      const table = ensureBookTable(envConfig);
-      if (!table) {
-        toast('error', _('No character table for this book'));
-        return;
-      }
-      // Whitespace-free body, so a name split by a line break still matches.
-      const flat = paragraphs.join('').replace(/\s+/g, '');
-      const inText = (value: string) => {
-        const name = String(value || '').replace(/\s+/g, '');
-        return name.length >= 2 && flat.includes(name);
-      };
-      const liveTable = () =>
-        useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ??
-        table;
-
-      // Whether two names are the same person. Comparing the strings alone
-      // misses the model's ordinary variation — 「弗农姨父」 and 「弗农·德思礼先生」
-      // are one man — and every miss used to create a second, voice-less
-      // character. The speaker pass then answered with the new name, which
-      // resolved to the empty duplicate, so the line lost the voice the user had
-      // assigned to the first entry. See `roleNames.ts`.
-      const findKnown = (name: string) =>
-        liveTable().characters.find((character) =>
-          [character.name, ...character.aliases].some((known) => isSameCharacterName(known, name)),
-        );
-
-      // `recognised` counts the cast this pass actually pinned down — whether it
-      // landed on a character the table already had or created a new one. `added`
-      // only counts the new entries, so a rerun over a fully-populated table used
-      // to report 「0 个角色」 while the answers did resolve: the message answered
-      // "what changed" when the user reads it as "what was recognised".
-      let recognised = 0;
-      let added = 0;
-      let notInText = 0;
-      for (const role of characters) {
-        const name = role.name.trim();
-        if (!name || !inText(name)) {
-          notInText += 1;
-          continue;
-        }
-        // Same person already known under a close name: only top up aliases, so
-        // later answers spelled this way land on the same (voiced) character.
-        const target = findKnown(name);
-        if (target) recognised += 1;
-        const assignable = (alias: string) =>
-          !!alias.trim() &&
-          inText(alias) &&
-          !target?.aliases.includes(alias) &&
-          alias !== target?.name;
-        const freshAliases = role.aliases.filter(assignable);
-        if (target) {
-          // The recognised name itself becomes an alias: that is what makes the
-          // speaker pass's spelling resolve to this character next time.
-          const merged = [
-            ...new Set([...target.aliases, name === target.name ? '' : name, ...freshAliases]),
-          ]
-            .filter(Boolean)
-            .slice(0, 10);
-          if (merged.length !== target.aliases.length) {
-            updateCharacter(envConfig, table.id, target.id, { aliases: merged });
-          }
-          continue;
-        }
-        const created = addCharacter(envConfig, table.id, name);
-        if (!created) continue;
-        recognised += 1;
-        added += 1;
-        const aliases = freshAliases.filter((alias) => alias !== name).slice(0, 10);
-        updateCharacter(envConfig, table.id, created.id, {
-          ...(aliases.length ? { aliases } : {}),
-          ...(role.gender ? { gender: role.gender } : {}),
-        });
-      }
-      // ---- Step 1b: fill in the genders the cast pass could not tell -----
-      // The cast prompt already carries a sex field, but an uncertain answer
-      // comes back null. A dedicated pass over just the unnamed characters
-      // fills those in so the voice pool's male/female buckets can be used.
-      const genderless = liveTable()
-        .characters.filter((character) => !character.gender)
-        .map((character) => ({ name: character.name, aliases: character.aliases }));
-      let genderFilled = 0;
-      if (genderless.length) {
-        setAiProgress(_('Judging genders…'));
-        const genders = await aiJudgeGenders({ characters: genderless, aiSettings, bookPrompt });
-        for (const character of liveTable().characters) {
-          const gender = !character.gender ? genders[character.name] : undefined;
-          if (gender) {
-            updateCharacter(envConfig, table.id, character.id, { gender });
-            genderFilled += 1;
-          }
-        }
-      }
-
-      // ---- Step 2: who speaks each quoted block --------------------------
-      // Local rules can only follow an explicit tag (`哈利说`); an untagged
-      // reply like 「请问您用车送我一下行吗？」 falls back to the generic
-      // dialogue voice. This pass answers those, per paragraph, and the answer
-      // is stored on the book so playback reuses it without calling the model.
-      setAiProgress('');
-      const detected = await aiDetectSpeakers({
-        paragraphs,
-        aiSettings,
-        bookPrompt,
-        onProgress: (done, total) => setAiProgress(`${done}/${total}`),
-      });
-      const model = aiSettings?.openrouterModel || aiSettings?.ollamaModel || '';
-      // An answer only becomes a voice when its name resolves to a character in
-      // the active tables. The cast pass can miss a name this pass then uses (or
-      // the answer may be a form the table does not carry), and every such line
-      // silently falls back to the default voice — heard as "the speaker is
-      // wrong" even though the stored answer is right. Add what the chapter
-      // actually contains, under the cast pass's own rule: verbatim in the text,
-      // never a second entry for a person already known.
-      const genderByName = new Map<string, TTSRoleGender>();
-      for (const role of [...characters, ...detected.roles]) {
-        if (role.gender && !genderByName.has(role.name)) genderByName.set(role.name, role.gender);
-      }
-      const answerNames = new Set<string>();
-      for (const answers of Object.values(detected.entries)) {
-        for (const answer of answers) if (answer?.trim()) answerNames.add(answer.trim());
-      }
-      // Names that already resolve somewhere in the active set need nothing —
-      // playback would find them. Only the ones nobody carries are added here.
-      const activeNow = () =>
-        activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
-      for (const name of answerNames) {
-        if (!inText(name) || findKnown(name)) continue;
-        if (findCharacterByName(name, activeNow(), lang)) continue;
-        const created = addCharacter(envConfig, table.id, name);
-        if (!created) continue;
-        recognised += 1;
-        added += 1;
-        const gender = genderByName.get(name);
-        if (gender) updateCharacter(envConfig, table.id, created.id, { gender });
-      }
-      // Count against the same tables playback will read with, so the toast
-      // reports what the book will actually hear rather than what the registry
-      // could resolve somewhere.
-      const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
-      // The rule layer's vetoes land before anything is stored: `“哼。”哈利认为…`
-      // ties 哈利 to listening, and the model names him because his name is right
-      // there. Landing that answer would hand the line a voice that never said
-      // it, so the block is left unanswered and falls to the generic dialogue
-      // voice — the same trade the reference plugin makes. A wrong-but-plausible
-      // voice is worse than an honest fallback: it is heard as a fact.
-      const excluded = excludedSpeakersByParagraph(
-        paragraphs,
-        tablesNow,
-        lang,
-        (code) => new Intl.Segmenter(code, { granularity: 'sentence' }),
-      );
-      let vetoed = 0;
-      if (excluded.size) {
-        for (const [key, answers] of Object.entries(detected.entries)) {
-          const ids = excluded.get(key);
-          if (!ids?.size) continue;
-          for (let index = 0; index < answers.length; index += 1) {
-            const answer = answers[index];
-            if (!answer) continue;
-            const hit = findCharacterByName(answer, tablesNow, lang);
-            if (hit && ids.has(hit.character.id)) {
-              answers[index] = null;
-              vetoed += 1;
-            }
-          }
-        }
-      }
-      let named = 0;
-      let unresolved = 0;
-      // Paragraphs the model answered with nothing. Those lines fall back to
-      // the generic dialogue voice, and the user cannot tell why by listening —
-      // say the count.
-      let unnamed = 0;
-      for (const answers of Object.values(detected.entries)) {
-        if (!answers.some(Boolean)) unnamed += 1;
-        for (const answer of answers) {
-          if (!answer) continue;
-          if (findCharacterByName(answer, tablesNow, lang)) named += 1;
-          else unresolved += 1;
-        }
-      }
-      // A pass REPLACES the answers for the chapter it saw: everything this
-      // chapter's paragraphs and quotes held before is dropped, then the fresh
-      // answers land. Rerunning 「AI 识别」 is how the user fixes a wrong
-      // attribution, so an old answer must not survive when the new pass has
-      // none. Other chapters stay — this pass never read them. The answers ride
-      // on the book's table, so 「挂载到本书」 carries them with the cast.
-      setSpeakerMap(
-        envConfig,
-        liveTable().id,
-        replaceChapterSpeakerAnswers(liveTable().speakerMap, paragraphs, detected, model),
-      );
-      // Report what was recognised, not only what was created: a rerun writes
-      // nothing new yet still pins every line, and 「0 个角色」 read as a failure.
-      // The created count only appears when there was something to create.
-      const summary =
-        added > 0
-          ? _('{{total}} characters ({{added}} new), {{blocks}} dialogue lines attributed', {
-              total: recognised,
-              added,
-              blocks: named,
-            })
-          : _('{{characters}} characters, {{blocks}} dialogue lines attributed', {
-              characters: recognised,
-              blocks: named,
-            });
-      const skipped = notInText > 0 ? `（${notInText} ${_('names not found in the text')}）` : '';
-      const missing =
-        unresolved > 0 ? `（${unresolved} ${_('lines whose speaker is not in the table')}）` : '';
-      const blank =
-        unnamed > 0
-          ? `（${unnamed} ${_('paragraphs the model left unnamed — they read with the generic dialogue voice')}）`
-          : '';
-      const genderPart =
-        genderFilled > 0 ? ` · ${_('{{count}} genders filled', { count: genderFilled })}` : '';
-      toast('success', `${_('AI 识别完成')}：${summary}${genderPart}${skipped}${missing}${blank}`);
-    } catch (err) {
-      toast('error', (err as Error)?.message || _('AI request failed'));
-    } finally {
-      setAiBusy(false);
-      setAiProgress('');
-    }
-  };
+  // 「AI 识别」 is one action now: confirm → fallbacks → cast / genders /
+  // dialogue → voices → the rest of the book in the background. The runner
+  // lives in `roleRecognizeRun.tsx`; this page only wires it up and renders the
+  // progress bar it publishes.
+  const recognize = useRoleRecognize({
+    bookKey,
+    lang,
+    groups,
+    assignVoices: handleAssignVoices,
+  });
 
   const handleCreateTable = () => {
     const title = String(book?.title || '')
@@ -852,12 +577,15 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           {_('New Character Table')}
         </button>
         <button
-          className={clsx('btn btn-ghost btn-sm h-9 gap-1.5 px-3', aiBusy && 'btn-disabled')}
-          disabled={!bookKey || aiBusy}
-          onClick={handleAiRecognize}
+          className={clsx(
+            'btn btn-ghost btn-sm h-9 gap-1.5 px-3',
+            recognize.busy && 'btn-disabled',
+          )}
+          disabled={!bookKey || recognize.busy}
+          onClick={recognize.open}
         >
           <MdOutlineAutoAwesome className='h-4 w-4' />
-          {aiBusy ? _('Asking AI… {{progress}}', { progress: aiProgress }) : _('AI Recognize')}
+          {recognize.busy ? recognize.phase || _('Asking AI…') : _('AI Recognize')}
         </button>
         {onOpenAiSettings && (
           <button className='btn btn-ghost btn-sm h-9 gap-1.5 px-3' onClick={onOpenAiSettings}>
@@ -886,6 +614,17 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           </span>
         )}
       </div>
+
+      {/* The background scan writes chapter by chapter; this is the only place
+          it reports progress and the only way to stop it. It stays visible
+          after a stop so 「继续全书」 is one click away. */}
+      {recognize.scan && recognize.scan.bookKey === bookKey && (
+        <ScanBar
+          scan={recognize.scan}
+          onStop={recognize.stopScan}
+          onResume={() => void recognize.resumeScan()}
+        />
+      )}
 
       {tables.length === 0 && (
         <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
@@ -1018,11 +757,15 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                     {_('Extract Characters')}
                   </button>
                   <button
-                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    className={clsx(
+                      'btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs',
+                      aiBusy && 'btn-disabled',
+                    )}
+                    disabled={aiBusy}
                     onClick={() => handleCleanup(table)}
                   >
                     <MdCleaningServices className='h-3.5 w-3.5' />
-                    {_('Clean Characters')}
+                    {aiBusy ? _('Asking AI…') : _('Clean Characters')}
                   </button>
                   <button
                     className={clsx(
@@ -1559,6 +1302,22 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             </ModalPortal>
           );
         })()}
+      {recognize.plan && (
+        <RecognizeDialog
+          plan={recognize.plan}
+          busy={recognize.busy}
+          onStart={(scope) => void recognize.start(scope)}
+          onAttachAndStart={() => void recognize.attachAndStart()}
+          onCancel={recognize.close}
+        />
+      )}
+      {assign.shortage && (
+        <AssignShortageDialog
+          shortage={assign.shortage}
+          busy={assign.busy}
+          onChoose={assign.resolve}
+        />
+      )}
     </div>
   );
 };
