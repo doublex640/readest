@@ -1305,6 +1305,14 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     return ttsController.getPlaybackInfo();
   }, []);
 
+  // LOCAL CUSTOMIZATION: what the player's speaker chip needs to land on the
+  // sounding line in 「本章对白」. A plain read of the controller range; no
+  // state, so the drawer always sees the current sentence when it opens.
+  const handleGetCurrentSentence = useCallback(
+    () => ttsControllerRef.current?.getCurrentSentenceInfo() ?? null,
+    [],
+  );
+
   const handleSupportsPlaybackInfo = useCallback(() => {
     return ttsControllerRef.current?.supportsPlaybackInfo() ?? false;
   }, []);
@@ -1652,6 +1660,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     handleSeekPreview,
     handleSeekRelative,
     handleGetPlaybackInfo,
+    handleGetCurrentSentence,
     handleSupportsPlaybackInfo,
     handleGetLyrics,
     handleGetLyricActiveIndex,

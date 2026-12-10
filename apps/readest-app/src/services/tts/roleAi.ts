@@ -1,5 +1,6 @@
 import { generateText } from 'ai';
 import { getAIProvider } from '@/services/ai/providers';
+import { noThinkProviderOptions } from '@/services/ai/noThink';
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRoleGender, TTSRoleTable } from '@/types/book';
 import {
@@ -21,14 +22,8 @@ import { sanitizeAliases } from './roleAliases';
 // attribution. Per-sentence speaker detection ("用 AI 识别说话人") is a later
 // phase — it must pre-compute per chapter and cache, not call per paragraph.
 
-// LOCAL CUSTOMIZATION (not upstream): the "disable thinking mode" switch,
-// ported from the browser reading plugin. No single field name covers every
-// server: SiliconFlow-style gateways read a top-level `enable_thinking`, while
-// llama.cpp / vLLM / SGLang hand `chat_template_kwargs` to the Qwen3 chat
-// template and ignore the top-level one — sending only that leaves the reply
-// with a full reasoning block. Send both. With the switch off neither is sent,
-// so an endpoint that rejects unknown parameters stays unaffected.
-type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]['providerOptions']>;
+// LOCAL CUSTOMIZATION (not upstream): the "disable thinking mode" switch lives
+// in `services/ai/noThink` so the assistant chat sends the same fields.
 
 /** Only the prompt field matters to the prompt builders; the UI holds no more. */
 type AiPromptSource = Pick<
@@ -41,19 +36,6 @@ type AiPromptSource = Pick<
   | 'hintProfiles'
   | 'hintName'
 >;
-
-const noThinkProviderOptions = (aiSettings: AISettings): ProviderOptions | undefined => {
-  if (!aiSettings.disableThinking) return undefined;
-  if (aiSettings.provider === 'openrouter') {
-    return {
-      openrouter: { enable_thinking: false, chat_template_kwargs: { enable_thinking: false } },
-    };
-  }
-  // Ollama needs no body field: it takes `think` as a model setting, applied
-  // in `OllamaProvider.getModel()`. The AI Gateway has no equivalent switch,
-  // so nothing is sent there rather than a field it might reject.
-  return undefined;
-};
 
 // Built-in prompts for the five role-AI tasks. The speaker and cast ones are
 // this fork's own; gender / voice / cleanup follow the Reeden strings kept in
@@ -665,12 +647,13 @@ export async function aiDetectSpeakers(
   if (provider.isAvailable && !(await provider.isAvailable())) {
     throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
   }
-  // NOT `noThinkProviderOptions`: switching thinking off makes the model answer
-  // a batch one paragraph off (measured: 15-16/19 lines right instead of 19/19,
-  // always the untagged ones, where only reasoning about the exchange can tell
-  // 弗农 from 哈利). The shared switch exists to make the small JSON tasks fast;
-  // this pass is the one that needs the model's deliberation.
-  const providerOptions = undefined;
+  // The speaker pass honours the same switch as the other four AI tasks.
+  // An older measurement (15-16/19 with thinking off) predates the paragraph
+  // alignment below: re-measured on 2026-12-10 against Qwen3.8-Flash-Next
+  // (llama.cpp, 19 tagged blocks), thinking off scored 19/19 twice and 18/19
+  // once, the same spread as thinking on — the only recurring miss (「第几站台？」)
+  // happens with either setting and is left for per-line reassignment.
+  const providerOptions = noThinkProviderOptions(aiSettings);
   const system = speakerSystemPrompt(aiSettings, bookPrompt);
 
   const entries: Record<string, SpeakerAnswers> = {};

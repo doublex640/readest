@@ -3691,6 +3691,22 @@ export class TTSController extends EventTarget {
     }
   }
 
+  // LOCAL CUSTOMIZATION: the sentence sounding right now, plus the paragraph
+  // holding it. The player's per-line speaker chip uses these to open the
+  // dialogue drawer on exactly this line instead of a chapter-long search.
+  getCurrentSentenceInfo(): { paragraph: string; text: string } | null {
+    const range = this.#getCurrentPlaybackRange();
+    if (!range) return null;
+    const text = range.toString().trim();
+    const node = range.startContainer;
+    const element = node instanceof Element ? node : node.parentElement;
+    const paragraph = element
+      ?.closest('p, li, blockquote, h1, h2, h3, h4, h5, h6')
+      ?.textContent?.trim();
+    if (!paragraph || text.length < 2) return null;
+    return { paragraph, text };
+  }
+
   // Live playback location for navigation. For paired audiobooks this is a
   // one-character estimate derived from track progress, not the whole chapter
   // range; synthesized and precisely timed narration retain their normal mark.

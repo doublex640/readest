@@ -339,13 +339,105 @@ export const replaceChapterSpeakerAnswers = (
     if (ambiguous.has(core)) continue;
     byCore.set(core, block);
   }
+  // Hand fixes win over a fresh AI pass, in both the authoritative paragraph
+  // answers and the block fallback.
+  for (const paragraph of paragraphs) {
+    const key = speakerParagraphKey(paragraph);
+    const fixes = previous?.manual?.[key];
+    if (!fixes) continue;
+    const answers = [...(entries[key] ?? [])];
+    speakerBlockTexts(paragraph).forEach((core, index) => {
+      const name = fixes[index];
+      if (!name) return;
+      while (answers.length <= index) answers.push(null);
+      answers[index] = name;
+      byCore.set(core, { core, speaker: name });
+    });
+    for (const [index, name] of Object.entries(fixes)) {
+      const at = Number(index);
+      while (answers.length <= at) answers.push(null);
+      answers[at] = name;
+    }
+    entries[key] = answers;
+  }
 
   return {
     savedAt: Date.now(),
     entries,
     blocks: [...byCore.values()],
+    ...(previous?.manual ? { manual: previous.manual } : {}),
     ...(model ? { model } : {}),
   };
+};
+
+/**
+ * One line corrected in 「本章对白」. The paragraph's own answers win at
+ * playback, so a hand fix has to land there; `manual` keeps it across an AI
+ * re-scan, which otherwise replaces every entry for this chapter.
+ * The quote is also stored in the block index as a fallback for annotated
+ * paragraphs whose DOM text and spoken SSML hash differently.
+ */
+export const setManualSpeakerAnswer = (
+  previous: TTSRoleSpeakerMap | undefined,
+  paragraph: string,
+  blockIndex: number,
+  speaker: string,
+): TTSRoleSpeakerMap => {
+  const name = String(speaker || '').trim();
+  if (blockIndex < 0) throw new Error('A manual speaker answer needs a block');
+  const key = speakerParagraphKey(paragraph);
+  const entries = { ...(previous?.entries ?? {}) };
+  const answers = [...(entries[key] ?? [])];
+  const cores = speakerBlockTexts(paragraph);
+  while (answers.length < Math.max(cores.length, blockIndex + 1)) answers.push(null);
+  answers[blockIndex] = name || null;
+  entries[key] = answers;
+  const manual = { ...(previous?.manual ?? {}) };
+  const fixes = { ...(manual[key] ?? {}) };
+  if (name) fixes[blockIndex] = name;
+  else delete fixes[blockIndex];
+  if (Object.keys(fixes).length) manual[key] = fixes;
+  else delete manual[key];
+  const core = cores[blockIndex];
+  let blocks = [...(previous?.blocks ?? [])];
+  if (core) {
+    const existing = blocks.findIndex((block) => blockCore(block.core) === core);
+    if (!name) {
+      // 「设为旁白」 must clear the fallback too, or the old voice would still
+      // be applied before the (now empty) paragraph answer.
+      blocks = blocks.filter((_, index) => index !== existing);
+    } else if (existing >= 0) {
+      blocks[existing] = { core, speaker: name };
+    } else {
+      blocks.push({ core, speaker: name });
+    }
+  }
+  return {
+    savedAt: Date.now(),
+    entries,
+    blocks,
+    manual,
+    ...(previous?.model ? { model: previous.model } : {}),
+  };
+};
+
+/** The speaker currently shown for one quoted block of a paragraph. */
+export const speakerOfParagraphBlock = (
+  map: TTSRoleSpeakerMap | undefined,
+  paragraph: string,
+  blockIndex: number,
+): string | null => {
+  const key = speakerParagraphKey(paragraph);
+  return map?.manual?.[key]?.[blockIndex] ?? map?.entries?.[key]?.[blockIndex] ?? null;
+};
+
+/** The quoted-block index covering the sentence sounding right now. */
+export const dialogueBlockIndexOf = (paragraph: string, sentence: string): number => {
+  const text = blockCore(sentence);
+  if (text.length < 2) return -1;
+  return speakerBlockTexts(paragraph).findIndex(
+    (core) => core.includes(text) || text.includes(core),
+  );
 };
 
 const namesOfCharacter = (character: TTSRoleCharacter): string[] =>

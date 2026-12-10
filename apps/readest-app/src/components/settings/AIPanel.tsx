@@ -153,9 +153,13 @@ const AIPanel: React.FC = () => {
     onConfirm: () => void;
   } | null>(null);
   const profileDropdownRef = useRef<HTMLDivElement>(null);
-  // LOCAL CUSTOMIZATION: the multi-role recognition block. Timeout and batch
-  // size are global AI settings; the character cap is per book, so it writes to
-  // the tts role store instead and is only editable while a book is loaded.
+  // The menu's visibility is React state rather than daisyUI's `:focus-within`:
+  // clicking a row moves focus to that row's <button> (WebView2 does), so the
+  // wrapper keeps `:focus-within` and a focus-driven menu never closes.
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  // LOCAL CUSTOMIZATION: the multi-role recognition block. Timeout, batch size
+  // and the character cap are all global AI settings — the cap is the per-book
+  // ceiling the recognizer builds up to, so it stays one number for every book.
   const [roleTimeout, setRoleTimeout] = useState(
     Math.round(roleTimeoutOf(aiSettings) / 1000) || ROLE_TIMEOUT_DEFAULT_SEC,
   );
@@ -328,6 +332,8 @@ const AIPanel: React.FC = () => {
     setOpenrouterEmbeddingModel(fields.openrouterEmbeddingModel);
   }, []);
 
+  const closeProfileDropdown = useCallback(() => setProfileMenuOpen(false), []);
+
   const handleSelectProfile = useCallback(
     async (id: string) => {
       closeProfileDropdown();
@@ -347,19 +353,40 @@ const AIPanel: React.FC = () => {
       if (id === DEFAULT_PROFILE_ID) setProfileName('');
       await saveProfileBatch(fields, id);
     },
-    [savedProfiles, applyFieldsToState, saveProfileBatch],
+    [closeProfileDropdown, savedProfiles, applyFieldsToState, saveProfileBatch],
   );
-
-  // daisyUI's dropdown opens on `:focus` of the tabIndex=0 trigger. Clicking an
-  // <li> button leaves that focus in place, so the menu stays open — blur the
-  // trigger explicitly after a choice.
-  const closeProfileDropdown = () => profileDropdownRef.current?.blur();
 
   const handleNewProfile = () => {
     closeProfileDropdown();
     setActiveProfileId(NEW_PROFILE_ID);
     setProfileName('');
   };
+
+  // Same dismissal contract as the library search history: a pointer press
+  // outside the menu (or Escape) closes it, so it never lingers over the panel.
+  // Escape is claimed in the capture phase while the menu is open — otherwise
+  // the dialog behind it reads the same key as "step back" and closes the page
+  // the user was only trying to clear the menu on.
+  useEffect(() => {
+    if (!profileMenuOpen) return;
+    const dismiss = (event: PointerEvent) => {
+      if (event.target instanceof Node && !profileDropdownRef.current?.contains(event.target)) {
+        setProfileMenuOpen(false);
+      }
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      setProfileMenuOpen(false);
+    };
+    document.addEventListener('pointerdown', dismiss);
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('pointerdown', dismiss);
+      window.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [profileMenuOpen]);
 
   const handleSaveProfile = useCallback(async () => {
     const name = profileName.trim();
@@ -755,12 +782,23 @@ const AIPanel: React.FC = () => {
               {_('{{count}} saved', { count: savedProfiles.length })}
             </span>
           </div>
-          <div className='dropdown w-full'>
+          <div
+            ref={profileDropdownRef}
+            className={clsx('dropdown w-full', profileMenuOpen && 'dropdown-open')}
+          >
             <div
-              ref={profileDropdownRef}
               tabIndex={0}
               role='button'
-              className='select select-sm w-full'
+              aria-haspopup='listbox'
+              aria-expanded={profileMenuOpen}
+              className='select select-sm w-full cursor-pointer'
+              onClick={() => setProfileMenuOpen((open) => !open)}
+              onKeyDown={(event) => {
+                if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
+                  event.preventDefault();
+                  setProfileMenuOpen(true);
+                }
+              }}
             >
               <span className='flex items-center justify-between gap-2'>
                 <span className='truncate'>
@@ -774,32 +812,35 @@ const AIPanel: React.FC = () => {
                 <span aria-hidden='true'>▾</span>
               </span>
             </div>
-            <ul
-              tabIndex={0}
-              className='dropdown-content bgcolor-base-200 eink-bordered no-triangle menu rounded-box z-[1] mt-1 w-full shadow-sm'
-            >
-              <li>
-                <button
-                  className={clsx(activeProfileId === DEFAULT_PROFILE_ID && 'active')}
-                  onClick={() => void handleSelectProfile(DEFAULT_PROFILE_ID)}
-                >
-                  {_('Default profile')}
-                </button>
-              </li>
-              {savedProfiles.map((p) => (
-                <li key={p.id}>
+            {profileMenuOpen && (
+              <ul
+                tabIndex={0}
+                role='listbox'
+                className='dropdown-content bgcolor-base-200 eink-bordered no-triangle menu rounded-box z-[1] mt-1 w-full shadow-sm'
+              >
+                <li>
                   <button
-                    className={clsx(activeProfileId === p.id && 'active')}
-                    onClick={() => void handleSelectProfile(p.id)}
+                    className={clsx(activeProfileId === DEFAULT_PROFILE_ID && 'active')}
+                    onClick={() => void handleSelectProfile(DEFAULT_PROFILE_ID)}
                   >
-                    {p.name}
+                    {_('Default profile')}
                   </button>
                 </li>
-              ))}
-              <li className='border-base-300 border-t'>
-                <button onClick={handleNewProfile}>＋ {_('New profile')}</button>
-              </li>
-            </ul>
+                {savedProfiles.map((p) => (
+                  <li key={p.id}>
+                    <button
+                      className={clsx(activeProfileId === p.id && 'active')}
+                      onClick={() => void handleSelectProfile(p.id)}
+                    >
+                      {p.name}
+                    </button>
+                  </li>
+                ))}
+                <li className='border-base-300 border-t'>
+                  <button onClick={handleNewProfile}>＋ {_('New profile')}</button>
+                </li>
+              </ul>
+            )}
           </div>
         </div>
       </BoxedList>

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
-import React, { useMemo } from 'react';
-import { MdCleaningServices, MdShuffle } from 'react-icons/md';
+import React, { useMemo, useState } from 'react';
+import { MdCleaningServices, MdRecordVoiceOver, MdShuffle } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSRolePoolItem, TTSRoleVoice } from '@/types/book';
@@ -10,6 +10,7 @@ import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
+import DialogueReviewDrawer, { useChapterDialogue } from './DialogueReviewDrawer';
 import {
   GenderMark,
   ROLE_FALLBACK_ROWS,
@@ -54,6 +55,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
+  const [showDialogue, setShowDialogue] = useState(false);
   const {
     bookKey: storeBookKey,
     globalConfig,
@@ -64,6 +66,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   } = useTTSRoleStore();
 
   const currentBookKey = bookKey ?? storeBookKey;
+  const dialogue = useChapterDialogue(currentBookKey);
   // The book's own bound tables, newest first. Edits land on the ENABLED one
   // when it exists — a parked (本书不参与) table can carry a newer `updatedAt`
   // from an earlier park, and writing voices into it would never reach
@@ -160,6 +163,21 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             >
               <MdCleaningServices className='h-4 w-4' />
               {_('Clear Voices')}
+            </button>
+            <button
+              className={clsx(
+                'btn btn-ghost btn-sm h-9 gap-1.5 px-3',
+                dialogue.rows.length > dialogue.resolved && 'text-warning',
+              )}
+              onClick={() => setShowDialogue(true)}
+            >
+              <MdRecordVoiceOver className='h-4 w-4' />
+              {_('Chapter dialogue · per-line review')}
+              {dialogue.rows.length > dialogue.resolved && (
+                <span className='bg-warning/15 rounded-full px-1.5 text-xs'>
+                  {dialogue.rows.length - dialogue.resolved}
+                </span>
+              )}
             </button>
             <span className='text-base-content/55 ms-auto truncate text-xs'>
               {table.title || _('Untitled Table')}
@@ -362,6 +380,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
           );
         })}
       </div>
+
+      <DialogueReviewDrawer
+        bookKey={currentBookKey}
+        isOpen={showDialogue}
+        onClose={() => setShowDialogue(false)}
+      />
 
       {assign.shortage && (
         <AssignShortageDialog

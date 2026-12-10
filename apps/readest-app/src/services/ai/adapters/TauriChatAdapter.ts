@@ -2,6 +2,7 @@ import { streamText, stepCountIs } from 'ai';
 import type { TextStreamPart, ToolSet } from 'ai';
 import type { ChatModelAdapter, ChatModelRunResult } from '@assistant-ui/react';
 import { getAIProvider } from '../providers';
+import { noThinkProviderOptions } from '../noThink';
 import { aiLogger } from '../logger';
 import { buildSystemPrompt } from '../prompts';
 import type { AISettings, ScoredChunk } from '../types';
@@ -104,6 +105,9 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             messages: aiMessages,
             tools: { lookupPassage: tool },
             stopWhen: stepCountIs(3),
+            // LOCAL CUSTOMIZATION: the "disable thinking mode" switch applies to
+            // the assistant chat too, not just role recognition.
+            providerOptions: noThinkProviderOptions(settings),
             abortSignal,
           });
           for await (const reply of replyText(result.fullStream)) {
@@ -135,6 +139,7 @@ export function createTauriAdapter(getOptions: () => TauriAdapterOptions): ChatM
             model: provider.getModel(),
             system: systemPrompt,
             messages: aiMessages,
+            providerOptions: noThinkProviderOptions(settings),
             abortSignal,
           });
           for await (const reply of replyText(result.fullStream)) {

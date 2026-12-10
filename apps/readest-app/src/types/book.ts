@@ -621,6 +621,11 @@ export interface TTSRoleSpeakerMap {
   // own words are unaffected by both, and a block still matches when reading
   // starts in the middle of its sentence.
   blocks?: { core: string; speaker: string }[];
+  // LOCAL CUSTOMIZATION: per-line corrections made in 「本章对白」. Keyed by
+  // the paragraph's text fingerprint, then the quoted block index. Kept apart
+  // from `entries` so an AI re-scan can replace its own answers without
+  // overwriting a line the reader fixed by hand.
+  manual?: Record<string, Record<number, string>>;
   // The model that produced the answers, shown in the UI.
   model?: string;
 }

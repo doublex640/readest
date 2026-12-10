@@ -6,6 +6,7 @@ import {
   MdCheck,
   MdClose,
   MdFindReplace,
+  MdArrowDropDown,
   MdKeyboardArrowLeft,
   MdKeyboardArrowRight,
   MdKeyboardDoubleArrowLeft,
@@ -78,6 +79,11 @@ import {
 } from '@/services/tts/TTSSessionManager';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 import { markTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
+import { dialogueBlockIndexOf } from '@/services/tts/speakerMap';
+import DialogueReviewDrawer, {
+  type DialogueFocus,
+  useChapterDialogue,
+} from '@/app/reader/components/roles/DialogueReviewDrawer';
 
 // LOCAL CUSTOMIZATION (not upstream): 'replace' reaches the same replace-rules
 // page the settings dialog opens, embedded in the sheet so a rule can be fixed
@@ -213,6 +219,9 @@ type TTSPlayerSheetProps = {
   onSeekRelative: (seconds: number) => Promise<void>;
   onSeekPreview: (seconds: number) => void;
   onGetPlaybackInfo: () => TTSPlaybackInfo | null;
+  // LOCAL CUSTOMIZATION: the sentence sounding now, for the per-line speaker
+  // chip. Null when the engine has no range (paired audiobook, first mark).
+  onGetCurrentSentence?: () => { paragraph: string; text: string } | null;
   // Lyric view (#5755). Present only when the engine aligns audio to the text;
   // supportsLyrics false keeps the cover player.
   supportsLyrics: boolean;
@@ -270,6 +279,7 @@ const TTSPlayerSheet = ({
   onSeekRelative,
   onSeekPreview,
   onGetPlaybackInfo,
+  onGetCurrentSentence,
   supportsLyrics,
   supportsNarrationTimeSkip,
   skipInterval,
@@ -317,6 +327,9 @@ const TTSPlayerSheet = ({
   // the title.
   const [coverFailed, setCoverFailed] = useState(false);
   const [view, setView] = useState<SheetView>('main');
+  const [dialogueOpen, setDialogueOpen] = useState(false);
+  const [currentSentence, setCurrentSentence] = useState<DialogueFocus>(null);
+  const dialogue = useChapterDialogue(bookKey || null);
   // The replace-rules page has its own Import sub-view. Track it here so the
   // sheet's single Back handler can step out of Import before leaving Rules.
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
@@ -885,6 +898,24 @@ const TTSPlayerSheet = ({
       active ? 'bg-base-300 eink-bordered' : 'text-base-content/60',
     );
 
+  useEffect(() => {
+    if (!isOpen || !onGetCurrentSentence) return;
+    const update = () => setCurrentSentence(onGetCurrentSentence() ?? null);
+    update();
+    const timer = setInterval(update, 1000);
+    return () => clearInterval(timer);
+  }, [isOpen, onGetCurrentSentence]);
+
+  const currentSpeaker = useMemo(() => {
+    if (!currentSentence) return null;
+    const index = dialogueBlockIndexOf(currentSentence.paragraph, currentSentence.text);
+    return (
+      dialogue.rows.find(
+        (row) => row.paragraph === currentSentence.paragraph && row.index === index,
+      )?.speaker ?? null
+    );
+  }, [currentSentence, dialogue.rows]);
+
   const header =
     view === 'main' ? (
       <button
@@ -1003,6 +1034,20 @@ const TTSPlayerSheet = ({
                 <span className='text-base-content/70 line-clamp-1 w-full text-sm'>
                   {sectionLabel}
                 </span>
+              )}
+              {currentSentence && (
+                <button
+                  type='button'
+                  aria-label={_('Reassign speaker')}
+                  onClick={() => setDialogueOpen(true)}
+                  className={clsx(
+                    'mt-1 flex w-fit items-center gap-0.5 rounded-full px-2.5 py-1 text-xs',
+                    currentSpeaker ? 'bg-base-200' : 'text-warning bg-warning/10',
+                  )}
+                >
+                  {currentSpeaker ?? _('Unresolved')}
+                  <MdArrowDropDown className='size-3.5' />
+                </button>
               )}
             </div>
             {showLyrics && (
@@ -1459,6 +1504,12 @@ const TTSPlayerSheet = ({
           ))}
         </div>
       )}
+      <DialogueReviewDrawer
+        bookKey={bookKey || null}
+        isOpen={dialogueOpen}
+        onClose={() => setDialogueOpen(false)}
+        focus={currentSentence}
+      />
       {/* Pointer-only affordance in the box's bottom-end corner (it is the
           containing block: the body wrapper is not positioned). */}
       <div

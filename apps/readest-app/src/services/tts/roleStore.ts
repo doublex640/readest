@@ -314,11 +314,25 @@ export const normalizeSpeakerMap = (raw: unknown): TTSRoleSpeakerMap | undefined
       speaker: String((block as { speaker?: unknown })?.speaker ?? '').trim(),
     }))
     .filter((block) => block.core.length >= 2 && block.speaker.length > 0);
+  // LOCAL CUSTOMIZATION: hand fixes survive normalize/merge, otherwise opening
+  // a book could silently drop them and an AI re-scan would be free to overwrite.
+  const manual: Record<string, Record<number, string>> = {};
+  for (const [key, fixes] of Object.entries(source.manual ?? {})) {
+    if (!key || !fixes || typeof fixes !== 'object') continue;
+    const cleaned: Record<number, string> = {};
+    for (const [index, name] of Object.entries(fixes)) {
+      const at = Number(index);
+      const value = String(name ?? '').trim();
+      if (Number.isInteger(at) && at >= 0 && value) cleaned[at] = value;
+    }
+    if (Object.keys(cleaned).length) manual[key] = cleaned;
+  }
   return {
     savedAt: Number(source.savedAt) || 0,
     entries,
     // Block-level answers: only entries with real words and a real name.
     blocks,
+    ...(Object.keys(manual).length ? { manual } : {}),
     ...(source.model ? { model: String(source.model) } : {}),
   };
 };
@@ -338,10 +352,15 @@ export const mergeSpeakerMaps = (
   const byCore = new Map<string, { core: string; speaker: string }>();
   for (const block of base.blocks ?? []) byCore.set(block.core, block);
   for (const block of incoming.blocks ?? []) byCore.set(block.core, block);
+  const manual: Record<string, Record<number, string>> = { ...(base.manual ?? {}) };
+  for (const [key, fixes] of Object.entries(incoming.manual ?? {})) {
+    manual[key] = { ...(manual[key] ?? {}), ...fixes };
+  }
   return {
     savedAt: Math.max(base.savedAt, incoming.savedAt),
     entries: { ...base.entries, ...incoming.entries },
     blocks: [...byCore.values()],
+    ...(Object.keys(manual).length ? { manual } : {}),
     ...(incoming.model || base.model ? { model: incoming.model || base.model } : {}),
   };
 };

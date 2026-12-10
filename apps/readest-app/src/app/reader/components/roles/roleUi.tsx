@@ -60,7 +60,7 @@ const segmenterFor = (lang: string): Intl.Segmenter => {
 const BLOCK_SELECTOR = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dt, dd, figcaption, div';
 
 // The visible chapter's paragraphs, as the reader currently renders them.
-const readChapterParagraphs = (bookKey: string | null): string[] => {
+export const readChapterParagraphs = (bookKey: string | null): string[] => {
   if (!bookKey) return [];
   const view = useReaderStore.getState().getView(bookKey);
   const contents = view?.renderer?.getContents?.() ?? [];

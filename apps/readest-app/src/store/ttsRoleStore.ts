@@ -37,6 +37,7 @@ import {
   type RoleVoiceSource,
 } from '@/services/tts/roleStore';
 import { sanitizeAliases } from '@/services/tts/roleAliases';
+import { speakerParagraphKey, setManualSpeakerAnswer } from '@/services/tts/speakerMap';
 import {
   applyRoleImport,
   type RoleExportPayload,
@@ -223,6 +224,17 @@ interface TTSRoleState {
   // a table recognised on another book keeps its attribution. One pass, one
   // table: the write replaces whatever the table held for the recognised text.
   setSpeakerMap: (envConfig: EnvConfigType | null, tableId: string, map: TTSRoleSpeakerMap) => void;
+
+  // LOCAL CUSTOMIZATION: one line corrected in 「本章对白」. Writes to the
+  // table that owns the paragraph's answer (or the book's active table), so a
+  // global table serving several books cannot be changed from another book's
+  // drawer by accident.
+  reassignDialogueSpeaker: (
+    envConfig: EnvConfigType | null,
+    paragraph: string,
+    blockIndex: number,
+    speaker: string,
+  ) => void;
 
   // LOCAL CUSTOMIZATION (not upstream): the whole-book scan's ledger, kept on
   // the BOOK config so a global character table serving several books never
@@ -524,6 +536,21 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       // Bump the stamp: the controller keys its per-paragraph verdicts on it.
       updatedAt: Date.now(),
     })),
+
+  reassignDialogueSpeaker: (envConfig, paragraph, blockIndex, speaker) => {
+    const state = get();
+    const tables = activeRoleTables(state.globalConfig.tables, state.bookKey);
+    const key = speakerParagraphKey(paragraph);
+    const table =
+      tables.find((item) => item.speakerMap?.manual?.[key] || item.speakerMap?.entries?.[key]) ??
+      tables[0];
+    if (!table) return;
+    mutateTable(envConfig, state, set, table.id, (item) => ({
+      ...item,
+      speakerMap: setManualSpeakerAnswer(item.speakerMap, paragraph, blockIndex, speaker),
+      updatedAt: Date.now(),
+    }));
+  },
 
   createTable: (envConfig, title) => {
     const state = get();

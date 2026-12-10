@@ -266,9 +266,15 @@ const ReaderToolsDialog: React.FC = () => {
   const [mode, setMode] = useState<ReaderToolsMode>('replace');
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [rolesTab, setRolesTab] = useState<RolesTab>('characters');
-  // Set when the AI settings were opened from the multi-role page: back must
-  // return there, not close the whole dialog. An external open clears it.
-  const [aiFromRoles, setAiFromRoles] = useState(false);
+  // Where this page was opened from, innermost last. Back returns to the page
+  // it was entered from instead of closing the whole dialog; an external open
+  // (the reader's view menu) starts a fresh trail, so Escape there still means
+  // "leave the tools dialog".
+  const [modeTrail, setModeTrail] = useState<ReaderToolsMode[]>([]);
+  const openModeFrom = (from: ReaderToolsMode, next: ReaderToolsMode) => {
+    setModeTrail((trail) => [...trail, from]);
+    setMode(next);
+  };
   const [library, setLibrary] = useState<VoiceLibrary | null>(null);
   const [groups, setGroups] = useState<TTSVoicesGroup[] | null>(null);
   const [languages, setLanguages] = useState<string[]>([]);
@@ -284,7 +290,7 @@ const ReaderToolsDialog: React.FC = () => {
       if (detail?.mode) setMode(detail.mode);
       if (detail?.mode === 'replace') setReplaceSubView('list');
       // Opened from the reader's view menu means a fresh entry, not a return.
-      if (detail?.visible) setAiFromRoles(false);
+      if (detail?.visible) setModeTrail([]);
       // Drop the cached voice library on close. A plugin imported from the
       // settings page while this dialog was shut would otherwise never appear
       // in the pool/assignment pickers — the `if (library) return` guard kept
@@ -294,6 +300,7 @@ const ReaderToolsDialog: React.FC = () => {
         setGroups(null);
         setLanguages([]);
       }
+      if (!detail?.visible) setModeTrail([]);
       setIsOpen(!!detail?.visible);
     };
     const el = document.getElementById(dialogId);
@@ -344,11 +351,14 @@ const ReaderToolsDialog: React.FC = () => {
     };
   }, [library, lang]);
 
-  // One back path for the header arrow, Escape and the Android back button.
+  // One back path for the header arrow, Escape and the Android back button:
+  // step out to the page this one was opened from, then to the tools list, and
+  // only then leave the dialog.
   const handleBack = () => {
-    if (mode === 'ai' && aiFromRoles) {
-      setAiFromRoles(false);
-      setMode('roles');
+    const from = modeTrail[modeTrail.length - 1];
+    if (from) {
+      setModeTrail((trail) => trail.slice(0, -1));
+      setMode(from);
       return;
     }
     if (mode === 'replace' && replaceSubView === 'import') {
@@ -486,10 +496,7 @@ const ReaderToolsDialog: React.FC = () => {
                     bookKey={sideBarBookKey}
                     lang={lang}
                     groups={groups}
-                    onOpenAiSettings={() => {
-                      setAiFromRoles(true);
-                      setMode('ai');
-                    }}
+                    onOpenAiSettings={() => openModeFrom('roles', 'ai')}
                   />
                 )}
                 {rolesTab === 'pool' && (
