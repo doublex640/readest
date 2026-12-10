@@ -68,6 +68,43 @@ describe('本章对白 drawer', () => {
     expect(screen.getByTitle('9¾站台。')).toBeTruthy();
   });
 
+  it('is titled 逐句核对 and filters the list by what is typed', () => {
+    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={vi.fn()} />);
+
+    expect(screen.getByText('Review line by line')).toBeTruthy();
+
+    fireEvent.change(screen.getByPlaceholderText('Search dialogue'), { target: { value: '9¾' } });
+
+    // The counter switches from attribution to matches, and the other line goes.
+    expect(screen.getByText('1 of 2 lines match')).toBeTruthy();
+    expect(screen.queryByTitle('第几站台？')).toBeNull();
+    expect(screen.getByTitle('9¾站台。')).toBeTruthy();
+  });
+
+  it('says so when nothing matches', () => {
+    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={vi.fn()} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Search dialogue'), {
+      target: { value: '不存在' },
+    });
+
+    expect(screen.getByText('No line matches')).toBeTruthy();
+  });
+
+  it('clears the search on Escape before it closes the drawer', () => {
+    const onClose = vi.fn();
+    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={onClose} />);
+
+    fireEvent.change(screen.getByPlaceholderText('Search dialogue'), { target: { value: '9¾' } });
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+
+    expect(onClose).not.toHaveBeenCalled();
+    expect(screen.getByTitle('第几站台？')).toBeTruthy();
+
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(onClose).toHaveBeenCalled();
+  });
+
   it('reassigns one quoted block by hand', async () => {
     render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={vi.fn()} />);
 

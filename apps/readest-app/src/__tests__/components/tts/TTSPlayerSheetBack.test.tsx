@@ -107,6 +107,9 @@ vi.mock('@/components/settings/ttsReplace/TTSReplaceRulesPage', () => ({
   ),
 }));
 
+const { setReaderToolsVisibility } = vi.hoisted(() => ({ setReaderToolsVisibility: vi.fn() }));
+vi.mock('@/app/reader/components/ReaderToolsDialog', () => ({ setReaderToolsVisibility }));
+
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
 
 const makeProps = (overrides: Record<string, unknown> = {}) => ({
@@ -191,6 +194,26 @@ describe('TTSPlayerSheet back chain', () => {
     // Back once lands on the main player, not the reader behind it.
     expect(screen.getByLabelText('Previous Paragraph')).toBeTruthy();
     expect(props.onClose).not.toHaveBeenCalled();
+  });
+
+  test('the lyrics page puts 多角色 between the voice and the sleep timer', () => {
+    const props = makeProps({ supportsLyrics: true });
+    render(<TTSPlayerSheet {...props} />);
+
+    const button = screen.getByLabelText('Multi-role Narration');
+    // Position matters: the row reads speed · voice · multi-role · timer.
+    expect(button.nextElementSibling?.getAttribute('aria-label')).toBe('Sleep Timer');
+
+    fireEvent.click(button);
+    // Two stacked modals leave nowhere to go back to, so the sheet closes first;
+    // playback itself is untouched.
+    expect(props.onClose).toHaveBeenCalled();
+    expect(setReaderToolsVisibility).toHaveBeenCalledWith(true, 'roles');
+  });
+
+  test('keeps the button off the player without lyrics', () => {
+    render(<TTSPlayerSheet {...makeProps()} />);
+    expect(screen.queryByLabelText('Multi-role Narration')).toBeNull();
   });
 
   test('Escape/Android Back from Import steps out one level at a time', () => {

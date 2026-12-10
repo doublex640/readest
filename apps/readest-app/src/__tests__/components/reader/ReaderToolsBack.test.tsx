@@ -58,6 +58,25 @@ const openTools = async (mode: 'roles' | 'ai') => {
   if (mode === 'ai') await screen.findByTestId('ai-page');
 };
 
+describe('reader tools back arrow', () => {
+  // `sm:hidden` is the only thing that hides the arrow on a desktop; asserting
+  // the class is asserting the rule itself, which a computed style cannot do in
+  // happy-dom (it has no media queries).
+  it('is desktop-hidden on a page with nothing above it, and shown one level down', async () => {
+    await openTools('roles');
+    expect(screen.getByTestId('tools-back').className).toContain('sm:hidden');
+
+    fireEvent.click(screen.getByTestId('open-ai'));
+    expect(screen.getByTestId('tools-back').className).not.toContain('sm:hidden');
+  });
+
+  it('stays hidden when the AI page came straight from the reader menu', async () => {
+    await openTools('ai');
+    expect(screen.getByTestId('ai-page')).toBeTruthy();
+    expect(screen.getByTestId('tools-back').className).toContain('sm:hidden');
+  });
+});
+
 describe('reader tools back path', () => {
   it('returns AI settings to the multi-role page on Escape', async () => {
     await openTools('roles');

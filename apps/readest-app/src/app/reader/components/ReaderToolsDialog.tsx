@@ -375,12 +375,23 @@ const ReaderToolsDialog: React.FC = () => {
         ? _('Multi-role Narration')
         : _('AI Assistant');
 
+  // LOCAL CUSTOMIZATION (not upstream): a page with something above it shows
+  // the way back on the desktop too. It was mobile-only, so 「多角色朗读 → AI
+  // 助手」 had no visible way back on a desktop while Escape and the Android
+  // back gesture already stepped out. A page entered straight from the reader
+  // menu has nothing to step back to, and keeps the lone ✕ on the right.
+  const canStepBack = modeTrail.length > 0 || (mode === 'replace' && replaceSubView === 'import');
+
   const header = (
     <div className='relative flex h-11 w-full items-center justify-between'>
       <button
+        data-testid='tools-back'
         aria-label={_('Back')}
         onClick={handleBack}
-        className='btn btn-ghost btn-circle h-8 min-h-8 w-8 hover:bg-transparent focus:outline-hidden sm:hidden'
+        className={clsx(
+          'btn btn-ghost btn-circle h-8 min-h-8 w-8 hover:bg-transparent focus:outline-hidden',
+          !canStepBack && 'sm:hidden',
+        )}
       >
         <MdArrowBackIosNew size={16} className='rtl:-scale-x-100' />
       </button>

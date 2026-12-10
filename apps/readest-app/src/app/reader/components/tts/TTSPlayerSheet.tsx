@@ -9,6 +9,7 @@ import {
   MdArrowDropDown,
   MdKeyboardArrowLeft,
   MdKeyboardArrowRight,
+  MdRecordVoiceOver,
   MdKeyboardDoubleArrowLeft,
   MdKeyboardDoubleArrowRight,
   MdOutlinePause,
@@ -37,6 +38,8 @@ import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
+import { getActiveRoleVoiceConfig, useTTSRoleStore } from '@/store/ttsRoleStore';
+import { setReaderToolsVisibility } from '@/app/reader/components/ReaderToolsDialog';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useQuotaStats } from '@/hooks/useQuotaStats';
@@ -448,6 +451,26 @@ const TTSPlayerSheet = ({
   // frame after opening; `unavailable` only pulls it back for the sections that
   // genuinely have no sheet to show (empty, or too long to render).
   const showLyrics = supportsLyrics && !lyrics.unavailable;
+  // LOCAL CUSTOMIZATION (not upstream): the lyrics page is where a listener
+  // notices a wrong voice, so the way into 多角色朗读 belongs here, next to the
+  // voice chip. Subscribed to both configs so a table edited elsewhere updates
+  // the caption without reopening the sheet.
+  const roleBookConfig = useTTSRoleStore((state) => state.bookConfig);
+  const roleGlobalConfig = useTTSRoleStore((state) => state.globalConfig);
+  const roleCount = useMemo(() => {
+    // Reading through both slices is what makes an edit elsewhere re-run this.
+    void roleBookConfig;
+    void roleGlobalConfig;
+    try {
+      const config = getActiveRoleVoiceConfig(bookKey);
+      if (!config.enabled) return 0;
+      return config.tables.reduce((total, table) => total + table.characters.length, 0);
+    } catch {
+      // The sheet also renders where the role stores are not wired (tests, a
+      // failed settings load). The button still works; only the count is lost.
+      return 0;
+    }
+  }, [bookKey, roleBookConfig, roleGlobalConfig]);
   // Re-read when the loop changes or the sheet moves to another section.
   const loopRange = useMemo(
     () => (loopState === 'off' ? null : onGetLyricLoopRange()),
@@ -1280,6 +1303,27 @@ const TTSPlayerSheet = ({
                 {currentVoice?.name ? voiceName(currentVoice) : _('Voice')}
               </span>
             </button>
+            {showLyrics && (
+              <button
+                type='button'
+                aria-label={_('Multi-role Narration')}
+                onClick={() => {
+                  // Close the sheet first: the roles page is a full dialog, and
+                  // two stacked modals leave the reader with nowhere to go back
+                  // to. Playback is untouched.
+                  onClose();
+                  setReaderToolsVisibility(true, 'roles');
+                }}
+                className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+              >
+                <MdRecordVoiceOver size={iconSize18} />
+                <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
+                  {roleCount > 0
+                    ? _('Multi-role {{count}}', { count: roleCount })
+                    : _('Multi-role')}
+                </span>
+              </button>
+            )}
             <button
               type='button'
               aria-label={_('Sleep Timer')}

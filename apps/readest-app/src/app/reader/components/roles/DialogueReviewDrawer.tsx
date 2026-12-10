@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MdArrowDropDown } from 'react-icons/md';
+import { MdArrowDropDown, MdClose, MdSearch } from 'react-icons/md';
 
 import Dialog from '@/components/Dialog';
 import { useEnv } from '@/context/EnvContext';
@@ -105,7 +105,13 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
   const { rows, resolved, characters } = useChapterDialogue(bookKey);
   const [onlyUnresolved, setOnlyUnresolved] = useState(false);
   const [openRow, setOpenRow] = useState<string | null>(null);
+  // Names typed into one row's dropdown. Kept apart from `search`: that one
+  // filters the LIST, and sharing it made picking a character narrow the list.
   const [query, setQuery] = useState('');
+  // LOCAL CUSTOMIZATION (not upstream): a novel can hold hundreds of dialogue
+  // lines, and fixing one wrong speaker meant scrolling for it.
+  const [search, setSearch] = useState('');
+  const [jump, setJump] = useState(0);
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
 
   const focusedKey = useMemo(() => {
@@ -119,6 +125,8 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
     if (!isOpen) return;
     setOpenRow(null);
     setQuery('');
+    setSearch('');
+    setJump(0);
     if (focusedKey) {
       setOnlyUnresolved(false);
       requestAnimationFrame(() => {
@@ -127,7 +135,22 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
     }
   }, [isOpen, focusedKey]);
 
-  const visible = onlyUnresolved ? rows.filter((row) => !row.speaker) : rows;
+  // Comparison ignores case, spaces and the quote marks the line is wrapped in,
+  // so 「别碰我」 finds 「别碰我！！！」; a bare number jumps to that paragraph.
+  const term = search.trim();
+  const needle = term
+    .toLocaleLowerCase()
+    .replace(/[\s\u201c\u201d\u300c\u300d\u300e\u300f"']/g, '');
+  const matches = (row: DialogueRow): boolean => {
+    if (!needle) return true;
+    if (String(row.paragraphNumber) === needle) return true;
+    return row.core
+      .toLocaleLowerCase()
+      .replace(/[\s\u201c\u201d\u300c\u300d\u300e\u300f"']/g, '')
+      .includes(needle);
+  };
+  const searched = rows.filter(matches);
+  const visible = onlyUnresolved ? searched.filter((row) => !row.speaker) : searched;
   const options = characters.filter((name) =>
     name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
@@ -145,8 +168,17 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
       id='dialogue_review_drawer'
       isOpen={isOpen}
       onClose={onClose}
-      onBack={onClose}
-      title={_('Chapter dialogue')}
+      onBack={() => {
+        // An active search is the thing to cancel first; closing the whole
+        // drawer on the same key would lose the user's place in the list.
+        if (search) {
+          setSearch('');
+          setJump(0);
+          return;
+        }
+        onClose();
+      }}
+      title={_('Review line by line')}
       snapHeight={0.8}
       boxClassName='sm:min-w-[560px]! sm:max-w-[720px]! sm:h-auto sm:max-h-[85vh]!'
       contentClassName='px-0! min-h-0'
@@ -155,10 +187,15 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <span className='font-medium'>{_('Chapter dialogue')}</span>
           <span className='text-base-content/60 text-xs'>
-            {_('{{resolved}} of {{total}} lines attributed', {
-              resolved: resolved,
-              total: rows.length,
-            })}
+            {needle
+              ? _('{{matched}} of {{total}} lines match', {
+                  matched: searched.length,
+                  total: rows.length,
+                })
+              : _('{{resolved}} of {{total}} lines attributed', {
+                  resolved: resolved,
+                  total: rows.length,
+                })}
           </span>
         </div>
         <div className='flex gap-2'>
@@ -184,10 +221,50 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
           </button>
         </div>
 
+        <div className='relative'>
+          <MdSearch className='text-base-content/40 pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2' />
+          <input
+            type='text'
+            className='input input-sm w-full ps-8 pe-8'
+            placeholder={_('Search dialogue')}
+            aria-label={_('Search dialogue')}
+            value={search}
+            onChange={(event) => {
+              setSearch(event.target.value);
+              setJump(0);
+            }}
+            onKeyDown={(event) => {
+              if (event.key !== 'Enter') return;
+              event.preventDefault();
+              if (!visible.length) return;
+              const row = visible[jump % visible.length];
+              if (row) rowRefs.current.get(rowKey(row))?.scrollIntoView({ block: 'center' });
+              setJump((step) => step + 1);
+            }}
+          />
+          {search && (
+            <button
+              type='button'
+              aria-label={_('Clear search')}
+              onClick={() => {
+                setSearch('');
+                setJump(0);
+              }}
+              className='text-base-content/50 hover:text-base-content absolute end-2 top-1/2 -translate-y-1/2'
+            >
+              <MdClose className='size-4' />
+            </button>
+          )}
+        </div>
+
         <div className='border-base-300 min-h-0 flex-1 overflow-y-auto rounded-lg border'>
           {!visible.length ? (
             <p className='text-base-content/60 p-6 text-center text-sm'>
-              {onlyUnresolved ? _('Every line is attributed') : _('No dialogue in this chapter')}
+              {needle
+                ? _('No line matches')
+                : onlyUnresolved
+                  ? _('Every line is attributed')
+                  : _('No dialogue in this chapter')}
             </p>
           ) : (
             visible.map((row) => {
