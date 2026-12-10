@@ -441,6 +441,44 @@ describe('splitQuotedAttributionMarks', () => {
     expect(marks.every((m) => m.originName === '1')).toBe(true);
   });
 
+  it('splits a comma lead-in from the speech it introduces', () => {
+    const ssml = speak('<mark name="5"/>她出于本能的抵抗着，“别碰我！！！”');
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    expect(marks.map((m) => m.text)).toEqual(['她出于本能的抵抗着，', '“别碰我！！！”']);
+  });
+
+  it('splits an action lead-in even when its verb is not a speech verb', () => {
+    const ssml = speak(
+      '<mark name="6"/>叶绾绾的大脑一片混乱，只能无意识地喃喃着，“为什么……为什么是我……”',
+    );
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    expect(marks.map((m) => m.text)).toEqual([
+      '叶绾绾的大脑一片混乱，只能无意识地喃喃着，',
+      '“为什么……为什么是我……”',
+    ]);
+  });
+
+  it('detects a comma lead-in as narration, not dialogue', async () => {
+    const { detectRolesInParagraph, createRoleDetectCarry } = await import(
+      '@/services/tts/roleDetect'
+    );
+    const ssml = speak('<mark name="8"/>她出于本能的抵抗着，“别碰我！！！”');
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    const detected = detectRolesInParagraph(
+      marks.map((m) => ({ name: m.name, text: m.text })),
+      [],
+      createRoleDetectCarry(),
+    );
+    expect(detected.map((d) => d.dialogue)).toEqual([false, true]);
+  });
+
+  it('leaves a short quoted citation after a comma intact', () => {
+    // Two characters cannot be told apart from a cited word, so the guard keeps
+    // this whole rather than handing a citation the dialogue voice.
+    const ssml = speak('<mark name="7"/>他低声念着，“帮忙”。');
+    expect(splitQuotedAttributionMarks(ssml)).toBe(ssml);
+  });
+
   it('leaves an ordinary quoted sentence untouched', () => {
     const ssml = speak('<mark name="2"/>“你好吗？”');
     expect(splitQuotedAttributionMarks(ssml)).toBe(ssml);

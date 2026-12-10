@@ -634,6 +634,13 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   ensureBookTable: (envConfig) => {
     const state = get();
     if (!state.bookKey) return null;
+    // A table the AI pass creates is this book's table: name it after the book
+    // instead of leaving an anonymous 「未命名角色表」 in the registry.
+    const bookTitle = String(
+      useBookDataStore.getState().getBookData(state.bookKey)?.book?.title ?? '',
+    )
+      .trim()
+      .slice(0, 60);
     const tables = state.globalConfig.tables ?? [];
     const hash = bookHashOf(state.bookKey);
     const mine = tables.filter(
@@ -642,16 +649,29 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     const active = mine
       .filter((table) => table.enabled !== false)
       .sort((a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0))[0];
-    if (active) return active;
+    if (active) {
+      // Tables created before this fix carry an empty title; adopt the book's
+      // name once, and only while the user has not named it themselves.
+      if (!String(active.title || '').trim() && bookTitle) {
+        get().renameTable(envConfig, active.id, bookTitle);
+        return { ...active, title: bookTitle };
+      }
+      return active;
+    }
     // A parked table of this book gets revived instead of stacking a second one.
     const parked = [...mine].sort(
       (a, b) => (Number(b.updatedAt) || 0) - (Number(a.updatedAt) || 0),
     )[0];
     if (parked) {
       get().setTableEnabled(envConfig, parked.id, true);
-      return get().globalConfig.tables?.find((table) => table.id === parked.id) ?? null;
+      const revived = get().globalConfig.tables?.find((table) => table.id === parked.id) ?? null;
+      if (revived && !String(revived.title || '').trim() && bookTitle) {
+        get().renameTable(envConfig, revived.id, bookTitle);
+        return { ...revived, title: bookTitle };
+      }
+      return revived;
     }
-    get().createTable(envConfig, '');
+    get().createTable(envConfig, bookTitle);
     return newestBookTable(get().globalConfig.tables, state.bookKey);
   },
 

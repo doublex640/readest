@@ -276,6 +276,20 @@ const ATTRIBUTION_VERB =
 // `…”弗农姨父说，“…`. The tag is whatever sits between them.
 const WEDGED_TAG = /[”」』"]([^“”「」『』"<>]{1,24}?)(?=[“「『"])/g;
 
+// Chinese fiction rarely puts a colon before a quote: `她抵抗着，“别碰我！！！”`,
+// `只能喃喃着，“为什么是我……”`. Without a cut the lead-in shares the mark with
+// the speech and is read in the character's voice — the narrator's line coming
+// out as the wrong person. A comma alone is too weak a signal (it also precedes
+// quoted citations such as `他所谓的“帮忙”`), so the quote itself has to look
+// like an utterance: at least four characters and either sentence punctuation
+// or enough length to be a real line.
+const looksLikeSpeech = (rest: string): boolean => {
+  const matched = /^[“「『"]([\s\S]*?)[”」』"]/.exec(rest);
+  const text = matched?.[1] ?? '';
+  if (text.length < 4) return false;
+  return /[。！？!?…]/.test(text) || text.length >= 10;
+};
+
 /** Positions a mark's body must be cut at, so every narration tag is its own run. */
 const attributionCuts = (body: string): number[] => {
   const cuts = new Set<number>();
@@ -285,6 +299,14 @@ const attributionCuts = (body: string): number[] => {
   for (const matched of body.matchAll(/[：:]\s*(?=[“「『"])/g)) {
     if (!ATTRIBUTION_VERB.test(body.slice(0, matched.index))) continue;
     cuts.add(matched.index + matched[0].length);
+  }
+  // Lead-in ending in a comma: `她抵抗着，“别碰我！！！”`. No verb test — the
+  // clause describes an action as often as speech, and either way it belongs
+  // to the narrator, not to whoever is quoted.
+  for (const matched of body.matchAll(/[，,]\s*(?=[“「『"])/g)) {
+    const at = matched.index + matched[0].length;
+    if (!looksLikeSpeech(body.slice(at))) continue;
+    cuts.add(at);
   }
   // Wedged tag between two quoted runs.
   for (const matched of body.matchAll(WEDGED_TAG)) {
