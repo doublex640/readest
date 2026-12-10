@@ -4,6 +4,7 @@ import type { AIProvider, AISettings, AIProviderName } from '../types';
 import { aiLogger } from '../logger';
 import { AI_TIMEOUTS } from '../utils/retry';
 import { getAIFetch } from '../utils/httpFetch';
+import { isLocalAiEndpoint } from '../noThink';
 
 const DEFAULT_BASE_URL = 'https://openrouter.ai/api/v1';
 const DEFAULT_MODEL = 'openai/gpt-4o-mini';
@@ -12,10 +13,12 @@ const DEFAULT_EMBEDDING_MODEL = 'openai/text-embedding-3-small';
 // LOCAL CUSTOMIZATION (not upstream): a local OpenAI-compatible server
 // (llama.cpp, llama-swap, LM Studio, vLLM, Ollama's /v1 surface) usually needs
 // no API key, but this provider used to throw without one — so a perfectly
-// healthy `http://127.0.0.1:8080/v1` could never be used. Loopback URLs are
-// exempt; remote ones still require a key.
-const isLoopbackUrl = (url: string): boolean =>
-  /^https?:\/\/(?:127\.0\.0\.1|localhost|\[::1\])(?::\d+)?(?:\/|$)/i.test(url);
+// healthy `http://127.0.0.1:8080/v1` could never be used. Loopback was the only
+// exemption, which broke the phone case: the app there reaches the desktop's
+// server as `http://192.168.1.x:1234/v1`, a LAN address, and every connection
+// test answered "OpenRouter API key required". Exempt the same local/LAN
+// endpoints the thinking switch already recognises; real remote URLs still
+// require a key.
 
 /**
  * Provider for any OpenAI-compatible /v1/chat/completions endpoint, with
@@ -46,7 +49,7 @@ export class OpenRouterProvider implements AIProvider {
     this.settings = settings;
     this.baseUrl = (settings.openrouterBaseUrl || DEFAULT_BASE_URL).replace(/\/+$/, '');
     this.apiKey = settings.openrouterApiKey || '';
-    if (!this.apiKey && !isLoopbackUrl(this.baseUrl)) {
+    if (!this.apiKey && !isLocalAiEndpoint(this.baseUrl)) {
       throw new Error('OpenRouter API key required');
     }
     this.httpFetch = getAIFetch();
@@ -80,11 +83,11 @@ export class OpenRouterProvider implements AIProvider {
   }
 
   async isAvailable(): Promise<boolean> {
-    return !!this.apiKey || isLoopbackUrl(this.baseUrl);
+    return !!this.apiKey || isLocalAiEndpoint(this.baseUrl);
   }
 
   async healthCheck(): Promise<boolean> {
-    if (!this.apiKey && !isLoopbackUrl(this.baseUrl)) return false;
+    if (!this.apiKey && !isLocalAiEndpoint(this.baseUrl)) return false;
     try {
       const modelId = this.settings.openrouterModel || DEFAULT_MODEL;
       aiLogger.provider.init('openrouter', `healthCheck starting with model: ${modelId}`);

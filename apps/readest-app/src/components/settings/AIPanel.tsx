@@ -1,6 +1,12 @@
 import clsx from 'clsx';
 import React, { useState, useEffect, useCallback, useRef } from 'react';
-import { PiCheckCircle, PiWarningCircle, PiArrowsClockwise, PiSpinner } from 'react-icons/pi';
+import {
+  PiCheckCircle,
+  PiWarningCircle,
+  PiArrowsClockwise,
+  PiSpinner,
+  PiCaretDown,
+} from 'react-icons/pi';
 
 import { useTranslation } from '@/hooks/useTranslation';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -782,16 +788,19 @@ const AIPanel: React.FC = () => {
               {_('{{count}} saved', { count: savedProfiles.length })}
             </span>
           </div>
-          <div
-            ref={profileDropdownRef}
-            className={clsx('dropdown w-full', profileMenuOpen && 'dropdown-open')}
-          >
-            <div
-              tabIndex={0}
-              role='button'
+          {/* LOCAL CUSTOMIZATION (not upstream): a plain button plus an absolutely
+              positioned list. daisyUI's `.dropdown` sets `pointer-events: none` on
+              its first [tabindex] child as soon as it is open, which in WebView2
+              swallowed the press that was meant to open it; `.select` also paints
+              its own arrow, so the hand-written one showed up twice. Neither class
+              is used now. */}
+          <div ref={profileDropdownRef} className='relative w-full'>
+            <button
+              type='button'
+              data-testid='profile-trigger'
               aria-haspopup='listbox'
               aria-expanded={profileMenuOpen}
-              className='select select-sm w-full cursor-pointer'
+              className='input input-sm flex w-full cursor-pointer items-center justify-between gap-2 text-start'
               onClick={() => setProfileMenuOpen((open) => !open)}
               onKeyDown={(event) => {
                 if (event.key === 'Enter' || event.key === ' ' || event.key === 'ArrowDown') {
@@ -800,23 +809,20 @@ const AIPanel: React.FC = () => {
                 }
               }}
             >
-              <span className='flex items-center justify-between gap-2'>
-                <span className='truncate'>
-                  {activeProfileId === DEFAULT_PROFILE_ID
-                    ? _('Default profile')
-                    : activeProfileId === NEW_PROFILE_ID
-                      ? _('New profile')
-                      : (savedProfiles.find((p) => p.id === activeProfileId)?.name ??
-                        _('Default profile'))}
-                </span>
-                <span aria-hidden='true'>▾</span>
+              <span className='truncate'>
+                {activeProfileId === DEFAULT_PROFILE_ID
+                  ? _('Default profile')
+                  : activeProfileId === NEW_PROFILE_ID
+                    ? _('New profile')
+                    : (savedProfiles.find((p) => p.id === activeProfileId)?.name ??
+                      _('Default profile'))}
               </span>
-            </div>
+              <PiCaretDown aria-hidden='true' className='size-4 shrink-0' />
+            </button>
             {profileMenuOpen && (
               <ul
-                tabIndex={0}
                 role='listbox'
-                className='dropdown-content bgcolor-base-200 eink-bordered no-triangle menu rounded-box z-[1] mt-1 w-full shadow-sm'
+                className='menu bgcolor-base-200 eink-bordered absolute inset-x-0 top-full z-50 mt-1 max-h-64 flex-nowrap overflow-y-auto rounded-lg p-1 shadow-lg'
               >
                 <li>
                   <button

@@ -149,6 +149,32 @@ describe('AI settings profile menu', () => {
     expect(screen.queryByRole('listbox')).toBeNull();
   });
 
+  it('draws a single chevron and none of the daisyUI dropdown styling', () => {
+    render(<AIPanel />);
+    const trigger = screen.getByTestId('profile-trigger');
+
+    // `.select` paints its own arrow behind the text, so a hand-written ▾ gave
+    // the reported double triangle; `.dropdown` is what put `pointer-events:
+    // none` on the trigger and made the press vanish. Neither may come back.
+    expect(trigger.className).not.toContain('select');
+    expect(trigger.className).not.toContain('dropdown');
+    expect(trigger.querySelectorAll('svg')).toHaveLength(1);
+    expect(trigger.textContent).not.toContain('▾');
+  });
+
+  it('reflects open state on the trigger and closes on a second press', () => {
+    render(<AIPanel />);
+    const trigger = screen.getByTestId('profile-trigger');
+
+    expect(trigger.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(trigger);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+    expect(screen.getByRole('listbox')).toBeTruthy();
+
+    fireEvent.click(trigger);
+    expect(screen.queryByRole('listbox')).toBeNull();
+  });
+
   it('stays open when the press lands inside the menu', () => {
     render(<AIPanel />);
     const menu = openMenu();

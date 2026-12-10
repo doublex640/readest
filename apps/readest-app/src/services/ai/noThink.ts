@@ -22,7 +22,14 @@ import type { AISettings } from './types';
  */
 type ProviderOptions = NonNullable<Parameters<typeof generateText>[0]['providerOptions']>;
 
-const isLocalAiEndpoint = (url: string | undefined): boolean =>
+/**
+ * True for an endpoint on this machine or the local network — loopback, the
+ * RFC 1918 ranges, and mDNS names. Shared with `OpenRouterProvider`, which
+ * exempts exactly these from the API-key requirement: a phone reaching the
+ * desktop's model server over Wi-Fi talks to `192.168.x.x`, not `127.0.0.1`,
+ * and used to be told "OpenRouter API key required".
+ */
+export const isLocalAiEndpoint = (url: string | undefined): boolean =>
   /^https?:\/\/(?:127\.|10\.|192\.168\.|172\.(?:1[6-9]|2\d|3[01])\.|localhost|\[::1\]|[\w-]+\.local)/i.test(
     url ?? '',
   );

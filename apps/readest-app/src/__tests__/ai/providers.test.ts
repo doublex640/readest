@@ -245,6 +245,44 @@ describe('OpenRouterProvider', () => {
     expect(() => new OpenRouterProvider(settings)).toThrow('OpenRouter API key required');
   });
 
+  test('accepts a keyless server on the LAN, which is how a phone reaches the desktop', async () => {
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterBaseUrl: 'http://192.168.1.105:1234/v1',
+    };
+    const provider = new OpenRouterProvider(settings);
+    await expect(provider.isAvailable()).resolves.toBe(true);
+  });
+
+  test('treats every private range and mDNS name as local', () => {
+    for (const base of [
+      'http://10.1.2.3:8080/v1',
+      'http://172.20.0.4:11434',
+      'http://192.168.0.9:1234',
+      'http://mac-mini.local:8080/v1',
+    ]) {
+      const settings: AISettings = {
+        ...DEFAULT_AI_SETTINGS,
+        enabled: true,
+        provider: 'openrouter',
+        openrouterBaseUrl: base,
+      };
+      expect(() => new OpenRouterProvider(settings)).not.toThrow();
+    }
+  });
+
+  test('still requires a key for a public endpoint', () => {
+    const settings: AISettings = {
+      ...DEFAULT_AI_SETTINGS,
+      enabled: true,
+      provider: 'openrouter',
+      openrouterBaseUrl: 'https://openrouter.ai/api/v1',
+    };
+    expect(() => new OpenRouterProvider(settings)).toThrow('OpenRouter API key required');
+  });
+
   test('should create provider with API key and default base URL', () => {
     const settings: AISettings = {
       ...DEFAULT_AI_SETTINGS,
