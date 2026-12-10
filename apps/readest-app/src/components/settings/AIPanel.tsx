@@ -822,7 +822,9 @@ const AIPanel: React.FC = () => {
             {profileMenuOpen && (
               <ul
                 role='listbox'
-                className='menu bgcolor-base-200 eink-bordered absolute inset-x-0 top-full z-50 mt-1 max-h-64 flex-nowrap overflow-y-auto rounded-lg p-1 shadow-lg'
+                // `bgcolor-base-200` only paints when paired with daisyUI's
+                // `.dropdown-content` (globals.css), so it was transparent here.
+                className='menu bg-base-200 border-base-300 eink-bordered absolute inset-x-0 top-full z-50 mt-1 max-h-64 flex-nowrap overflow-y-auto rounded-box border shadow-2xl'
               >
                 <li>
                   <button
