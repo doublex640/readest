@@ -1,0 +1,174 @@
+// @vitest-environment happy-dom
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { RecognizeDialog, ScanBar } from '@/app/reader/components/roles/roleRecognizeRun';
+import type { RecognizePlan } from '@/app/reader/components/roles/roleRecognizeRun';
+import type { RoleScanProgress } from '@/types/book';
+
+// The confirmation dialog is the only place the user sees what 「AI 识别」 is
+// about to do (and the only place the "this book is off / global table" warnings
+// can appear), so its branches are worth pinning down.
+
+vi.mock('@/hooks/useTranslation', () => ({
+  // Render the key with its variables, the way i18next does: the assertions
+  // below are about the numbers the dialog prints, not about the key itself.
+  useTranslation: () => (key: string, vars?: Record<string, unknown>) =>
+    vars ? key.replace(/\{\{(\w+)\}\}/g, (_, name: string) => String(vars[name] ?? '')) : key,
+}));
+
+afterEach(cleanup);
+
+const plan = (over: Partial<RecognizePlan> = {}): RecognizePlan => ({
+  paragraphs: 120,
+  sections: 42,
+  requests: 2,
+  willEnable: false,
+  fallback: { items: [], skipped: [] },
+  globalTable: null,
+  cap: { used: 12, limit: 60 },
+  model: 'Qwen4',
+  timeoutSec: 180,
+  ...over,
+});
+
+const table = {
+  id: 't1',
+  title: '书',
+  updatedAt: 0,
+  characters: [],
+  bookKey: 'b1',
+  scope: 'global' as const,
+  enabled: true,
+};
+
+describe('RecognizeDialog', () => {
+  it('offers both scopes and reports scope, cost and cap', () => {
+    const onStart = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan()}
+        busy={false}
+        onStart={onStart}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/This section: 120 paragraphs/)).toBeTruthy();
+    expect(screen.getByText(/Characters: 12 of 60/)).toBeTruthy();
+    fireEvent.click(screen.getByText('This Section, Then the Whole Book'));
+    expect(onStart).toHaveBeenCalledWith('book');
+    fireEvent.click(screen.getByText('This Section Only'));
+    expect(onStart).toHaveBeenCalledWith('section');
+  });
+
+  it('warns that recognition switches the book on', () => {
+    render(
+      <RecognizeDialog
+        plan={plan({ willEnable: true })}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText('This book has multi-role narration switched off. Recognition turns it on.'),
+    ).toBeTruthy();
+  });
+
+  it('lists the fallback voices it will add, and the groups it leaves alone', () => {
+    render(
+      <RecognizeDialog
+        plan={plan({
+          fallback: {
+            items: [],
+            skipped: [
+              { category: 'narrator', reason: 'group-off' },
+              { category: 'dialogue', reason: 'no-voice' },
+            ],
+          },
+        })}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/Narrator is switched off in the pool/)).toBeTruthy();
+    expect(screen.getByText(/No enabled engine offers a voice for Generic Dialogue/)).toBeTruthy();
+  });
+
+  it('sends the user to attach a global table instead of writing across books', () => {
+    const onAttach = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan({ globalTable: table as never })}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={onAttach}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByText(/This book reads with a global character table/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Attach to This Book and Start'));
+    expect(onAttach).toHaveBeenCalled();
+  });
+
+  it('cancels', () => {
+    const onCancel = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan()}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={onCancel}
+      />,
+    );
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(onCancel).toHaveBeenCalled();
+  });
+});
+
+const progress = (over: Partial<RoleScanProgress> = {}): RoleScanProgress => ({
+  bookKey: 'b1',
+  total: 100,
+  done: 40,
+  scanned: 30,
+  skipped: 8,
+  cached: 2,
+  failed: 0,
+  index: 40,
+  paragraphs: 900,
+  answered: 210,
+  created: 3,
+  capped: 0,
+  running: true,
+  stopped: false,
+  ...over,
+});
+
+describe('ScanBar', () => {
+  it('shows progress and stops a running scan', () => {
+    const onStop = vi.fn();
+    render(<ScanBar scan={progress()} onStop={onStop} onResume={vi.fn()} />);
+    expect(screen.getByText(/Scanning the whole book… 40\/100/)).toBeTruthy();
+    expect(screen.getByText('210 lines attributed')).toBeTruthy();
+    fireEvent.click(screen.getByText('Stop'));
+    expect(onStop).toHaveBeenCalled();
+  });
+
+  it('offers to continue a stopped scan', () => {
+    const onResume = vi.fn();
+    render(
+      <ScanBar
+        scan={progress({ running: false, stopped: true })}
+        onStop={vi.fn()}
+        onResume={onResume}
+      />,
+    );
+    expect(screen.getByText(/Scan stopped at 40\/100/)).toBeTruthy();
+    fireEvent.click(screen.getByText('Continue the Whole Book'));
+    expect(onResume).toHaveBeenCalled();
+  });
+});
