@@ -75,8 +75,11 @@ export const useVoiceAssign = (options: {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const { lang, groups } = options;
-  const [busy, setBusy] = React.useState(false);
   const [shortage, setShortage] = React.useState<ShortageState | null>(null);
+  // In the store, not here: switching tabs unmounts this hook, and a page that
+  // forgot the pass let 「重新分配」 start a second one over the same table.
+  const busy = useTTSRoleStore((state) => state.assignBusy);
+  const setBusy = useTTSRoleStore((state) => state.setAssignBusy);
 
   const planOnce = React.useCallback(
     (tables: TTSRoleTable[], overwrite: boolean) => {

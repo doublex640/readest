@@ -2,6 +2,7 @@ import { create } from 'zustand';
 import type { EnvConfigType } from '@/services/environment';
 import type {
   RoleScanProgress,
+  RoleRecognizeRun,
   TTSBookPromptProfile,
   TTSRoleCharacter,
   TTSRoleGender,
@@ -247,6 +248,14 @@ interface TTSRoleState {
   // Transient (never persisted): what the progress bar reads.
   scan: RoleScanProgress | null;
   setScan: (scan: RoleScanProgress | null) => void;
+  // Transient as well, and for the same reason: this one has to OUTLIVE the
+  // page that started it, because the tools dialog unmounts its tabs.
+  recognize: RoleRecognizeRun | null;
+  setRecognize: (run: RoleRecognizeRun | null) => void;
+  // The 分配音色 pass has the same problem (its hook unmounts with the page),
+  // so its busy flag lives here too.
+  assignBusy: boolean;
+  setAssignBusy: (busy: boolean) => void;
 
   createTable: (envConfig: EnvConfigType | null, title: string) => void;
   renameTable: (envConfig: EnvConfigType | null, tableId: string, title: string) => void;
@@ -404,8 +413,14 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   bookConfig: normalizeRoleConfig(null),
   loaded: false,
   scan: null,
+  recognize: null,
+  assignBusy: false,
 
   setScan: (scan) => set({ scan }),
+
+  setRecognize: (run) => set({ recognize: run }),
+
+  setAssignBusy: (busy) => set({ assignBusy: busy }),
 
   setRoleScanEntries: (envConfig, entries) => {
     const state = get();

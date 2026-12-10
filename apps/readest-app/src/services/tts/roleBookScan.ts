@@ -52,6 +52,13 @@ export interface StartRoleScanOptions {
    * reason to redo the work is a deliberate "read it all again".
    */
   rescan?: boolean;
+  /**
+   * Leave the reader's own section out of the queue. 「AI 识别」 has just read it
+   * in the foreground, so queueing it again ran the same model call twice and
+   * pushed the first progress frame minutes out — the bar looked frozen on the
+   * previous run's numbers until then.
+   */
+  skipCurrent?: boolean;
 }
 
 export interface RoleScanSummary {
@@ -64,6 +71,8 @@ export interface RoleScanSummary {
   capped: number;
   stopped: boolean;
   error?: string;
+  /** Another scan already owns this book; nothing was started. */
+  busy?: boolean;
 }
 
 const tasks = new Map<string, AbortController>();
@@ -174,8 +183,8 @@ const emptySummary = (): RoleScanSummary => ({
  * progress goes to the store's transient `scan` field as it moves.
  */
 export const startRoleScan = async (options: StartRoleScanOptions): Promise<RoleScanSummary> => {
-  const { envConfig, bookKey, lang, tableId, fromIndex, rescan } = options;
-  if (tasks.has(bookKey)) return emptySummary();
+  const { envConfig, bookKey, lang, tableId, fromIndex, rescan, skipCurrent } = options;
+  if (tasks.has(bookKey)) return { ...emptySummary(), busy: true };
   const view = useReaderStore.getState().getView(bookKey);
   const sections = view?.book?.sections ?? [];
   if (!sections.length) return { ...emptySummary(), stopped: true };
@@ -185,8 +194,13 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
 
   const summary = emptySummary();
   const queue: number[] = [];
-  for (let index = Math.max(0, fromIndex); index < sections.length; index += 1) queue.push(index);
-  for (let index = 0; index < Math.max(0, fromIndex); index += 1) queue.push(index);
+  const skip = skipCurrent === true ? fromIndex : -1;
+  for (let index = Math.max(0, fromIndex); index < sections.length; index += 1) {
+    if (index !== skip) queue.push(index);
+  }
+  for (let index = 0; index < Math.max(0, fromIndex); index += 1) {
+    if (index !== skip) queue.push(index);
+  }
 
   const progress: RoleScanProgress = {
     bookKey,
@@ -205,6 +219,10 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
     stopped: false,
   };
   const publish = () => useTTSRoleStore.getState().setScan({ ...progress });
+  // First frame at once. Otherwise the bar keeps showing the PREVIOUS run's
+  // 「扫描完成 3/3」 until the first section finishes, which reads as "the button
+  // did nothing" while the model is already busy.
+  publish();
 
   // Batched writes -----------------------------------------------------------
   type PendingChapter = {

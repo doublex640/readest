@@ -58,7 +58,12 @@ import {
   type FlatVoice,
 } from './roleUi';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
-import { RecognizeDialog, ScanBar, useRoleRecognize } from './roleRecognizeRun';
+import {
+  RecognizeDialog,
+  ScanBar,
+  recognizeRunningLabel,
+  useRoleRecognize,
+} from './roleRecognizeRun';
 
 // LOCAL CUSTOMIZATION (not upstream): the character table page, rebuilt around
 // the registry model (v2) and the browser reading plugin's card layout.
@@ -583,9 +588,16 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           )}
           disabled={!bookKey || recognize.busy}
           onClick={recognize.open}
+          title={
+            recognize.stage === 'book'
+              ? _('Stop the scan below to start a new recognition')
+              : undefined
+          }
         >
           <MdOutlineAutoAwesome className='h-4 w-4' />
-          {recognize.busy ? recognize.phase || _('Asking AI…') : _('AI Recognize')}
+          {recognize.busy
+            ? recognizeRunningLabel(recognize.stage, recognize.phase, recognize.scan, _)
+            : _('AI Recognize')}
         </button>
         {onOpenAiSettings && (
           <button className='btn btn-ghost btn-sm h-9 gap-1.5 px-3' onClick={onOpenAiSettings}>
@@ -615,12 +627,14 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
         )}
       </div>
 
-      {/* The background scan writes chapter by chapter; this is the only place
-          it reports progress and the only way to stop it. It stays visible
-          after a stop so 「继续全书」 is one click away. */}
-      {recognize.scan && recognize.scan.bookKey === bookKey && (
+      {/* One bar for the whole action: the section pass first, then the
+          background scan. It also stays visible after a stop so 「继续全书」 is
+          one click away. */}
+      {((recognize.scan && recognize.scan.bookKey === bookKey) || recognize.stage !== null) && (
         <ScanBar
-          scan={recognize.scan}
+          scan={recognize.scan && recognize.scan.bookKey === bookKey ? recognize.scan : null}
+          stage={recognize.stage}
+          phase={recognize.phase}
           onStop={recognize.stopScan}
           onResume={() => void recognize.resumeScan()}
         />

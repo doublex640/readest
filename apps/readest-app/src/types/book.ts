@@ -771,6 +771,26 @@ export interface RoleScanProgress {
   error?: string;
 }
 
+/**
+ * LOCAL CUSTOMIZATION (not upstream): what 「AI 识别」 is doing right now.
+ *
+ * Kept in the store rather than in the page's React state: the tools dialog
+ * renders its tabs conditionally, so switching to 声音池 unmounts the role page
+ * and used to forget the run — the button came back enabled while the model was
+ * still being called, and a second click started a rival pass over the same
+ * table. Transient (not persisted): a crash must not leave the button disabled
+ * forever.
+ */
+export type RoleRecognizeStage = 'preparing' | 'section' | 'book';
+
+export interface RoleRecognizeRun {
+  bookKey: string;
+  stage: RoleRecognizeStage;
+  /** The step in words, e.g. 「正在归位对白…」. Empty once the book scan takes over. */
+  phase: string;
+  startedAt: number;
+}
+
 export interface TranslatorConfig {
   translateSourceLang?: string;
   translationEnabled: boolean;

@@ -299,11 +299,35 @@ const progress = (over: Partial<RoleScanProgress> = {}): RoleScanProgress => ({
 describe('ScanBar', () => {
   it('shows progress and stops a running scan', () => {
     const onStop = vi.fn();
-    render(<ScanBar scan={progress()} onStop={onStop} onResume={vi.fn()} />);
+    render(<ScanBar scan={progress()} stage='book' phase='' onStop={onStop} onResume={vi.fn()} />);
     expect(screen.getByText(/Scanning the whole book… 40\/100/)).toBeTruthy();
     expect(screen.getByText('210 lines attributed')).toBeTruthy();
     fireEvent.click(screen.getByText('Stop'));
     expect(onStop).toHaveBeenCalled();
+  });
+
+  it('shows the section pass in words, with no invented percentage', () => {
+    render(
+      <ScanBar
+        scan={null}
+        stage='section'
+        phase='Attributing dialogue… 2/5'
+        onStop={vi.fn()}
+        onResume={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Attributing dialogue… 2/5')).toBeTruthy();
+    expect(screen.getByText('This section')).toBeTruthy();
+    // The section pass cannot be interrupted, so no Stop button may appear.
+    expect(screen.queryByText('Stop')).toBeNull();
+    expect(document.querySelector('progress')?.getAttribute('value')).toBeNull();
+  });
+
+  it('shows nothing for the book pass before its first frame', () => {
+    const { container } = render(
+      <ScanBar scan={null} stage='book' phase='' onStop={vi.fn()} onResume={vi.fn()} />,
+    );
+    expect(container.textContent).toBe('');
   });
 
   it('offers to continue a stopped scan', () => {
@@ -311,6 +335,8 @@ describe('ScanBar', () => {
     render(
       <ScanBar
         scan={progress({ running: false, stopped: true })}
+        stage={null}
+        phase=''
         onStop={vi.fn()}
         onResume={onResume}
       />,
