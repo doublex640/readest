@@ -281,7 +281,11 @@ export const voiceMetaLine = (
   const style = saved?.style || voice.style;
   if (style && style !== 'Default' && style !== '默认') {
     const styles = flat ? ctx.styleSettings.getStyles(flat.group, flat.voice) : null;
-    parts.push(styles?.find((option) => option.code === style)?.label || style);
+    const label = styles?.find((option) => option.code === style)?.label || style;
+    // 「风格 冷漠」, not a bare 「冷漠」: the tail of this line is otherwise a list
+    // of names (voice · engine · language), so an unprefixed style reads as one
+    // more name. The prefix is a separate key from 「样式」…
+    parts.push(`${ctx.label('Voice Style')} ${label}`);
   }
   const degree = saved?.styleDegree || voice.styleDegree;
   if (degree && degree !== '1.0' && degree !== '1') {

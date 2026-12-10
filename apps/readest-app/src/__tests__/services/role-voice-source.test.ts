@@ -117,6 +117,34 @@ describe('planVoiceAssignments', () => {
     expect(plan.entries[0]!.voice).toMatchObject({ voiceUri: 'fresh', source: 'rule' });
   });
 
+  it('keeps a hand-picked voice even after it left the pool', async () => {
+    // 2026-12-10: 哈利 was pinned to 阳光男生, that voice was later dropped from
+    // the pool, and the next pass put 楠楠 in its place while 「覆盖已有音色」
+    // was off. A hand-pick is the user's, not the pool's to revoke.
+    const t = table(['哈利'], () => ({ voiceUri: 'sunny', source: 'manual' }));
+    const plan = await planVoiceAssignments({
+      tables: [t],
+      pool: pool(['fresh']),
+      lang: 'zh',
+      avoidRepeat: true,
+    });
+    expect(plan.entries).toHaveLength(0);
+    expect(plan.kept).toBe(1);
+  });
+
+  it('re-deals that same row once overwrite is on', async () => {
+    const t = table(['哈利'], () => ({ voiceUri: 'sunny', source: 'manual' }));
+    const plan = await planVoiceAssignments({
+      tables: [t],
+      pool: pool(['fresh']),
+      lang: 'zh',
+      avoidRepeat: true,
+      overwrite: true,
+    });
+    expect(plan.entries).toHaveLength(1);
+    expect(plan.entries[0]!.voice.voiceUri).toBe('fresh');
+  });
+
   it('reports the shortfall per gender so the dialog can explain it', async () => {
     const t = createRoleTable('test');
     t.characters = [

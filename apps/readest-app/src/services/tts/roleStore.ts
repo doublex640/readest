@@ -370,6 +370,15 @@ export const normalizeRoleConfig = (
     // LOCAL CUSTOMIZATION: the assignment page's overwrite switch and the
     // per-book whole-book scan ledger. Both are book-scope fields.
     ...(raw?.assignOverwriteVoices === true ? { assignOverwriteVoices: true } : {}),
+    // The pool's bulk switches have to survive a reload too: without them
+    // 「随机新增个数」 read back as 2 after every reopen (the write landed, the
+    // load dropped the field) and 「允许声音重复分配」 silently flipped back on.
+    ...(raw?.allowRepeatVoices === true ? { allowRepeatVoices: true } : {}),
+    ...(Number(raw?.poolRandomCount) >= 1
+      ? {
+          poolRandomCount: Math.max(1, Math.min(8, Math.round(Number(raw?.poolRandomCount)))),
+        }
+      : {}),
     ...(Number(raw?.maxCharactersPerTable) > 0
       ? { maxCharactersPerTable: Math.round(Number(raw?.maxCharactersPerTable)) }
       : {}),

@@ -3493,5 +3493,6 @@
   "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of up to 60 paragraphs each.": "本节 {{paragraphs}} 段，需要 {{requests}} 次 AI 请求（每次最多 60 段）。",
   "Each request times out after {{seconds}} s; a timeout stops this run with an error.": "单次请求超时 {{seconds}} 秒，超时会报错并中止本次识别（可在提示词页调整）。",
   "Start": "开始识别",
-  "On: one voice may read several characters when the pool is short.": "开启时：候选不够时允许一个音色读多个角色。"
+  "On: one voice may read several characters when the pool is short.": "开启时：候选不够时允许一个音色读多个角色。",
+  "Random fill count": "随机新增个数"
 }

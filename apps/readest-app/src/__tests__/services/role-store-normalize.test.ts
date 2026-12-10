@@ -4,6 +4,26 @@ import { normalizeRoleConfig } from '@/services/tts/roleStore';
 // The book config is rebuilt on every read (normalizeRoleConfig builds a fresh
 // object), so a field missing from it is silently dropped the next time the
 // store loads — the classic way a new setting "works until reload".
+// The pool's bulk switches were dropped here, so 「随机新增个数」 read back as 2
+// after every reopen even though the write had landed.
+describe('normalizeRoleConfig keeps the pool bulk settings', () => {
+  test('random fill count and repeat switch survive', () => {
+    const config = normalizeRoleConfig({
+      scope: 'book',
+      poolRandomCount: 5,
+      allowRepeatVoices: true,
+    } as never);
+    expect(config.poolRandomCount).toBe(5);
+    expect(config.allowRepeatVoices).toBe(true);
+  });
+
+  test('a count out of range is clamped, junk is dropped', () => {
+    expect(normalizeRoleConfig({ poolRandomCount: 99 } as never).poolRandomCount).toBe(8);
+    expect(normalizeRoleConfig({ poolRandomCount: -3 } as never).poolRandomCount).toBeUndefined();
+    expect(normalizeRoleConfig({} as never).poolRandomCount).toBeUndefined();
+  });
+});
+
 describe('normalizeRoleConfig keeps the book-level AI fields', () => {
   test('bookPrompt survives', () => {
     const config = normalizeRoleConfig({

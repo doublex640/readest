@@ -262,7 +262,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           narrow to hold three controls side by side. */}
       <BoxedList title={_('Bulk')}>
         <SettingsRow
-          label={_('Per age band')}
+          label={_('Random fill count')}
           description={_('Random fill tops each gender × age band up to this count')}
         >
           <div className='border-base-300 flex items-center rounded-md border'>

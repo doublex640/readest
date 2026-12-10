@@ -140,15 +140,14 @@ export const planVoiceAssignments = async (
         const existing = voiceForLang(character, code);
         if (!existing?.voiceUri) return true;
         if (overwrite) return true;
-        // A hand-picked voice is only left alone while it is still a candidate:
-        // one that left the pool must be re-assigned, or the row would keep a
-        // voice the assignment page can no longer offer.
-        if (isProtectedVoice(existing)) {
-          return !candidates.some(
-            (item) => item.engineId === existing.engineId && item.voiceUri === existing.voiceUri,
-          );
-        }
-        return true;
+        // A hand-picked voice is untouchable while 「覆盖已有音色」 is off — even
+        // after it has left the pool. Replacing it just because the pool no
+        // longer lists it is exactly the surprise reported on 2026-12-10: 哈利
+        // was pinned to 阳光男生, the pass put 楠楠 in its place, and the switch
+        // that was supposed to prevent that was off. A voice the pool forgot
+        // still plays while the engine offers it; if the engine does not, the
+        // row falls back at playback time instead of being silently rewritten.
+        return !isProtectedVoice(existing);
       });
       if (!targets.length) continue;
       try {

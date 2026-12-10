@@ -3391,5 +3391,7 @@
   "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of up to 60 paragraphs each.": "本節 {{paragraphs}} 段，需要 {{requests}} 次 AI 請求（每次最多 60 段）。",
   "Each request times out after {{seconds}} s; a timeout stops this run with an error.": "單次請求逾時 {{seconds}} 秒，逾時會報錯並中止本次識別（可在提示詞頁調整）。",
   "Start": "開始識別",
-  "On: one voice may read several characters when the pool is short.": "開啟時：候選不夠時允許一個音色讀多個角色。"
+  "On: one voice may read several characters when the pool is short.": "開啟時：候選不夠時允許一個音色讀多個角色。",
+  "Voice Style": "風格",
+  "Random fill count": "隨機新增個數"
 }
