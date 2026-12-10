@@ -87,6 +87,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   const tables = useMemo(() => (table ? [table] : []), [table]);
   const hits = useChapterRoleHits(currentBookKey, tables, lang);
   const voices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
+  // Same precomputation as the pool page: one Set for the page instead of a
+  // `some` per row (and another inside the preview button).
+  const installedKeys = useMemo(
+    () => new Set(voices.map((item) => `${item.engineId}\u0000${item.voice.id}`)),
+    [voices],
+  );
   const preview = useRoleVoicePreview(lang);
   // One description for every voice on this page — the rows, the picker and
   // the fallback list all print name · engine · language · style · strength,
@@ -328,6 +334,11 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                     voices={voices}
                     preview={preview}
                     label={_}
+                    installed={
+                      !!voice?.voiceUri &&
+                      installedKeys.has(`${voice.engineId ?? ''}\u0000${voice.voiceUri ?? ''}`)
+                    }
+                    playing={preview.statusOfKey(voice?.engineId ?? '', voice?.voiceUri ?? '')}
                     disabledReason={
                       voice?.voiceUri ? undefined : _('No voice assigned, cannot preview')
                     }

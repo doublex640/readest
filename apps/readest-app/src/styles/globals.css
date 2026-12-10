@@ -946,6 +946,22 @@
     position-anchor: --settings-select;
   }
 
+  /* A voice entry is far longer than a language name ("展厅接待女声 · 讯飞 TTS ·
+     风格 130142"), and the picker is painted in the top layer, so its width is
+     its content's: on a phone it ran past the sheet and off the screen. Cap it
+     to the viewport and let a long row ellipsize instead. `flip-inline` keeps
+     the popup on screen when the control sits near an edge — the same rule the
+     settings rows get, since they share this picker. */
+  :where(.select)::picker(select) {
+    max-width: min(26rem, calc(100vw - 1.5rem));
+    position-try-fallbacks: flip-inline, flip-block;
+  }
+
+  :where(.select) option {
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
   /* Because that picker is painted in-page, CSS on <option> is live, and
      daisyUI 5 ships `white-space: normal` on it, so a long entry
      ("Português (Brasil)") wraps onto several lines in a narrow select. */

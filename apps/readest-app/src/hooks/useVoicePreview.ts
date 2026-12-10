@@ -96,5 +96,16 @@ export const useVoicePreview = (
 
   const clearPausedReading = useCallback(() => setPausedReading(false), []);
 
-  return { toggle, stop, statusOf, pausedReading, clearPausedReading };
+  // The active key is already in hand; exposing it lets a long list answer
+  // "is this row playing?" without resolving each row's FlatVoice first. With
+  // a thousand voices the resolve is O(n) per row, i.e. a quadratic mount.
+  return {
+    toggle,
+    stop,
+    statusOf,
+    activeKey: active?.key ?? null,
+    activeStatus: active?.status ?? null,
+    pausedReading,
+    clearPausedReading,
+  };
 };

@@ -3,7 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MdArrowDropDown, MdPlayArrow, MdStop } from 'react-icons/md';
 import type { TTSRoleAge, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
-import { useVoicePreview } from '@/hooks/useVoicePreview';
+import { useVoicePreview, type VoicePreviewStatus } from '@/hooks/useVoicePreview';
 import { useReaderStore } from '@/store/readerStore';
 import { countChapterRoleHits } from '@/services/tts/roleDetect';
 import { ROLE_POOL_CATEGORIES, voiceLang } from '@/services/tts/roleStore';
@@ -353,6 +353,7 @@ export const useRoleVoicePreview = (lang: string) => {
   }));
   const resolve = (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string) =>
     flat?.find((item) => item.engineId === engineId && item.voice.id === voiceUri);
+  const keyOf = (engineId: string, voiceUri: string) => `${engineId}\u0000${voiceUri}`;
   return {
     toggle: (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string) => {
       const found = resolve(flat, engineId, voiceUri);
@@ -362,6 +363,11 @@ export const useRoleVoicePreview = (lang: string) => {
       const found = resolve(flat, engineId, voiceUri);
       return found ? preview.statusOf(found.group, found.voice) : null;
     },
+    // Same answer without the O(n) resolve. A list already knows the row's
+    // engine/voice ids, so it can ask this once per row instead of scanning
+    // every voice on the page for each one.
+    statusOfKey: (engineId: string, voiceUri: string) =>
+      preview.activeKey === keyOf(engineId, voiceUri) ? preview.activeStatus : null,
   };
 };
 
@@ -372,6 +378,13 @@ interface RoleVoicePreviewButtonProps {
   preview: ReturnType<typeof useRoleVoicePreview>;
   label: (key: string) => string;
   className?: string;
+  /**
+   * Precomputed by the list. A page with a thousand voices otherwise resolves
+   * this row's FlatVoice twice per row on mount (a `some` plus a `find`), which
+   * makes mounting quadratic. `voices` is still needed for the tap itself.
+   */
+  installed?: boolean;
+  playing?: VoicePreviewStatus | null;
   // A row with no assigned voice still renders the button at the trailing
   // edge, dimmed and inert, so the preview column stays put when a voice is
   // picked or cleared. The reason is carried by the caller instead of being
@@ -387,12 +400,14 @@ export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
   label,
   className,
   disabledReason,
+  installed,
+  playing,
 }) => {
-  const installed = voices.some((item) => item.engineId === engineId && item.voice.id === voiceUri);
-  const playing = preview.statusOf(voices, engineId, voiceUri);
-  const disabled = !!disabledReason || !installed;
-  const tip =
-    disabledReason || (installed ? label('Preview') : label('Voice engine not installed'));
+  const present =
+    installed ?? voices.some((item) => item.engineId === engineId && item.voice.id === voiceUri);
+  const state = playing === undefined ? preview.statusOf(voices, engineId, voiceUri) : playing;
+  const disabled = !!disabledReason || !present;
+  const tip = disabledReason || (present ? label('Preview') : label('Voice engine not installed'));
   return (
     // Chromium does not show `title` on a natively disabled button, so the
     // tooltip belongs to this wrapper. It also keeps the 32px slot identical
@@ -408,7 +423,7 @@ export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
         disabled={disabled}
         onClick={() => preview.toggle(voices, engineId, voiceUri)}
       >
-        {playing ? <MdStop className='h-4 w-4' /> : <MdPlayArrow className='h-4 w-4' />}
+        {state ? <MdStop className='h-4 w-4' /> : <MdPlayArrow className='h-4 w-4' />}
       </button>
     </span>
   );

@@ -78,19 +78,32 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   // assignment page, next to the button it changes the behaviour of.
   const randomCount = Math.max(1, Math.min(8, Number(globalConfig.poolRandomCount) || 2));
 
-  const filtered = voices.filter((item) => {
-    if (engine && item.engineId !== engine) return false;
-    if (!query.trim()) return true;
+  // Memoised: typing in the search box used to re-filter (and re-render) every
+  // voice in the language on each keystroke.
+  const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
-    return (
-      item.voice.name.toLowerCase().includes(needle) ||
-      item.voice.id.toLowerCase().includes(needle) ||
-      item.engineName.toLowerCase().includes(needle) ||
-      styleLabelsOf(styleSettings, item.group, item.voice).some((label) =>
-        label.toLowerCase().includes(needle),
-      )
-    );
-  });
+    return voices.filter((item) => {
+      if (engine && item.engineId !== engine) return false;
+      if (!needle) return true;
+      return (
+        item.voice.name.toLowerCase().includes(needle) ||
+        item.voice.id.toLowerCase().includes(needle) ||
+        item.engineName.toLowerCase().includes(needle) ||
+        styleLabelsOf(styleSettings, item.group, item.voice).some((label) =>
+          label.toLowerCase().includes(needle),
+        )
+      );
+    });
+  }, [voices, engine, query, styleSettings]);
+
+  // One pass for the whole page. Passing the raw catalogue to every row made
+  // the mount quadratic: each preview button ran its own `some` over ~1000
+  // voices (and the pool badge another), so a Chinese pool spent seconds
+  // before the page appeared on Android.
+  const installedKeys = useMemo(
+    () => new Set(voices.map((item) => `${item.engineId}\u0000${item.voice.id}`)),
+    [voices],
+  );
 
   const poolForLang = (globalConfig.pool ?? []).filter(
     (item) => (item.lang || voiceLang(item)) === lang.split('-')[0],
@@ -499,7 +512,13 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                 langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
                 langLabel(lang.split('-')[0]!);
               return (
-                <div key={key} className='flex items-center gap-2 px-3 py-2'>
+                <div
+                  key={key}
+                  // `content-visibility` skips layout and paint for rows scrolled
+                  // out of the 32vh window; the intrinsic size keeps the
+                  // scrollbar honest. Without it all ~1000 rows are laid out.
+                  className='flex items-center gap-2 px-3 py-2 [contain-intrinsic-size:auto_52px] [content-visibility:auto]'
+                >
                   <div className='min-w-0 flex-1'>
                     <div className='flex items-center gap-1.5'>
                       <GenderMark gender={item.voice.gender} label={_} />
@@ -516,6 +535,8 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                     voices={voices}
                     preview={preview}
                     label={_}
+                    installed={installedKeys.has(key)}
+                    playing={preview.statusOfKey(item.engineId, item.voice.id)}
                   />
                   <button
                     className={clsx(

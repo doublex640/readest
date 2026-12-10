@@ -549,7 +549,10 @@ const Dialog: React.FC<DialogProps> = ({
         >
           <div className='bg-base-content/50 h-1 w-10 rounded-full'></div>
         </div>
-        <div className='dialog-header sticky top-1 z-10 flex items-center justify-between px-2 sm:pe-3 sm:ps-2'>
+        {/* `shrink-0`: the body grows past the box on a phone (a long list in a
+            80% sheet), and a flex child without it is compressed before the
+            body scrolls — the header collapsed and its title was clipped. */}
+        <div className='dialog-header sticky top-1 z-10 flex shrink-0 items-center justify-between px-2 sm:pe-3 sm:ps-2'>
           {header ? (
             header
           ) : (
