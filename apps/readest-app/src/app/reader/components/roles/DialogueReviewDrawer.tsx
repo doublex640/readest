@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MdArrowDropDown, MdClose, MdSearch } from 'react-icons/md';
 
 import Dialog from '@/components/Dialog';
@@ -163,6 +163,31 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
 
   const rowKey = (row: DialogueRow) => `${row.paragraphNumber}-${row.index}`;
 
+  // This drawer opens on top of the settings dialog (its box is an ancestor in
+  // the DOM — the drawer is rendered from the assignment page). It has to read
+  // as a panel inside that window, not as a second, bigger one: the settings
+  // box is 68vh in the roles tab but content-high elsewhere, so any fixed size
+  // either overflows it or floats. Measure it instead and stay a notch inside.
+  useLayoutEffect(() => {
+    if (!isOpen) return;
+    const measure = () => {
+      const box = document
+        .getElementById('dialogue_review_drawer')
+        ?.closest<HTMLElement>('.modal-box');
+      const rect = box?.getBoundingClientRect();
+      // While the parent is still scaling in its rect is a fraction of the
+      // resting one; skip that frame rather than sizing to it.
+      if (!rect || rect.width < 200 || rect.height < 200) return false;
+      const style = document.documentElement.style;
+      style.setProperty('--role-review-w', `${Math.round(rect.width * 0.92)}px`);
+      style.setProperty('--role-review-h', `${Math.round(rect.height * 0.88)}px`);
+      return true;
+    };
+    if (measure()) return;
+    const raf = requestAnimationFrame(() => measure());
+    return () => cancelAnimationFrame(raf);
+  }, [isOpen]);
+
   return (
     <Dialog
       id='dialogue_review_drawer'
@@ -180,7 +205,13 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
       }}
       title={_('Review line by line')}
       snapHeight={0.8}
-      boxClassName='sm:min-w-[560px]! sm:max-w-[720px]! sm:h-auto sm:max-h-[85vh]!'
+      // Sized against the dialog underneath, not against the viewport. The
+      // settings dialog behind this one is 68vh tall in the roles tab but
+      // content-high (up to 85vh) in others, and it is 560–720px wide; any fixed
+      // size we pick either overflows it or floats in a corner of it. The two
+      // custom properties are measured from that box when the drawer opens
+      // (see the effect above) and stay a notch inside it.
+      boxClassName='sm:w-[var(--role-review-w,540px)]! sm:h-[var(--role-review-h,60vh)]! sm:max-w-[700px]!'
       // The body is a column so the LIST is the scroller. Left as plain blocks,
       // the dialog's own scrolling area took the whole body: the title row, the
       // two tabs and the search box slid out under the top edge, and the first

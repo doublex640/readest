@@ -80,7 +80,7 @@ describe('voiceMetaLine', () => {
       ),
     );
     expect(line.startsWith('阳光男生 · 豆包 TTS')).toBe(true);
-    expect(line).not.toContain('风格');
+    expect(line.split(' · ')).toHaveLength(3);
   });
 
   it('states the style the voice will actually speak with', () => {
@@ -89,7 +89,30 @@ describe('voiceMetaLine', () => {
       { engineId: 'doubao-maoxiang', voiceUri: 'v1', style: 'cold' },
       base(catalog),
     );
-    expect(line).toContain('风格 冷漠');
+    // The bare label — 「风格」 is not printed on every row.
+    expect(line).toContain('冷漠');
+    expect(line).not.toContain('风格');
+  });
+
+  it('drops a style code this voice cannot name', () => {
+    // 讯飞 pool rows carried 130142 on voices whose catalogue has no styles at
+    // all; the code is dead data, not something to print in a menu.
+    const catalog = catalogOf(flat('xunfei-tts', '565737139', '展厅接待女声'));
+    const settings = styleSettings({ getStyles: () => null });
+    const line = voiceMetaLine(
+      { engineId: 'xunfei-tts', voiceUri: '565737139', style: '130142' },
+      base(catalog, settings),
+    );
+    expect(line).not.toContain('130142');
+  });
+
+  it('keeps the raw code when the engine is not installed here', () => {
+    // Nothing to look the code up in; dropping it would lose the only hint.
+    const line = voiceMetaLine(
+      { engineId: 'xunfei-tts', voiceUri: '565737139', style: '130142' },
+      base(new Map()),
+    );
+    expect(line).toContain('130142');
   });
 
   it('prefers the saved per-voice option over the copy on the role', () => {
@@ -103,7 +126,7 @@ describe('voiceMetaLine', () => {
     );
     // The global option is what synthesis reads, so it wins — and 默认 prints
     // nothing at all.
-    expect(line).not.toContain('风格 冷漠');
+    expect(line).not.toContain('冷漠');
   });
 
   it('uses the engine name for the strength slot (语速)', () => {
@@ -122,7 +145,7 @@ describe('voiceMetaLine', () => {
     );
     // The language comes from the page, since the catalog cannot answer.
     expect(line.startsWith('zh_male_x · 豆包 TTS')).toBe(true);
-    expect(line).not.toContain('风格');
+    expect(line.split(' · ')).toHaveLength(3);
   });
 
   it('can state the native 默认 style, for a picker row that has to differ', () => {
@@ -131,7 +154,8 @@ describe('voiceMetaLine', () => {
       { engineId: 'doubao-maoxiang', voiceUri: 'v1' },
       { ...base(catalog), showDefaultStyle: true },
     );
-    expect(line).toContain('风格 默认');
+    expect(line.endsWith('默认')).toBe(true);
+    expect(line).not.toContain('风格');
   });
 
   it('says nothing about 默认 when the engine has no choice to make', () => {

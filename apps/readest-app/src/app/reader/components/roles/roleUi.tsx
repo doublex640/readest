@@ -297,17 +297,24 @@ export const voiceMetaLine = (
   const style = saved?.style || voice.style;
   const styles = flat ? ctx.styleSettings.getStyles(flat.group, flat.voice) : null;
   if (style && style !== 'Default' && style !== '默认') {
-    const label = styles?.find((option) => option.code === style)?.label || style;
-    // 「风格 冷漠」, not a bare 「冷漠」: the tail of this line is otherwise a list
-    // of names (voice · engine · language), so an unprefixed style reads as one
-    // more name. The prefix is a separate key from 「样式」…
-    parts.push(`${ctx.label('Voice Style')} ${label}`);
+    // The bare label (冷漠, not 风格冷漠): every surface was narrow, and reading
+    // the same 「风格」 twice in one line was noise. The tail is a list of values.
+    //
+    // A code this voice's catalogue cannot name is dead data — 讯飞 pool rows
+    // carried 130142 even though those voices ship no style list at all (the
+    // plugin's per-voice table has no entry for them, so synthesis ignores it
+    // too). Printing the raw number only put a machine key in the menu; it is
+    // dropped. The code still shows when the engine is not installed here: then
+    // there is no catalogue to ask and the code is all we know.
+    const named = styles?.find((option) => option.code === style)?.label;
+    if (named) parts.push(named);
+    else if (!flat) parts.push(style);
   } else if (ctx.showDefaultStyle && (styles?.length ?? 0) > 1) {
     // An engine that offers a real choice but is left on its native voice. The
     // catalogue's own label (默认) is used verbatim — it is the same word the
     // style menu shows, so the row and the menu agree.
     const label = styles?.find((option) => option.code === 'Default')?.label;
-    if (label) parts.push(`${ctx.label('Voice Style')} ${label}`);
+    if (label) parts.push(label);
   }
   const degree = saved?.styleDegree || voice.styleDegree;
   if (degree && degree !== '1.0' && degree !== '1') {
