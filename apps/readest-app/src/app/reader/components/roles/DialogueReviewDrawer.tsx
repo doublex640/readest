@@ -181,9 +181,13 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
       title={_('Review line by line')}
       snapHeight={0.8}
       boxClassName='sm:min-w-[560px]! sm:max-w-[720px]! sm:h-auto sm:max-h-[85vh]!'
-      contentClassName='px-0! min-h-0'
+      // The body is a column so the LIST is the scroller. Left as plain blocks,
+      // the dialog's own scrolling area took the whole body: the title row, the
+      // two tabs and the search box slid out under the top edge, and the first
+      // line was clipped half-way through its glyphs.
+      contentClassName='px-0! min-h-0 flex flex-col'
     >
-      <div className='flex min-h-0 flex-col gap-3 p-4 sm:p-6'>
+      <div className='flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-6'>
         <div className='flex flex-wrap items-center justify-between gap-2'>
           <span className='font-medium'>{_('Chapter dialogue')}</span>
           <span className='text-base-content/60 text-xs'>

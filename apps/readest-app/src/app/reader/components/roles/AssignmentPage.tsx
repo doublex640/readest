@@ -21,6 +21,7 @@ import {
   voiceOptionValue,
   RoleVoicePreviewButton,
   RoleVoiceSelect,
+  uniqueVoiceLabels,
   useRoleVoicePreview,
 } from './roleUi';
 
@@ -266,28 +267,39 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               // slot, which is why the resolution goes through `picks` rather
               // than through the pool candidates.
               const outsidePool = !!voice?.voiceUri && !inPool;
-              const picks: { value: string; label: string; voice: TTSRoleVoice | null }[] = [
+              const entries: { value: string; voice: TTSRoleVoice | null; name?: string }[] = [
                 ...(outsidePool
-                  ? [
-                      {
-                        value: voiceOptionValue(voice),
-                        label: voiceMeta(voice, { voiceName, label: _, compact: true }),
-                        voice,
-                      },
-                    ]
+                  ? [{ value: voiceOptionValue(voice), voice, name: voiceName }]
                   : []),
-                { value: '', label: _('None'), voice: null },
+                { value: '', voice: null },
                 ...candidates.map((item) => ({
                   value: `${item.engineId}\u0000${item.voiceUri}`,
-                  label: voiceMeta(item, { voiceName: item.name, label: _, compact: true }),
                   voice: {
                     engineId: item.engineId,
                     voiceUri: item.voiceUri,
                     ...(item.style ? { style: item.style } : {}),
                     ...(item.styleDegree ? { styleDegree: item.styleDegree } : {}),
                   } as TTSRoleVoice,
+                  name: item.name,
                 })),
               ];
+              // A pool can hold two voices with one name (豆包 ships two
+              // 威严老爷); the ones that would print the same line state their
+              // style so the picker shows what actually differs.
+              const labels = uniqueVoiceLabels(entries, (entry, detailed) =>
+                entry.voice
+                  ? voiceMeta(entry.voice, {
+                      voiceName: entry.name,
+                      label: _,
+                      compact: true,
+                      showDefaultStyle: detailed,
+                    })
+                  : _('None'),
+              );
+              const picks = entries.map((entry, index) => ({
+                ...entry,
+                label: labels[index]!,
+              }));
               return (
                 <div key={character.id} className='flex items-center gap-3 px-3 py-2'>
                   <div className='flex min-w-0 flex-1 items-center gap-1.5'>

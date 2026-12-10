@@ -2,7 +2,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import type { VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
-import { voiceMetaLine, type FlatVoice } from '@/app/reader/components/roles/roleUi';
+import {
+  voiceMetaLine,
+  uniqueVoiceLabels,
+  type FlatVoice,
+} from '@/app/reader/components/roles/roleUi';
 
 // One line describes a voice on all three pages: name · engine · language ·
 // style · strength. Two same-named voices (豆包 ships ~90 such pairs) are only
@@ -119,5 +123,45 @@ describe('voiceMetaLine', () => {
     // The language comes from the page, since the catalog cannot answer.
     expect(line.startsWith('zh_male_x · 豆包 TTS')).toBe(true);
     expect(line).not.toContain('风格');
+  });
+
+  it('can state the native 默认 style, for a picker row that has to differ', () => {
+    const catalog = catalogOf(flat('doubao-maoxiang', 'v1', '威严老爷'));
+    const line = voiceMetaLine(
+      { engineId: 'doubao-maoxiang', voiceUri: 'v1' },
+      { ...base(catalog), showDefaultStyle: true },
+    );
+    expect(line).toContain('风格 默认');
+  });
+
+  it('says nothing about 默认 when the engine has no choice to make', () => {
+    const catalog = catalogOf(flat('doubao-maoxiang', 'v1', '威严老爷'));
+    const line = voiceMetaLine(
+      { engineId: 'doubao-maoxiang', voiceUri: 'v1' },
+      {
+        ...base(catalog, styleSettings({ getStyles: () => [{ code: 'Default', label: '默认' }] })),
+        showDefaultStyle: true,
+      },
+    );
+    expect(line).not.toContain('风格');
+  });
+});
+
+describe('uniqueVoiceLabels', () => {
+  const items = [{ name: '威严老爷' }, { name: '威严老爷' }, { name: '樱桃爷爷' }];
+  const labelOf = (item: { name: string }, detailed: boolean) =>
+    item.name === '樱桃爷爷'
+      ? '樱桃爷爷 · 豆包 TTS'
+      : `威严老爷 · 豆包 TTS${detailed ? ' · 风格 默认' : ''}`;
+
+  it('leaves unique labels alone and only details the ties', () => {
+    const labels = uniqueVoiceLabels(items, labelOf);
+    expect(labels[2]).toBe('樱桃爷爷 · 豆包 TTS');
+    expect(labels[0]).toBe('威严老爷 · 豆包 TTS · 风格 默认');
+  });
+
+  it('falls back to an ordinal when the detail still ties', () => {
+    const labels = uniqueVoiceLabels(items, (item) => item.name);
+    expect(labels).toEqual(['威严老爷', '威严老爷 #2', '樱桃爷爷']);
   });
 });

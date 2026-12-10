@@ -26,6 +26,7 @@ import type {
   TTSRoleGender,
   TTSRoleTable,
   TTSRoleTableScope,
+  TTSRoleVoice,
 } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { suggestCharacterNames } from '@/services/tts/roleDetect';
@@ -52,13 +53,13 @@ import {
 import {
   AgeBadge,
   GenderMark,
+  uniqueVoiceLabels,
   useChapterRoleHits,
   useRoleVoiceMeta,
   voicesForLang,
   voiceOptionValue,
   RoleVoicePreviewButton,
   useRoleVoicePreview,
-  type FlatVoice,
 } from './roleUi';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
 import {
@@ -179,6 +180,23 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   // strength — so a role row and the pool row read alike.
   const voiceMeta = useRoleVoiceMeta(groups, lang);
   const styleSettings = useMemo(createVoiceStyleSettings, []);
+  // Two catalogue voices can share a name (豆包 ships two 威严老爷); the ones
+  // that would print the same line state their style, so the select never shows
+  // two identical entries. Built once for the page — every row uses the list.
+  const voiceChoiceOptions = useMemo(() => {
+    const entries = voiceChoices.map((item) => ({
+      value: `${item.engineId}\u0000${item.voice.id}`,
+      voice: { engineId: item.engineId, voiceUri: item.voice.id } as TTSRoleVoice,
+      name: item.voice.name,
+    }));
+    const labels = uniqueVoiceLabels(entries, (entry, detailed) =>
+      voiceMeta(entry.voice, { voiceName: entry.name, label: _, showDefaultStyle: detailed }),
+    );
+    return [
+      { value: '', label: _('No voice assigned') },
+      ...entries.map((entry, index) => ({ value: entry.value, label: labels[index]! })),
+    ];
+  }, [voiceChoices, voiceMeta, _]);
   const enabled = store.bookConfig.enabled !== false;
   // Speakers ride on the active tables (so attaching carries them); the book
   // config only holds a pre-migration copy.
@@ -968,16 +986,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                         : null,
                                     );
                                   }}
-                                  options={[
-                                    { value: '', label: _('No voice assigned') },
-                                    ...voiceChoices.map((item: FlatVoice) => ({
-                                      value: `${item.engineId}\u0000${item.voice.id}`,
-                                      label: voiceMeta(
-                                        { engineId: item.engineId, voiceUri: item.voice.id },
-                                        { voiceName: item.voice.name, label: _ },
-                                      ),
-                                    })),
-                                  ]}
+                                  options={voiceChoiceOptions}
                                 />
                               </SettingsRow>
                               <div className='flex gap-2'>

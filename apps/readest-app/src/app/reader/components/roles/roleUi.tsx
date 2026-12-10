@@ -237,7 +237,12 @@ export const engineDisplayName = (id: string, groups: TTSVoicesGroup[] | null): 
 
 export type RoleVoiceMeta = (
   voice: TTSRoleVoice | null,
-  opts: { voiceName?: string; label: (key: string) => string; compact?: boolean },
+  opts: {
+    voiceName?: string;
+    label: (key: string) => string;
+    compact?: boolean;
+    showDefaultStyle?: boolean;
+  },
 ) => string;
 
 export interface VoiceMetaContext {
@@ -264,9 +269,20 @@ export interface VoiceMetaContext {
 //
 // `compact` drops the language segment: the assignment page picks one language
 // for the whole table, so repeating it on every option is noise.
+//
+// `showDefaultStyle` states the style even when it is the voice's native 默认.
+// Only the picker asks for it, and only for a row that would otherwise repeat
+// its neighbour word for word: 豆包 ships two voices called 威严老爷, one of
+// which carries no emotion set at all, so an unset style is the difference the
+// user has to see. Everywhere else 默认 on every row is just noise.
 export const voiceMetaLine = (
   voice: TTSRoleVoice | null,
-  ctx: VoiceMetaContext & { voiceName?: string; label: (key: string) => string; compact?: boolean },
+  ctx: VoiceMetaContext & {
+    voiceName?: string;
+    label: (key: string) => string;
+    compact?: boolean;
+    showDefaultStyle?: boolean;
+  },
 ): string => {
   if (!voice?.voiceUri) return '';
   const flat = ctx.catalog.get(poolVoiceKey(voice.engineId, voice.voiceUri));
@@ -279,13 +295,19 @@ export const voiceMetaLine = (
 
   const saved = ctx.styleSettings.getOptions(voice.voiceUri);
   const style = saved?.style || voice.style;
+  const styles = flat ? ctx.styleSettings.getStyles(flat.group, flat.voice) : null;
   if (style && style !== 'Default' && style !== '默认') {
-    const styles = flat ? ctx.styleSettings.getStyles(flat.group, flat.voice) : null;
     const label = styles?.find((option) => option.code === style)?.label || style;
     // 「风格 冷漠」, not a bare 「冷漠」: the tail of this line is otherwise a list
     // of names (voice · engine · language), so an unprefixed style reads as one
     // more name. The prefix is a separate key from 「样式」…
     parts.push(`${ctx.label('Voice Style')} ${label}`);
+  } else if (ctx.showDefaultStyle && (styles?.length ?? 0) > 1) {
+    // An engine that offers a real choice but is left on its native voice. The
+    // catalogue's own label (默认) is used verbatim — it is the same word the
+    // style menu shows, so the row and the menu agree.
+    const label = styles?.find((option) => option.code === 'Default')?.label;
+    if (label) parts.push(`${ctx.label('Voice Style')} ${label}`);
   }
   const degree = saved?.styleDegree || voice.styleDegree;
   if (degree && degree !== '1.0' && degree !== '1') {
@@ -298,6 +320,33 @@ export const voiceMetaLine = (
   }
   return parts.join(' · ');
 };
+
+// Labels for one voice list, made unique. A name alone does not identify a
+// voice: two same-named ones turn the picker into a coin toss, and the style is
+// what the user picks by. A row whose label repeats a neighbour therefore
+// prints its style (默认 included); if that still ties — two catalogue voices
+// with no style catalogue at all — the tie is broken with a plain ordinal, which
+// at least lets the preview button tell them apart.
+export function uniqueVoiceLabels<T>(
+  items: readonly T[],
+  labelOf: (item: T, detailed: boolean) => string,
+): string[] {
+  const plain = items.map((item) => labelOf(item, false));
+  const counts = new Map<string, number>();
+  for (const label of plain) counts.set(label, (counts.get(label) ?? 0) + 1);
+  const labels = plain.map((label, index) =>
+    (counts.get(label) ?? 0) > 1 ? labelOf(items[index]!, true) : label,
+  );
+  const finalCounts = new Map<string, number>();
+  for (const label of labels) finalCounts.set(label, (finalCounts.get(label) ?? 0) + 1);
+  const seen = new Map<string, number>();
+  return labels.map((label) => {
+    if ((finalCounts.get(label) ?? 0) < 2) return label;
+    const ordinal = (seen.get(label) ?? 0) + 1;
+    seen.set(label, ordinal);
+    return ordinal === 1 ? label : `${label} #${ordinal}`;
+  });
+}
 
 // The per-page wiring for `voiceMetaLine`: one style catalog and one lookup of
 // the engine listings, reused by every row on the page.
