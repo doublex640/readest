@@ -60,6 +60,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
     setCharacterVoice,
     clearVoices,
     setAssignOverwriteVoices,
+    setAllowRepeatVoices,
   } = useTTSRoleStore();
 
   const currentBookKey = bookKey ?? storeBookKey;
@@ -109,6 +110,10 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   // Remembered between runs, off by default: on means one click rewrites every
   // hand-picked voice in the book.
   const overwrite = globalConfig.assignOverwriteVoices === true;
+  // Moved here from the pool page: this switch only changes what 「批量分配」
+  // does, so it belongs next to that button rather than among the pool's own
+  // settings. Off = the pool rule never hands one voice to two characters.
+  const allowRepeat = globalConfig.allowRepeatVoices === true;
   const assign = useVoiceAssign({ lang, groups });
   const assignBusy = assign.busy;
 
@@ -160,6 +165,26 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               {table.title || _('Untitled Table')}
             </span>
           </div>
+
+          <label className='flex items-start gap-2 px-1 text-xs'>
+            <input
+              type='checkbox'
+              className='toggle toggle-sm mt-0.5'
+              checked={allowRepeat}
+              aria-label={_('Allow the same voice for several characters')}
+              onChange={(event) => setAllowRepeatVoices(envConfig, event.target.checked)}
+            />
+            <span className='min-w-0'>
+              <span className='text-base-content/80 block'>
+                {_('Allow the same voice for several characters')}
+              </span>
+              <span className='text-base-content/55 block'>
+                {allowRepeat
+                  ? _('On: one voice may read several characters when the pool is short.')
+                  : _('Off: each voice is handed out once per assignment')}
+              </span>
+            </span>
+          </label>
 
           {/* Off: only empty rows are filled, and a voice written by an earlier
               automatic pass may still be corrected. On: every row is re-dealt,

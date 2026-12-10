@@ -399,5 +399,9 @@
   "Clear scan progress": "Clear scan progress",
   "Scan progress cleared — the next run reads every section": "Scan progress cleared — the next run reads every section",
   "Stop": "Stop",
-  "Asking AI…": "Asking AI…"
+  "Asking AI…": "Asking AI…",
+  "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of up to 60 paragraphs each.": "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of up to 60 paragraphs each.",
+  "Each request times out after {{seconds}} s; a timeout stops this run with an error.": "Each request times out after {{seconds}} s; a timeout stops this run with an error.",
+  "Start": "Start",
+  "On: one voice may read several characters when the pool is short.": "On: one voice may read several characters when the pool is short."
 }

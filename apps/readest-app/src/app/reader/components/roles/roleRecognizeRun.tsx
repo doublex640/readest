@@ -55,6 +55,8 @@ export interface RecognizePlan {
   paragraphs: number;
   /** Sections the background queue would still visit. */
   sections: number;
+  /** Sections in the book, so a one-section book is not told about "the rest". */
+  totalSections: number;
   /** Rough request count for the open section (60 paragraphs per call). */
   requests: number;
   willEnable: boolean;
@@ -156,6 +158,7 @@ export const useRoleRecognize = (options: {
     return {
       paragraphs: paragraphs.length,
       sections,
+      totalSections: Math.max(total, 1),
       requests: Math.max(1, Math.ceil(paragraphs.length / 60)),
       willEnable: state.bookConfig.enabled === false,
       fallback: planFallbackFill({
@@ -452,6 +455,8 @@ const recognizeSection = async (args: {
     paragraphs,
     aiSettings,
     bookPrompt,
+    tables: activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey),
+    lang,
     onProgress: (done, total) => phase(`${_('Attributing dialogue…')} ${done}/${total}`),
   });
   const model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
@@ -595,21 +600,25 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
               </li>
             )}
             <li>
-              {_('This section: {{paragraphs}} paragraphs, about {{requests}} AI request(s).', {
-                paragraphs: plan.paragraphs,
-                requests: plan.requests,
-              })}
+              {_(
+                'This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of up to 60 paragraphs each.',
+                {
+                  paragraphs: plan.paragraphs,
+                  requests: plan.requests,
+                },
+              )}
             </li>
-            <li>
-              {plan.sections > 0
-                ? _(
-                    'Then {{count}} more sections are scanned in the background; you can stop at any time.',
-                    {
-                      count: plan.sections,
-                    },
-                  )
-                : _('Every other section is already scanned.')}
-            </li>
+            {plan.sections > 0 && (
+              <li>
+                {_(
+                  'Then {{count}} more sections are scanned in the background; you can stop at any time.',
+                  { count: plan.sections },
+                )}
+              </li>
+            )}
+            {plan.sections === 0 && plan.totalSections > 1 && (
+              <li>{_('Every other section is already scanned.')}</li>
+            )}
             {fixed.length > 0 && (
               <li>
                 {_('Fallback voices are filled first: {{voices}}', { voices: fixed.join('、') })}
@@ -644,7 +653,10 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
             </li>
             <li className='text-base-content/55 text-xs'>
               {plan.model || _('AI is not configured')} ·{' '}
-              {_('{{seconds}} s per request', { seconds: plan.timeoutSec })}
+              {_(
+                'Each request times out after {{seconds}} s; a timeout stops this run with an error.',
+                { seconds: plan.timeoutSec },
+              )}
             </li>
           </ul>
           <div className='modal-action flex-wrap'>
@@ -668,6 +680,16 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
                   {_('Attach to This Book and Start')}
                 </button>
               </>
+            ) : plan.sections === 0 ? (
+              // One section, or everything already scanned: the two scopes would
+              // do exactly the same thing, so there is only one button.
+              <button
+                className='btn btn-primary btn-sm'
+                disabled={busy}
+                onClick={() => onStart('section')}
+              >
+                {_('Start')}
+              </button>
             ) : (
               <>
                 <button

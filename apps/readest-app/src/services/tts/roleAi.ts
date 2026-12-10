@@ -1,8 +1,13 @@
 import { generateText } from 'ai';
 import { getAIProvider } from '@/services/ai/providers';
 import type { AISettings } from '@/services/ai/types';
-import type { TTSRoleGender } from '@/types/book';
-import { speakerBlocksFor, speakerParagraphKey } from './speakerMap';
+import type { TTSRoleGender, TTSRoleTable } from '@/types/book';
+import {
+  findCharacterByName,
+  speakerBlockTexts,
+  speakerBlocksFor,
+  speakerParagraphKey,
+} from './speakerMap';
 import { sanitizeAliases } from './roleAliases';
 
 // LOCAL CUSTOMIZATION (not upstream): "create characters with AI" — the first
@@ -435,6 +440,9 @@ export interface AiDetectSpeakersOptions {
   timeoutMs?: number;
   /** Caller cancellation — the whole-book scan's stop button. */
   signal?: AbortSignal;
+  /** Cast of the book: a speech tag naming someone here outranks the model. */
+  tables?: readonly TTSRoleTable[];
+  lang?: string;
   onProgress?: (done: number, total: number) => void;
 }
 
@@ -475,6 +483,127 @@ const parseSpeakers = (raw: string): Record<number, SpeakerAnswers> => {
   return out;
 };
 
+// LOCAL CUSTOMIZATION (not upstream): put the answers back on the paragraphs
+// they belong to before anything is stored.
+//
+// A local model sometimes answers a whole batch one paragraph off: every name
+// it gives is right, but each one sits on the previous (or next) line. The
+// result is not "one line is wrong" — every quote then plays in its neighbour's
+// voice, which reads as a systematic failure and is indistinguishable from a
+// bad prompt at playback time. Measured on 对话测试-哈利波特 (22 paragraphs,
+// Qwen4-35B, 180 s): with thinking off the model returned `"0": ["哈利"]` for a
+// narration paragraph and `"1": []` for the quote that Harry speaks; the same
+// request with thinking on answered correctly. Rather than trusting either, the
+// paragraph list itself carries a signature to check the reply against: how many
+// quoted blocks each paragraph holds. A correct alignment names exactly those
+// paragraphs and leaves narration empty; a shifted one names the narration and
+// leaves the quotes blank.
+//
+// `parsed[i + shift]` is read as the answer for paragraph `i`. Realignment is
+// only applied when it strictly beats leaving the reply as it arrived, so a
+// model that numbered correctly is never "corrected" into a worse mapping.
+const speakerAlignment = (
+  texts: readonly string[],
+  parsed: Record<number, SpeakerAnswers>,
+): { shift: number; cost: number; before: number } => {
+  const expected = texts.map((text) => speakerBlockTexts(text).length);
+  const costOf = (answers: SpeakerAnswers | undefined, quotes: number): number => {
+    const named = answers?.some((answer) => Boolean(answer && answer.trim())) ?? false;
+    // Narration answering a name, or a quote answering nothing, is the exact
+    // fingerprint of a shifted reply — weighted above a mere count mismatch.
+    if (quotes === 0) return named ? 2 : 0;
+    if (!answers || !named) return 3;
+    return Math.abs(answers.length - quotes);
+  };
+  const total = (shift: number): number =>
+    expected.reduce((sum, quotes, index) => sum + costOf(parsed[index + shift], quotes), 0);
+  const before = total(0);
+  let shift = 0;
+  let cost = before;
+  for (const candidate of [-1, 1, -2, 2]) {
+    const value = total(candidate);
+    if (value < cost) {
+      shift = candidate;
+      cost = value;
+    }
+  }
+  return { shift, cost, before };
+};
+
+export const alignSpeakerAnswers = (
+  texts: readonly string[],
+  parsed: Record<number, SpeakerAnswers>,
+): Record<number, SpeakerAnswers> => {
+  if (texts.length < 3) return parsed;
+  const { shift } = speakerAlignment(texts, parsed);
+  const aligned: Record<number, SpeakerAnswers> = {};
+  for (const [key, answers] of Object.entries(parsed)) {
+    const target = Number(key) - shift;
+    if (target >= 0 && target < texts.length) aligned[target] = answers;
+  }
+  // Whatever is left over is a single-line slip rather than a shifted batch:
+  // narration holding a name while the quote beside it holds nothing. Moving it
+  // costs nothing (a narration paragraph produces no blocks either way) and
+  // saves the line that would otherwise read with the generic voice.
+  const quotes = texts.map((text) => speakerBlockTexts(text).length);
+  const named = (answers: SpeakerAnswers | undefined) =>
+    answers?.some((answer) => Boolean(answer && answer.trim())) ?? false;
+  for (let index = 0; index < quotes.length; index += 1) {
+    if (quotes[index] === 0 || named(aligned[index])) continue;
+    const donor = [index - 1, index + 1].find(
+      (candidate) =>
+        candidate >= 0 &&
+        candidate < quotes.length &&
+        quotes[candidate] === 0 &&
+        named(aligned[candidate]),
+    );
+    if (donor === undefined) continue;
+    aligned[index] = aligned[donor]!;
+    delete aligned[donor];
+  }
+  return aligned;
+};
+
+// LOCAL CUSTOMIZATION (not upstream): an explicit speech tag outranks the
+// model.
+//
+// 「别胡说八道了，」弗农姨父说，「根本就没有 9¾ 站台。」 names its speaker in
+// the text itself. The model still answered 哈利 twice for that paragraph —
+// with thinking off it slips into a call-and-response rhythm and hands the line
+// to whoever spoke last. Nothing the model says can override what the page
+// literally states, so the tag wins, and only the narration outside the quotes
+// is searched for it (a 你说 inside a quote is the character talking, not a tag).
+const SPEECH_TAG_VERB =
+  '说|道|问|答|喊|叫|嚷|吼|回答|追问|反问|嘟囔|嘀咕|咆哮|咕哝|低语|怒吼|插话|插嘴|接着说|打断|提醒|抱怨|骂道|喝道|叹道|笑道|哭道';
+const NAME_BEFORE_VERB = new RegExp(`([\\u4e00-\\u9fa5·]{2,8}?)(?:${SPEECH_TAG_VERB})`, 'g');
+
+const narrationOf = (paragraph: string): string =>
+  paragraph.replace(/[“「][^”」]*[”」]/g, '|').replace(/[“「][\s\S]*$/, '|');
+
+export const tagSpeakerOf = (
+  paragraph: string,
+  tables: readonly TTSRoleTable[] | undefined,
+  lang: string | undefined,
+): string | null => {
+  if (!tables?.length) return null;
+  const narration = narrationOf(paragraph);
+  const found = new Set<string>();
+  for (const match of narration.matchAll(NAME_BEFORE_VERB)) {
+    const raw = match[1] ?? '';
+    // 对/向/跟/和 wins the tail of the capture (`对哈利说` → `哈利`), so try the
+    // whole match first and its last few characters after it.
+    const candidates = [raw, raw.slice(-3), raw.slice(-2)].filter((name) => name.length >= 2);
+    for (const candidate of candidates) {
+      const hit = findCharacterByName(candidate, tables, lang);
+      if (hit) {
+        found.add(hit.character.name);
+        break;
+      }
+    }
+  }
+  return found.size === 1 ? [...found][0]! : null;
+};
+
 /**
  * Ask the model who speaks each quoted block of every paragraph.
  *
@@ -493,6 +622,8 @@ export async function aiDetectSpeakers(
     batchSize = 60,
     timeoutMs = roleTimeoutOf(aiSettings),
     signal,
+    tables,
+    lang,
     onProgress,
   } = options;
   if (!aiCreateReady(aiSettings)) {
@@ -506,7 +637,12 @@ export async function aiDetectSpeakers(
   if (provider.isAvailable && !(await provider.isAvailable())) {
     throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
   }
-  const providerOptions = noThinkProviderOptions(aiSettings);
+  // NOT `noThinkProviderOptions`: switching thinking off makes the model answer
+  // a batch one paragraph off (measured: 15-16/19 lines right instead of 19/19,
+  // always the untagged ones, where only reasoning about the exchange can tell
+  // 弗农 from 哈利). The shared switch exists to make the small JSON tasks fast;
+  // this pass is the one that needs the model's deliberation.
+  const providerOptions = undefined;
   const system = speakerSystemPrompt(aiSettings, bookPrompt);
 
   const entries: Record<string, SpeakerAnswers> = {};
@@ -549,12 +685,14 @@ export async function aiDetectSpeakers(
       }
       throw err;
     }
-    for (const [index, names] of Object.entries(parsed)) {
+    for (const [index, names] of Object.entries(alignSpeakerAnswers(texts, parsed))) {
       const local = Number(index);
       const text = texts[local];
       if (text === undefined) continue;
-      entries[speakerParagraphKey(text)] = names;
-      blocks.push(...speakerBlocksFor(text, names));
+      const tagged = tagSpeakerOf(text, tables, lang);
+      const answers = tagged ? names.map(() => tagged) : names;
+      entries[speakerParagraphKey(text)] = answers;
+      blocks.push(...speakerBlocksFor(text, answers));
       answered += 1;
     }
     roles.push(...parseRolesLeniently(raw));

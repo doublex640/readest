@@ -21,6 +21,7 @@ afterEach(cleanup);
 const plan = (over: Partial<RecognizePlan> = {}): RecognizePlan => ({
   paragraphs: 120,
   sections: 42,
+  totalSections: 43,
   requests: 2,
   willEnable: false,
   fallback: { items: [], skipped: [] },
@@ -59,6 +60,71 @@ describe('RecognizeDialog', () => {
     expect(onStart).toHaveBeenCalledWith('book');
     fireEvent.click(screen.getByText('This Section Only'));
     expect(onStart).toHaveBeenCalledWith('section');
+  });
+
+  it('states the request count exactly, without hedging', () => {
+    // 「本节 23 段，约 1 次 AI 请求」 — the 约 made an exact count look like a
+    // guess. The count is arithmetic, so it is printed as one.
+    render(
+      <RecognizeDialog
+        plan={plan({ paragraphs: 23, sections: 0, totalSections: 1, requests: 1 })}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText('This section: 23 paragraphs, 1 AI request(s) of up to 60 paragraphs each.'),
+    ).toBeTruthy();
+  });
+
+  it('a one-section book gets a single button and no "the rest" line', () => {
+    const onStart = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan({ sections: 0, totalSections: 1 })}
+        busy={false}
+        onStart={onStart}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('This Section Only')).toBeNull();
+    expect(screen.queryByText('This Section, Then the Whole Book')).toBeNull();
+    expect(screen.queryByText('Every other section is already scanned.')).toBeNull();
+    fireEvent.click(screen.getByText('Start'));
+    expect(onStart).toHaveBeenCalledWith('section');
+  });
+
+  it('says the rest is already scanned only when there is a rest', () => {
+    render(
+      <RecognizeDialog
+        plan={plan({ sections: 0, totalSections: 9 })}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.getByText('Every other section is already scanned.')).toBeTruthy();
+  });
+
+  it('explains what the timeout line means', () => {
+    render(
+      <RecognizeDialog
+        plan={plan()}
+        busy={false}
+        onStart={vi.fn()}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(
+      screen.getByText(
+        /Each request times out after 180 s; a timeout stops this run with an error/,
+      ),
+    ).toBeTruthy();
   });
 
   it('warns that recognition switches the book on', () => {

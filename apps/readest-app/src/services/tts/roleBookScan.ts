@@ -296,6 +296,8 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         paragraphs,
         aiSettings,
         bookPrompt: useTTSRoleStore.getState().bookConfig.bookPrompt ?? '',
+        tables: activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey),
+        lang,
         signal: controller.signal,
       });
 

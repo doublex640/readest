@@ -52,7 +52,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     togglePoolItem,
     updatePoolItem,
     setPoolGroupEnabled,
-    setAllowRepeatVoices,
+
     setPoolRandomCount,
   } = useTTSRoleStore();
 
@@ -73,9 +73,9 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   const preview = useRoleVoicePreview(lang);
   const styleSettings = useMemo(createVoiceStyleSettings, []);
 
-  // Bulk switches live on the global config; the pool is one list for the whole
-  // library, so 「允许重复」 and the fill count are not per book.
-  const allowRepeat = globalConfig.allowRepeatVoices === true;
+  // The fill count lives on the global config: the pool is one list for the
+  // whole library, so it is not per book. 「允许声音重复分配」 now sits on the
+  // assignment page, next to the button it changes the behaviour of.
   const randomCount = Math.max(1, Math.min(8, Number(globalConfig.poolRandomCount) || 2));
 
   const filtered = voices.filter((item) => {
@@ -261,18 +261,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           Laid out as rows rather than one line: the reader's side panel is too
           narrow to hold three controls side by side. */}
       <BoxedList title={_('Bulk')}>
-        <SettingsRow
-          label={_('Allow the same voice for several characters')}
-          description={_('Off: each voice is handed out once per assignment')}
-        >
-          <input
-            type='checkbox'
-            aria-label={_('Allow the same voice for several characters')}
-            className='toggle'
-            checked={allowRepeat}
-            onChange={(event) => setAllowRepeatVoices(envConfig, event.target.checked)}
-          />
-        </SettingsRow>
         <SettingsRow
           label={_('Per age band')}
           description={_('Random fill tops each gender × age band up to this count')}
