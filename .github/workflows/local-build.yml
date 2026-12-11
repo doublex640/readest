@@ -1,0 +1,222 @@
+name: Local build
+
+# Builds the fork's portable Windows exe and/or Android apk on GitHub runners.
+# Mirrors Readest项目交接/scripts/04-构建便携版exe.sh and 06-构建安卓共存版D.sh:
+#   - frontend is exported with dotenv -e .env.tauri (apps/readest-app `build` script)
+#   - .js.map files are stripped before packaging
+#   - gen/android is committed in this fork, so it must NOT be regenerated with
+#     `tauri android init` (that would drop our build.gradle.kts / MainActivity.kt)
+
+on:
+  workflow_dispatch:
+    inputs:
+      target:
+        description: 'What to build'
+        type: choice
+        options: [exe, apk, both]
+        default: exe
+
+permissions:
+  contents: read
+
+jobs:
+  exe:
+    if: ${{ inputs.target == 'exe' || inputs.target == 'both' }}
+    runs-on: windows-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - name: Allow long paths in cargo git checkouts
+        run: git config --system core.longpaths true
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: x86_64-pc-windows-msvc
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: weathervane-win-x64
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Stage vendored pdfjs / simplecc
+        run: pnpm --filter @readest/readest-app setup-vendors
+
+      - name: Build windows-thumbnail DLL
+        working-directory: apps/readest-app/extensions/windows-thumbnail
+        run: cargo build --release
+
+      - name: Build frontend (portable)
+        working-directory: apps/readest-app
+        env:
+          NEXT_PUBLIC_PORTABLE_APP: 'true'
+          NEXT_PUBLIC_APP_PLATFORM: tauri
+        run: |
+          if (Test-Path out) { Remove-Item -Recurse -Force out }
+          if (Test-Path .next) { Remove-Item -Recurse -Force .next }
+          pnpm run build
+          Get-ChildItem -Recurse -Filter *.js.map -Path out | ForEach-Object { Remove-Item -Force $_.FullName }
+          $maps = (Get-ChildItem -Recurse -Filter *.js.map -Path out | Measure-Object).Count
+          if ($maps -ne 0) { throw "sourcemaps left in out/: $maps" }
+
+      - name: Build portable exe
+        working-directory: apps/readest-app
+        env:
+          NEXT_PUBLIC_APP_PLATFORM: tauri
+          NEXT_PUBLIC_PORTABLE_APP: 'true'
+        run: |
+          pnpm tauri build --target x86_64-pc-windows-msvc --no-bundle --config '{"build":{"beforeBuildCommand":""}}'
+
+      - name: Verify and stage artifact
+        shell: pwsh
+        run: |
+          $candidates = @(
+            "target/x86_64-pc-windows-msvc/release/readest.exe",
+            "apps/readest-app/src-tauri/target/x86_64-pc-windows-msvc/release/readest.exe"
+          )
+          $exe = $candidates | Where-Object { Test-Path $_ } | Sort-Object { (Get-Item $_).LastWriteTime } -Descending | Select-Object -First 1
+          if (-not $exe) { throw "readest.exe not found" }
+          $size = (Get-Item $exe).Length
+          Write-Host "exe: $exe ($size bytes)"
+          if ($size -lt 60000000) { throw "exe looks too small: $size" }
+          $edge = (Select-String -Path $exe -Pattern 'edge-to-edge' -Encoding Byte -AllMatches -SimpleMatch | Measure-Object).Count
+          Write-Host "edge-to-edge matches: $edge"
+          $version = (Get-Content apps/readest-app/package.json -Raw | ConvertFrom-Json).version
+          $out = "Readest_${version}_x64-portable_ci${{ github.run_number }}.exe"
+          Copy-Item $exe $out
+          (Get-FileHash $out -Algorithm SHA256).Hash | Out-File "$out.sha256" -Encoding ascii
+          Write-Host "staged $out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: readest-exe
+          path: |
+            Readest_*_x64-portable_ci*.exe
+            Readest_*_x64-portable_ci*.exe.sha256
+          if-no-files-found: error
+
+  apk:
+    if: ${{ inputs.target == 'apk' || inputs.target == 'both' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          submodules: recursive
+          fetch-depth: 1
+
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 11.1.1
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: zulu
+          java-version: '17'
+
+      - uses: android-actions/setup-android@v3
+        with:
+          packages: 'platform-tools'
+
+      - name: Install NDK and platform
+        run: sdkmanager "ndk;28.2.13676358" "platforms;android-36"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android
+
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: weathervane-android-arm64
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile --prefer-offline
+
+      - name: Stage vendored pdfjs / simplecc
+        run: pnpm --filter @readest/readest-app setup-vendors
+
+      - name: Stub libadvapi32.a in the NDK sysroot
+        # turso_ext probes for advapi32 when the build host is judged to be
+        # Windows; the aarch64 sysroot has no such library and the link fails.
+        # scripts/06 relies on the same empty archive on the local machine.
+        run: |
+          set -euo pipefail
+          sysroot="$ANDROID_HOME/ndk/28.2.13676358/toolchains/llvm/prebuilt/linux-x86_64/sysroot"
+          for api in 21 26 30; do
+            dir="$sysroot/usr/lib/aarch64-linux-android/$api"
+            mkdir -p "$dir"
+            ar rcs "$dir/libadvapi32.a"
+          done
+          ls -l "$sysroot/usr/lib/aarch64-linux-android/26/libadvapi32.a"
+
+      - name: Restore signing keystore
+        env:
+          KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          if [ -z "${KEY_BASE64:-}" ]; then
+            echo "::error::ANDROID_KEY_BASE64 secret is not set"; exit 1
+          fi
+          echo "$KEY_BASE64" | base64 -d > "$RUNNER_TEMP/local-release.keystore"
+          conf=apps/readest-app/src-tauri/gen/android/keystore.properties
+          printf 'keyAlias=%s\npassword=%s\nstoreFile=%s\n' "$KEY_ALIAS" "$KEY_PASSWORD" "$RUNNER_TEMP/local-release.keystore" > "$conf"
+
+      - name: Build frontend (tauri, no portable flag)
+        working-directory: apps/readest-app
+        env:
+          NEXT_PUBLIC_APP_PLATFORM: tauri
+        run: |
+          set -euo pipefail
+          rm -rf out .next
+          pnpm run build
+          if find out -name '*.js.map' | grep -q .; then
+            echo "::error::sourcemaps left in out/"; exit 1
+          fi
+
+      - name: Build apk
+        working-directory: apps/readest-app
+        env:
+          NEXT_PUBLIC_APP_PLATFORM: tauri
+          NDK_HOME: ${{ env.ANDROID_HOME }}/ndk/28.2.13676358
+        run: pnpm tauri android build -t aarch64
+
+      - name: Verify and stage artifact
+        run: |
+          set -euo pipefail
+          src=apps/readest-app/src-tauri/gen/android/app/build/outputs/apk/arm64/release/app-arm64-release.apk
+          [ -f "$src" ] || { echo "::error::apk not found at $src"; find apps/readest-app/src-tauri/gen/android/app/build/outputs -name '*.apk' || true; exit 1; }
+          version=$(node -p "require('./apps/readest-app/package.json').version")
+          out="Readest_${version}_android-arm64-release_ci${{ github.run_number }}.apk"
+          cp "$src" "$out"
+          if unzip -l "$out" | grep -q '\.js\.map'; then echo "::error::apk carries sourcemaps"; exit 1; fi
+          sha256sum "$out" | tee "$out.sha256"
+          ls -l "$out"
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: readest-apk
+          path: |
+            Readest_*_android-arm64-release_ci*.apk
+            Readest_*_android-arm64-release_ci*.apk.sha256
+          if-no-files-found: error
