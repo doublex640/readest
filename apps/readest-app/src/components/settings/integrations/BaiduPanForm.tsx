@@ -16,7 +16,7 @@ import {
   startBaiduDeviceAuth,
   type BaiduDeviceAuthorization,
 } from '@/services/sync/providers/baidu/connectBaiduPan';
-import { isBaiduPanConfigured } from '@/services/sync/providers/baidu/baiduPanConfig';
+import { baiduPanCredentials } from '@/services/sync/providers/baidu/baiduPanConfig';
 import { Tips } from '../primitives';
 import FileSyncForm from './FileSyncForm';
 import { persistCloudProviderEnabled } from './cloudSync';
@@ -48,10 +48,13 @@ const BaiduPanForm: React.FC = () => {
   const { envConfig } = useEnv();
 
   const stored = settings.baiduPan;
+  const credentials = baiduPanCredentials();
   const isActive = !!stored?.enabled;
-  const isConfigured = !!stored?.accountLabel && isBaiduPanConfigured();
+  const isConfigured = !!stored?.accountLabel && !!credentials;
   const [isConnecting, setIsConnecting] = useState(false);
   const [deviceAuth, setDeviceAuth] = useState<BaiduDeviceAuthorization | null>(null);
+  const [appKeyInput, setAppKeyInput] = useState(stored?.appKey ?? '');
+  const [appSecretInput, setAppSecretInput] = useState(stored?.appSecret ?? '');
   const cancelledRef = useRef(false);
 
   const persistBaidu = async (patch: Partial<BaiduPanSettings>) => {
@@ -69,10 +72,10 @@ const BaiduPanForm: React.FC = () => {
 
   const handleConnect = async () => {
     if (isConnecting) return;
-    if (!isBaiduPanConfigured()) {
+    if (!credentials) {
       eventDispatcher.dispatch('toast', {
         type: 'error',
-        message: _('Baidu Netdisk credentials are not configured in this build.'),
+        message: _('Enter your Baidu AppKey and SecretKey first.'),
       });
       return;
     }
@@ -88,9 +91,14 @@ const BaiduPanForm: React.FC = () => {
     try {
       const auth = await buildBaiduPanAuth();
       if (!auth) throw new Error('Secure token storage is unavailable');
-      const device = await startBaiduDeviceAuth(baiduPanFetch());
+      const device = await startBaiduDeviceAuth(baiduPanFetch(), credentials);
       setDeviceAuth(device);
-      const tokens = await pollBaiduDeviceAuth(device, baiduPanFetch(), () => cancelledRef.current);
+      const tokens = await pollBaiduDeviceAuth(
+        device,
+        baiduPanFetch(),
+        () => cancelledRef.current,
+        credentials,
+      );
       await auth.seed(tokens);
       const label = await auth.accountLabel();
       await activate(label ?? undefined);
@@ -116,6 +124,17 @@ const BaiduPanForm: React.FC = () => {
       baiduPan: { ...s.baiduPan, accountLabel: undefined },
     }));
     eventDispatcher.dispatch('toast', { type: 'info', message: _('Disconnected') });
+  };
+
+  const handleSaveCredentials = async (e?: React.FormEvent) => {
+    e?.preventDefault();
+    const appKey = appKeyInput.trim();
+    const appSecret = appSecretInput.trim();
+    await persistBaidu({ appKey, appSecret });
+    eventDispatcher.dispatch('toast', {
+      type: appKey && appSecret ? 'info' : 'warning',
+      message: appKey && appSecret ? _('Baidu credentials saved') : _('Both fields are required'),
+    });
   };
 
   if (isActive) {
@@ -202,6 +221,38 @@ const BaiduPanForm: React.FC = () => {
           </button>
         </div>
       )}
+      <form onSubmit={handleSaveCredentials} className='space-y-3'>
+        <p className='text-base-content/70 text-sm'>
+          {_(
+            'Baidu Netdisk needs an app of your own. Create one on the Baidu Netdisk Open Platform (software category, "personal use") and paste its AppKey and SecretKey here. They stay on this device.',
+          )}
+        </p>
+        <input
+          id='baidu-app-key'
+          type='text'
+          value={appKeyInput}
+          onChange={(e) => setAppKeyInput(e.target.value)}
+          placeholder={_('AppKey')}
+          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+        />
+        <input
+          id='baidu-app-secret'
+          type='password'
+          value={appSecretInput}
+          onChange={(e) => setAppSecretInput(e.target.value)}
+          placeholder={_('SecretKey')}
+          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+        />
+        <div className='flex justify-end'>
+          <button
+            type='submit'
+            className={primaryButtonClass}
+            disabled={!appKeyInput || !appSecretInput}
+          >
+            {_('Save credentials')}
+          </button>
+        </div>
+      </form>
       <div className='flex justify-end pt-1'>
         <button
           type='button'
@@ -222,9 +273,7 @@ const BaiduPanForm: React.FC = () => {
       <Tips>
         <li>{_('Readest only accesses the /apps/Readest folder in your Baidu Netdisk.')}</li>
         <li>{_('Authorization expires periodically; reconnect when sync reports it.')}</li>
-        {!isBaiduPanConfigured() && (
-          <li>{_('Baidu Netdisk credentials are not configured in this build.')}</li>
-        )}
+        {!credentials && <li>{_('Baidu AppKey and SecretKey are required before connecting.')}</li>}
       </Tips>
     </div>
   );

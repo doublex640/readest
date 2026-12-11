@@ -8,9 +8,8 @@
 import { FileSyncError } from '@/services/sync/file/provider';
 import type { FetchFn, TokenSet } from '@/services/sync/providers/oauth/tokenEndpoint';
 import {
+  type BaiduPanCredentials,
   BAIDU_DEVICE_CODE_ENDPOINT,
-  BAIDU_PAN_APP_KEY,
-  BAIDU_PAN_SECRET_KEY,
   BAIDU_TOKEN_ENDPOINT,
   BAIDU_USER_AGENT,
 } from './baiduPanConfig';
@@ -40,10 +39,13 @@ interface DeviceCodeResponse {
 }
 
 /** Step 1: ask Baidu for a device code + user code + QR URL. */
-export const startBaiduDeviceAuth = async (fetchFn: FetchFn): Promise<BaiduDeviceAuthorization> => {
+export const startBaiduDeviceAuth = async (
+  fetchFn: FetchFn,
+  credentials: BaiduPanCredentials,
+): Promise<BaiduDeviceAuthorization> => {
   const params = new URLSearchParams({
     response_type: 'device_code',
-    client_id: BAIDU_PAN_APP_KEY,
+    client_id: credentials.appKey,
     scope: 'basic,netdisk',
   });
   const res = await fetchFn(`${BAIDU_DEVICE_CODE_ENDPOINT}?${params.toString()}`, {
@@ -77,6 +79,7 @@ export const pollBaiduDeviceAuth = async (
   auth: BaiduDeviceAuthorization,
   fetchFn: FetchFn,
   isCancelled: () => boolean,
+  credentials: BaiduPanCredentials,
 ): Promise<TokenSet> => {
   const deadline = Date.now() + auth.expiresIn * 1000;
   while (Date.now() < deadline) {
@@ -90,8 +93,8 @@ export const pollBaiduDeviceAuth = async (
     const params = new URLSearchParams({
       grant_type: 'device_token',
       code: auth.deviceCode,
-      client_id: BAIDU_PAN_APP_KEY,
-      client_secret: BAIDU_PAN_SECRET_KEY,
+      client_id: credentials.appKey,
+      client_secret: credentials.appSecret,
     });
     const res = await fetchFn(`${BAIDU_TOKEN_ENDPOINT}?${params.toString()}`, {
       method: 'GET',

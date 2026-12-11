@@ -12,9 +12,13 @@ import {
 import {
   BAIDU_PAN_APP_NAME,
   BAIDU_PAN_ROOT_PATH,
+  type BaiduPanCredentials,
 } from '@/services/sync/providers/baidu/baiduPanConfig';
 import type { FetchFn } from '@/services/sync/providers/oauth/tokenEndpoint';
 import type { TokenPersistence } from '@/services/sync/providers/oauth/keychainTokenStore';
+
+/** Stand-in for the per-user credentials the integration form collects. */
+const credentials: BaiduPanCredentials = { appKey: 'test-app-key', appSecret: 'test-secret' };
 
 const jsonResponse = (body: unknown, status = 200): Response =>
   ({
@@ -44,7 +48,7 @@ const memoryPersistence: TokenPersistence = {
 
 describe('Baidu Netdisk local backend', () => {
   const authFor = (fetchFn: FetchFn): BaiduPanAuth =>
-    new BaiduPanAuth(fetchFn, memoryPersistence, {
+    new BaiduPanAuth(fetchFn, memoryPersistence, credentials, {
       accessToken: 'access',
       refreshToken: 'refresh',
       expiresAt: Date.now() + 600_000,
@@ -86,7 +90,7 @@ describe('Baidu Netdisk local backend', () => {
         interval: 5,
       }),
     ) as unknown as FetchFn;
-    const result = await startBaiduDeviceAuth(fetchFn);
+    const result = await startBaiduDeviceAuth(fetchFn, credentials);
     expect(result.deviceCode).toBe('device-1');
     expect(result.interval).toBe(5);
     const firstCall = vi.mocked(fetchFn).mock.calls[0];
@@ -103,7 +107,12 @@ describe('Baidu Netdisk local backend', () => {
         ? jsonResponse({ error: 'authorization_pending' }, 400)
         : jsonResponse({ access_token: 'access', refresh_token: 'next', expires_in: 3600 });
     }) as unknown as FetchFn;
-    const tokens = await pollBaiduDeviceAuth({ ...deviceAuth, interval: 0 }, fetchFn, () => false);
+    const tokens = await pollBaiduDeviceAuth(
+      { ...deviceAuth, interval: 0 },
+      fetchFn,
+      () => false,
+      credentials,
+    );
     expect(tokens.accessToken).toBe('access');
     expect(call).toBe(2);
   }, 10000);
@@ -115,7 +124,7 @@ describe('Baidu Netdisk local backend', () => {
       clear: async () => undefined,
     };
     const fetchFn = vi.fn(async () => jsonResponse({ errno: 31066 }, 200)) as unknown as FetchFn;
-    const auth = new BaiduPanAuth(fetchFn, persistence, {
+    const auth = new BaiduPanAuth(fetchFn, persistence, credentials, {
       accessToken: 'access',
       refreshToken: 'refresh',
       expiresAt: Date.now() + 60_000,
@@ -276,7 +285,7 @@ describe('Baidu Netdisk local backend', () => {
       }
       return jsonResponse({ errno: 0 });
     }) as unknown as FetchFn;
-    const auth = new BaiduPanAuth(fetchFn, memoryPersistence);
+    const auth = new BaiduPanAuth(fetchFn, memoryPersistence, credentials);
 
     const tokens = await Promise.all([
       auth.getAccessToken(),

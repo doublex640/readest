@@ -1,27 +1,36 @@
 /**
  * Baidu Netdisk file-sync backend constants.
  *
- * LOCAL BUILD ONLY — this provider is a local addition and is not in upstream.
- * The app credentials below are the ones from OUR OWN Baidu Netdisk Open
- * Platform application ("个人使用", software type, app name `Readest`). They
- * are private-build credentials: do not contribute them upstream, do not
- * publish them, and rotate them if they ever leak. A forker must replace them
- * with credentials from their own application.
+ * LOCAL CUSTOMIZATION, not upstream: this provider is a local addition.
  *
- * Empty values mean "not configured": the Integrations row still renders, but
- * the connect button explains that credentials are missing, and the provider
- * registry returns null so no sync pass can start.
+ * Credentials are NOT shipped with the app. Every user brings their own Baidu
+ * Netdisk Open Platform application ("个人使用", software category) and enters
+ * its AppKey + SecretKey in the integration form. They are stored in this
+ * device's settings only — never in a backup, never in a synced settings
+ * replica, and never in the source tree.
+ *
+ * Missing values mean "not configured": the Integrations row still renders,
+ * but the connect button explains that credentials are missing, and the
+ * provider registry returns null so no sync pass can start.
  */
-export const BAIDU_PAN_APP_ID = 'REDACTED_APP_ID';
-export const BAIDU_PAN_APP_KEY = 'REDACTED_BAIDU_APP_KEY';
-export const BAIDU_PAN_SECRET_KEY = 'REDACTED_BAIDU_SECRET';
+import { useSettingsStore } from '@/store/settingsStore';
+
+export interface BaiduPanCredentials {
+  appKey: string;
+  appSecret: string;
+}
+
 /**
- * Kept for completeness. Our calls use `access_token` on the xpan/PCS REST
- * APIs; the device-code flow needs only AppKey + SecretKey, so neither AppID
- * (the `device_id` param of the authorization-code flow) nor SignKey (HTTP
- * request signing) is sent on the wire.
+ * The credentials this device is configured with, or null. Read from the
+ * settings store on every call rather than snapshotted, so entering them in
+ * the form takes effect without a restart.
  */
-export const BAIDU_PAN_SIGN_KEY = 'REDACTED_BAIDU_SIGN';
+export const baiduPanCredentials = (): BaiduPanCredentials | null => {
+  const stored = useSettingsStore.getState().settings?.baiduPan;
+  const appKey = stored?.appKey?.trim() ?? '';
+  const appSecret = stored?.appSecret?.trim() ?? '';
+  return appKey && appSecret ? { appKey, appSecret } : null;
+};
 
 /** Must match the Open Platform application name: /apps/{appname} is the root. */
 export const BAIDU_PAN_APP_NAME = 'Readest';
@@ -53,5 +62,4 @@ export const BAIDU_PAN_TOKEN_KEY = 'baidu_netdisk_token_set';
 /** Baidu's standard upload block size (4 MiB). */
 export const BAIDU_PAN_BLOCK_SIZE = 4 * 1024 * 1024;
 
-export const isBaiduPanConfigured = (): boolean =>
-  BAIDU_PAN_APP_KEY.length > 0 && BAIDU_PAN_SECRET_KEY.length > 0;
+export const isBaiduPanConfigured = (): boolean => baiduPanCredentials() !== null;

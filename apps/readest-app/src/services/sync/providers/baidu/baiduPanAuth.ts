@@ -11,8 +11,7 @@ import {
 } from '@/services/sync/providers/oauth/keychainTokenStore';
 import type { FetchFn, TokenSet } from '@/services/sync/providers/oauth/tokenEndpoint';
 import {
-  BAIDU_PAN_APP_KEY,
-  BAIDU_PAN_SECRET_KEY,
+  type BaiduPanCredentials,
   BAIDU_TOKEN_ENDPOINT,
   BAIDU_USER_AGENT,
   BAIDU_USER_INFO_API,
@@ -69,6 +68,7 @@ export class BaiduPanAuth {
   constructor(
     private readonly fetchFn: FetchFn,
     private readonly persistence: TokenPersistence,
+    private readonly credentials: BaiduPanCredentials,
     initial?: TokenSet,
   ) {
     this.tokens = initial ?? null;
@@ -98,8 +98,8 @@ export class BaiduPanAuth {
     const params = new URLSearchParams({
       grant_type: 'refresh_token',
       refresh_token: stored.refreshToken,
-      client_id: BAIDU_PAN_APP_KEY,
-      client_secret: BAIDU_PAN_SECRET_KEY,
+      client_id: this.credentials.appKey,
+      client_secret: this.credentials.appSecret,
     });
     const res = await this.fetchFn(`${BAIDU_TOKEN_ENDPOINT}?${params.toString()}`, {
       method: 'GET',

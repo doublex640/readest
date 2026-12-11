@@ -148,6 +148,10 @@ export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
   // Nutstore app passwords are long-lived credentials — strip them from
   // unencrypted backup zips unless the user opts into including credentials.
   'nutstore.password',
+  // Baidu Open Platform app credentials belong to this device's user and are
+  // useless (and sensitive) anywhere else.
+  'baiduPan.appKey',
+  'baiduPan.appSecret',
   'aiSettings.aiGatewayApiKey',
   'aiSettings.openrouterApiKey',
 ] as const;

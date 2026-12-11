@@ -223,6 +223,8 @@ export const DEFAULT_NUTSTORE_SETTINGS = {
 
 export const DEFAULT_BAIDU_PAN_SETTINGS = {
   enabled: false,
+  appKey: '',
+  appSecret: '',
   syncProgress: true,
   syncNotes: true,
   syncBooks: false,

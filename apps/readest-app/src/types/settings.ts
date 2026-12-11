@@ -483,6 +483,14 @@ export interface ICloudSettings {
  */
 export interface BaiduPanSettings {
   enabled: boolean;
+  /**
+   * This device's own Baidu Open Platform application credentials. The app
+   * ships none: a user without them sees the connect button explain that
+   * credentials are missing. Deliberately excluded from backups and from any
+   * synced settings replica.
+   */
+  appKey?: string;
+  appSecret?: string;
   /** Connected Baidu account name shown in the settings row. */
   accountLabel?: string;
   syncProgress?: boolean;
