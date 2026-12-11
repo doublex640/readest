@@ -234,4 +234,48 @@ describe('TTSController lifecycle', () => {
     await flushMicrotasks();
     expect(controller.terminated).toBe(false);
   });
+
+  // A pause that lands before the client is audible used to be a no-op: the
+  // next #speak wrote state back to 'playing' and read straight through it.
+  // The latch must hold the utterance until an explicit play releases it.
+  test('a pause before audio holds speak until resume', async () => {
+    const speak = controller.ttsClient.speak as ReturnType<typeof vi.fn>;
+    const spoken: string[] = [];
+    speak.mockImplementation(async function* (): AsyncIterable<TTSMessageEvent> {
+      spoken.push('audible');
+      yield { code: 'boundary', message: 'chunk', mark: '0' };
+    });
+
+    await controller.pause();
+    expect(controller.state).toBe('paused');
+    void controller.speak('<speak>hello</speak>');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(speak).not.toHaveBeenCalled();
+    expect(spoken).toEqual([]);
+
+    await controller.resume();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    // preloadSSML also calls speak(), so count the audible generator, not the
+    // raw client calls: the point is that nothing played while paused.
+    expect(speak).toHaveBeenCalled();
+    expect(spoken.length).toBeGreaterThan(0);
+  });
+
+  // handleTogglePlay routes the release through start() when the handover's
+  // stop(true) left state as 'stopped' rather than 'paused'.
+  test('start also releases a pending pause', async () => {
+    const speak = controller.ttsClient.speak as ReturnType<typeof vi.fn>;
+    speak.mockImplementation(async function* (): AsyncIterable<TTSMessageEvent> {
+      yield { code: 'boundary', message: 'chunk', mark: '0' };
+    });
+
+    await controller.pause();
+    void controller.speak('<speak>hello</speak>');
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(speak).not.toHaveBeenCalled();
+
+    await controller.start();
+    await new Promise((resolve) => setTimeout(resolve, 20));
+    expect(speak).toHaveBeenCalled();
+  });
 });

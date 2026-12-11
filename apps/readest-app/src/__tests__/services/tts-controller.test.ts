@@ -2690,7 +2690,10 @@ describe('TTSController', () => {
       try {
         await c.pause();
         await vi.advanceTimersByTimeAsync(5 * 60 * 1000);
-        c.speak('<speak>hello again</speak>');
+        // Play again through the resume path the controls actually use. A raw
+        // speak() is the start-up entry point and deliberately stays parked
+        // while a user pause is pending, so it would not release the latch.
+        await c.resume();
         await vi.advanceTimersByTimeAsync(0);
         expect(c.state).toBe('playing');
         stopKeepAlive.mockClear();

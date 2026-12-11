@@ -385,6 +385,11 @@ export class TTSController extends EventTarget {
   #highlightGranularity: TTSHighlightGranularity = 'word';
 
   #state: TTSState = 'stopped';
+  // A pause can land before the client is audible (initialisation or the
+  // paragraph handover), where ttsClient.pause() is a no-op. Keep the user's
+  // intent here so the speak loop waits for an explicit play instead of
+  // forcing the state back to 'playing' and reading through the pause.
+  #userPauseRequested = false;
   #terminated = false;
   #pausedKeepAliveTimer: ReturnType<typeof setTimeout> | undefined;
   // View attachment: false while the session runs headless (book closed).
@@ -2520,6 +2525,27 @@ export class TTSController extends EventTarget {
     return !signal.aborted && this.state === 'playing';
   }
 
+  // Hold an utterance that was requested while a pause is pending. resume()
+  // and start() clear the latch (and move state off 'paused'), which releases
+  // this wait; stop()/shutdown abort the signal instead.
+  async #waitForUserPause(signal: AbortSignal): Promise<boolean> {
+    while (!signal.aborted && this.#userPauseRequested) {
+      await new Promise<void>((resolve) => {
+        const finish = () => {
+          this.removeEventListener('tts-state-change', onStateChange);
+          signal.removeEventListener('abort', finish);
+          resolve();
+        };
+        const onStateChange = () => {
+          if (!this.#userPauseRequested) finish();
+        };
+        this.addEventListener('tts-state-change', onStateChange);
+        signal.addEventListener('abort', finish, { once: true });
+      });
+    }
+    return !signal.aborted;
+  }
+
   async #speak(ssml: string | undefined | Promise<string>, oneTime = false, isAutoAdvance = false) {
     // A handover, not a stop: this clears the previous utterance so the next one
     // can start. Recorded narration stays rolling through it, because the next
@@ -2529,6 +2555,11 @@ export class TTSController extends EventTarget {
     const abortController = new AbortController();
     this.#currentSpeakAbortController = abortController;
     const { signal } = abortController;
+
+    // A pause that landed before the client was audible is still pending:
+    // ttsClient.pause() was a no-op there. Wait for the next explicit play
+    // instead of writing state back to 'playing' and reading through it.
+    if (!(await this.#waitForUserPause(signal))) return;
 
     this.#currentSpeakPromise = new Promise(async (resolve, reject) => {
       try {
@@ -2941,6 +2972,9 @@ export class TTSController extends EventTarget {
   }
 
   async start() {
+    // A previous pause may still be holding an utterance in #speak. Play is
+    // the explicit release, so clear the latch before the new speak starts.
+    this.#userPauseRequested = false;
     this.#syncSilentAudio();
     await this.initViewTTS();
     // Always resume from the current list position instead of calling tts.start().
@@ -2960,6 +2994,10 @@ export class TTSController extends EventTarget {
   }
 
   async pause() {
+    // Record the intent before the engine call: in the pre-audio window the
+    // client's pause() returns true without doing anything, so this latch is
+    // the only surviving record that the user asked to stop.
+    this.#userPauseRequested = true;
     this.state = 'paused';
     this.#syncAudioKeepAlive();
     if (!(await this.ttsClient.pause().catch((e) => this.error(e)))) {
@@ -2981,6 +3019,7 @@ export class TTSController extends EventTarget {
   }
 
   async resume() {
+    this.#userPauseRequested = false;
     this.state = 'playing';
     this.#syncAudioKeepAlive();
     await this.ttsClient.resume().catch((e) => this.error(e));
