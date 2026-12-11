@@ -1,8 +1,8 @@
 import clsx from 'clsx';
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MdArrowDropDown, MdClose, MdSearch } from 'react-icons/md';
 
-import Dialog from '@/components/Dialog';
+import SubPageHeader from '@/components/settings/SubPageHeader';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
@@ -85,19 +85,26 @@ export const useChapterDialogue = (
   }, [bookKey, store.globalConfig, store.bookConfig]);
 };
 
-type DialogueReviewDrawerProps = {
+// LOCAL CUSTOMIZATION (not upstream): the review UI used to be a drawer stacked
+// on top of the roles dialog — three rounds of size tuning could not make a
+// second dialog fit inside the first one, because the parent's own box is
+// content-sized. It is now a sub-page of the assignment tab (「分配表 › 逐句核
+// 对」): the breadcrumb steps back to the table, the LIST is the only scroller,
+// and the player's speaker chip opens the same page through the tools dialog
+// with its sounding line focused.
+
+type DialogueReviewPanelProps = {
   bookKey: string | null;
-  isOpen: boolean;
-  onClose: () => void;
-  /** The player passes its sounding sentence so the drawer can land on it. */
+  /** The player passes its sounding sentence so the page can land on it. */
   focus?: DialogueFocus;
+  /** Back to the assignment tab (breadcrumb, header arrow, Esc, Android back). */
+  onBack: () => void;
 };
 
-const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
+export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
   bookKey,
-  isOpen,
-  onClose,
   focus,
+  onBack,
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -121,8 +128,9 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
     return row ? `${row.paragraphNumber}-${row.index}` : null;
   }, [focus, rows]);
 
+  // Fresh mount every time the sub-page opens (the dialog unmounts the panel
+  // when it steps back), so the reset below doubles as the open-time reset.
   useEffect(() => {
-    if (!isOpen) return;
     setOpenRow(null);
     setQuery('');
     setSearch('');
@@ -133,7 +141,7 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
         rowRefs.current.get(focusedKey)?.scrollIntoView({ block: 'center' });
       });
     }
-  }, [isOpen, focusedKey]);
+  }, [focusedKey]);
 
   // Comparison ignores case, spaces and the quote marks the line is wrapped in,
   // so 「别碰我」 finds 「别碰我！！！」; a bare number jumps to that paragraph.
@@ -163,65 +171,15 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
 
   const rowKey = (row: DialogueRow) => `${row.paragraphNumber}-${row.index}`;
 
-  // This drawer opens on top of the settings dialog (its box is an ancestor in
-  // the DOM — the drawer is rendered from the assignment page). It has to read
-  // as a panel inside that window, not as a second, bigger one: the settings
-  // box is 68vh in the roles tab but content-high elsewhere, so any fixed size
-  // either overflows it or floats. Measure it instead and stay a notch inside.
-  useLayoutEffect(() => {
-    if (!isOpen) return;
-    const measure = () => {
-      const box = document
-        .getElementById('dialogue_review_drawer')
-        ?.closest<HTMLElement>('.modal-box');
-      const rect = box?.getBoundingClientRect();
-      // While the parent is still scaling in its rect is a fraction of the
-      // resting one; skip that frame rather than sizing to it.
-      if (!rect || rect.width < 200 || rect.height < 200) return false;
-      const style = document.documentElement.style;
-      style.setProperty('--role-review-w', `${Math.round(rect.width * 0.92)}px`);
-      style.setProperty('--role-review-h', `${Math.round(rect.height * 0.88)}px`);
-      return true;
-    };
-    if (measure()) return;
-    const raf = requestAnimationFrame(() => measure());
-    return () => cancelAnimationFrame(raf);
-  }, [isOpen]);
-
   return (
-    <Dialog
-      id='dialogue_review_drawer'
-      isOpen={isOpen}
-      onClose={onClose}
-      onBack={() => {
-        // An active search is the thing to cancel first; closing the whole
-        // drawer on the same key would lose the user's place in the list.
-        if (search) {
-          setSearch('');
-          setJump(0);
-          return;
-        }
-        onClose();
-      }}
-      title={_('Review line by line')}
-      snapHeight={0.8}
-      // Sized against the dialog underneath, not against the viewport. The
-      // settings dialog behind this one is 68vh tall in the roles tab but
-      // content-high (up to 85vh) in others, and it is 560–720px wide; any fixed
-      // size we pick either overflows it or floats in a corner of it. The two
-      // custom properties are measured from that box when the drawer opens
-      // (see the effect above) and stay a notch inside it.
-      boxClassName='sm:w-[var(--role-review-w,540px)]! sm:h-[var(--role-review-h,60vh)]! sm:max-w-[700px]!'
-      // The body is a column so the LIST is the scroller. Left as plain blocks,
-      // the dialog's own scrolling area took the whole body: the title row, the
-      // two tabs and the search box slid out under the top edge, and the first
-      // line was clipped half-way through its glyphs.
-      contentClassName='px-0! min-h-0 flex flex-col'
-    >
-      <div className='flex min-h-0 flex-1 flex-col gap-3 p-4 sm:p-6'>
-        <div className='flex flex-wrap items-center justify-between gap-2'>
-          <span className='font-medium'>{_('Chapter dialogue')}</span>
-          <span className='text-base-content/60 text-xs'>
+    <div className='flex min-h-0 flex-1 flex-col'>
+      <SubPageHeader
+        parentLabel={_('Assignment')}
+        currentLabel={_('Review line by line')}
+        description={_('Changes apply at once; the next line uses the new voice.')}
+        onBack={onBack}
+        rightSlot={
+          <span className='text-base-content/60 shrink-0 text-xs'>
             {needle
               ? _('{{matched}} of {{total}} lines match', {
                   matched: searched.length,
@@ -232,7 +190,9 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
                   total: rows.length,
                 })}
           </span>
-        </div>
+        }
+      />
+      <div className='flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4'>
         <div className='flex gap-2'>
           <button
             type='button'
@@ -376,12 +336,7 @@ const DialogueReviewDrawer: React.FC<DialogueReviewDrawerProps> = ({
             })
           )}
         </div>
-        <p className='text-base-content/55 text-xs'>
-          {_('Changes apply at once; the next line uses the new voice.')}
-        </p>
       </div>
-    </Dialog>
+    </div>
   );
 };
-
-export default DialogueReviewDrawer;

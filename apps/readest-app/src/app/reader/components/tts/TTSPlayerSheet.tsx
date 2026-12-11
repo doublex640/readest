@@ -83,7 +83,7 @@ import {
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 import { markTTSPlayerResume } from '@/app/reader/utils/ttsPlayerResume';
 import { dialogueBlockIndexOf } from '@/services/tts/speakerMap';
-import DialogueReviewDrawer, {
+import {
   type DialogueFocus,
   useChapterDialogue,
 } from '@/app/reader/components/roles/DialogueReviewDrawer';
@@ -330,7 +330,6 @@ const TTSPlayerSheet = ({
   // the title.
   const [coverFailed, setCoverFailed] = useState(false);
   const [view, setView] = useState<SheetView>('main');
-  const [dialogueOpen, setDialogueOpen] = useState(false);
   const [currentSentence, setCurrentSentence] = useState<DialogueFocus>(null);
   const dialogue = useChapterDialogue(bookKey || null);
   // The replace-rules page has its own Import sub-view. Track it here so the
@@ -1062,7 +1061,18 @@ const TTSPlayerSheet = ({
                 <button
                   type='button'
                   aria-label={_('Reassign speaker')}
-                  onClick={() => setDialogueOpen(true)}
+                  onClick={() => {
+                    // Same surface the 多角色 button opens — the roles dialog's
+                    // 「分配表 › 逐句核对」 sub-page — landing on this line. The
+                    // sheet closes with the dialog open and returns when it
+                    // closes (origin below).
+                    onClose();
+                    setReaderToolsVisibility(true, 'roles', {
+                      sub: 'review',
+                      focus: currentSentence,
+                      origin: 'player-sheet',
+                    });
+                  }}
                   className={clsx(
                     'mt-1 flex w-fit items-center gap-0.5 rounded-full px-2.5 py-1 text-xs',
                     currentSpeaker ? 'bg-base-200' : 'text-warning bg-warning/10',
@@ -1310,9 +1320,10 @@ const TTSPlayerSheet = ({
                 onClick={() => {
                   // Close the sheet first: the roles page is a full dialog, and
                   // two stacked modals leave the reader with nowhere to go back
-                  // to. Playback is untouched.
+                  // to. Playback is untouched. The origin makes the dialog hand
+                  // the sheet back when it closes, so this is a round trip.
                   onClose();
-                  setReaderToolsVisibility(true, 'roles');
+                  setReaderToolsVisibility(true, 'roles', { origin: 'player-sheet' });
                 }}
                 className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
               >
@@ -1548,12 +1559,6 @@ const TTSPlayerSheet = ({
           ))}
         </div>
       )}
-      <DialogueReviewDrawer
-        bookKey={bookKey || null}
-        isOpen={dialogueOpen}
-        onClose={() => setDialogueOpen(false)}
-        focus={currentSentence}
-      />
       {/* Pointer-only affordance in the box's bottom-end corner (it is the
           containing block: the body wrapper is not positioned). */}
       <div

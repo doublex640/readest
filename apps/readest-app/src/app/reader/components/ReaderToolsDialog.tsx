@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MdArrowBackIosNew, MdDelete } from 'react-icons/md';
 import { PiDotsThreeVerticalBold } from 'react-icons/pi';
 import { useEnv } from '@/context/EnvContext';
@@ -30,6 +30,7 @@ import AIPanel from '@/components/settings/AIPanel';
 import RolesPage from './roles/RolesPage';
 import VoicePoolPage from './roles/VoicePoolPage';
 import AssignmentPage from './roles/AssignmentPage';
+import { DialogueReviewPanel, type DialogueFocus } from './roles/DialogueReviewDrawer';
 import PromptPage from './roles/PromptPage';
 import { bookLangOf } from './roles/roleUi';
 
@@ -48,10 +49,18 @@ export type ReaderToolsMode = 'replace' | 'roles' | 'ai';
 const dialogId = 'reader_tools_window';
 const eventName = 'setReaderToolsVisibility';
 
-export const setReaderToolsVisibility = (visible: boolean, mode?: ReaderToolsMode): void => {
+export const setReaderToolsVisibility = (
+  visible: boolean,
+  mode?: ReaderToolsMode,
+  detail?: { sub?: 'review'; focus?: DialogueFocus; origin?: string },
+): void => {
   const dialog = document.getElementById(dialogId);
-  dialog?.dispatchEvent(new CustomEvent(eventName, { detail: { visible, mode } }));
+  dialog?.dispatchEvent(new CustomEvent(eventName, { detail: { visible, mode, ...detail } }));
 };
+
+/** The dialog was opened from the player sheet; closing it must bring the sheet back. */
+const PLAYER_SHEET_ORIGIN = 'player-sheet';
+const PLAYER_SHEET_RESTORE_EVENT = 'reader-tools-closed-for-player';
 
 type RolesTab = 'characters' | 'pool' | 'assignment' | 'prompts';
 
@@ -266,11 +275,31 @@ const ReaderToolsDialog: React.FC = () => {
   const [mode, setMode] = useState<ReaderToolsMode>('replace');
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [rolesTab, setRolesTab] = useState<RolesTab>('characters');
+  // The review sub-page hangs off the assignment tab (「分配表 › 逐句核对」).
+  // It lives here rather than inside AssignmentPage because it must own the
+  // whole tab body — the tab strip yields to its breadcrumb while it is up.
+  const [rolesSubView, setRolesSubView] = useState<'none' | 'review'>('none');
+  const [reviewFocus, setReviewFocus] = useState<DialogueFocus>(null);
   // Where this page was opened from, innermost last. Back returns to the page
   // it was entered from instead of closing the whole dialog; an external open
   // (the reader's view menu) starts a fresh trail, so Escape there still means
   // "leave the tools dialog".
   const [modeTrail, setModeTrail] = useState<ReaderToolsMode[]>([]);
+  // Where the OPEN came from (the player sheet's speaker chip or 多角色 button).
+  // Closing the dialog must restore that surface — the sheet's own open state
+  // lives in TTSControl's useState, which this dialog cannot reach directly,
+  // so the restore travels over an event (see PLAYER_SHEET_RESTORE_EVENT).
+  const originRef = useRef<string | null>(null);
+  const closeTools = () => {
+    const origin = originRef.current;
+    originRef.current = null;
+    setIsOpen(false);
+    setRolesSubView('none');
+    setReviewFocus(null);
+    if (origin === PLAYER_SHEET_ORIGIN) {
+      document.dispatchEvent(new CustomEvent(PLAYER_SHEET_RESTORE_EVENT));
+    }
+  };
   const openModeFrom = (from: ReaderToolsMode, next: ReaderToolsMode) => {
     setModeTrail((trail) => [...trail, from]);
     setMode(next);
@@ -286,9 +315,27 @@ const ReaderToolsDialog: React.FC = () => {
 
   useEffect(() => {
     const handleVisibility = (event: CustomEvent) => {
-      const detail = event.detail as { visible?: boolean; mode?: ReaderToolsMode } | undefined;
+      const detail = event.detail as
+        | {
+            visible?: boolean;
+            mode?: ReaderToolsMode;
+            sub?: 'review';
+            focus?: DialogueFocus;
+            origin?: string;
+          }
+        | undefined;
       if (detail?.mode) setMode(detail.mode);
       if (detail?.mode === 'replace') setReplaceSubView('list');
+      if (detail?.visible && detail.sub === 'review') {
+        setRolesTab('assignment');
+        setRolesSubView('review');
+        setReviewFocus(detail.focus ?? null);
+      } else if (detail?.visible) {
+        setRolesSubView('none');
+        setReviewFocus(null);
+      }
+      // Remembered only while the dialog is open: closing answers it once.
+      if (detail?.visible) originRef.current = detail.origin ?? null;
       // Opened from the reader's view menu means a fresh entry, not a return.
       if (detail?.visible) setModeTrail([]);
       // Drop the cached voice library on close. A plugin imported from the
@@ -301,6 +348,16 @@ const ReaderToolsDialog: React.FC = () => {
         setLanguages([]);
       }
       if (!detail?.visible) setModeTrail([]);
+      if (!detail?.visible) {
+        // An outside close (ViewMenu toggle) still owes the player its sheet.
+        const origin = originRef.current;
+        originRef.current = null;
+        setRolesSubView('none');
+        setReviewFocus(null);
+        if (origin === PLAYER_SHEET_ORIGIN) {
+          document.dispatchEvent(new CustomEvent(PLAYER_SHEET_RESTORE_EVENT));
+        }
+      }
       setIsOpen(!!detail?.visible);
     };
     const el = document.getElementById(dialogId);
@@ -355,6 +412,14 @@ const ReaderToolsDialog: React.FC = () => {
   // step out to the page this one was opened from, then to the tools list, and
   // only then leave the dialog.
   const handleBack = () => {
+    // The review sub-page is deeper than any tab: step back to the assignment
+    // table first. Its search stays as it is — the page remounts fresh on the
+    // way back in.
+    if (mode === 'roles' && rolesSubView === 'review') {
+      setRolesSubView('none');
+      setReviewFocus(null);
+      return;
+    }
     const from = modeTrail[modeTrail.length - 1];
     if (from) {
       setModeTrail((trail) => trail.slice(0, -1));
@@ -365,7 +430,7 @@ const ReaderToolsDialog: React.FC = () => {
       setReplaceSubView('list');
       return;
     }
-    setIsOpen(false);
+    closeTools();
   };
 
   const title =
@@ -380,7 +445,10 @@ const ReaderToolsDialog: React.FC = () => {
   // 助手」 had no visible way back on a desktop while Escape and the Android
   // back gesture already stepped out. A page entered straight from the reader
   // menu has nothing to step back to, and keeps the lone ✕ on the right.
-  const canStepBack = modeTrail.length > 0 || (mode === 'replace' && replaceSubView === 'import');
+  const canStepBack =
+    modeTrail.length > 0 ||
+    (mode === 'roles' && rolesSubView === 'review') ||
+    (mode === 'replace' && replaceSubView === 'import');
 
   const header = (
     <div className='relative flex h-11 w-full items-center justify-between'>
@@ -426,7 +494,7 @@ const ReaderToolsDialog: React.FC = () => {
         )}
         <button
           aria-label={_('Close')}
-          onClick={() => setIsOpen(false)}
+          onClick={closeTools}
           className='bg-base-300/65 eink:bg-transparent btn btn-ghost btn-circle hidden h-6 min-h-6 w-6 p-0 sm:flex'
         >
           <svg xmlns='http://www.w3.org/2000/svg' width='1em' height='1em' viewBox='0 0 24 24'>
@@ -444,7 +512,7 @@ const ReaderToolsDialog: React.FC = () => {
     <Dialog
       id={dialogId}
       isOpen={isOpen}
-      onClose={() => setIsOpen(false)}
+      onClose={closeTools}
       onBack={handleBack}
       title={title}
       header={header}
@@ -470,14 +538,18 @@ const ReaderToolsDialog: React.FC = () => {
         >
           {mode === 'replace' && (
             <TTSReplaceRulesPage
-              onBack={() => setIsOpen(false)}
+              onBack={closeTools}
               embedded
               subView={replaceSubView}
               onSubViewChange={setReplaceSubView}
             />
           )}
 
-          {mode === 'roles' && (
+          {mode === 'roles' && rolesSubView === 'review' && (
+            <DialogueReviewPanel bookKey={sideBarBookKey} focus={reviewFocus} onBack={handleBack} />
+          )}
+
+          {mode === 'roles' && rolesSubView === 'none' && (
             <>
               <div className='bg-base-100 border-base-300 eink-bordered flex shrink-0 overflow-hidden rounded-lg border'>
                 {ROLES_TABS.map((tab, index) => (
@@ -525,6 +597,7 @@ const ReaderToolsDialog: React.FC = () => {
                     groups={groups}
                     languages={languages}
                     onLangChange={setLang}
+                    onOpenReview={() => setRolesSubView('review')}
                   />
                 )}
                 {rolesTab === 'prompts' && <PromptPage bookKey={sideBarBookKey} />}

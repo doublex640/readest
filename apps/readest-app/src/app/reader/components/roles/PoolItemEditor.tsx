@@ -106,12 +106,29 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
   const voiceOptions = useMemo(
     () =>
       voices.filter((voice) => {
-        if (!needle) return true;
-        return `${voice.voice.name} ${voice.voice.id} ${voice.engineName}`
-          .toLowerCase()
-          .includes(needle);
+        // Same narrowing rule as the browser plugin's editor (`fillVoiceSelect`):
+        // a keyword searches across engines, no keyword lists only the engine
+        // chosen above — selecting 「Edge TTS」 used to leave every engine in
+        // the list, which read as if the choice did nothing.
+        if (needle) {
+          if (
+            !`${voice.voice.name} ${voice.voice.id} ${voice.engineName}`
+              .toLowerCase()
+              .includes(needle)
+          ) {
+            return false;
+          }
+        } else if (voice.engineId !== engineId) {
+          return false;
+        }
+        // The gender row is a filter too, not just entry metadata: 「女声」
+        // narrows the list to female voices, 「未分配」 lists everything.
+        if (gender === 'female' || gender === 'male') {
+          return voice.voice.gender === gender;
+        }
+        return true;
       }),
-    [voices, needle],
+    [voices, needle, engineId, gender],
   );
 
   const selected = voices.find(

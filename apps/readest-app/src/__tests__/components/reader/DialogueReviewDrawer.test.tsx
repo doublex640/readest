@@ -48,16 +48,21 @@ vi.mock('@/store/ttsRoleStore', () => ({
   }),
 }));
 
-import DialogueReviewDrawer from '@/app/reader/components/roles/DialogueReviewDrawer';
+import { DialogueReviewPanel } from '@/app/reader/components/roles/DialogueReviewDrawer';
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
 });
 
-describe('本章对白 drawer', () => {
+const renderPanel = (onBack = vi.fn()) => {
+  render(<DialogueReviewPanel bookKey='book-1' onBack={onBack} />);
+  return { onBack };
+};
+
+describe('逐句核对 sub-page', () => {
   it('lists the chapter lines with their stats and filters the unresolved one', async () => {
-    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={vi.fn()} />);
+    renderPanel();
 
     expect(screen.getByText('1 of 2 lines attributed')).toBeTruthy();
     expect(screen.getByTitle('第几站台？')).toBeTruthy();
@@ -69,7 +74,7 @@ describe('本章对白 drawer', () => {
   });
 
   it('is titled 逐句核对 and filters the list by what is typed', () => {
-    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={vi.fn()} />);
+    renderPanel();
 
     expect(screen.getByText('Review line by line')).toBeTruthy();
 
@@ -82,7 +87,7 @@ describe('本章对白 drawer', () => {
   });
 
   it('says so when nothing matches', () => {
-    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={vi.fn()} />);
+    renderPanel();
 
     fireEvent.change(screen.getByPlaceholderText('Search dialogue'), {
       target: { value: '不存在' },
@@ -91,22 +96,15 @@ describe('本章对白 drawer', () => {
     expect(screen.getByText('No line matches')).toBeTruthy();
   });
 
-  it('clears the search on Escape before it closes the drawer', () => {
-    const onClose = vi.fn();
-    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={onClose} />);
+  it('steps back through the breadcrumb 分配表', () => {
+    const { onBack } = renderPanel();
 
-    fireEvent.change(screen.getByPlaceholderText('Search dialogue'), { target: { value: '9¾' } });
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-
-    expect(onClose).not.toHaveBeenCalled();
-    expect(screen.getByTitle('第几站台？')).toBeTruthy();
-
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(onClose).toHaveBeenCalled();
+    fireEvent.click(screen.getByRole('button', { name: 'Assignment' }));
+    expect(onBack).toHaveBeenCalledTimes(1);
   });
 
   it('reassigns one quoted block by hand', async () => {
-    render(<DialogueReviewDrawer bookKey='book-1' isOpen onClose={vi.fn()} />);
+    renderPanel();
 
     fireEvent.click(screen.getAllByRole('button', { name: 'Reassign speaker' })[0]!);
     fireEvent.change(screen.getByPlaceholderText('Search characters'), {

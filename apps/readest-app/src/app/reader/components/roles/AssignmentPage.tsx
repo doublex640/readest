@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useMemo, useState } from 'react';
+import React, { useMemo } from 'react';
 import { MdCleaningServices, MdRecordVoiceOver, MdShuffle } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
@@ -10,7 +10,7 @@ import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
-import DialogueReviewDrawer, { useChapterDialogue } from './DialogueReviewDrawer';
+import { useChapterDialogue } from './DialogueReviewDrawer';
 import {
   GenderMark,
   ROLE_FALLBACK_ROWS,
@@ -45,6 +45,8 @@ interface AssignmentPageProps {
   groups: TTSVoicesGroup[] | null;
   languages: string[];
   onLangChange: (lang: string) => void;
+  /** Opens the 「分配表 › 逐句核对」 sub-page (owned by the tools dialog). */
+  onOpenReview?: () => void;
 }
 
 const AssignmentPage: React.FC<AssignmentPageProps> = ({
@@ -53,10 +55,10 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   groups,
   languages,
   onLangChange,
+  onOpenReview,
 }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const [showDialogue, setShowDialogue] = useState(false);
   const {
     bookKey: storeBookKey,
     globalConfig,
@@ -64,6 +66,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
     clearVoices,
     setAssignOverwriteVoices,
     setAllowRepeatVoices,
+    promotePoolFallback,
   } = useTTSRoleStore();
 
   const currentBookKey = bookKey ?? storeBookKey;
@@ -113,6 +116,21 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
     ...poolForLang.filter((item) => item.category === 'female' || item.category === 'male'),
     ...poolForLang.filter((item) => item.category !== 'female' && item.category !== 'male'),
   ].filter((item) => item.enabled !== false && item.voiceUri);
+
+  // One enabled list per fallback bucket, in pool order — the same entries
+  // `poolFallbackVoice` reads, grouped so each row's picker can offer its own
+  // bucket. Picking one promotes it (see `promotePoolFallback`) instead of the
+  // silent "first entry wins" rule.
+  const fallbackCandidates = useMemo(() => {
+    const map = new Map<string, TTSRolePoolItem[]>();
+    for (const item of poolForLang) {
+      if (item.enabled === false || !item.voiceUri) continue;
+      const list = map.get(item.category) ?? [];
+      list.push(item);
+      map.set(item.category, list);
+    }
+    return map;
+  }, [poolForLang]);
 
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 3000 });
@@ -176,7 +194,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                 'btn btn-ghost btn-sm h-9 gap-1.5 px-3',
                 dialogue.rows.length > dialogue.resolved && 'text-warning',
               )}
-              onClick={() => setShowDialogue(true)}
+              onClick={() => onOpenReview?.()}
             >
               <MdRecordVoiceOver className='h-4 w-4' />
               {_('Chapter dialogue · per-line review')}
@@ -371,6 +389,35 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             row.category,
             lang,
           );
+          // The same picker the character rows use — chromeless, right-aligned,
+          // `field-sizing` so the label hugs its text — over the bucket's own
+          // entries. Duplicate names (豆包 ships two 威严老爷) state their style,
+          // exactly like the pickers above.
+          const bucket = fallbackCandidates.get(row.category) ?? [];
+          const entries: { value: string; voice: TTSRoleVoice | null; name?: string }[] = [
+            { value: '', voice: null },
+            ...bucket.map((entry) => ({
+              value: `${entry.engineId}\u0000${entry.voiceUri}`,
+              voice: {
+                engineId: entry.engineId,
+                voiceUri: entry.voiceUri,
+                ...(entry.style ? { style: entry.style } : {}),
+                ...(entry.styleDegree ? { styleDegree: entry.styleDegree } : {}),
+              } as TTSRoleVoice,
+              name: entry.name,
+            })),
+          ];
+          const labels = uniqueVoiceLabels(entries, (entry, detailed) =>
+            entry.voice
+              ? voiceMeta(entry.voice, {
+                  voiceName: entry.name,
+                  label: _,
+                  compact: true,
+                  showDefaultStyle: detailed,
+                })
+              : _('Not set'),
+          );
+          const picks = entries.map((entry, index) => ({ ...entry, label: labels[index]! }));
           return (
             <div key={row.category} className='flex items-center gap-3 px-3 py-2'>
               {/* The label takes the slack so the voice description hugs the
@@ -379,36 +426,47 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                 <div className='text-xs'>{_(row.label)}</div>
                 <div className='text-base-content/55 truncate text-xs'>{_(row.hint)}</div>
               </div>
-              <span
-                className={clsx(
-                  'max-w-[62%] min-w-0 shrink text-end text-xs',
-                  item ? 'text-base-content/70' : 'text-warning',
-                )}
-              >
-                {item
-                  ? voiceMeta(item, { voiceName: item.name, label: _, compact: true })
-                  : _('Not set')}
-              </span>
-              {item?.voiceUri && (
-                <RoleVoicePreviewButton
-                  engineId={item.engineId}
-                  voiceUri={item.voiceUri}
-                  voices={voices}
-                  preview={preview}
-                  label={_}
-                  className='h-7 w-7'
-                />
-              )}
+              <RoleVoiceSelect
+                value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
+                label={_}
+                onChange={(next) => {
+                  const picked = bucket.find(
+                    (entry) => `${entry.engineId}\u0000${entry.voiceUri}` === next,
+                  );
+                  // First enabled entry of the bucket is the one playback
+                  // speaks, so "select this one" is a bucket-local reorder.
+                  if (picked) {
+                    promotePoolFallback(
+                      envConfig,
+                      row.category,
+                      langCode,
+                      picked.engineId,
+                      picked.voiceUri,
+                    );
+                  }
+                }}
+                options={picks}
+              />
+              {/* Same trailing slot as the character rows: always a button, dim
+                  and inert while the bucket has no voice. */}
+              <RoleVoicePreviewButton
+                engineId={item?.engineId ?? ''}
+                voiceUri={item?.voiceUri ?? ''}
+                voices={voices}
+                preview={preview}
+                label={_}
+                className='h-7 w-7'
+                installed={
+                  !!item?.voiceUri &&
+                  installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
+                }
+                playing={preview.statusOfKey(item?.engineId ?? '', item?.voiceUri ?? '')}
+                disabledReason={item?.voiceUri ? undefined : _('No voice assigned, cannot preview')}
+              />
             </div>
           );
         })}
       </div>
-
-      <DialogueReviewDrawer
-        bookKey={currentBookKey}
-        isOpen={showDialogue}
-        onClose={() => setShowDialogue(false)}
-      />
 
       {assign.shortage && (
         <AssignShortageDialog

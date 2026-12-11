@@ -21,6 +21,7 @@ const GROUPS: TTSVoicesGroup[] = [
     engine: 'edge-tts',
     voices: [
       { id: 'zh-CN-XiaoxiaoNeural', name: 'Xiaoxiao', lang: 'zh-CN', gender: 'female' },
+      { id: 'zh-CN-XiaoyiNeural', name: 'Xiaoyi', lang: 'zh-CN', gender: 'female' },
       { id: 'zh-CN-YunxiNeural', name: 'Yunxi', lang: 'zh-CN', gender: 'male' },
     ],
   },
@@ -110,7 +111,8 @@ describe('PoolItemEditor', () => {
   });
 
   it('picking another voice takes its name and gender along', () => {
-    const { onSave } = renderEditor(baseItem());
+    // 「未分配」 lifts the gender filter, so a male voice is reachable at all.
+    const { onSave } = renderEditor(baseItem({ gender: '' }));
     fireEvent.change(screen.getByLabelText('Voice'), {
       target: { value: 'edge-tts\u0000zh-CN-YunxiNeural' },
     });
@@ -153,7 +155,7 @@ describe('PoolItemEditor', () => {
   });
 
   it('searches the voice list across engines', () => {
-    renderEditor(baseItem());
+    renderEditor(baseItem({ gender: '' }));
     fireEvent.change(screen.getByPlaceholderText('Voice name or style'), {
       target: { value: '聆伯松' },
     });
@@ -163,5 +165,46 @@ describe('PoolItemEditor', () => {
     // The stored voice stays listed even though the search hides it, so the
     // select never shows a different voice than the one that will be saved.
     expect(options).toEqual(['edge-tts\u0000zh-CN-XiaoxiaoNeural', 'plugin:xunfei\u0000xunfei-1']);
+  });
+
+  it('without a keyword the voice list narrows to the chosen engine', () => {
+    renderEditor(baseItem());
+    const options = Array.from((screen.getByLabelText('Voice') as HTMLSelectElement).options).map(
+      (option) => option.value,
+    );
+    // Edge TTS is selected above; the plugin voice must not leak into the list.
+    expect(options).toEqual([
+      'edge-tts\u0000zh-CN-XiaoxiaoNeural',
+      'edge-tts\u0000zh-CN-XiaoyiNeural',
+    ]);
+  });
+
+  it('the gender row filters the voice list and 「未分配」 lifts the filter', () => {
+    // Stored on the male voice, so the "keep showing what is stored" row is
+    // distinguishable from the filtered options.
+    renderEditor(baseItem({ voiceUri: 'zh-CN-YunxiNeural', name: 'Yunxi', gender: 'female' }));
+    // Gender female narrows the list to the engine's female voices; the stored
+    // male voice keeps a row so the select never lies about what is saved.
+    expect(
+      Array.from((screen.getByLabelText('Voice') as HTMLSelectElement).options).map(
+        (option) => option.value,
+      ),
+    ).toEqual([
+      'edge-tts\u0000zh-CN-YunxiNeural',
+      'edge-tts\u0000zh-CN-XiaoxiaoNeural',
+      'edge-tts\u0000zh-CN-XiaoyiNeural',
+    ]);
+    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: '' } });
+    // 「未分配」 lifts the filter: every voice of the engine is listed in
+    // catalog order, and the stored voice no longer needs its extra row.
+    expect(
+      Array.from((screen.getByLabelText('Voice') as HTMLSelectElement).options).map(
+        (option) => option.value,
+      ),
+    ).toEqual([
+      'edge-tts\u0000zh-CN-XiaoxiaoNeural',
+      'edge-tts\u0000zh-CN-XiaoyiNeural',
+      'edge-tts\u0000zh-CN-YunxiNeural',
+    ]);
   });
 });

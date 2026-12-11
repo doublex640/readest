@@ -28,6 +28,16 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
   const { settings } = useSettingsStore();
 
   const [showPlayerSheet, setShowPlayerSheet] = useState(false);
+
+  // The sheet hands playback over to the roles dialog (多角色 button, speaker
+  // chip) and closes itself; the dialog answers with this event when it closes
+  // so the sheet comes back — a round trip, not a dead end. Reader-menu opens
+  // carry no origin and never fire it.
+  useEffect(() => {
+    const restore = () => setShowPlayerSheet(true);
+    document.addEventListener('reader-tools-closed-for-player', restore);
+    return () => document.removeEventListener('reader-tools-closed-for-player', restore);
+  }, []);
   const [miniPlayerHovered, setMiniPlayerHovered] = useState(false);
   const backButtonTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [shouldMountBackButton, setShouldMountBackButton] = useState(false);

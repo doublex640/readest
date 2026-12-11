@@ -6,6 +6,7 @@ import type {
   TTSBookPromptProfile,
   TTSRoleCharacter,
   TTSRoleGender,
+  TTSRolePoolCategory,
   TTSRolePoolItem,
   TTSRoleScanEntry,
   TTSRoleSpeakerMap,
@@ -35,6 +36,7 @@ import {
   setRoleTableScope,
   setVoiceForLang,
   voiceForLang,
+  voiceLang,
   type RoleVoiceSource,
 } from '@/services/tts/roleStore';
 import { sanitizeAliases } from '@/services/tts/roleAliases';
@@ -308,6 +310,17 @@ interface TTSRoleState {
   addPoolItems: (envConfig: EnvConfigType | null, items: TTSRolePoolItem[]) => number;
   removePoolItem: (envConfig: EnvConfigType | null, engineId: string, voiceUri: string) => void;
   togglePoolItem: (envConfig: EnvConfigType | null, engineId: string, voiceUri: string) => void;
+  // LOCAL CUSTOMIZATION (not upstream): which pool entry a fallback bucket
+  // speaks. The pool is ordered and the first enabled entry of a bucket wins,
+  // so "select this one in the assignment page" is a reorder that puts the
+  // chosen entry ahead of its bucket mates.
+  promotePoolFallback: (
+    envConfig: EnvConfigType | null,
+    category: TTSRolePoolCategory,
+    lang: string,
+    engineId: string,
+    voiceUri: string,
+  ) => void;
   // LOCAL CUSTOMIZATION: edit one pool entry in place. The characters that were
   // handed this voice while it was a candidate keep pointing at it, so the same
   // call rewrites their voice to the new engine/uri/style — otherwise editing
@@ -785,6 +798,26 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
         ? { ...item, enabled: !item.enabled }
         : item,
     );
+    updateGlobal(envConfig, state, set, { pool });
+  },
+
+  promotePoolFallback: (envConfig, category, lang, engineId, voiceUri) => {
+    const state = get();
+    const pool = [...(state.globalConfig.pool ?? [])];
+    const index = pool.findIndex(
+      (item) =>
+        item.engineId === engineId &&
+        item.voiceUri === voiceUri &&
+        item.category === category &&
+        (item.lang || voiceLang(item)) === lang,
+    );
+    if (index < 0) return;
+    const chosen = pool.splice(index, 1)[0]!;
+    // Slot it ahead of its bucket mates; other buckets keep their order.
+    const firstMate = pool.findIndex(
+      (item) => item.category === category && (item.lang || voiceLang(item)) === lang,
+    );
+    pool.splice(firstMate < 0 ? pool.length : firstMate, 0, chosen);
     updateGlobal(envConfig, state, set, { pool });
   },
 
