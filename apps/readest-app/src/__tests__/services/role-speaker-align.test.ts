@@ -3,6 +3,7 @@ import {
   alignSpeakerAnswers,
   parseRoles,
   selfIntroSpeaker,
+  speakerAnswersOf,
   tagSpeakerOf,
 } from '@/services/tts/roleAi';
 import type { TTSRoleTable } from '@/types/book';
@@ -175,8 +176,85 @@ describe('selfIntroSpeaker', () => {
     expect(selfIntroSpeaker('正是。', [cast], 'zh')).toBeNull();
   });
 
-  test('an unknown name is not attributed', () => {
+  test('a name the cast has never seen is still read from the text', () => {
+    // The paragraph is pure dialogue, so the cast pass created 张十五 and never
+    // 郭啸天. Returning null here is what kept the line on the wrong speaker.
+    expect(selfIntroSpeaker('俺姓郭，名叫郭啸天。', [], 'zh')).toBe('郭啸天');
+    expect(selfIntroSpeaker('俺姓郭，名叫郭啸天。', [cast], 'zh')).toBe('郭啸天');
+  });
+
+  test('an ordinary word after 我叫 is not a name', () => {
     expect(selfIntroSpeaker('在下姓段，名延庆。', [cast], 'zh')).toBeNull();
-    expect(selfIntroSpeaker('俺姓郭，名叫郭啸天。', [], 'zh')).toBeNull();
+    expect(selfIntroSpeaker('我认为这样不妥。', [cast], 'zh')).toBeNull();
+  });
+});
+
+describe('speakerAnswersOf', () => {
+  const cast: TTSRoleTable = {
+    id: 't3',
+    title: '射鵰',
+    scope: 'book',
+    updatedAt: 0,
+    characters: [
+      { id: 'c1', name: '张十五', aliases: ['张先生'], gender: 'male', voiceByLang: {} },
+      { id: 'c2', name: '郭啸天', aliases: [], gender: 'male', voiceByLang: {} },
+      { id: 'c3', name: '杨铁心', aliases: [], gender: 'male', voiceByLang: {} },
+    ],
+  };
+
+  // Paragraph 11 of 对话测试-射鵰英雄传: six quotes in a row with no narration
+  // tag. The model answered 张十五 six times, which is the shape that used to
+  // reach playback as "the whole paragraph in one voice".
+  const PARAGRAPH =
+    '“张先生，你可是从北方来吗？”那人道，“正是。”“小弟做东，请先生去饮上三杯如何？”' +
+    '“素不相识，怎敢叨扰？”“喝上三杯，那便相识了。俺姓郭，名叫郭啸天。”' +
+    '“这位是杨铁心杨兄弟。适才俺二人听先生说唱叶三姐节烈记，果然是说得好。”';
+
+  test('a blanket answer is cut down to what the text states', () => {
+    const answers = ['张十五', '张十五', '张十五', '张十五', '张十五', '张十五'];
+    const out = speakerAnswersOf(PARAGRAPH, answers, [cast], 'zh');
+    expect(out.length).toBe(6);
+    expect(out.filter(Boolean)).toEqual(['郭啸天']);
+  });
+
+  test('a quote that addresses somebody is not recorded as that person', () => {
+    const single = '“张先生，你可是从北方来吗？”';
+    const out = speakerAnswersOf(single, ['张十五'], [cast], 'zh');
+    expect(out).toEqual([null]);
+  });
+
+  test('a monologue that names nobody else keeps its answer', () => {
+    const monologue = '“俺只知道自己姓郭。”“旁的事一概不晓。”';
+    const out = speakerAnswersOf(monologue, ['郭啸天', '郭啸天'], [cast], 'zh');
+    expect(out).toEqual(['郭啸天', '郭啸天']);
+  });
+});
+
+describe('speakerAnswersOf without the introduced name in the cast', () => {
+  // The cast pass created only 张十五 for this chapter; 郭啸天 appears nowhere
+  // else. The paragraph still cannot be one speaker, and the quote still says
+  // who it is — so the guard has to work off the text, not the cast.
+  const zhangOnly: TTSRoleTable = {
+    id: 't4',
+    title: '射鵰',
+    scope: 'book',
+    updatedAt: 0,
+    characters: [
+      { id: 'c1', name: '张十五', aliases: ['张先生'], gender: 'male', voiceByLang: {} },
+    ],
+  };
+  const PARAGRAPH =
+    '“张先生，你可是从北方来吗？”那人道，“正是。”“小弟做东，请先生去饮上三杯如何？”' +
+    '“素不相识，怎敢叨扰？”“喝上三杯，那便相识了。俺姓郭，名叫郭啸天。”';
+
+  test('the introduced name is enough to distrust the blanket answer', () => {
+    const out = speakerAnswersOf(
+      PARAGRAPH,
+      ['张十五', '张十五', '张十五', '张十五'],
+      [zhangOnly],
+      'zh',
+    );
+    expect(out.length).toBe(5);
+    expect(out.filter(Boolean)).toEqual(['郭啸天']);
   });
 });

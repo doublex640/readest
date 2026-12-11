@@ -678,6 +678,8 @@ export const tagSpeakerOf = (
 // for that block only — the rest of the paragraph is left as the model had it.
 const SELF_INTRO_RE =
   /(?:(?:俺|我|在下|本人|小可|老朽|区区|小人|小女子|老身|老夫|妾身)\s*(?:姓|名叫|叫|是|乃)|(?:名叫|叫做|名字叫)|(?:在下|本人|小可|老朽|区区)\s*)\s*([\u4e00-\u9fff]{2,6})/g;
+/** Not a name: what follows 「我叫…/我认为…」 can be an ordinary word. */
+const SELF_INTRO_NAME_BAD = /^(认为|觉得|知道|明白|听说|听见|看见|想要|答应|相信|记得|说过|姓|名)/;
 
 /** The character who introduces himself by name inside this quote, if any. */
 export const selfIntroSpeaker = (
@@ -685,32 +687,131 @@ export const selfIntroSpeaker = (
   tables: readonly TTSRoleTable[] | undefined,
   lang: string | undefined,
 ): string | null => {
-  if (!tables?.length) return null;
   for (const match of block.matchAll(SELF_INTRO_RE)) {
-    const raw = match[1] ?? '';
-    // The capture runs on past a name (`名叫郭啸天，江湖人称…`), so try the
-    // longest reading that the cast actually knows before giving up.
-    for (const length of [6, 5, 4, 3, 2]) {
-      const candidate = raw.slice(0, length);
-      if (candidate.length < 2) break;
-      const hit = findCharacterByName(candidate, tables, lang);
-      if (hit) return hit.character.name;
+    const raw = String(match[1] ?? '').trim();
+    if (!raw) continue;
+    // A cast entry wins, so an alias still resolves to the card that owns it.
+    if (tables?.length) {
+      for (const length of [6, 5, 4, 3, 2]) {
+        const candidate = raw.slice(0, length);
+        if (candidate.length < 2) break;
+        const hit = findCharacterByName(candidate, tables, lang);
+        if (hit) return hit.character.name;
+      }
+    }
+    // 「俺姓郭，名叫郭啸天」 names somebody the cast has never heard of — the
+    // paragraph is pure dialogue, so the cast pass had no reason to create him.
+    // Returning null here is what left that line on 张十五 (and earlier on an
+    // invented 说话人): the one piece of text that states its speaker was read as
+    // unusable. The caller adds the name to the cast, which is what the reader
+    // needs before the line can be voiced at all.
+    if (
+      raw.length >= 2 &&
+      raw.length <= 4 &&
+      !SELF_INTRO_NAME_BAD.test(raw) &&
+      !isGenericAddress(raw)
+    )
+      return raw;
+  }
+  return null;
+};
+
+/**
+ * 「一段里所有人都是同一个说话人」是模型最容易失手的地方，而且这种失手不会
+ * 只错一句：整段都挂在同一个人名下，播放时整段都是他的声音。
+ *
+ * Two shapes produce it, and both are treated the same way here:
+ *   • one name came back for a paragraph that holds several quotes
+ *     (`speakerBlocksFor` would otherwise fan it out to every block);
+ *   • the same name came back three or more times in a row.
+ *
+ * The answer is only distrusted when the paragraph also names somebody else the
+ * cast knows — a real monologue mentions nobody but its speaker, so it keeps its
+ * answer. When it is distrusted, everything that cannot be proven is dropped
+ * instead of guessed: the reader then shows 「未识别」 for those lines, which the
+ * user can fix with one tap, rather than playing them in the wrong voice.
+ */
+const speakerAnswerIsBlanket = (
+  paragraph: string,
+  answers: SpeakerAnswers,
+  tables: readonly TTSRoleTable[] | undefined,
+): boolean => {
+  const named = answers.filter((answer): answer is string => Boolean(answer && answer.trim()));
+  if (!named.length) return false;
+  const cores = speakerBlockTexts(paragraph);
+  const singleNameFannedOut = answers.length === 1 && cores.length > 1;
+  const sameNameAgainAndAgain = new Set(named).size === 1 && named.length >= 3;
+  if (!singleNameFannedOut && !sameNameAgainAndAgain) return false;
+  const only = named[0]!;
+  // Somebody else in the same paragraph — named by the cast, or introducing
+  // himself in a quote the cast has not met yet. Either way the paragraph holds
+  // more than one speaker, so one name cannot own all of it.
+  for (const core of cores) {
+    const intro = selfIntroSpeaker(core, undefined, undefined);
+    if (intro && intro !== only) return true;
+  }
+  for (const table of tables ?? []) {
+    for (const character of table.characters) {
+      const name = String(character.name || '').trim();
+      if (name.length >= 2 && name !== only && paragraph.includes(name)) return true;
+    }
+  }
+  return false;
+};
+
+/** 对白里点名称呼的那个人是听话人，不可能是开口的人。 */
+const vocativeTargetOf = (
+  block: string,
+  tables: readonly TTSRoleTable[] | undefined,
+): string | null => {
+  for (const table of tables ?? []) {
+    for (const character of table.characters) {
+      const primary = String(character.name || '').trim();
+      if (primary.length < 2) continue;
+      // The quote calls the character by name or by an alias the cast already
+      // knows (`张先生` for 张十五), and says nothing about itself.
+      const names = [
+        primary,
+        ...(character.aliases ?? []).map((alias) => String(alias || '').trim()),
+      ];
+      for (const name of names) {
+        if (name.length < 2) continue;
+        const at = block.indexOf(name);
+        // 「张先生，你可是从北方来吗？」 — the name sits early and the quote is
+        // addressed to him. Callers run the self-introduction rule first, so a
+        // 「我郭啸天…」 never reaches here.
+        if (at >= 0 && at <= 6) return primary;
+      }
     }
   }
   return null;
 };
 
-/** Apply the self-introduction rule block by block; everything else is left alone. */
-const selfIntroCorrected = (
+/**
+ * The answer the paragraph is stored with: self-introductions win their own
+ * block, a blanket answer is reduced to what the text actually states, and a
+ * quote that addresses somebody is never recorded as that person speaking.
+ */
+export const speakerAnswersOf = (
   paragraph: string,
   answers: SpeakerAnswers,
   tables: readonly TTSRoleTable[] | undefined,
   lang: string | undefined,
 ): SpeakerAnswers => {
-  if (!tables?.length) return answers;
   const cores = speakerBlockTexts(paragraph);
+  const blanket = speakerAnswerIsBlanket(paragraph, answers, tables);
+  if (blanket) {
+    return cores.map((core) => selfIntroSpeaker(core, tables, lang));
+  }
   if (cores.length !== answers.length) return answers;
-  return answers.map((answer, index) => selfIntroSpeaker(cores[index]!, tables, lang) ?? answer);
+  return answers.map((answer, index) => {
+    const core = cores[index]!;
+    const intro = selfIntroSpeaker(core, tables, lang);
+    if (intro) return intro;
+    const addressed = vocativeTargetOf(core, tables);
+    if (addressed && answer === addressed) return null;
+    return answer;
+  });
 };
 
 /**
@@ -796,6 +897,10 @@ export async function aiDetectSpeakers(
       }
       throw err;
     }
+    const castsKnown = new Set<string>();
+    for (const table of tables ?? []) {
+      for (const character of table.characters) castsKnown.add(String(character.name || '').trim());
+    }
     for (const [index, names] of Object.entries(alignSpeakerAnswers(texts, parsed))) {
       const local = Number(index);
       const text = texts[local];
@@ -803,9 +908,17 @@ export async function aiDetectSpeakers(
       const tagged = tagSpeakerOf(text, tables, lang);
       const answers = tagged
         ? names.map(() => tagged)
-        : selfIntroCorrected(text, names, tables, lang);
+        : speakerAnswersOf(text, names, tables, lang);
       entries[speakerParagraphKey(text)] = answers;
       blocks.push(...speakerBlocksFor(text, answers));
+      // A name this paragraph introduced about itself, and the cast has never
+      // seen, still has to exist before its line can be voiced at all.
+      for (const name of answers) {
+        if (!name || castsKnown.has(name)) continue;
+        if (tables?.length && findCharacterByName(name, tables, lang)) continue;
+        castsKnown.add(name);
+        roles.push({ name, aliases: [], gender: '', age: '' });
+      }
       answered += 1;
     }
     roles.push(...parseRolesLeniently(raw));
