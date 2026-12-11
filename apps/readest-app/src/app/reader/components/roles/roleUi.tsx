@@ -1,6 +1,7 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { MdArrowDropDown, MdPlayArrow, MdStop } from 'react-icons/md';
+import { PiSpinner } from 'react-icons/pi';
 import type { TTSRoleAge, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { useVoicePreview, type VoicePreviewStatus } from '@/hooks/useVoicePreview';
@@ -476,16 +477,31 @@ export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
     // whether or not the row has a voice.
     <span className='inline-flex shrink-0' title={tip}>
       <button
+        // Same circular preview button as the system voice library
+        // (`components/tts/VoiceList.tsx`): bordered ring, filled/inverted while
+        // playing, spinner while loading. Size stays per-caller — the library
+        // row is 56px tall and uses 40px, the role pages' compact rows use
+        // 32px (role cards) and 28px (pool / assignment).
         className={clsx(
-          'btn btn-ghost btn-sm h-8 w-8 shrink-0 p-0',
-          disabledReason && 'opacity-30',
+          'eink-bordered flex h-8 w-8 shrink-0 items-center justify-center rounded-full transition-colors duration-150',
+          'focus-visible:ring-base-content/15 focus-visible:outline-hidden focus-visible:ring-2',
+          state
+            ? 'bg-base-content text-base-100 eink-inverted'
+            : 'not-eink:bg-base-200 hover:bg-base-300',
+          disabled && 'opacity-30',
           className,
         )}
         aria-label={label('Preview')}
         disabled={disabled}
         onClick={() => preview.toggle(voices, engineId, voiceUri)}
       >
-        {state ? <MdStop className='h-4 w-4' /> : <MdPlayArrow className='h-4 w-4' />}
+        {state === 'loading' ? (
+          <PiSpinner className='h-5 w-5 animate-spin' />
+        ) : state === 'playing' ? (
+          <MdStop className='h-5 w-5' />
+        ) : (
+          <MdPlayArrow className='h-5 w-5' />
+        )}
       </button>
     </span>
   );
@@ -553,8 +569,12 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.stopPropagation()}
         aria-label={label('Voice')}
-        className='select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
-        style={{ textAlignLast: 'end' }}
+        // The chevron is a separate trailing column, never overlaid on the
+        // text: on a phone a long label (威严老爷 · 豆包 TTS · 冷漠) used to push
+        // the `-ms-5` chevron out of view. Text is start-aligned so truncation
+        // keeps the beginning of the voice name; width hugs the content up to
+        // the cap, and only a very long label ellipsizes.
+        className='select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! ps-2! text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -564,7 +584,7 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
       </select>
       <MdArrowDropDown
         aria-hidden='true'
-        className='text-base-content/55 pointer-events-none -ms-5 h-5 w-5 shrink-0'
+        className='text-base-content/55 pointer-events-none ms-0.5 h-5 w-5 shrink-0'
       />
     </div>
   );

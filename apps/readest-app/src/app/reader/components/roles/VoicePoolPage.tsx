@@ -382,63 +382,72 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                     const labels = optionLabels(entry);
                     return (
                       <div key={key}>
-                        <div className='flex items-center gap-2 px-3 py-2'>
-                          <span className='text-base-content/45 w-4 shrink-0 text-xs'>
-                            {index + 1}
-                          </span>
-                          <div className='min-w-0 flex-1'>
-                            <div className='flex items-center gap-1.5'>
+                        <div className='px-3 py-2'>
+                          {/* Same two-row shape as a role card: identity +
+                              Edit/Delete on row 1, voice meta + preview +
+                              enable toggle on row 2. */}
+                          <div className='flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2'>
+                            <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
+                              <span className='text-base-content/45 w-4 shrink-0 text-xs'>
+                                {index + 1}
+                              </span>
                               <GenderMark gender={entry.gender} label={_} />
-                              <span className='truncate text-xs'>{entry.name}</span>
+                              <span className='min-w-0 flex-1 truncate text-xs'>{entry.name}</span>
                               <AgeBadge age={entry.age} label={_} />
+                              <span className='flex shrink-0 items-center gap-1'>
+                                <button
+                                  className={clsx(
+                                    'btn btn-ghost btn-sm h-8 px-2 text-xs',
+                                    editing === key && 'btn-active',
+                                  )}
+                                  aria-label={_('Edit')}
+                                  aria-expanded={editing === key}
+                                  onClick={() =>
+                                    setEditing((current) => (current === key ? '' : key))
+                                  }
+                                >
+                                  <MdEdit className='h-4 w-4' />
+                                </button>
+                                <button
+                                  className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                  aria-label={_('Delete')}
+                                  onClick={() => {
+                                    if (editing === key) setEditing('');
+                                    removePoolItem(envConfig, entry.engineId, entry.voiceUri);
+                                  }}
+                                >
+                                  <MdDelete className='h-4 w-4' />
+                                </button>
+                              </span>
                             </div>
-                            <div className='text-base-content/55 truncate text-xs'>
+                          </div>
+                          <div className='mt-0.5 flex min-w-0 items-center gap-1.5'>
+                            <span className='text-base-content/55 min-w-0 flex-1 truncate text-xs'>
                               {metaLine([
                                 engineDisplayName(entry.engineId, groups),
                                 langLabel(entry.lang) || '',
                                 !!labels.style && labels.style,
                                 !!labels.degree && `${labels.degreeName} ${labels.degree}`,
                               ])}
-                            </div>
+                            </span>
+                            <RoleVoicePreviewButton
+                              engineId={entry.engineId}
+                              voiceUri={entry.voiceUri}
+                              voices={voices}
+                              preview={preview}
+                              label={_}
+                              className='h-7 w-7'
+                            />
+                            <input
+                              type='checkbox'
+                              className='toggle toggle-xs shrink-0'
+                              checked={entry.enabled !== false}
+                              aria-label={_('Enabled')}
+                              onChange={() =>
+                                togglePoolItem(envConfig, entry.engineId, entry.voiceUri)
+                              }
+                            />
                           </div>
-                          <RoleVoicePreviewButton
-                            engineId={entry.engineId}
-                            voiceUri={entry.voiceUri}
-                            voices={voices}
-                            preview={preview}
-                            label={_}
-                            className='h-7 w-7'
-                          />
-                          <input
-                            type='checkbox'
-                            className='toggle toggle-xs'
-                            checked={entry.enabled !== false}
-                            aria-label={_('Enabled')}
-                            onChange={() =>
-                              togglePoolItem(envConfig, entry.engineId, entry.voiceUri)
-                            }
-                          />
-                          <button
-                            className={clsx(
-                              'btn btn-ghost btn-xs h-7 w-7 p-0',
-                              editing === key && 'btn-active',
-                            )}
-                            aria-label={_('Edit')}
-                            aria-expanded={editing === key}
-                            onClick={() => setEditing((current) => (current === key ? '' : key))}
-                          >
-                            <MdEdit className='h-3.5 w-3.5' />
-                          </button>
-                          <button
-                            className='btn btn-ghost btn-xs h-7 w-7 p-0'
-                            aria-label={_('Delete')}
-                            onClick={() => {
-                              if (editing === key) setEditing('');
-                              removePoolItem(envConfig, entry.engineId, entry.voiceUri);
-                            }}
-                          >
-                            <MdDelete className='h-3.5 w-3.5' />
-                          </button>
                         </div>
                         {editing === key && (
                           <PoolItemEditor
@@ -535,6 +544,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                     voices={voices}
                     preview={preview}
                     label={_}
+                    className='h-7 w-7'
                     installed={installedKeys.has(key)}
                     playing={preview.statusOfKey(item.engineId, item.voice.id)}
                   />

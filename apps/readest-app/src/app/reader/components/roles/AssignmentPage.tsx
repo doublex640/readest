@@ -443,7 +443,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       }
                     />
                   </div>
-                  <div className='col-span-2 flex min-w-0 items-center gap-2 sm:col-span-1'>
+                  <div className='col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-span-1'>
                     {outsidePool && (
                       <span
                         className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
@@ -454,7 +454,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       {_('Voice')}
                     </span>
                     <RoleVoiceSelect
-                      className='min-w-0 flex-1 sm:flex-none'
+                      className='min-w-0'
                       value={voiceOptionValue(voice)}
                       label={_}
                       onChange={(next) => {
@@ -522,13 +522,14 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               key={row.category}
               className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex sm:gap-3'
             >
-              {/* The label takes the slack so the voice description hugs the
-                  preview button instead of floating in the middle. */}
+              {/* LOCAL CUSTOMIZATION: same shape as the character rows — the
+                  category + hint sit on row 1 with the preview at its trailing
+                  edge, and the voice picker is a right-aligned second row. */}
               <div className='min-w-0 sm:flex-1'>
                 <div className='shrink-0 text-xs whitespace-nowrap'>{_(row.label)}</div>
                 <div className='text-base-content/55 truncate text-xs'>{_(row.hint)}</div>
               </div>
-              <div className='col-span-2 sm:order-last'>
+              <div className='justify-self-end sm:order-last'>
                 <RoleVoicePreviewButton
                   engineId={item?.engineId ?? ''}
                   voiceUri={item?.voiceUri ?? ''}
@@ -546,9 +547,9 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                   }
                 />
               </div>
-              <div className='col-span-2 flex min-w-0 items-center gap-2 sm:col-span-1'>
+              <div className='col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-span-1'>
                 <RoleVoiceSelect
-                  className='min-w-0 flex-1 sm:flex-none'
+                  className='min-w-0 sm:flex-none'
                   value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
                   label={_}
                   onChange={(next) => {

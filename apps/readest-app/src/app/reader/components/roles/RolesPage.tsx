@@ -811,17 +811,17 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
         </div>
         <div className='grid grid-cols-2 gap-2 sm:grid-cols-5'>
           <button
-            className='btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs'
+            className='btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs'
             disabled={!bookKey || !!singleBusy}
             onClick={handleExtract}
             title={_('Find speaker names in this chapter')}
           >
             <MdAutoFixHigh className='h-4 w-4 shrink-0' />
-            <span>{_('Extract Characters')}</span>
+            <span className='truncate'>{_('Extract Characters')}</span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs',
+              'btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs',
               singleBusy === 'gender' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -829,11 +829,11 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_('Infer gender and age for characters without them')}
           >
             <MdFace className='h-4 w-4 shrink-0' />
-            <span>{_('Fill Genders')}</span>
+            <span className='truncate'>{_('Fill Genders')}</span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs',
+              'btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs',
               singleBusy === 'speaker' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -841,11 +841,11 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_("Attribute this chapter's dialogue to its speakers")}
           >
             <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
-            <span>{_('Detect Speakers')}</span>
+            <span className='truncate'>{_('Detect Speakers')}</span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs',
+              'btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs',
               singleBusy === 'assign' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -853,11 +853,11 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_('Give every character in this book a voice')}
           >
             <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
-            <span>{_('Assign Voices')}</span>
+            <span className='truncate'>{_('Assign Voices')}</span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm col-span-2 h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs sm:col-span-1',
+              'btn btn-ghost btn-sm col-span-2 h-9 gap-1 px-2 text-xs sm:col-span-1',
               singleBusy === 'clean' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -865,7 +865,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_('Remove characters that do not appear in this book')}
           >
             <MdCleaningServices className='h-4 w-4 shrink-0' />
-            <span>{_('Clean Characters')}</span>
+            <span className='truncate'>{_('Clean Characters')}</span>
           </button>
         </div>
         {singlePhase && <p className='text-base-content/55 mt-2 text-xs'>{singlePhase}</p>}
@@ -1118,8 +1118,16 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                   )}
                                 </div>
                                 {character.aliases.length > 0 && (
-                                  <div className='text-base-content/55 mt-1 truncate text-xs'>
-                                    {character.aliases.join(' / ')}
+                                  <div className='mt-1 flex min-w-0 flex-wrap gap-1'>
+                                    {character.aliases.map((alias) => (
+                                      <span
+                                        key={alias}
+                                        className='badge badge-sm badge-ghost eink-bordered max-w-full shrink-0 text-[10px] font-normal'
+                                        title={alias}
+                                      >
+                                        <span className='truncate'>{alias}</span>
+                                      </span>
+                                    ))}
                                   </div>
                                 )}
                               </div>

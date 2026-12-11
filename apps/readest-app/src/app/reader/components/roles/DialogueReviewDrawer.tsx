@@ -178,8 +178,10 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
         currentLabel={_('Review line by line')}
         description={_('Changes apply at once; the next line uses the new voice.')}
         onBack={onBack}
+        titleFull
+        rightSlotBelow
         rightSlot={
-          <span className='text-base-content/60 shrink-0 text-xs'>
+          <span className='shrink-0'>
             {needle
               ? _('{{matched}} of {{total}} lines match', {
                   matched: searched.length,
@@ -192,7 +194,10 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
           </span>
         }
       />
-      <div className='flex min-h-0 flex-1 flex-col gap-3 px-4 pb-4'>
+      {/* LOCAL CUSTOMIZATION: no extra px-4 here — the tools dialog already
+          pads the whole panel, and an inner gutter made this page visibly
+          narrower than the four role tabs beside it. */}
+      <div className='flex min-h-0 flex-1 flex-col gap-3 pb-4'>
         <div className='flex gap-2'>
           <button
             type='button'

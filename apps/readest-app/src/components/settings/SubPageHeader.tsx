@@ -18,6 +18,14 @@ interface SubPageHeaderProps {
   onBack: () => void;
   /** Optional trailing content (e.g. Edit / Delete toggles). */
   rightSlot?: React.ReactNode;
+  /**
+   * LOCAL CUSTOMIZATION: put `rightSlot` on its own line under the description
+   * instead of sharing the breadcrumb row. Used where the trailing text is a
+   * status count long enough to squeeze the breadcrumb on a phone.
+   */
+  rightSlotBelow?: boolean;
+  /** Let the breadcrumb use the full row width (no clamp on the current label). */
+  titleFull?: boolean;
 }
 
 /**
@@ -43,6 +51,8 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
   description,
   onBack,
   rightSlot,
+  rightSlotBelow,
+  titleFull,
 }) => {
   useSettingsSubPageBack(onBack, currentLabel);
 
@@ -57,24 +67,35 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
           <button
             type='button'
             onClick={onBack}
-            className='hover:text-primary touch-target min-w-[1.5em] transition-colors duration-150 focus-visible:underline focus-visible:outline-hidden'
+            className={clsx(
+              'hover:text-primary touch-target min-w-[1.5em] shrink-0 transition-colors duration-150 focus-visible:underline focus-visible:outline-hidden',
+              !titleFull && 'truncate',
+            )}
           >
             {/* Cut inside the button: a clip on the button would cut its hit area too. */}
-            <span className='block truncate'>{parentLabel}</span>
+            <span className={clsx('block', !titleFull && 'truncate')}>{parentLabel}</span>
           </button>
           <MdChevronRight
             aria-hidden='true'
             className='text-base-content/40 h-5 w-5 shrink-0 rtl:-scale-x-100'
           />
-          <span className='text-base-content/70 max-w-[calc(100%-2.25rem-1.5em)] shrink-0 truncate'>
+          <span
+            className={clsx(
+              'text-base-content/70 shrink-0',
+              titleFull ? 'min-w-0' : 'max-w-[calc(100%-2.25rem-1.5em)] truncate',
+            )}
+          >
             {currentLabel}
           </span>
         </div>
-        {rightSlot}
+        {rightSlot && !rightSlotBelow && rightSlot}
       </div>
       {/* No explicit text-sm — description inherits .settings-content
           font-size (14px desktop / 16px mobile per src/styles/globals.css). */}
       {description && <p className='text-base-content/70 leading-relaxed'>{description}</p>}
+      {rightSlot && rightSlotBelow && (
+        <div className='text-base-content/60 mt-1.5 text-xs'>{rightSlot}</div>
+      )}
     </div>
   );
 };

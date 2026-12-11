@@ -534,7 +534,13 @@ const ReaderToolsDialog: React.FC = () => {
             // tab's CONTENT, never on this column: when the column scrolled, the
             // tab strip rolled out of view with the long pool list and there was
             // no way left to switch tabs.
-            mode === 'roles' && 'sm:h-[68vh] sm:overflow-hidden',
+            //
+            // LOCAL CUSTOMIZATION: this used to be `sm:` only, so on a phone the
+            // column grew with its content and the DIALOG body scrolled instead
+            // — the four tabs went away with it. Pin the column to the sheet's
+            // remaining height on every viewport; OverlayScrollbars owns the
+            // scroll and the tab strip stays frozen at the top.
+            mode === 'roles' && 'h-full min-h-0 overflow-hidden sm:h-[68vh]',
           )}
         >
           {mode === 'replace' && (
