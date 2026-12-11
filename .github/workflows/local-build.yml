@@ -81,6 +81,9 @@ jobs:
 
       - name: Build portable exe
         working-directory: apps/readest-app
+        shell: bash
+        # bash, not the default pwsh: PowerShell drops the single quotes around
+        # the JSON config and tauri then fails to parse {build:{...}}.
         env:
           NEXT_PUBLIC_APP_PLATFORM: tauri
           NEXT_PUBLIC_PORTABLE_APP: 'true'
