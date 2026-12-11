@@ -32,7 +32,7 @@ import { isSameCharacterName } from '@/services/tts/roleNames';
 import { planFallbackFill, type FallbackFillPlan } from '@/services/tts/roleFallbackFill';
 import { roleScanRunning, startRoleScan, stopRoleScan } from '@/services/tts/roleBookScan';
 import { eventDispatcher } from '@/utils/event';
-import { voicesForLang } from './roleUi';
+import { readChapterParagraphs, voicesForLang } from './roleUi';
 
 // LOCAL CUSTOMIZATION (not upstream): 「AI 识别」 as ONE continuous action.
 //
@@ -93,13 +93,16 @@ export interface RecognizePlan {
   timeoutSec: number;
 }
 
-const paragraphsOfCurrentSection = (bookKey: string): string[] => {
-  const view = useReaderStore.getState().getView(bookKey);
-  const doc = view?.renderer?.getContents?.()[0]?.doc;
-  return Array.from(doc?.body?.querySelectorAll('p, li, blockquote, h1, h2, h3, h4') ?? [])
-    .map((el) => el.textContent?.trim() ?? '')
-    .filter((text) => text.length > 0);
-};
+// LOCAL CUSTOMIZATION (not upstream): the recognition pass must read the SAME
+// paragraph list the review page and the hit counter read, or the two disagree.
+//
+// This function used to run its own query — `p, li, blockquote, h1…h4` with no
+// heading filter — so a chapter's `<h2>1</h2>` became the first paragraph, the
+// model read 「0|1」 as a label, numbered the rest of the chapter one place off,
+// and every answer was stored against the wrong paragraph. The review page
+// (which already filters headings) then showed 22 rows against a 23-row answer
+// set: 「请问您用车送我一下行吗？」 came back as 弗农姨父. One reader, one list.
+const paragraphsOfCurrentSection = (bookKey: string): string[] => readChapterParagraphs(bookKey);
 
 const currentSectionIndex = (bookKey: string): number => {
   const view = useReaderStore.getState().getView(bookKey);
