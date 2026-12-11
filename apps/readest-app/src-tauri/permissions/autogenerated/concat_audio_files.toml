@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-concat-audio-files"
+description = "Enables the concat_audio_files command without any pre-configured scope."
+commands.allow = ["concat_audio_files"]
+
+[[permission]]
+identifier = "deny-concat-audio-files"
+description = "Denies the concat_audio_files command without any pre-configured scope."
+commands.deny = ["concat_audio_files"]

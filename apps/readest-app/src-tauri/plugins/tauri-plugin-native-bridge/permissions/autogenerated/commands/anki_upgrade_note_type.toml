@@ -1,0 +1,13 @@
+# Automatically generated - DO NOT EDIT!
+
+"$schema" = "../../schemas/schema.json"
+
+[[permission]]
+identifier = "allow-anki-upgrade-note-type"
+description = "Enables the anki_upgrade_note_type command without any pre-configured scope."
+commands.allow = ["anki_upgrade_note_type"]
+
+[[permission]]
+identifier = "deny-anki-upgrade-note-type"
+description = "Denies the anki_upgrade_note_type command without any pre-configured scope."
+commands.deny = ["anki_upgrade_note_type"]
