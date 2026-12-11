@@ -8,6 +8,12 @@ name: Local build
 #     `tauri android init` (that would drop our build.gradle.kts / MainActivity.kt)
 
 on:
+  # workflow_dispatch only shows up once this file exists on the default branch,
+  # and this fork keeps `main` a clean upstream mirror. Pushing a `ci-*` tag on
+  # local/build is the trigger that works without touching main.
+  push:
+    tags:
+      - 'ci-*'
   workflow_dispatch:
     inputs:
       target:
@@ -21,7 +27,7 @@ permissions:
 
 jobs:
   exe:
-    if: ${{ inputs.target == 'exe' || inputs.target == 'both' }}
+    if: ${{ (github.event_name == 'push' && (contains(github.ref_name, 'exe') || contains(github.ref_name, 'both'))) || inputs.target == 'exe' || inputs.target == 'both' }}
     runs-on: windows-latest
     timeout-minutes: 60
     steps:
@@ -110,7 +116,7 @@ jobs:
           if-no-files-found: error
 
   apk:
-    if: ${{ inputs.target == 'apk' || inputs.target == 'both' }}
+    if: ${{ (github.event_name == 'push' && (contains(github.ref_name, 'apk') || contains(github.ref_name, 'both'))) || inputs.target == 'apk' || inputs.target == 'both' }}
     runs-on: ubuntu-latest
     timeout-minutes: 90
     steps:
