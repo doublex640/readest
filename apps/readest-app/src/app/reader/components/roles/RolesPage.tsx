@@ -1081,19 +1081,22 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                       })}
                                     </span>
                                   ) : null}
-                                  <span className='ms-auto flex shrink-0 items-center gap-1'>
+                                  <span className='ms-auto flex shrink-0 items-center gap-1 sm:hidden'>
                                     <button
-                                      className='btn btn-ghost btn-sm h-8 px-2 text-xs'
+                                      className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                      aria-label={_('Edit')}
+                                      title={_('Edit')}
                                       onClick={() => {
                                         setEditingId(character.id);
                                         setAliasDraft('');
                                       }}
                                     >
-                                      {_('Edit')}
+                                      <MdEdit className='h-4 w-4' />
                                     </button>
                                     <button
-                                      className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                      className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
                                       aria-label={_('Delete')}
+                                      title={_('Delete')}
                                       onClick={() =>
                                         removeCharacter(envConfig, table.id, character.id)
                                       }
@@ -1156,17 +1159,20 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                               )}
                               <span className='hidden shrink-0 items-center gap-1 sm:flex'>
                                 <button
-                                  className='btn btn-ghost btn-sm h-8 px-2 text-xs'
+                                  className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                  aria-label={_('Edit')}
+                                  title={_('Edit')}
                                   onClick={() => {
                                     setEditingId(character.id);
                                     setAliasDraft('');
                                   }}
                                 >
-                                  {_('Edit')}
+                                  <MdEdit className='h-4 w-4' />
                                 </button>
                                 <button
-                                  className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                  className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
                                   aria-label={_('Delete')}
+                                  title={_('Delete')}
                                   onClick={() => removeCharacter(envConfig, table.id, character.id)}
                                 >
                                   <MdDelete className='h-4 w-4' />
