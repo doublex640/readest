@@ -451,5 +451,13 @@
   "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.": "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.",
   "Off: sections already read are skipped. On: every section is read again — remembered next time.": "Off: sections already read are skipped. On: every section is read again — remembered next time.",
   "This book has one section, so there is nothing else to re-read.": "This book has one section, so there is nothing else to re-read.",
-  "{{count}} ages filled": "{{count}} ages filled"
+  "{{count}} ages filled": "{{count}} ages filled",
+  "Search character or voice name": "Search character or voice name",
+  "{{count}} of {{total}} characters shown": "{{count}} of {{total}} characters shown",
+  "matched by voice": "matched by voice",
+  "bulk actions still apply to the whole table": "bulk actions still apply to the whole table",
+  "No characters match this search.": "No characters match this search.",
+  "{{count}} characters": "{{count}} characters",
+  "Choose a voice": "Choose a voice",
+  "Current": "Current"
 }

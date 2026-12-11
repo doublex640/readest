@@ -1,6 +1,6 @@
 import clsx from 'clsx';
-import React, { useMemo } from 'react';
-import { MdCleaningServices, MdRecordVoiceOver, MdShuffle } from 'react-icons/md';
+import React, { useMemo, useState } from 'react';
+import { MdCleaningServices, MdRecordVoiceOver, MdSearch, MdShuffle } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSRolePoolItem, TTSRoleVoice } from '@/types/book';
@@ -102,6 +102,50 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   // the fallback list all print name · engine · language · style · strength,
   // so two same-named voices never read as two identical rows.
   const voiceMeta = useRoleVoiceMeta(groups, lang);
+
+  // LOCAL CUSTOMIZATION: search the assignment table. Matches a character by
+  // name / alias, or by the voice it currently reads with. Searching only
+  // filters what is shown — the bulk buttons above still act on every row of
+  // the table, which is why the result line says so explicitly.
+  const [query, setQuery] = useState('');
+  const normalizedQuery = query.trim().toLocaleLowerCase();
+  const matched = useMemo(() => {
+    const rows = table?.characters ?? [];
+    if (!normalizedQuery) return rows;
+    return rows.filter((character) => {
+      const voice = voiceForLang(character, lang);
+      const voiceName = (globalConfig.pool ?? []).find(
+        (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
+      )?.name;
+      const voiceLabel = voice?.voiceUri
+        ? voiceMeta(voice, { voiceName, label: _ })
+        : _('No voice assigned');
+      return (
+        character.name.toLocaleLowerCase().includes(normalizedQuery) ||
+        character.aliases.some((alias) => alias.toLocaleLowerCase().includes(normalizedQuery)) ||
+        voiceLabel.toLocaleLowerCase().includes(normalizedQuery)
+      );
+    });
+  }, [table, normalizedQuery, lang, globalConfig.pool, voiceMeta, _]);
+  // A search term that only matched voices (no name / alias) gets a hint line
+  // so the user knows why a row with an unrelated name is on screen.
+  const voiceOnlyMatch = useMemo(() => {
+    if (!normalizedQuery || !table) return false;
+    return (table.characters ?? []).some((character) => {
+      const voice = voiceForLang(character, lang);
+      const voiceName = (globalConfig.pool ?? []).find(
+        (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
+      )?.name;
+      const voiceLabel = voice?.voiceUri
+        ? voiceMeta(voice, { voiceName, label: _ })
+        : _('No voice assigned');
+      return (
+        voiceLabel.toLocaleLowerCase().includes(normalizedQuery) &&
+        !character.name.toLocaleLowerCase().includes(normalizedQuery) &&
+        !character.aliases.some((alias) => alias.toLocaleLowerCase().includes(normalizedQuery))
+      );
+    });
+  }, [table, normalizedQuery, lang, globalConfig.pool, voiceMeta, _]);
 
   // Same bucket rule as the pool page: an entry without a stored language
   // falls back to the language its voice id resolves to, so older entries do
@@ -254,6 +298,40 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             </span>
           </label>
 
+          {/* LOCAL CUSTOMIZATION: search sits above Language. Filters names and
+              the voices they read with; bulk buttons stay whole-table. */}
+          <label className='border-base-300 flex items-center gap-2 rounded-lg border px-3'>
+            <MdSearch className='text-base-content/50 h-4 w-4 shrink-0' />
+            <input
+              type='search'
+              className='input settings-content h-9 w-full min-w-0 border-0! bg-transparent! px-0! shadow-none! focus:border-0! focus:outline-hidden! focus:shadow-none!'
+              placeholder={_('Search character or voice name')}
+              aria-label={_('Search character or voice name')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            {query && (
+              <button
+                type='button'
+                className='text-base-content/50 shrink-0 px-1 text-lg leading-none'
+                aria-label={_('Clear search')}
+                onClick={() => setQuery('')}
+              >
+                ×
+              </button>
+            )}
+          </label>
+          {normalizedQuery && (
+            <div className='text-base-content/60 px-1 text-xs'>
+              {_('{{count}} of {{total}} characters shown', {
+                count: matched.length,
+                total: table?.characters.length ?? 0,
+              })}
+              {voiceOnlyMatch ? ' · ' + _('matched by voice') : ''}
+              {' · ' + _('bulk actions still apply to the whole table')}
+            </div>
+          )}
+
           {/* The whole page is scoped to one language: the table below shows
               that language's voices, and both bulk actions edit its slots. */}
           <BoxedList title={_('Language')}>
@@ -271,7 +349,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
           </BoxedList>
 
           <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 divide-y rounded-lg border'>
-            {table.characters.map((character) => {
+            {matched.length === 0 && normalizedQuery && (
+              <div className='text-base-content/60 p-4 text-center text-sm'>
+                {_('No characters match this search.')}
+              </div>
+            )}
+            {matched.map((character) => {
               const voice = voiceForLang(character, lang);
               const voiceName = (globalConfig.pool ?? []).find(
                 (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
@@ -318,11 +401,18 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                 ...entry,
                 label: labels[index]!,
               }));
+              // LOCAL CUSTOMIZATION: two rows on narrow screens (identity on
+              // row 1, voice picker spanning row 2) so neither the name nor the
+              // voice label gets squeezed to a single glyph. Wide screens keep
+              // the original single-line rhythm via `sm:flex`.
               return (
-                <div key={character.id} className='flex items-center gap-3 px-3 py-2'>
-                  <div className='flex min-w-0 flex-1 items-center gap-1.5'>
+                <div
+                  key={character.id}
+                  className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex sm:gap-3'
+                >
+                  <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
                     <GenderMark gender={character.gender} label={_} />
-                    <span className='truncate text-sm'>{character.name}</span>
+                    <span className='min-w-0 truncate text-sm font-medium'>{character.name}</span>
                     {hits.byRole.get(character.id) ? (
                       <span
                         className='badge badge-sm badge-ghost eink-bordered shrink-0'
@@ -334,45 +424,53 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       </span>
                     ) : null}
                   </div>
-                  {outsidePool && (
-                    <span
-                      className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
-                      title={_('Outside the pool for this language')}
+                  {/* Preview sits at the trailing edge of row 1 on phones, and
+                      at the very end of the line on desktop. */}
+                  <div className='justify-self-end sm:order-last'>
+                    <RoleVoicePreviewButton
+                      engineId={voice?.engineId ?? ''}
+                      voiceUri={voice?.voiceUri ?? ''}
+                      voices={voices}
+                      preview={preview}
+                      label={_}
+                      installed={
+                        !!voice?.voiceUri &&
+                        installedKeys.has(`${voice.engineId ?? ''}\u0000${voice.voiceUri ?? ''}`)
+                      }
+                      playing={preview.statusOfKey(voice?.engineId ?? '', voice?.voiceUri ?? '')}
+                      disabledReason={
+                        voice?.voiceUri ? undefined : _('No voice assigned, cannot preview')
+                      }
                     />
-                  )}
-                  <RoleVoiceSelect
-                    value={voiceOptionValue(voice)}
-                    label={_}
-                    onChange={(next) => {
-                      const picked = picks.find((item) => item.value === next);
-                      setCharacterVoice(
-                        envConfig,
-                        table.id,
-                        character.id,
-                        lang,
-                        picked?.voice ?? null,
-                      );
-                    }}
-                    options={picks}
-                  />
-                  {/* The trailing slot is a real button on every row: a voice-less
-                      row shows it dimmed and inert so the picker column stays put
-                      when a voice is picked or cleared. */}
-                  <RoleVoicePreviewButton
-                    engineId={voice?.engineId ?? ''}
-                    voiceUri={voice?.voiceUri ?? ''}
-                    voices={voices}
-                    preview={preview}
-                    label={_}
-                    installed={
-                      !!voice?.voiceUri &&
-                      installedKeys.has(`${voice.engineId ?? ''}\u0000${voice.voiceUri ?? ''}`)
-                    }
-                    playing={preview.statusOfKey(voice?.engineId ?? '', voice?.voiceUri ?? '')}
-                    disabledReason={
-                      voice?.voiceUri ? undefined : _('No voice assigned, cannot preview')
-                    }
-                  />
+                  </div>
+                  <div className='col-span-2 flex min-w-0 items-center gap-2 sm:col-span-1'>
+                    {outsidePool && (
+                      <span
+                        className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
+                        title={_('Outside the pool for this language')}
+                      />
+                    )}
+                    <span className='text-base-content/55 shrink-0 text-xs sm:hidden'>
+                      {_('Voice')}
+                    </span>
+                    <RoleVoiceSelect
+                      className='min-w-0 flex-1 sm:flex-none'
+                      value={voiceOptionValue(voice)}
+                      label={_}
+                      subject={character.name}
+                      onChange={(next) => {
+                        const picked = picks.find((item) => item.value === next);
+                        setCharacterVoice(
+                          envConfig,
+                          table.id,
+                          character.id,
+                          lang,
+                          picked?.voice ?? null,
+                        );
+                      }}
+                      options={picks}
+                    />
+                  </div>
                 </div>
               );
             })}
@@ -418,51 +516,62 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               : _('Not set'),
           );
           const picks = entries.map((entry, index) => ({ ...entry, label: labels[index]! }));
+          // LOCAL CUSTOMIZATION: same two-row layout as the character rows on
+          // phones; the category label must never wrap into a vertical column.
           return (
-            <div key={row.category} className='flex items-center gap-3 px-3 py-2'>
+            <div
+              key={row.category}
+              className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex sm:gap-3'
+            >
               {/* The label takes the slack so the voice description hugs the
                   preview button instead of floating in the middle. */}
-              <div className='min-w-0 flex-1'>
-                <div className='text-xs'>{_(row.label)}</div>
+              <div className='min-w-0 sm:flex-1'>
+                <div className='shrink-0 text-xs whitespace-nowrap'>{_(row.label)}</div>
                 <div className='text-base-content/55 truncate text-xs'>{_(row.hint)}</div>
               </div>
-              <RoleVoiceSelect
-                value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
-                label={_}
-                onChange={(next) => {
-                  const picked = bucket.find(
-                    (entry) => `${entry.engineId}\u0000${entry.voiceUri}` === next,
-                  );
-                  // First enabled entry of the bucket is the one playback
-                  // speaks, so "select this one" is a bucket-local reorder.
-                  if (picked) {
-                    promotePoolFallback(
-                      envConfig,
-                      row.category,
-                      langCode,
-                      picked.engineId,
-                      picked.voiceUri,
-                    );
+              <div className='col-span-2 sm:order-last'>
+                <RoleVoicePreviewButton
+                  engineId={item?.engineId ?? ''}
+                  voiceUri={item?.voiceUri ?? ''}
+                  voices={voices}
+                  preview={preview}
+                  label={_}
+                  className='h-7 w-7'
+                  installed={
+                    !!item?.voiceUri &&
+                    installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
                   }
-                }}
-                options={picks}
-              />
-              {/* Same trailing slot as the character rows: always a button, dim
-                  and inert while the bucket has no voice. */}
-              <RoleVoicePreviewButton
-                engineId={item?.engineId ?? ''}
-                voiceUri={item?.voiceUri ?? ''}
-                voices={voices}
-                preview={preview}
-                label={_}
-                className='h-7 w-7'
-                installed={
-                  !!item?.voiceUri &&
-                  installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
-                }
-                playing={preview.statusOfKey(item?.engineId ?? '', item?.voiceUri ?? '')}
-                disabledReason={item?.voiceUri ? undefined : _('No voice assigned, cannot preview')}
-              />
+                  playing={preview.statusOfKey(item?.engineId ?? '', item?.voiceUri ?? '')}
+                  disabledReason={
+                    item?.voiceUri ? undefined : _('No voice assigned, cannot preview')
+                  }
+                />
+              </div>
+              <div className='col-span-2 flex min-w-0 items-center gap-2 sm:col-span-1'>
+                <RoleVoiceSelect
+                  className='min-w-0 flex-1 sm:flex-none'
+                  value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
+                  label={_}
+                  subject={_(row.label)}
+                  onChange={(next) => {
+                    const picked = bucket.find(
+                      (entry) => `${entry.engineId}\u0000${entry.voiceUri}` === next,
+                    );
+                    // First enabled entry of the bucket is the one playback
+                    // speaks, so "select this one" is a bucket-local reorder.
+                    if (picked) {
+                      promotePoolFallback(
+                        envConfig,
+                        row.category,
+                        langCode,
+                        picked.engineId,
+                        picked.voiceUri,
+                      );
+                    }
+                  }}
+                  options={picks}
+                />
+              </div>
             </div>
           );
         })}

@@ -1,6 +1,8 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MdArrowDropDown, MdPlayArrow, MdStop } from 'react-icons/md';
+import { MdArrowDropDown, MdCheck, MdPlayArrow, MdStop } from 'react-icons/md';
+import ModalPortal from '@/components/ModalPortal';
+import { useEnv } from '@/context/EnvContext';
 import type { TTSRoleAge, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { useVoicePreview, type VoicePreviewStatus } from '@/hooks/useVoicePreview';
@@ -491,7 +493,95 @@ interface RoleVoiceSelectProps {
   options: { value: string; label: string }[];
   label: (key: string) => string;
   className?: string;
+  /** Who this picker edits — pinned in the mobile sheet's header so the user
+   *  can always tell whose voice is changing even while the list covers rows. */
+  subject?: string;
 }
+
+// LOCAL CUSTOMIZATION: on phones a native <select> popup is painted in the top
+// layer and, when the row sits low, flips upward and covers the very row that
+// opened it — with a long voice list the checked entry is lost among dozens.
+// This bottom sheet keeps the subject + current voice in a fixed header, marks
+// the current entry, and closes on pick. Desktop keeps the native select.
+interface VoicePickerSheetProps {
+  subject?: string;
+  currentLabel: string;
+  options: { value: string; label: string }[];
+  value: string;
+  onPick: (value: string) => void;
+  onClose: () => void;
+  label: (key: string) => string;
+}
+
+const VoicePickerSheet: React.FC<VoicePickerSheetProps> = ({
+  subject,
+  currentLabel,
+  options,
+  value,
+  onPick,
+  onClose,
+  label,
+}) => {
+  useEffect(() => {
+    // Claim Escape in the capture phase so the surrounding tools dialog does
+    // not close along with the sheet.
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.stopPropagation();
+      onClose();
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    return () => window.removeEventListener('keydown', onKeyDown, true);
+  }, [onClose]);
+
+  return (
+    <ModalPortal>
+      <div
+        className='bg-base-100 border-base-300 eink-bordered flex max-h-[75vh] w-full flex-col rounded-t-2xl border-t shadow-2xl'
+        role='dialog'
+        aria-modal='true'
+        aria-label={label('Voice')}
+        onKeyDown={(event) => event.stopPropagation()}
+      >
+        <div className='border-base-300 shrink-0 border-b px-4 pt-2 pb-3'>
+          <div className='bg-base-300 mx-auto mb-3 h-1 w-10 rounded-full opacity-60' />
+          <div className='text-sm font-medium'>
+            {subject ? `${label('Choose a voice')} · ${subject}` : label('Choose a voice')}
+          </div>
+          <div className='text-base-content/55 mt-0.5 truncate text-xs'>
+            {label('Current')}: {currentLabel}
+          </div>
+        </div>
+        <div className='min-h-0 flex-1 overflow-y-auto overscroll-contain p-2'>
+          {options.map((option) => (
+            <button
+              key={option.value}
+              type='button'
+              className={`flex w-full items-center gap-2 rounded-md px-3 py-2.5 text-start text-sm ${
+                option.value === value ? 'bg-base-200 font-medium' : ''
+              }`}
+              onClick={() => {
+                onPick(option.value);
+                onClose();
+              }}
+            >
+              <MdCheck
+                aria-hidden='true'
+                className={`text-success h-4 w-4 shrink-0 ${option.value === value ? '' : 'opacity-0'}`}
+              />
+              <span className='min-w-0 flex-1 truncate'>{option.label}</span>
+            </button>
+          ))}
+        </div>
+        <div className='border-base-300 shrink-0 border-t px-4 py-2'>
+          <button type='button' className='btn btn-ghost h-9 w-full' onClick={onClose}>
+            {label('Cancel')}
+          </button>
+        </div>
+      </div>
+    </ModalPortal>
+  );
+};
 
 // Chromeless voice picker for a row that is *not* a `<SettingsRow>`.
 //
@@ -513,8 +603,11 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
   options,
   label,
   className,
+  subject,
 }) => {
+  const { appService } = useEnv();
   const selectRef = useRef<HTMLSelectElement>(null);
+  const [sheetOpen, setSheetOpen] = useState(false);
 
   useEffect(() => {
     const select = selectRef.current;
@@ -531,6 +624,44 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
     select.addEventListener('keydown', onKeyDown);
     return () => select.removeEventListener('keydown', onKeyDown);
   }, []);
+
+  const currentLabel = options.find((option) => option.value === value)?.label ?? label('None');
+
+  // LOCAL CUSTOMIZATION: phones get the context-pinned bottom sheet instead of
+  // the native popup. The trigger reuses the same chromeless look and label as
+  // the desktop select below, so the two paths are visually interchangeable.
+  if (appService?.isMobile) {
+    return (
+      <>
+        <div className={clsx('flex min-w-0 items-center', className)}>
+          <button
+            type='button'
+            className='select settings-content h-9 w-auto max-w-full min-w-0 cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0!'
+            style={{ textAlignLast: 'end' }}
+            aria-label={`${label('Voice')} — ${subject ?? currentLabel}`}
+            onClick={() => setSheetOpen(true)}
+          >
+            {currentLabel}
+          </button>
+          <MdArrowDropDown
+            aria-hidden='true'
+            className='text-base-content/55 pointer-events-none -ms-5 h-5 w-5 shrink-0'
+          />
+        </div>
+        {sheetOpen && (
+          <VoicePickerSheet
+            subject={subject}
+            currentLabel={currentLabel}
+            options={options}
+            value={value}
+            label={label}
+            onPick={onChange}
+            onClose={() => setSheetOpen(false)}
+          />
+        )}
+      </>
+    );
+  }
 
   return (
     // Same anchor pairing as `SettingsSelect`, so the picker lines up with the

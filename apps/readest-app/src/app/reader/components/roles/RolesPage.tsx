@@ -683,9 +683,12 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             key={table.id}
             className='bg-base-100 border-base-300 eink-bordered overflow-hidden rounded-lg border'
           >
-            <div className='flex w-full items-center gap-1.5 px-3 py-2'>
+            {/* LOCAL CUSTOMIZATION: two rows on narrow screens — the title on
+                row 1 with the edit/delete buttons, the status badges on row 2 —
+                so a long table name is never squeezed to 「对...」. */}
+            <div className='grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1.5 gap-y-1 px-3 py-2 sm:flex sm:gap-1.5'>
               <button
-                className='flex min-w-0 flex-1 items-center gap-2 text-start'
+                className='col-span-3 flex min-w-0 items-center gap-2 text-start sm:col-span-1 sm:flex-1'
                 aria-label={_('Table options')}
                 onClick={() => setExpanded((prev) => ({ ...prev, [table.id]: !prev[table.id] }))}
               >
@@ -698,32 +701,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                 <span className='min-w-0 flex-1 truncate text-sm font-medium'>
                   {table.title || _('Untitled Table')}
                 </span>
-                <span
-                  className={clsx(
-                    'badge eink-bordered badge-sm shrink-0',
-                    isOwn || isGlobal
-                      ? 'badge-info badge-outline'
-                      : 'badge-ghost text-base-content/60',
-                  )}
-                >
-                  {isOwn ? _('Current Book') : isGlobal ? _('Global') : _('Not in This Book')}
-                </span>
-                <span className='text-base-content/50 shrink-0 text-xs'>
-                  {table.characters.length}
-                </span>
-                {/* Speakers are part of the table, so a foreign card shows
-                    whether attaching it will bring attribution data too. */}
-                {!!table.speakerMap?.blocks?.length && (
-                  <span
-                    className='badge badge-ghost badge-sm text-base-content/60 eink-bordered shrink-0'
-                    title={_('{{count}} dialogue lines attributed', {
-                      count: table.speakerMap.blocks.length,
-                    })}
-                  >
-                    <MdRecordVoiceOver className='me-0.5 h-3 w-3' />
-                    {table.speakerMap.blocks.length}
-                  </span>
-                )}
               </button>
               <button
                 className='btn btn-ghost btn-sm h-8 w-8 shrink-0 p-0'
@@ -741,6 +718,34 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
               >
                 <MdDelete className='h-4 w-4' />
               </button>
+              <div className='col-span-3 flex min-w-0 items-center gap-1.5 sm:col-span-1'>
+                <span
+                  className={clsx(
+                    'badge eink-bordered badge-sm shrink-0',
+                    isOwn || isGlobal
+                      ? 'badge-info badge-outline'
+                      : 'badge-ghost text-base-content/60',
+                  )}
+                >
+                  {isOwn ? _('Current Book') : isGlobal ? _('Global') : _('Not in This Book')}
+                </span>
+                <span className='text-base-content/50 shrink-0 text-xs'>
+                  {_('{{count}} characters', { count: table.characters.length })}
+                </span>
+                {/* Speakers are part of the table, so a foreign card shows
+                    whether attaching it will bring attribution data too. */}
+                {!!table.speakerMap?.blocks?.length && (
+                  <span
+                    className='badge badge-ghost badge-sm text-base-content/60 eink-bordered shrink-0'
+                    title={_('{{count}} dialogue lines attributed', {
+                      count: table.speakerMap.blocks.length,
+                    })}
+                  >
+                    <MdRecordVoiceOver className='me-0.5 h-3 w-3' />
+                    {table.speakerMap.blocks.length}
+                  </span>
+                )}
+              </div>
             </div>
 
             {isOpen && (
@@ -838,17 +843,56 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                       return (
                         <div key={character.id} className='px-3 py-2'>
                           {!isEditing ? (
-                            <div className='flex items-start gap-2'>
-                              <div className='min-w-0 flex-1'>
-                                {/* The voice rides on the name line: the two
-                                    belong together (who reads with what), and
-                                    the line below is left to the aliases, which
-                                    are the only part that needs real width. */}
+                            // LOCAL CUSTOMIZATION: two rows on narrow screens —
+                            // identity + actions on row 1, the voice/badges on
+                            // row 2 — so the name and voice never eat each
+                            // other's width. Wide screens keep one line.
+                            <div className='flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2'>
+                              <div className='min-w-0 sm:flex-1'>
                                 <div className='flex min-w-0 items-center gap-1.5'>
                                   <GenderMark gender={character.gender} label={_} />
-                                  <span className='max-w-[50%] truncate font-medium'>
+                                  <span className='min-w-0 flex-1 truncate font-medium'>
                                     {character.name}
                                   </span>
+                                  {/* Actions join row 1 on phones; on desktop
+                                      they sit at the far end of the line. */}
+                                  <span className='flex shrink-0 items-center gap-1 sm:hidden'>
+                                    <button
+                                      className='btn btn-ghost btn-sm h-8 px-2 text-xs'
+                                      onClick={() => {
+                                        setEditingId(character.id);
+                                        setAliasDraft('');
+                                      }}
+                                    >
+                                      {_('Edit')}
+                                    </button>
+                                    <button
+                                      className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                      aria-label={_('Delete')}
+                                      onClick={() =>
+                                        removeCharacter(envConfig, table.id, character.id)
+                                      }
+                                    >
+                                      <MdDelete className='h-4 w-4' />
+                                    </button>
+                                  </span>
+                                  <span className='hidden sm:contents'>
+                                    <AgeBadge age={character.age} label={_} />
+                                    {hits.byRole.get(character.id) ? (
+                                      <span
+                                        className='badge badge-sm badge-ghost eink-bordered shrink-0'
+                                        title={_(
+                                          'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
+                                        )}
+                                      >
+                                        {_('{{count}} sentences', {
+                                          count: hits.byRole.get(character.id),
+                                        })}
+                                      </span>
+                                    ) : null}
+                                  </span>
+                                </div>
+                                <div className='mt-0.5 flex min-w-0 items-center gap-1.5 sm:hidden'>
                                   <AgeBadge age={character.age} label={_} />
                                   {hits.byRole.get(character.id) ? (
                                     <span
@@ -862,9 +906,13 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                       })}
                                     </span>
                                   ) : null}
+                                </div>
+                                {/* Voice on its own row on phones; folded back
+                                    onto the name line on desktop. */}
+                                <div className='flex min-w-0 items-center gap-1.5'>
                                   <span
                                     className={clsx(
-                                      'min-w-0 truncate text-xs',
+                                      'min-w-0 flex-1 truncate text-xs sm:flex-none',
                                       voice?.voiceUri
                                         ? 'text-base-content/55'
                                         : 'text-base-content/40',
@@ -874,6 +922,17 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                       ? voiceMeta(voice, { voiceName, label: _ })
                                       : _('No voice assigned')}
                                   </span>
+                                  {voice?.voiceUri && (
+                                    <span className='shrink-0 sm:hidden'>
+                                      <RoleVoicePreviewButton
+                                        engineId={voice.engineId}
+                                        voiceUri={voice.voiceUri}
+                                        voices={voiceChoices}
+                                        preview={preview}
+                                        label={_}
+                                      />
+                                    </span>
+                                  )}
                                 </div>
                                 {character.aliases.length > 0 && (
                                   <div className='text-base-content/55 mt-1 truncate text-xs'>
@@ -882,30 +941,34 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                 )}
                               </div>
                               {voice?.voiceUri && (
-                                <RoleVoicePreviewButton
-                                  engineId={voice.engineId}
-                                  voiceUri={voice.voiceUri}
-                                  voices={voiceChoices}
-                                  preview={preview}
-                                  label={_}
-                                />
+                                <span className='hidden sm:inline-flex'>
+                                  <RoleVoicePreviewButton
+                                    engineId={voice.engineId}
+                                    voiceUri={voice.voiceUri}
+                                    voices={voiceChoices}
+                                    preview={preview}
+                                    label={_}
+                                  />
+                                </span>
                               )}
-                              <button
-                                className='btn btn-ghost btn-sm h-8 px-2 text-xs'
-                                onClick={() => {
-                                  setEditingId(character.id);
-                                  setAliasDraft('');
-                                }}
-                              >
-                                {_('Edit')}
-                              </button>
-                              <button
-                                className='btn btn-ghost btn-sm h-8 w-8 p-0'
-                                aria-label={_('Delete')}
-                                onClick={() => removeCharacter(envConfig, table.id, character.id)}
-                              >
-                                <MdDelete className='h-4 w-4' />
-                              </button>
+                              <span className='hidden shrink-0 items-center gap-1 sm:flex'>
+                                <button
+                                  className='btn btn-ghost btn-sm h-8 px-2 text-xs'
+                                  onClick={() => {
+                                    setEditingId(character.id);
+                                    setAliasDraft('');
+                                  }}
+                                >
+                                  {_('Edit')}
+                                </button>
+                                <button
+                                  className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                  aria-label={_('Delete')}
+                                  onClick={() => removeCharacter(envConfig, table.id, character.id)}
+                                >
+                                  <MdDelete className='h-4 w-4' />
+                                </button>
+                              </span>
                             </div>
                           ) : (
                             <div className='flex flex-col gap-2.5'>

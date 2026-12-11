@@ -17,6 +17,7 @@ import {
   serializeRoleExport,
   type RoleImportSummary,
 } from '@/services/tts/roleTransfer';
+import { OverlayScrollbarsComponent } from 'overlayscrollbars-react';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { eventDispatcher } from '@/utils/event';
 import Dialog from '@/components/Dialog';
@@ -569,11 +570,21 @@ const ReaderToolsDialog: React.FC = () => {
                 ))}
               </div>
 
-              {/* One scroll container under the strip: only the tab's own content
-                  moves, so the strip stays reachable at any scroll offset. Plain
-                  block flow inside — the pages lay themselves out exactly as
-                  they did when they owned the scroll. */}
-              <div className='min-h-0 flex-1 overflow-y-auto'>
+              {/* LOCAL CUSTOMIZATION: only the tab's own content moves, so the
+                  strip stays reachable. OverlayScrollbars gives the same
+                  theme-aware, clickable track as the system Settings panels —
+                  Android WebViews hide native scrollbars. Do NOT turn on the
+                  Dialog's `useOverlayScroll`: that would wrap the strip too and
+                  roll it out of view. */}
+              <OverlayScrollbarsComponent
+                className='min-h-0 flex-1'
+                options={{
+                  scrollbars: { autoHide: 'scroll', clickScroll: true },
+                  showNativeOverlaidScrollbars: false,
+                  overflow: { x: 'hidden', y: 'scroll' },
+                }}
+                defer
+              >
                 {rolesTab === 'characters' && (
                   <RolesPage
                     bookKey={sideBarBookKey}
@@ -601,7 +612,7 @@ const ReaderToolsDialog: React.FC = () => {
                   />
                 )}
                 {rolesTab === 'prompts' && <PromptPage bookKey={sideBarBookKey} />}
-              </div>
+              </OverlayScrollbarsComponent>
             </>
           )}
 

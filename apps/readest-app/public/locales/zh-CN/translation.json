@@ -3539,5 +3539,13 @@
   "This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.": "本节 {{paragraphs}} 段，需要 {{requests}} 次 AI 请求（每次最多 {{batch}} 段）。",
   "Off: sections already read are skipped. On: every section is read again — remembered next time.": "不勾：已扫过的章节跳过。勾上：每一节都重读——并记住这个选择。",
   "This book has one section, so there is nothing else to re-read.": "本书只有一节，没有别的章节可重扫。",
-  "{{count}} ages filled": "补齐 {{count}} 个年龄"
+  "{{count}} ages filled": "补齐 {{count}} 个年龄",
+  "Search character or voice name": "搜索角色名或音色名",
+  "{{count}} of {{total}} characters shown": "显示 {{count}} / {{total}} 个角色",
+  "matched by voice": "按音色匹配",
+  "bulk actions still apply to the whole table": "批量操作仍作用于整张表",
+  "No characters match this search.": "没有匹配的角色。",
+  "{{count}} characters": "{{count}} 个角色",
+  "Choose a voice": "选择音色",
+  "Current": "当前"
 }
