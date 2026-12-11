@@ -957,6 +957,19 @@
     position-try-fallbacks: flip-inline, flip-block;
   }
 
+  /* LOCAL CUSTOMIZATION: the assignment table's voice picker lists dozens of
+     voices. On a phone, opening one near the bottom flipped it above the row
+     and covered the very name being edited. Prefer the block-end (below the
+     control) side and cap the height so a long list scrolls inside the popup
+     instead of blanketing the rows. flip-block stays as the last fallback for
+     controls truly near the screen bottom — the same rule as system settings. */
+  :where(.role-voice-picker)::picker(select) {
+    position-area: bottom span-self-end;
+    position-try-fallbacks: flip-inline, flip-block;
+    max-height: min(22rem, 50vh);
+    overflow-y: auto;
+  }
+
   :where(.select) option {
     overflow: hidden;
     text-overflow: ellipsis;

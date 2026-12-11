@@ -457,7 +457,6 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       className='min-w-0 flex-1 sm:flex-none'
                       value={voiceOptionValue(voice)}
                       label={_}
-                      subject={character.name}
                       onChange={(next) => {
                         const picked = picks.find((item) => item.value === next);
                         setCharacterVoice(
@@ -552,7 +551,6 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                   className='min-w-0 flex-1 sm:flex-none'
                   value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
                   label={_}
-                  subject={_(row.label)}
                   onChange={(next) => {
                     const picked = bucket.find(
                       (entry) => `${entry.engineId}\u0000${entry.voiceUri}` === next,
