@@ -44,9 +44,13 @@ import {
   ROLE_MAX_CHARACTERS_MAX,
   ROLE_MAX_CHARACTERS_MIN,
   ROLE_TIMEOUT_DEFAULT_SEC,
+  ROLE_VOICE_TEMPERATURE_DEFAULT,
+  ROLE_VOICE_TEMPERATURE_MAX,
+  ROLE_VOICE_TEMPERATURE_MIN,
   roleBatchOf,
   roleMaxCharactersOf,
   roleTimeoutOf,
+  voiceTemperatureOf,
 } from '@/services/tts/roleAi';
 import { BoxedList, SettingLabel, SettingsRow, SettingsSwitchRow } from './primitives';
 
@@ -171,6 +175,7 @@ const AIPanel: React.FC = () => {
   );
   const [roleBatch, setRoleBatch] = useState(roleBatchOf(aiSettings));
   const [roleMax, setRoleMax] = useState(roleMaxCharactersOf(aiSettings));
+  const [voiceTemperature, setVoiceTemperature] = useState(voiceTemperatureOf(aiSettings));
   const defaultFieldsRef = useRef<ProfileFields | null>(null);
   if (!defaultFieldsRef.current) {
     defaultFieldsRef.current = fieldsFromState({
@@ -235,6 +240,11 @@ const AIPanel: React.FC = () => {
     setRoleMax(roleMaxCharactersOf(aiSettings));
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [aiSettings.roleMaxCharacters]);
+
+  useEffect(() => {
+    setVoiceTemperature(voiceTemperatureOf(aiSettings));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [aiSettings.voiceTemperature]);
 
   const saveAiSetting = useCallback(
     async (key: keyof AISettings, value: AISettings[keyof AISettings]) => {
@@ -1355,6 +1365,36 @@ const AIPanel: React.FC = () => {
           'Applies to the 「AI Recognize」 button and the whole-book scan. Narration itself is not affected.',
         )}
       >
+        <SettingsRow
+          label={_('Voice assignment temperature')}
+          description={_(
+            '0 = same voices every time; higher = a fresh mix on re-assignment. Other AI steps stay at 0.',
+          )}
+        >
+          <input
+            type='number'
+            className='input w-24 text-end'
+            min={ROLE_VOICE_TEMPERATURE_MIN}
+            max={ROLE_VOICE_TEMPERATURE_MAX}
+            step={0.1}
+            value={voiceTemperature}
+            aria-label={_('Voice assignment temperature')}
+            onChange={(event) => setVoiceTemperature(Number(event.target.value) || 0)}
+            onBlur={() =>
+              saveAiSetting(
+                'voiceTemperature',
+                Math.max(
+                  ROLE_VOICE_TEMPERATURE_MIN,
+                  Math.min(
+                    ROLE_VOICE_TEMPERATURE_MAX,
+                    voiceTemperature || ROLE_VOICE_TEMPERATURE_DEFAULT,
+                  ),
+                ),
+              )
+            }
+          />
+        </SettingsRow>
+
         <SettingsRow
           label={_('Timeout per AI request (seconds)')}
           description={_('A local model can take longer; a timeout stops the run')}

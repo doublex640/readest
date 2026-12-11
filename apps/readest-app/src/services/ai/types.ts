@@ -123,6 +123,15 @@ export interface AISettings {
   roleMaxCharacters?: number;
 
   /**
+   * LOCAL CUSTOMIZATION (not upstream): temperature of the voice-assignment
+   * pass only (0–1, default 0). The other four role-AI tasks are classification
+   * work and are pinned to 0 in `roleAi.ts`; voice picking is the one pass the
+   * user may want to vary between runs. Raising it trades repeatability for a
+   * fresh set of voices on a re-run.
+   */
+  voiceTemperature?: number;
+
+  /**
    * LOCAL CUSTOMIZATION (not upstream): the 「重新扫描已扫过的章节」 box of the
    * recognition dialog. Remembered because it is a working preference, not a
    * per-run decision — someone who switched model provider still wants the

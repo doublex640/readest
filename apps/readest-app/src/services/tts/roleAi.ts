@@ -325,6 +325,27 @@ export const roleMaxCharactersOf = (aiSettings: AISettings | undefined): number 
   );
 };
 
+// LOCAL CUSTOMIZATION (not upstream): the role-AI calls other than voice
+// assignment are classification tasks — the speaker of a quote, the sex of a
+// name, the cast of a chapter — and must be reproducible: the same text run
+// twice has to give the same answer (measured 17/19 vs 19/19 on 哈利波特 with a
+// local qwen4-35b-a3b, no temperature field sent). Those four are pinned to 0.
+// Voice assignment is different: the user may want a fresh set of voices on a
+// re-run, so its temperature is a setting (default 0 = stable, raise for
+// variety), read here and passed only to that one pass.
+export const ROLE_VOICE_TEMPERATURE_DEFAULT = 0;
+export const ROLE_VOICE_TEMPERATURE_MIN = 0;
+export const ROLE_VOICE_TEMPERATURE_MAX = 1;
+
+export const voiceTemperatureOf = (aiSettings: AISettings | undefined): number => {
+  const value = Number(aiSettings?.voiceTemperature);
+  if (!Number.isFinite(value)) return ROLE_VOICE_TEMPERATURE_DEFAULT;
+  return Math.max(
+    ROLE_VOICE_TEMPERATURE_MIN,
+    Math.min(ROLE_VOICE_TEMPERATURE_MAX, Math.round(value * 100) / 100),
+  );
+};
+
 /**
  * One abort signal for both the per-request timeout and the caller's own
  * cancellation (the whole-book scan's 「中断」). `abortedByCaller` lets a caller
@@ -406,6 +427,7 @@ export async function aiCreateCharacters(
         model: provider.getModel(),
         system: systemPrompt,
         prompt: numbered,
+        temperature: 0,
         providerOptions,
         abortSignal: gate.signal,
       });
@@ -688,6 +710,7 @@ export async function aiDetectSpeakers(
         model: provider.getModel(),
         system,
         prompt: numbered,
+        temperature: 0,
         providerOptions,
         abortSignal: gate.signal,
       });
@@ -766,6 +789,7 @@ const askRoleAi = async (
   prompt: string,
   timeoutMs = roleTimeoutOf(aiSettings),
   signal?: AbortSignal,
+  temperature = 0,
 ): Promise<string> => {
   if (!aiCreateReady(aiSettings)) {
     throw new AiUnavailableError('AI 助手未启用或模型服务未配置：请先到 设置 → AI 助手 配置');
@@ -780,6 +804,7 @@ const askRoleAi = async (
       model: provider.getModel(),
       system,
       prompt,
+      temperature,
       providerOptions: noThinkProviderOptions(aiSettings),
       abortSignal: gate.signal,
     });
@@ -891,7 +916,9 @@ export const aiAssignVoices = async (
   const prompt = `候选音色（id | 序号 | 名称 | 性别 | 年龄，id 必须从这里选）：\n${lines.join(
     '\n',
   )}\n\n待分配角色：\n${roles.join('\n')}\n\n按 JSON 返回角色名到候选音色 id 的映射。`;
-  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
+  const json = parseJsonObject(
+    await askRoleAi(aiSettings, system, prompt, timeoutMs, signal, voiceTemperatureOf(aiSettings)),
+  );
   const answers = json['voices'] ?? json['voiceAssignments'] ?? json['assignments'] ?? {};
   const byId = new Map(candidates.map((item) => [`${item.engineId}|${item.voiceUri}`, item]));
   const out: Record<string, { engineId: string; voiceUri: string }> = {};

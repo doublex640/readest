@@ -430,6 +430,8 @@
   "This book already has a table in use — narrow the global table on its card first": "This book already has a table in use — narrow the global table on its card first",
   "Recognition settings": "Recognition settings",
   "Per book": "Per book",
+  "Voice assignment temperature": "Voice assignment temperature",
+  "0 = same voices every time; higher = a fresh mix on re-assignment. Other AI steps stay at 0.": "0 = same voices every time; higher = a fresh mix on re-assignment. Other AI steps stay at 0.",
   "Timeout per AI request (seconds)": "Timeout per AI request (seconds)",
   "A local model answering 60 paragraphs can take longer than three minutes.": "A local model answering 60 paragraphs can take longer than three minutes.",
   "Character limit per book": "Character limit per book",

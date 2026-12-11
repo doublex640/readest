@@ -3418,6 +3418,8 @@
   "This book already has a table in use — narrow the global table on its card first": "本書已有一張在用的表——請先在卡片上把全局表改為本書專用",
   "Recognition settings": "識別設定",
   "Per book": "按書",
+  "Voice assignment temperature": "分配音色溫度",
+  "0 = same voices every time; higher = a fresh mix on re-assignment. Other AI steps stay at 0.": "0 = 每次分配結果一致；調高則在重新分配時換一批音色。其餘 AI 步驟固定為 0。",
   "Timeout per AI request (seconds)": "單次 AI 請求逾時（秒）",
   "A local model answering 60 paragraphs can take longer than three minutes.": "本地模型讀 60 段可能超過三分鐘。",
   "Character limit per book": "每本書角色上限",

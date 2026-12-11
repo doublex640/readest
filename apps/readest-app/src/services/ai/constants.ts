@@ -35,6 +35,7 @@ export const DEFAULT_AI_SETTINGS: AISettings = {
   openrouterEmbeddingModel: '',
 
   disableThinking: false,
+  voiceTemperature: 0,
   roleSystemPrompt: '',
   createSystemPrompt: '',
   genderSystemPrompt: '',
