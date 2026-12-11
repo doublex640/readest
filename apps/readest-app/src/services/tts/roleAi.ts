@@ -9,7 +9,7 @@ import {
   speakerBlocksFor,
   speakerParagraphKey,
 } from './speakerMap';
-import { sanitizeAliases } from './roleAliases';
+import { isGenericAddress, sanitizeAliases } from './roleAliases';
 import { normalizeRoleAge } from './voiceAge';
 
 // LOCAL CUSTOMIZATION (not upstream): "create characters with AI" — the first
@@ -44,7 +44,7 @@ type AiPromptSource = Pick<
 export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你小说正文的若干段，列出其中实际出场的人物。
 
 规则：
-1. 名字用人名或称呼，不要用"他""她"这类代词
+1. 名字用人名或称呼，不要用"他""她"这类代词，也不要把"说话人""那人""这人""此人""众人""大家"这类泛称或指示词当成角色名——它们指代谁要看上下文，本身不是一个人
 2. 别名必须在提供的原文中逐字出现，且与主名指向同一人；不要推测、翻译或编造
 3. 别名去重，每个角色最多 10 个
 4. sex 字段：0 表示女，1 表示男，无法判断填 null
@@ -86,6 +86,7 @@ export const AI_CLEANUP_PROMPT = `你是小说角色名单清洗器。下面是�
 
 规则：
 1. 出现次数为 0 的才可能删除；出现次数大于 0 的一律保留，绝不删除
+1a. 唯一的例外是"说话人""那人""这人""此人""众人""大家"这类泛称——它们本来就指代别人，正文里的"说话人"越多不代表真有这个人，无论次数多少都删
 2. 出现次数为 0 且明显不是人名的删掉：地名、身份职位、身体部位、虚词、动作残片、语气词
 3. 出现次数为 0、像真实人名的也删掉——它是别的书或上一轮识别带进来的，正文里没有这个人
 4. 同一人的多个残缺写法：正文出现过的那种保留，没出现过的删掉
@@ -201,10 +202,18 @@ export interface AiCreateOptions {
   onProgress?: (done: number, total: number) => void;
 }
 
-const cleanName = (value: unknown): string =>
-  String(value || '')
+/* The model returns 「说话人」「那人」 as names when the text narrates
+   「那说话人将木板敲了几下，说道」 — they are pronouns, not people, and each one
+   became a card that owned every line the narrator used them in. The prompt now
+   forbids them, and this is the backstop for when it does it anyway: a rejected
+   name leaves the line unattributed, so the rule-based tag wins instead of a
+   cast member who does not exist. */
+const cleanName = (value: unknown): string => {
+  const name = String(value || '')
     .trim()
     .slice(0, 24);
+  return isGenericAddress(name) ? '' : name;
+};
 
 const normalizeSex = (value: unknown): TTSRoleGender => {
   if (value === 0 || value === '0' || value === 'female') return 'female';
@@ -465,7 +474,7 @@ export async function aiCreateCharacters(
 export const AI_SPEAKER_SYSTEM_PROMPT = `你是小说角色识别专家。给你小说正文的若干段，每行格式为「段落编号|段落内容」，判断每一段里**每一处双引号对白**的说话人。
 
 规则：
-1. 说话人用人名或称呼，不要用"他""她"等代词
+1. 说话人用人名或称呼，不要用"他""她"等代词。原文写「那说话人说道」「那人道」时，那不是名字，要回指上文最近明确点名的那个人；实在找不到是谁，填 null，不要照抄"说话人""那人""此人""众人"
 2. 按双引号在段落里出现的先后顺序回答：第 1 处双引号对白对应数组第 1 项，第 2 处对应第 2 项，依此类推
 3. 数组长度必须等于该段双引号对白（以开引号算）的数量：一处对白被段落断开、上一段只有开引号、下一段只有闭引号时，仍然只算一处，两段都要给同一个说话人；段落里没有双引号对白时返回 []，不要省略、不要合并相邻的两处对白
 4. 只有一两个字的应答（如"哼""嗯""哦""好""是"）也是双引号对白，要按上下文判断是谁在回应——应答者通常是上一句说话人在对话的那个人，不是提问的人
@@ -475,6 +484,7 @@ export const AI_SPEAKER_SYSTEM_PROMPT = `你是小说角色识别专家。给你
 8. 别名去重，每个角色最多返回 10 个别名
 9. roles 中每个角色必须带 sex 字段：0 表示女，1 表示男，无法判断填 null
 10. 对白里用"您""请"这类敬语，通常是晚辈、下属或求人者对长辈、上位者说话，被敬称的一方是听话人而不是说话人；对白里点名称呼某人（如"哦——弗农姨父？"）时，被点名的人同样是听话人。紧挨上一段叙述里刚提到的人，不因此就成下一句对白的说话人
+11. 同一段里常常有多个人轮流说话：每一处对白都单独按上下文判，不要因为上一处判了某人，就把这一段剩下的对白全部沿用给他。判断依据按可靠程度排列——对白前后的"某某道/说道/笑道"标签最可靠；对白里自称（"俺姓郭，名叫郭啸天""在下…""我姓…"）说明说话人就是这个自称的人；对白里称呼对方（"张先生""这位…""您"）说明被称呼的人在听、不是开口的人
 
 只返回 JSON，不要其他文字。格式：
 {"speakers": {"0": ["角色名", "角色名"], "1": []}, "roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1}]}`;
@@ -510,6 +520,10 @@ export interface AiDetectSpeakersResult {
 const cleanSpeaker = (value: unknown): string | null => {
   const name = String(value ?? '').trim();
   if (!name || name === 'null' || name === '旁白' || name === '无' || name === '未知') return null;
+  // 「说话人」「那人」answer the question with a pronoun: keeping them would put
+  // every such line on one invented character, which is worse than leaving the
+  // line to the rule-based pass.
+  if (isGenericAddress(name)) return null;
   return name;
 };
 
@@ -1004,16 +1018,24 @@ export const aiCleanupCharacters = async (options: AiCleanupOptions): Promise<Ai
   const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
   const known = new Map(characters.map((item) => [item.name.trim(), item.hits ?? 0]));
   const rawRemove = json['remove'];
-  const remove = Array.isArray(rawRemove)
-    ? [
-        ...new Set(
-          rawRemove
+  // Cards named 「说话人」「那人」 are wrong by construction and are cleaned even if
+  // the model says nothing — a cast created before the names were filtered at
+  // creation time is exactly the case this has to repair without the user
+  // hunting the two entries down by hand.
+  const generic = characters
+    .map((item) => item.name.trim())
+    .filter((name) => name && isGenericAddress(name));
+  const remove = [
+    ...new Set([
+      ...generic,
+      ...(Array.isArray(rawRemove)
+        ? rawRemove
             .map((value) => String(value || '').trim())
             // The local count is the final say: a name the chapter contains is
             // never proposed, whatever the model answered.
-            .filter((name) => known.has(name) && (known.get(name) ?? 0) <= 0),
-        ),
-      ]
-    : [];
+            .filter((name) => known.has(name) && (known.get(name) ?? 0) <= 0)
+        : []),
+    ]),
+  ];
   return { remove };
 };

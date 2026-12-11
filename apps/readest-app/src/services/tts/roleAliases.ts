@@ -21,6 +21,54 @@ const STRUCTURE_BAD =
 const GENERIC_BAD = /说话人|小人|老爷|军官|奸贼|大坏人|头儿|带兵的|此人|其人|家伙|他们|她们/;
 const DEMONSTRATIVE_BAD = /^[那这]/;
 
+/* LOCAL CUSTOMIZATION (L135): 「说话人」「那人」能指代任何人，它们既不是角色名，
+  也不能当别名。`GENERIC_BAD` below already rejects them as aliases, but a
+   character's own name was never checked at all: 对话测试-射鵰英雄传 came back
+   from the cast pass with two cards named 「说话人」 (20 lines) and 「那人」
+   (11 lines), and every one of those lines then played in a voice belonging to
+   nobody. The match is on the WHOLE name — `<那>英` or `<那>图鲁` are real names
+   and must survive — so this is a set plus one anchored pattern, not a substring
+   test. */
+const GENERIC_ADDRESS = new Set([
+  '说话人',
+  '说话的人',
+  '旁白',
+  '叙述者',
+  '那人',
+  '这人',
+  '此人',
+  '其人',
+  '那位',
+  '这位',
+  '对方',
+  '来人',
+  '有人',
+  '某人',
+  '旁人',
+  '众人',
+  '众位',
+  '大家',
+  '他们',
+  '她们',
+  '你们',
+  '二人',
+  '两人',
+  '俩人',
+  '那二人',
+  '这二人',
+  '那两人',
+  '这两人',
+]);
+const GENERIC_ADDRESS_RE =
+  /^(那|这|此|其)(人|位|个|厮|汉子|妇人|女子|男子|少年|老头|老者|孩子|家伙|小子|姑娘|和尚|道士|官人|客人|后生)$/;
+
+/** A whole name that only points at somebody, never names him. */
+export const isGenericAddress = (value: unknown): boolean => {
+  const name = norm(value);
+  if (!name) return false;
+  return GENERIC_ADDRESS.has(name) || GENERIC_ADDRESS_RE.test(name);
+};
+
 /** 与角色性别冲突的称呼；按性别判，合法的「德思礼先生」不会被误删。 */
 const FEMALE_TERMS =
   /妻子|浑家|夫人|太太|姑娘|小姐|女人|妇女|婆婆|母亲|妈妈|姐姐|妹妹|嫂子|娘子|女儿|丫头|姨母|婶婶/;

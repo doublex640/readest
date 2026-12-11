@@ -1,5 +1,5 @@
 import { describe, expect, test } from 'vitest';
-import { alignSpeakerAnswers, tagSpeakerOf } from '@/services/tts/roleAi';
+import { alignSpeakerAnswers, parseRoles, tagSpeakerOf } from '@/services/tts/roleAi';
 import type { TTSRoleTable } from '@/types/book';
 
 // A chapter shaped like a real one: narration, quote, narration, quote.
@@ -113,5 +113,29 @@ describe('tagSpeakerOf', () => {
 
   test('no cast means no tag', () => {
     expect(tagSpeakerOf('“我不知道。”哈利说。', [], 'zh')).toBeNull();
+  });
+});
+
+describe('parseRoles', () => {
+  // 对话测试-射鵰英雄传, cast pass: the reply carried 张十五/叶三姐 plus two
+  // entries the text only ever used as pronouns. Cards were created for both,
+  // and every narration line using 说话人 / 那人 gave them a voice.
+  test('drops cast entries that are only pronouns', () => {
+    const raw = JSON.stringify({
+      roles: [
+        { name: '张十五', sex: 1, aliases: ['张先生'] },
+        { name: '说话人', sex: null },
+        { name: '那人', sex: null },
+        { name: '叶三姐', sex: 0 },
+      ],
+    });
+    expect(parseRoles(raw).map((role) => role.name)).toEqual(['张十五', '叶三姐']);
+  });
+
+  test('keeps a pronoun in the alias list out of the table too', () => {
+    const raw = JSON.stringify({
+      roles: [{ name: '张十五', sex: 1, aliases: ['张先生', '那人', '说话人'] }],
+    });
+    expect(parseRoles(raw)[0]?.aliases).toEqual(['张先生']);
   });
 });

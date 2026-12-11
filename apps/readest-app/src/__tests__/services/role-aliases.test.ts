@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { isBadAlias, isRelationalPhrase, sanitizeAliases } from '@/services/tts/roleAliases';
+import {
+  isBadAlias,
+  isGenericAddress,
+  isRelationalPhrase,
+  sanitizeAliases,
+} from '@/services/tts/roleAliases';
 
 // LOCAL CUSTOMIZATION: the alias check every surface shares. These are the real
 // values the model produced for 射雕英雄传 (a male 郭啸天 whose aliases described
@@ -98,5 +103,27 @@ describe('sanitizeAliases', () => {
   test('a non-array is an empty list, not a crash', () => {
     expect(sanitizeAliases(undefined, { name: '哈利' })).toEqual([]);
     expect(sanitizeAliases('哈利', { name: '哈利' })).toEqual([]);
+  });
+});
+
+describe('isGenericAddress', () => {
+  // The two cards 对话测试-射鵰英雄传 produced from the cast pass: 「说话人」 took
+  // 20 lines and 「那人」 took 11, because the narration says 那说话人将木板敲了
+  // 几下 / 那人道 and the model copied the pronoun into the name field.
+  test('pronouns and vocatives are not names', () => {
+    expect(isGenericAddress('说话人')).toBe(true);
+    expect(isGenericAddress('那人')).toBe(true);
+    expect(isGenericAddress('此人')).toBe(true);
+    expect(isGenericAddress('这汉子')).toBe(true);
+    expect(isGenericAddress('众人')).toBe(true);
+    expect(isGenericAddress(' 那人 ')).toBe(true);
+  });
+
+  test('a real name beginning with 那 still survives', () => {
+    expect(isGenericAddress('那英')).toBe(false);
+    expect(isGenericAddress('那图鲁')).toBe(false);
+    expect(isGenericAddress('张十五')).toBe(false);
+    expect(isGenericAddress('叶三姐')).toBe(false);
+    expect(isGenericAddress('')).toBe(false);
   });
 });

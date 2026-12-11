@@ -47,11 +47,17 @@ describe('speakerSystemPrompt', () => {
     // Qwen3.8-Flash-Next swap speakers across a whole scene. Re-measured on
     // 2026-12-11 against qwen4-35b-a3b at temperature 0: the same rule lifts this
     // chapter from 15/16 to 16/16 (the miss was 「第几站台？」 read as 姨妈) and
-    // changes nothing on 射雕 (12 paras) or 网文1 (41 paras) — so the guard is
+    // changes nothing on 射雕 (12 paras) or 网文1 (41 paras) — so the guard was
     // lifted. If a future model regresses, put the hint in the book prompt
     // instead of widening the shared rules again.
     const rules = AI_SPEAKER_SYSTEM_PROMPT.split('\n').filter((line) => /^\d+\. /.test(line));
-    expect(rules).toHaveLength(10);
+    // Rule 11 answers a failure the ten could not: on 对话测试-射鵰英雄传 the model
+    // gave every quoted block of one paragraph the same name (张十五), including
+    // lines he was answering. It only says "judge each block separately and do
+    // not carry the previous answer over", which is a narrower claim than the
+    // vocative rule that caused the earlier swap.
+    expect(rules).toHaveLength(11);
     expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('敬语');
+    expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('不要因为上一处判了某人');
   });
 });
