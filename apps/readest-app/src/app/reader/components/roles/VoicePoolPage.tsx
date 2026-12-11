@@ -392,9 +392,13 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                                 {index + 1}
                               </span>
                               <GenderMark gender={entry.gender} label={_} />
-                              <span className='min-w-0 flex-1 truncate text-xs'>{entry.name}</span>
+                              <span className='max-w-24 shrink-0 truncate text-xs'>
+                                {entry.name}
+                              </span>
+                              {/* LOCAL CUSTOMIZATION: age hugs the voice name;
+                                  the actions are pushed to the trailing edge. */}
                               <AgeBadge age={entry.age} label={_} />
-                              <span className='flex shrink-0 items-center gap-1'>
+                              <span className='ms-auto flex shrink-0 items-center gap-1'>
                                 <button
                                   className={clsx(
                                     'btn btn-ghost btn-sm h-8 px-2 text-xs',
@@ -531,7 +535,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                   <div className='min-w-0 flex-1'>
                     <div className='flex items-center gap-1.5'>
                       <GenderMark gender={item.voice.gender} label={_} />
-                      <span className='truncate text-xs'>{item.voice.name}</span>
+                      <span className='max-w-24 shrink-0 truncate text-xs'>{item.voice.name}</span>
                       <AgeBadge age={voiceAgeOf(item.engineId, item.voice.id)} label={_} />
                     </div>
                     <div className='text-base-content/55 truncate text-xs'>

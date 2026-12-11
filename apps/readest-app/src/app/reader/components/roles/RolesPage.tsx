@@ -298,6 +298,12 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
 
   // The toolbar's 「提取角色」 is book-scoped: it scans this chapter and files
   // the confirmed chips into this book's table (never a global one).
+  //
+  // LOCAL CUSTOMIZATION: on a fresh book with no table attached, create the
+  // table and file the found names straight in — the user asked for extraction
+  // to produce a usable cast in one click, not another set of chips to confirm.
+  // Once a table already takes part in this book, keep the old flow (chips the
+  // user confirms one by one), so an existing cast is never silently changed.
   const handleExtract = () => {
     if (!bookKey || singleBusy) return;
     const paragraphs = chapterParagraphs();
@@ -308,6 +314,28 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
     setSingleBusy('extract');
     try {
       const names = suggestCharacterNames(paragraphs);
+      const hash = bookHashOf(bookKey);
+      const hasTable = (store.globalConfig.tables ?? []).some(
+        (item) =>
+          item.enabled !== false && (bookHashOf(item.bookKey) === hash || item.scope === 'global'),
+      );
+      if (!hasTable) {
+        const table = ensureBookTable(envConfig);
+        if (table && names.length) {
+          const added = addCharacters(
+            envConfig,
+            table.id,
+            names.map((item) => item.name),
+          );
+          setRuleTargetId(null);
+          setRuleSuggestions(null);
+          toast(
+            'success',
+            _('Created a character table with {{count}} characters', { count: added }),
+          );
+          return;
+        }
+      }
       const table = ensureBookTable(envConfig);
       setRuleTargetId(table?.id ?? null);
       setRuleSuggestions(names.map((item) => ({ name: item.name, count: item.count })));
@@ -1034,12 +1062,26 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                               <div className='min-w-0 sm:flex-1'>
                                 <div className='flex min-w-0 items-center gap-1.5'>
                                   <GenderMark gender={character.gender} label={_} />
-                                  <span className='min-w-0 flex-1 truncate font-medium'>
+                                  <span className='max-w-24 shrink-0 truncate font-medium'>
                                     {character.name}
                                   </span>
-                                  {/* Actions join row 1 on phones; on desktop
-                                      they sit at the far end of the line. */}
-                                  <span className='flex shrink-0 items-center gap-1 sm:hidden'>
+                                  {/* LOCAL CUSTOMIZATION: age + sentence count sit
+                                      right after the name, not at the far end of
+                                      the row; Edit/Delete are pushed to the tail. */}
+                                  <AgeBadge age={character.age} label={_} />
+                                  {hits.byRole.get(character.id) ? (
+                                    <span
+                                      className='badge badge-sm badge-ghost eink-bordered shrink-0'
+                                      title={_(
+                                        'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
+                                      )}
+                                    >
+                                      {_('{{count}} sentences', {
+                                        count: hits.byRole.get(character.id),
+                                      })}
+                                    </span>
+                                  ) : null}
+                                  <span className='ms-auto flex shrink-0 items-center gap-1'>
                                     <button
                                       className='btn btn-ghost btn-sm h-8 px-2 text-xs'
                                       onClick={() => {
@@ -1059,36 +1101,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                                       <MdDelete className='h-4 w-4' />
                                     </button>
                                   </span>
-                                  <span className='hidden sm:contents'>
-                                    <AgeBadge age={character.age} label={_} />
-                                    {hits.byRole.get(character.id) ? (
-                                      <span
-                                        className='badge badge-sm badge-ghost eink-bordered shrink-0'
-                                        title={_(
-                                          'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
-                                        )}
-                                      >
-                                        {_('{{count}} sentences', {
-                                          count: hits.byRole.get(character.id),
-                                        })}
-                                      </span>
-                                    ) : null}
-                                  </span>
-                                </div>
-                                <div className='mt-0.5 flex min-w-0 items-center gap-1.5 sm:hidden'>
-                                  <AgeBadge age={character.age} label={_} />
-                                  {hits.byRole.get(character.id) ? (
-                                    <span
-                                      className='badge badge-sm badge-ghost eink-bordered shrink-0'
-                                      title={_(
-                                        'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
-                                      )}
-                                    >
-                                      {_('{{count}} sentences', {
-                                        count: hits.byRole.get(character.id),
-                                      })}
-                                    </span>
-                                  ) : null}
                                 </div>
                                 {/* Voice on its own row on phones; folded back
                                     onto the name line on desktop. */}

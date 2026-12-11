@@ -293,6 +293,8 @@ export const useRoleRecognize = (options: {
       // Set when the background scan takes ownership of the run state: from then
       // on it, not this function, is what clears it when it finishes.
       let background = false;
+      // LOCAL CUSTOMIZATION: a fresh run always starts with a clean stop flag.
+      sectionStopRequested = false;
       // The switch goes on BEFORE the pass: the background scan writes chapter
       // by chapter, and a chapter written while the switch is off would play
       // with the engine default until this page was opened again.
@@ -319,22 +321,39 @@ export const useRoleRecognize = (options: {
             lang,
             phase: say,
             _,
+            shouldStop: sectionStopped,
           });
           return summary;
         });
 
-        // ④ voices, so the section can be listened to right away
+        // A stop inside the section pass keeps what was done; no voices, no
+        // background scan — the user asked to halt after the current work.
+        if (sectionStopRequested) {
+          toast('warning', `${_('AI recognition stopped')}：${text}${fallbackNote}`);
+          return;
+        }
+
+        // ④ voices, so the section can be listened to right away. A stop
+        // pressed here finishes the voice assignment, then halts before the
+        // background scan — the exact per-step semantics of the Stop button.
         const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
         if (table) {
           say(_('Assigning voices…'));
           await assignVoices(table);
+        }
+        if (sectionStopRequested) {
+          toast(
+            'warning',
+            `${_('AI recognition stopped')} · ${_('Voices assigned for the current step')}`,
+          );
+          return;
         }
 
         // ⑤ the rest of the book, in the background
         const remaining = wantsRescan
           ? totalSections - 1
           : Math.max(plan?.sections ?? totalSections - 1, 0);
-        if (scope === 'book' && table && totalSections > 1) {
+        if (scope === 'book' && table && totalSections > 1 && !sectionStopRequested) {
           // Two different "done"s, so two different words: this one ends the
           // SECTION, and the book is still being read behind it.
           toast(
@@ -508,20 +527,36 @@ const runScan = async (args: {
  * The three passes over the open section — cast, genders, dialogue — plus the
  * cap that keeps a runaway model from filling the table with bystanders.
  */
+// LOCAL CUSTOMIZATION (not upstream): cooperative stop for the one-click
+// 「AI 识别」 flow. The stop button sets this flag; the flow checks it BETWEEN
+// model calls, so the request already in flight finishes and its result is kept
+// — nothing is half-written. Cleared at the start of every run.
+let sectionStopRequested = false;
+export const requestSectionStop = () => {
+  sectionStopRequested = true;
+};
+const sectionStopped = () => sectionStopRequested;
+
 const recognizeSection = async (args: {
   envConfig: EnvConfigType | null;
   bookKey: string;
   lang: string;
   phase: (text: string) => void;
   _: (key: string, vars?: Record<string, string | number>) => string;
+  /** Cooperative stop, checked between the model passes. */
+  shouldStop?: () => boolean;
 }): Promise<{ text: string; added: number; recognised: number }> => {
-  const { envConfig, bookKey, lang, phase, _ } = args;
+  const { envConfig, bookKey, lang, phase, _, shouldStop } = args;
+  const stopped = () => (shouldStop ? shouldStop() : sectionStopped());
   const paragraphs = paragraphsOfCurrentSection(bookKey);
   if (!paragraphs.length) return { text: '', added: 0, recognised: 0 };
   const aiSettings = useSettingsStore.getState().settings?.aiSettings;
   if (!aiSettings) return { text: '', added: 0, recognised: 0 };
   const store = useTTSRoleStore.getState();
   const bookPrompt = store.bookConfig.bookPrompt ?? '';
+  // Stop pressed during the fallback-fill step: no AI pass has begun, so do
+  // not start 「提取角色」 at all.
+  if (stopped()) return { text: _('Stopped after the current step'), added: 0, recognised: 0 };
 
   const characters: AiCharacterSuggestion[] = await aiCreateCharacters({
     paragraphs,
@@ -610,6 +645,12 @@ const recognizeSection = async (args: {
       needsGender: !character.gender,
       needsAge: !character.age,
     }));
+  // Cooperative stop: the cast request above finished and its cards are saved;
+  // if the user pressed Stop while it ran, go no further into the model passes.
+  if (stopped()) {
+    return { text: _('Stopped after the current step'), added, recognised };
+  }
+
   let genderFilled = 0;
   let ageFilled = 0;
   if (unjudged.length) {
@@ -631,6 +672,11 @@ const recognizeSection = async (args: {
       if (patch.gender) genderFilled += 1;
       if (patch.age) ageFilled += 1;
     }
+  }
+
+  // Stop after the gender pass too — the current request's writes are kept.
+  if (stopped()) {
+    return { text: _('Stopped after the current step'), added, recognised };
   }
 
   // Step 2: who speaks each quoted block
@@ -1155,12 +1201,23 @@ export const ScanBar: React.FC<ScanBarProps> = ({ scan, stage, phase, onStop, on
         <div className='flex items-center gap-2 text-xs'>
           <span className='font-medium'>{phase || _('Asking AI…')}</span>
           <span className='text-base-content/55 ms-auto'>{_('This section')}</span>
+          {/* LOCAL CUSTOMIZATION: stop the one-click flow from the section
+              pass too. Cooperative — the model request already running finishes
+              and its result is kept; no later pass is started. */}
+          <button
+            type='button'
+            className='btn btn-ghost btn-xs shrink-0'
+            onClick={requestSectionStop}
+            aria-label={_('Stop after the current step')}
+          >
+            {_('Stop')}
+          </button>
         </div>
         {/* No percentage: the model decides how long a batch takes, and a bar
             that invents a number is worse than one that admits it is waiting. */}
         <progress className='progress progress-primary mt-2 h-1.5 w-full' />
         <div className='text-base-content/55 mt-2 text-xs'>
-          {_('The rest of the book is scanned afterwards. This step runs to the end.')}
+          {_('The rest of the book is scanned afterwards. Stop finishes the current step first.')}
         </div>
       </div>
     );

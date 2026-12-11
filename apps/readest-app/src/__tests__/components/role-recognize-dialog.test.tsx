@@ -318,8 +318,9 @@ describe('ScanBar', () => {
     );
     expect(screen.getByText('Attributing dialogue… 2/5')).toBeTruthy();
     expect(screen.getByText('This section')).toBeTruthy();
-    // The section pass cannot be interrupted, so no Stop button may appear.
-    expect(screen.queryByText('Stop')).toBeNull();
+    // LOCAL CUSTOMIZATION: the one-click flow now offers a cooperative Stop in
+    // the section pass too — the in-flight request finishes, no later pass runs.
+    expect(screen.getByText('Stop')).toBeTruthy();
     expect(document.querySelector('progress')?.getAttribute('value')).toBeNull();
   });
 

@@ -84,18 +84,24 @@ export interface ChapterRoleHits {
 // How many sentences of the open chapter the table actually resolves. Shown in
 // the character list, because "roles configured but nothing heard" and "roles
 // working" look identical otherwise.
+// LOCAL CUSTOMIZATION: module-level count cache. The tools dialog renders one
+// tab at a time, so switching between 角色表 / 分配表 remounts this hook; without
+// a cache every mount showed 「正在统计…」 and the 「N 句」 badges appeared a
+// beat later. Keyed by book + language + the table signature below, so a real
+// table change still rescans while a remount shows the settled numbers at once.
+const chapterHitsCache = new Map<string, ChapterRoleHits>();
+const EMPTY_HITS = (): ChapterRoleHits => ({
+  byRole: new Map(),
+  dialogue: 0,
+  located: 0,
+  ready: false,
+});
+
 export const useChapterRoleHits = (
   bookKey: string | null,
   tables: TTSRoleTable[],
   lang: string,
 ): ChapterRoleHits => {
-  const [hits, setHits] = useState<ChapterRoleHits>({
-    byRole: new Map(),
-    dialogue: 0,
-    located: 0,
-    ready: false,
-  });
-
   const signature = useMemo(
     () =>
       JSON.stringify(
@@ -114,13 +120,28 @@ export const useChapterRoleHits = (
       ),
     [tables],
   );
+  const cacheKey = `${bookKey ?? ''}\u0000${lang}\u0000${signature}`;
+  const [state, setState] = useState<{ key: string; hits: ChapterRoleHits }>(() => ({
+    key: cacheKey,
+    hits:
+      !bookKey || tables.length === 0
+        ? { ...EMPTY_HITS(), ready: true }
+        : (chapterHitsCache.get(cacheKey) ?? EMPTY_HITS()),
+  }));
+  // A remount hits the cache in the initializer above. A signature change in a
+  // still-mounted page takes this render-time path so the new key's cached
+  // value (if any) shows immediately instead of one empty frame.
+  const hits =
+    state.key === cacheKey ? state.hits : (chapterHitsCache.get(cacheKey) ?? EMPTY_HITS());
 
   useEffect(() => {
     if (!bookKey || tables.length === 0) {
       // No table takes part in this book: the count is complete and simply
       // zero. Leaving ready=false here held the UI on 「正在统计…」 forever —
       // nothing ever changes `tables` to wake this effect up again.
-      setHits({ byRole: new Map(), dialogue: 0, located: 0, ready: true });
+      const settled = { ...EMPTY_HITS(), ready: true };
+      chapterHitsCache.set(cacheKey, settled);
+      setState({ key: cacheKey, hits: settled });
       return;
     }
     let cancelled = false;
@@ -133,19 +154,25 @@ export const useChapterRoleHits = (
         // sound like.
         const blocks = tables.flatMap((table) => table.speakerMap?.blocks ?? []);
         if (!cancelled) {
-          setHits({
+          const next = {
             ...countChapterRoleHits(paragraphs, tables, lang, segmenterFor, blocks),
             ready: true,
-          });
+          };
+          chapterHitsCache.set(cacheKey, next);
+          setState({ key: cacheKey, hits: next });
         }
       } catch (err) {
         console.warn('[roles] chapter scan failed', err);
         // A failed count is a finished count with no matches, not an
         // endless 「正在统计…」. The failure is logged; the user gets a
         // settled (zero) result and can retry by changing the table.
-        if (!cancelled) setHits({ byRole: new Map(), dialogue: 0, located: 0, ready: true });
+        if (!cancelled) {
+          const settled = { ...EMPTY_HITS(), ready: true };
+          chapterHitsCache.set(cacheKey, settled);
+          setState({ key: cacheKey, hits: settled });
+        }
       }
-    }, 120);
+    }, 0);
     return () => {
       cancelled = true;
       clearTimeout(timer);
@@ -153,7 +180,7 @@ export const useChapterRoleHits = (
     // `signature` stands in for the tables; the objects themselves are rebuilt
     // on every settings write and would re-scan the chapter needlessly.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [bookKey, signature, lang]);
+  }, [bookKey, cacheKey, lang]);
 
   return hits;
 };
@@ -569,12 +596,14 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.stopPropagation()}
         aria-label={label('Voice')}
-        // The chevron is a separate trailing column, never overlaid on the
-        // text: on a phone a long label (威严老爷 · 豆包 TTS · 冷漠) used to push
-        // the `-ms-5` chevron out of view. Text is start-aligned so truncation
-        // keeps the beginning of the voice name; width hugs the content up to
-        // the cap, and only a very long label ellipsizes.
-        className='select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! ps-2! text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
+        // Same chevron geometry as the system settings select (`pe-6!` +
+        // `-ms-5` + pointer-events-none): the arrow is painted over the
+        // select's trailing padding, so a tap on it lands on the SELECT and
+        // opens the native picker. A separate trailing column (tried earlier)
+        // left the tap on bare wrapper space — the arrow looked clickable but
+        // did nothing. Width hugs the label up to the cap; text is start-aligned
+        // so truncation keeps the beginning of a long voice name.
+        className='select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -584,7 +613,7 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
       </select>
       <MdArrowDropDown
         aria-hidden='true'
-        className='text-base-content/55 pointer-events-none ms-0.5 h-5 w-5 shrink-0'
+        className='text-base-content/55 pointer-events-none -ms-5 h-5 w-5 shrink-0'
       />
     </div>
   );
