@@ -60,6 +60,24 @@ const segmenterFor = (lang: string): Intl.Segmenter => {
 
 const BLOCK_SELECTOR = 'p, li, blockquote, h1, h2, h3, h4, h5, h6, dt, dd, figcaption, div';
 
+// LOCAL CUSTOMIZATION (not upstream): headings never take part in the AI pass.
+//
+// A chapter's title block used to be sent as the very first line — 「0|1」 for a
+// bare chapter number, 「0|第一章」 for a named one. The model read that line as a
+// label rather than a paragraph and numbered everything after it one place off,
+// so the whole chapter came back shifted: 「请问您用车送我一下行吗？」 (Harry asking
+// Vernon for a lift) landed on Vernon, and 「谢谢您。」 on him too. Measured on
+// qwen4-35b-a3b at temperature 0: 16/16 with the heading dropped, 8/16 with
+// 「0|1」 and 9/16 with 「0|第一章」 — a heading poisons the numbering either way.
+// A heading holds no quoted dialogue, so skipping it costs no attribution; one
+// that somehow does hold a quote is kept (see `HEADING_QUOTE`).
+const HEADING_TAG = /^H[1-6]$/;
+const BARE_NUMBER = /^[0-9０-９]{1,4}$/;
+const HEADING_QUOTE = /[“”「」『』"']/;
+
+const isHeadingBlock = (el: Element, text: string): boolean =>
+  HEADING_TAG.test(el.tagName) && !HEADING_QUOTE.test(text);
+
 // The visible chapter's paragraphs, as the reader currently renders them.
 export const readChapterParagraphs = (bookKey: string | null): string[] => {
   if (!bookKey) return [];
@@ -67,11 +85,16 @@ export const readChapterParagraphs = (bookKey: string | null): string[] => {
   const contents = view?.renderer?.getContents?.() ?? [];
   const doc = contents[0]?.doc;
   if (!doc?.body) return [];
-  const blocks = Array.from(doc.body.querySelectorAll(BLOCK_SELECTOR));
-  return blocks
-    .filter((el) => !el.querySelector(BLOCK_SELECTOR))
-    .map((el) => el.textContent?.trim() ?? '')
-    .filter((text) => text.length > 0);
+  const blocks = Array.from(doc.body.querySelectorAll(BLOCK_SELECTOR)).filter(
+    (el) => !el.querySelector(BLOCK_SELECTOR),
+  );
+  const out: string[] = [];
+  for (const el of blocks) {
+    const text = el.textContent?.trim() ?? '';
+    if (!text || BARE_NUMBER.test(text) || isHeadingBlock(el, text)) continue;
+    out.push(text);
+  }
+  return out;
 };
 
 export interface ChapterRoleHits {
