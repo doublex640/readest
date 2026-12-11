@@ -306,8 +306,8 @@ describe('ScanBar', () => {
     expect(onStop).toHaveBeenCalled();
   });
 
-  it('shows the section pass in words, with no invented percentage', () => {
-    render(
+  it('shows the section pass in words and advances its bar per phase', () => {
+    const { rerender } = render(
       <ScanBar
         scan={null}
         stage='section'
@@ -321,7 +321,33 @@ describe('ScanBar', () => {
     // LOCAL CUSTOMIZATION: the one-click flow now offers a cooperative Stop in
     // the section pass too — the in-flight request finishes, no later pass runs.
     expect(screen.getByText('Stop')).toBeTruthy();
-    expect(document.querySelector('progress')?.getAttribute('value')).toBeNull();
+    // LOCAL CUSTOMIZATION (L124c): an indeterminate bar stays frozen in Android's
+    // WebView, so each reported phase moves it and it caps at 90 until the
+    // background scan takes over.
+    const value = () => Number(document.querySelector('progress')?.getAttribute('value'));
+    expect(value()).toBe(15);
+    rerender(
+      <ScanBar
+        scan={null}
+        stage='section'
+        phase='Attributing dialogue… 3/5'
+        onStop={vi.fn()}
+        onResume={vi.fn()}
+      />,
+    );
+    expect(value()).toBe(30);
+    for (let step = 0; step < 10; step += 1) {
+      rerender(
+        <ScanBar
+          scan={null}
+          stage='section'
+          phase={`Attributing dialogue… ${step}/5`}
+          onStop={vi.fn()}
+          onResume={vi.fn()}
+        />,
+      );
+    }
+    expect(value()).toBe(90);
   });
 
   it('shows nothing for the book pass before its first frame', () => {

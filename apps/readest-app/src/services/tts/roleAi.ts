@@ -922,12 +922,28 @@ export const aiAssignVoices = async (
   );
   const answers = json['voices'] ?? json['voiceAssignments'] ?? json['assignments'] ?? {};
   const byId = new Map(candidates.map((item) => [`${item.engineId}|${item.voiceUri}`, item]));
+  // The model names a character however it saw it fit, and it sees the aliases
+  // too: 「弗农」 for 「弗农姨父」. Callers look the answer up by the character's
+  // own name, so an alias that is not folded back here silently drops the pick
+  // and leaves that row empty (reported 2026-12-11: four roles, three voices,
+  // the one the model called by its alias left unassigned).
+  const canonical = new Map<string, string>();
+  for (const item of characters) {
+    const name = String(item.name ?? '').trim();
+    if (!name) continue;
+    canonical.set(name, name);
+    for (const alias of item.aliases ?? []) {
+      const key = String(alias ?? '').trim();
+      if (key && !canonical.has(key)) canonical.set(key, name);
+    }
+  }
   const out: Record<string, { engineId: string; voiceUri: string }> = {};
   if (answers && typeof answers === 'object') {
     for (const [name, rawId] of Object.entries(answers)) {
       const picked = resolveVoiceCandidate(rawId, candidates, byId);
       if (!picked || !name.trim()) continue;
-      out[name.trim()] = { engineId: picked.engineId, voiceUri: picked.voiceUri };
+      const key = canonical.get(name.trim()) ?? name.trim();
+      out[key] = { engineId: picked.engineId, voiceUri: picked.voiceUri };
     }
   }
   return out;

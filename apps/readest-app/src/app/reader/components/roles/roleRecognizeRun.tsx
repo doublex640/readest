@@ -1198,6 +1198,15 @@ interface ScanBarProps {
  */
 export const ScanBar: React.FC<ScanBarProps> = ({ scan, stage, phase, onStop, onResume }) => {
   const _ = useTranslation();
+  // The model decides how long each step takes, so the bar advances one notch
+  // per reported phase rather than pretending to know a real percentage. An
+  // indeterminate <progress> (no value) is not animated by Android's WebView
+  // and sat frozen on its first sliver (reported 2026-12-11).
+  const [sectionPercent, setSectionPercent] = React.useState(0);
+  React.useEffect(() => {
+    if (!phase) return;
+    setSectionPercent((percent) => Math.min(90, percent + 15));
+  }, [phase]);
   if (stage === 'preparing' || stage === 'section') {
     return (
       <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
@@ -1216,9 +1225,13 @@ export const ScanBar: React.FC<ScanBarProps> = ({ scan, stage, phase, onStop, on
             {_('Stop')}
           </button>
         </div>
-        {/* No percentage: the model decides how long a batch takes, and a bar
-            that invents a number is worse than one that admits it is waiting. */}
-        <progress className='progress progress-primary mt-2 h-1.5 w-full' />
+        {/* Steps, not a guessed time: it moves with every phase the passes
+            report and caps at 90 until the background scan takes over. */}
+        <progress
+          className='progress progress-primary mt-2 h-1.5 w-full'
+          value={sectionPercent}
+          max={100}
+        />
         <div className='text-base-content/55 mt-2 text-xs'>
           {_('The rest of the book is scanned afterwards. Stop finishes the current step first.')}
         </div>

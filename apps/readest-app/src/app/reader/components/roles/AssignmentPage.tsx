@@ -195,6 +195,59 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   // asks before anything is written.
   const handleAssign = () => assign.run(ownTables, { overwrite });
 
+  // The two switches write to the shared settings, so they are valid before a
+  // table exists (and while the current one has no characters). They live here
+  // instead of inside the populated branch so the choice can be made first and
+  // then applied the moment the cast appears.
+  const voiceSwitches = (
+    <>
+      <label className='flex items-start gap-2 px-1 text-xs'>
+        <input
+          type='checkbox'
+          className='toggle toggle-sm mt-0.5'
+          checked={allowRepeat}
+          aria-label={_('Allow the same voice for several characters')}
+          onChange={(event) => setAllowRepeatVoices(envConfig, event.target.checked)}
+        />
+        <span className='min-w-0'>
+          <span className='text-base-content/80 block'>
+            {_('Allow the same voice for several characters')}
+          </span>
+          <span className='text-base-content/55 block'>
+            {allowRepeat
+              ? _('On: one voice may read several characters when the pool is short.')
+              : _('Off: each voice is handed out once per assignment')}
+          </span>
+        </span>
+      </label>
+
+      {/* Off: only empty rows are filled, and a voice written by an earlier
+          automatic pass may still be corrected. On: every row is re-dealt,
+          hand-picked voices included. Remembered between runs. */}
+      <label className='flex items-start gap-2 px-1 text-xs'>
+        <input
+          type='checkbox'
+          className='toggle toggle-sm mt-0.5'
+          checked={overwrite}
+          aria-label={_('Overwrite existing voices (including hand-picked)')}
+          onChange={(event) => setAssignOverwriteVoices(envConfig, event.target.checked)}
+        />
+        <span className='min-w-0'>
+          <span className='text-base-content/80 block'>
+            {_('Overwrite existing voices (including hand-picked)')}
+          </span>
+          <span className='text-base-content/55 block'>
+            {overwrite
+              ? _('Every row is reassigned, even the voices you picked by hand.')
+              : _(
+                  'Off: only empty rows are filled, and an earlier automatic pick may be corrected. Your hand-picked voices stay.',
+                )}
+          </span>
+        </span>
+      </label>
+    </>
+  );
+
   return (
     <div className='flex flex-col gap-4'>
       <p className='text-base-content/70 text-sm leading-relaxed'>
@@ -204,11 +257,14 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
       </p>
 
       {!table || table.characters.length === 0 ? (
-        <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
-          <p className='text-base-content/70 text-sm'>
-            {_('No characters to assign yet. Add them on the Character Table page first.')}
-          </p>
-        </div>
+        <>
+          <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
+            <p className='text-base-content/70 text-sm'>
+              {_('No characters to assign yet. Add them on the Character Table page first.')}
+            </p>
+          </div>
+          {voiceSwitches}
+        </>
       ) : (
         <>
           <div className='flex flex-wrap items-center gap-2'>
@@ -253,50 +309,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             </span>
           </div>
 
-          <label className='flex items-start gap-2 px-1 text-xs'>
-            <input
-              type='checkbox'
-              className='toggle toggle-sm mt-0.5'
-              checked={allowRepeat}
-              aria-label={_('Allow the same voice for several characters')}
-              onChange={(event) => setAllowRepeatVoices(envConfig, event.target.checked)}
-            />
-            <span className='min-w-0'>
-              <span className='text-base-content/80 block'>
-                {_('Allow the same voice for several characters')}
-              </span>
-              <span className='text-base-content/55 block'>
-                {allowRepeat
-                  ? _('On: one voice may read several characters when the pool is short.')
-                  : _('Off: each voice is handed out once per assignment')}
-              </span>
-            </span>
-          </label>
-
-          {/* Off: only empty rows are filled, and a voice written by an earlier
-              automatic pass may still be corrected. On: every row is re-dealt,
-              hand-picked voices included. Remembered between runs. */}
-          <label className='flex items-start gap-2 px-1 text-xs'>
-            <input
-              type='checkbox'
-              className='toggle toggle-sm mt-0.5'
-              checked={overwrite}
-              aria-label={_('Overwrite existing voices (including hand-picked)')}
-              onChange={(event) => setAssignOverwriteVoices(envConfig, event.target.checked)}
-            />
-            <span className='min-w-0'>
-              <span className='text-base-content/80 block'>
-                {_('Overwrite existing voices (including hand-picked)')}
-              </span>
-              <span className='text-base-content/55 block'>
-                {overwrite
-                  ? _('Every row is reassigned, even the voices you picked by hand.')
-                  : _(
-                      'Off: only empty rows are filled, and an earlier automatic pick may be corrected. Your hand-picked voices stay.',
-                    )}
-              </span>
-            </span>
-          </label>
+          {voiceSwitches}
 
           {/* LOCAL CUSTOMIZATION: search sits above Language. Filters names and
               the voices they read with; bulk buttons stay whole-table. */}

@@ -108,6 +108,19 @@ const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = 
 const tableScopeOf = (table: TTSRoleTable): TTSRoleTableScope | 'off' =>
   table.enabled === false ? 'off' : (table.scope ?? 'book');
 
+/* LOCAL CUSTOMIZATION (L124b): the five standalone steps share one row on a
+   desktop dialog but only ~3 characters per column inside the character-table
+   sheet, so their labels are truncated to "识别说…". Dropping truncate lets the
+   text wrap, and these zero-width break hints make it wrap at a word boundary
+   instead of mid-word: "识别 / 说话人", never "识别说 / 话人". A hint costs no
+   width, so a label that fits on one line stays on one line. Only CJK labels get
+   a hint — inserting one inside an English word would break it there. */
+const CJK_CHAR = /[\u3000-\u9fff\uff00-\uffef]/;
+const cjkBreak = (text: string, at = 2): string => {
+  if (text.length <= at || !CJK_CHAR.test(text.slice(0, at))) return text;
+  return `${text.slice(0, at)}\u200B${text.slice(at)}`;
+};
+
 const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSettings }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -847,17 +860,19 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
         </div>
         <div className='grid grid-cols-2 gap-2 sm:grid-cols-5'>
           <button
-            className='btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs'
+            className='btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal'
             disabled={!bookKey || !!singleBusy}
             onClick={handleExtract}
             title={_('Find speaker names in this chapter')}
           >
             <MdAutoFixHigh className='h-4 w-4 shrink-0' />
-            <span className='truncate'>{_('Extract Characters')}</span>
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Extract Characters'))}
+            </span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs',
+              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
               singleBusy === 'gender' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -865,11 +880,13 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_('Infer gender and age for characters without them')}
           >
             <MdFace className='h-4 w-4 shrink-0' />
-            <span className='truncate'>{_('Fill Genders')}</span>
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Fill Genders'))}
+            </span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs',
+              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
               singleBusy === 'speaker' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -877,11 +894,13 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_("Attribute this chapter's dialogue to its speakers")}
           >
             <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
-            <span className='truncate'>{_('Detect Speakers')}</span>
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Detect Speakers'))}
+            </span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm h-9 gap-1 px-2 text-xs',
+              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
               singleBusy === 'assign' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -889,11 +908,13 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_('Give every character in this book a voice')}
           >
             <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
-            <span className='truncate'>{_('Assign Voices')}</span>
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Assign Voices'))}
+            </span>
           </button>
           <button
             className={clsx(
-              'btn btn-ghost btn-sm col-span-2 h-9 gap-1 px-2 text-xs sm:col-span-1',
+              'btn btn-ghost btn-sm col-span-2 h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal sm:col-span-1',
               singleBusy === 'clean' && 'btn-disabled',
             )}
             disabled={!bookKey || !!singleBusy}
@@ -901,7 +922,9 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
             title={_('Remove characters that do not appear in this book')}
           >
             <MdCleaningServices className='h-4 w-4 shrink-0' />
-            <span className='truncate'>{_('Clean Characters')}</span>
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Clean Characters'))}
+            </span>
           </button>
         </div>
         {singlePhase && <p className='text-base-content/55 mt-2 text-xs'>{singlePhase}</p>}

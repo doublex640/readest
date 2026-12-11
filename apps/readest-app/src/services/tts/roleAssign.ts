@@ -173,7 +173,12 @@ export const planVoiceAssignments = async (
         usedAi = true;
         const used = usedByLang.get(code) ?? new Set<string>();
         for (const character of targets) {
-          const voice = answers[character.name];
+          // Second line of defence: aiAssignVoices folds aliases onto the
+          // canonical name, but an answer keyed by anything else the character
+          // is known as still belongs to this row.
+          const voice =
+            answers[character.name] ??
+            character.aliases.map((alias) => answers[alias]).find((hit) => !!hit);
           if (!voice) continue;
           if (avoidRepeat && used.has(voice.voiceUri)) continue;
           const hit = candidateById.has(`${voice.engineId}|${voice.voiceUri}`);
