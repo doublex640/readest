@@ -31,7 +31,12 @@ vi.mock('@/helpers/settings', () => ({
   saveViewSettings: vi.fn().mockResolvedValue(undefined),
 }));
 
-import { activeRoleTables, attachRoleTableToBook, bookHashOf } from '@/services/tts/roleStore';
+import {
+  activeRoleTables,
+  attachRoleTableToBook,
+  bookHashOf,
+  scopeBookKeyOf,
+} from '@/services/tts/roleStore';
 import { getActiveRoleVoiceConfig, useTTSRoleStore } from '@/store/ttsRoleStore';
 import type { TTSRoleTable } from '@/types/book';
 
@@ -251,10 +256,12 @@ describe('speakers travel with the table', () => {
 
 // The scope select asks 「merge?」 before narrowing a table to this book. Both
 // answers go through `setTableScope`; only the merge answer reports counts.
+// The global table's own book is the Open1 book on purpose: a global table that
+// drifted in from somewhere else no longer parks this book's table (see below).
 describe('narrowing to 「This Book」 can merge the table in use', () => {
   const bookTable: TTSRoleTable = mkTable('b1', '本书表', KEY_OPEN1);
   const globalTable: TTSRoleTable = {
-    ...mkTable('g1', '全局表', OTHER_KEY),
+    ...mkTable('g1', '全局表', KEY_OPEN1),
     scope: 'global',
     characters: [{ id: 'c-g1', name: '姨妈', aliases: [], gender: '', color: '', voiceByLang: {} }],
   };
@@ -292,5 +299,57 @@ describe('narrowing to 「This Book」 can merge the table in use', () => {
     expect(kept.characters.map((character) => character.name).sort()).toEqual(['哈利', '姨妈']);
     expect(bookHashOf(kept.bookKey)).toBe(HASH);
     expect(kept.enabled).toBe(true);
+  });
+});
+
+// 「This Book」 means "this book only", not "whichever book is open". Picking it
+// on another book's card used to re-bind that table to the book being read —
+// a silent attach that collided with the open book's own table and popped the
+// merge question out of a plain scope pick.
+describe('「This Book」 on another book’s card keeps that book', () => {
+  const foreign = mkTable('f1', '另一本的表', OTHER_KEY);
+  const here = mkTable('b1', '本书表', KEY_OPEN1);
+
+  const load = () => {
+    h.settings = { globalViewSettings: { ttsRoleVoices: globalVoices([foreign, here]) } };
+    h.bookConfigs = { [KEY_OPEN1]: { viewSettings: { ttsRoleVoices: { enabled: true } } } };
+    useTTSRoleStore.getState().load({} as never, KEY_OPEN1);
+  };
+
+  it('leaves the binding where it was and never parks the open book’s table', () => {
+    load();
+    expect(useTTSRoleStore.getState().setTableScope({} as never, 'f1', 'book')).toBeNull();
+    const tables = useTTSRoleStore.getState().globalConfig.tables ?? [];
+    expect(bookHashOf(tables.find((table) => table.id === 'f1')?.bookKey ?? null)).toBe(
+      bookHashOf(OTHER_KEY),
+    );
+    expect(tables.find((table) => table.id === 'b1')?.enabled).toBe(true);
+  });
+
+  it('gives the orphan case (no book yet) the book that is open', () => {
+    load();
+    expect(scopeBookKeyOf({ ...foreign, bookKey: '' }, KEY_OPEN1)).toBe(KEY_OPEN1);
+    expect(scopeBookKeyOf(foreign, KEY_OPEN1)).toBe(OTHER_KEY);
+  });
+
+  // The card in the bug report was a GLOBAL table that had been switched off,
+  // so its badge read 「not in this book」 while its scope was still 'global'.
+  // The fix keys off `bookKey`, not `scope`, so this case is covered too.
+  it('holds for a global table parked on another book', () => {
+    const drifted: TTSRoleTable = {
+      ...mkTable('g2', '漂过来的全局表', OTHER_KEY, false),
+      scope: 'global',
+    };
+    h.settings = { globalViewSettings: { ttsRoleVoices: globalVoices([drifted, here]) } };
+    h.bookConfigs = { [KEY_OPEN1]: { viewSettings: { ttsRoleVoices: { enabled: true } } } };
+    useTTSRoleStore.getState().load({} as never, KEY_OPEN1);
+
+    expect(scopeBookKeyOf(drifted, KEY_OPEN1)).toBe(OTHER_KEY);
+    expect(useTTSRoleStore.getState().setTableScope({} as never, 'g2', 'book')).toBeNull();
+    const tables = useTTSRoleStore.getState().globalConfig.tables ?? [];
+    expect(bookHashOf(tables.find((table) => table.id === 'g2')?.bookKey ?? null)).toBe(
+      bookHashOf(OTHER_KEY),
+    );
+    expect(tables.find((table) => table.id === 'b1')?.enabled).toBe(true);
   });
 });

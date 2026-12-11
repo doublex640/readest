@@ -40,6 +40,7 @@ import {
   bookScopeRival,
   listRoleTables,
   pruneTableAliases,
+  scopeBookKeyOf,
   voiceForLang,
 } from '@/services/tts/roleStore';
 import { resolveSpeakerMap, useTTSRoleStore } from '@/store/ttsRoleStore';
@@ -675,12 +676,19 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   // Narrowing a table to 「This Book」 parks the table already in use here.
   // Ask before doing that — a silent park reads as "my cast disappeared" — and
   // offer to fold the two casts together instead.
+  //
+  // LOCAL CUSTOMIZATION: only ask when the pick actually lands on the open book.
+  // A card for another book's table keeps that binding (see `scopeBookKeyOf`), so
+  // nothing here is at risk and a dialog would be pure noise — re-binding is
+  // 「Attach to This Book」's job, and that button always asks.
   const changeScope = (table: TTSRoleTable, next: TTSRoleTableScope | 'off') => {
     if (next === 'off') {
       setTableEnabled(envConfig, table.id, false);
       return;
     }
-    const rival = next === 'book' ? bookScopeRival(tables, table.id, bookKey) : null;
+    const landsHere =
+      next === 'book' && bookHashOf(scopeBookKeyOf(table, bookKey)) === bookHashOf(bookKey);
+    const rival = landsHere ? bookScopeRival(tables, table.id, bookKey) : null;
     if (rival) {
       setScopeMerge({ tableId: table.id, rivalId: rival.id });
       return;
@@ -924,18 +932,24 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           table.scope === 'book' &&
           table.enabled !== false;
         const isGlobal = table.scope === 'global' && table.enabled !== false;
+        // Bound to some other book — either as its own book table or as a global
+        // one that drifted here. Only 「Attach to This Book」 moves it.
+        const isForeign = !!table.bookKey && bookHashOf(table.bookKey) !== hash;
         const isOpen = !!expanded[table.id];
         return (
           <div
             key={table.id}
             className='bg-base-100 border-base-300 eink-bordered overflow-hidden rounded-lg border'
           >
-            {/* LOCAL CUSTOMIZATION: two rows on narrow screens — the title on
-                row 1 with the edit/delete buttons, the status badges on row 2 —
-                so a long table name is never squeezed to 「对...」. */}
-            <div className='grid grid-cols-[minmax(0,1fr)_auto_auto] items-center gap-x-1.5 gap-y-1 px-3 py-2 sm:flex sm:gap-1.5'>
+            {/* LOCAL CUSTOMIZATION: the counts hug the table name and the scope
+                badge sits last, after edit/delete. Narrow screens fold into two
+                lines — name with the badge on the right, then counts with
+                edit/delete on the right — via a full-width break element. Order
+                is one set of markup with `order-*`, not a second copy of the
+                header: a duplicated copy once showed both at once on desktop. */}
+            <div className='flex flex-wrap items-center gap-x-1.5 gap-y-1 px-3 py-2 sm:flex-nowrap sm:gap-1.5'>
               <button
-                className='col-span-3 flex min-w-0 items-center gap-2 text-start sm:col-span-1 sm:flex-1'
+                className='order-0 flex min-w-0 flex-1 items-center gap-2 text-start sm:flex-initial'
                 aria-label={_('Table options')}
                 onClick={() => setExpanded((prev) => ({ ...prev, [table.id]: !prev[table.id] }))}
               >
@@ -945,37 +959,23 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                     isOpen && 'rotate-180',
                   )}
                 />
-                <span className='min-w-0 flex-1 truncate text-sm font-medium'>
+                <span className='line-clamp-2 min-w-0 flex-1 text-sm leading-snug font-medium sm:line-clamp-none sm:truncate'>
                   {table.title || _('Untitled Table')}
                 </span>
               </button>
-              <button
-                className='btn btn-ghost btn-sm h-8 w-8 shrink-0 p-0'
-                aria-label={_('Rename Table')}
-                title={_('Rename Table')}
-                onClick={() => openRename(table)}
+              <span
+                className={clsx(
+                  'badge eink-bordered badge-sm order-1 shrink-0 sm:order-6',
+                  isOwn || isGlobal
+                    ? 'badge-info badge-outline'
+                    : 'badge-ghost text-base-content/60',
+                )}
               >
-                <MdEdit className='h-4 w-4' />
-              </button>
-              <button
-                className='btn btn-ghost btn-sm h-8 w-8 shrink-0 p-0 text-error'
-                aria-label={_('Delete')}
-                title={_('Delete')}
-                onClick={() => setConfirmDeleteId(table.id)}
-              >
-                <MdDelete className='h-4 w-4' />
-              </button>
-              <div className='col-span-3 flex min-w-0 items-center gap-1.5 sm:col-span-1'>
-                <span
-                  className={clsx(
-                    'badge eink-bordered badge-sm shrink-0',
-                    isOwn || isGlobal
-                      ? 'badge-info badge-outline'
-                      : 'badge-ghost text-base-content/60',
-                  )}
-                >
-                  {isOwn ? _('Current Book') : isGlobal ? _('Global') : _('Not in This Book')}
-                </span>
+                {isOwn ? _('Current Book') : isGlobal ? _('Global') : _('Not in This Book')}
+              </span>
+              {/* Forces the second line on phones; invisible and absent on sm+. */}
+              <span aria-hidden='true' className='order-2 w-full shrink-0 sm:hidden' />
+              <div className='order-3 flex min-w-0 items-center gap-1.5 sm:order-1'>
                 <span className='text-base-content/50 shrink-0 text-xs'>
                   {_('{{count}} characters', { count: table.characters.length })}
                 </span>
@@ -993,11 +993,43 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                   </span>
                 )}
               </div>
+              <span aria-hidden='true' className='order-4 flex-1 sm:order-2' />
+              <button
+                className='btn btn-ghost btn-sm order-5 h-8 w-8 shrink-0 p-0 sm:order-3'
+                aria-label={_('Rename Table')}
+                title={_('Rename Table')}
+                onClick={() => openRename(table)}
+              >
+                <MdEdit className='h-4 w-4' />
+              </button>
+              <button
+                className='btn btn-ghost btn-sm order-6 h-8 w-8 shrink-0 p-0 text-error sm:order-4'
+                aria-label={_('Delete')}
+                title={_('Delete')}
+                onClick={() => setConfirmDeleteId(table.id)}
+              >
+                <MdDelete className='h-4 w-4' />
+              </button>
             </div>
 
             {isOpen && (
               <div className='border-base-300/60 border-t p-3'>
+                {/* LOCAL CUSTOMIZATION: one action row — adding a character on
+                    the left, the scope pick and attach button pushed to the
+                    trailing edge, where the card's other controls live. */}
                 <div className='flex flex-wrap items-center gap-2'>
+                  {/* LOCAL CUSTOMIZATION (L124): cast-wide steps (extract /
+                      clean / assign) moved to the book-wide toolbar above. The
+                      card keeps only its card-level action: adding a character
+                      to this specific table. */}
+                  <button
+                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    onClick={() => focusAddInput(table.id)}
+                  >
+                    <MdAdd className='h-3.5 w-3.5' />
+                    {_('Add Character')}
+                  </button>
+                  <span aria-hidden='true' className='flex-1' />
                   <SettingsSelect
                     value={tableScopeOf(table)}
                     ariaLabel={_('Apply to')}
@@ -1010,11 +1042,11 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                       label: _(option.labelKey),
                     }))}
                   />
-                  {/* A global table already reads in every book, so "attach to
-                      this book" would be a no-op that only confuses: narrowing
-                      it down is what 「This Book」 in the select is for. The
-                      button is for a table that lives in *another* book. */}
-                  {table.scope === 'book' && !isOwn && (
+                  {/* LOCAL CUSTOMIZATION: the button belongs to a card that
+                      lives in another book — that holds for a global table that
+                      drifted here too, since 「This Book」 no longer re-homes it.
+                      Attaching is an explicit merge and always asks first. */}
+                  {isForeign && (
                     <button
                       className='btn btn-ghost btn-xs h-8 gap-1 text-xs'
                       onClick={() => handleAttach(table.id)}
@@ -1024,21 +1056,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                     </button>
                   )}
                 </div>
-
-                {/* LOCAL CUSTOMIZATION (L124): cast-wide steps (extract /
-                    clean / assign) moved to the book-wide toolbar above. The
-                    card keeps only its card-level action: adding a character
-                    to this specific table. */}
-                <div className='mt-2 flex flex-wrap items-center gap-1.5'>
-                  <button
-                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
-                    onClick={() => focusAddInput(table.id)}
-                  >
-                    <MdAdd className='h-3.5 w-3.5' />
-                    {_('Add Character')}
-                  </button>
-                </div>
-                <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y border-t pt-0 mt-3 -mx-3'>
+                <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y mt-3 -mx-3 border-t pt-0'>
                   {table.characters.length === 0 ? (
                     <div className='p-4 text-center'>
                       <p className='text-base-content/60 text-sm'>{_('No characters yet.')}</p>

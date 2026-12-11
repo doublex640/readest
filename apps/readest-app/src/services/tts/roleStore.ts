@@ -752,20 +752,30 @@ export const activeRoleTables = (
 
 // Which book a table belongs to after "This Book" was picked.
 //
-// 「This Book」 on the roles page means the book in front of the user, so that is
-// where the table lands — no matter where it was bound before. A table that went
-// global keeps its old `bookKey` while it is global, so reusing it blindly would
-// bind the table back to whatever book it came from and make the pick look like a
-// no-op on the current one (the card would still read "not in this book").
-// `Attach to This Book` stays the button that merges instead of re-binding.
-const scopeBookKey = (table: TTSRoleTable, fallbackBookKey: string | null): string => {
-  const alreadyHere =
-    table.scope === 'book' &&
-    !!table.bookKey &&
-    bookHashOf(table.bookKey) === bookHashOf(fallbackBookKey);
-  if (alreadyHere) return table.bookKey ?? '';
-  return fallbackBookKey || table.bookKey || '';
+// LOCAL CUSTOMIZATION: 「This Book」 means "only this book", not "this book,
+// whichever one I happen to be reading". A table that already belongs to some
+// other book keeps that book — the pick is a switch-on, nothing moves. Reading
+// book A while a card for book B says 「This Book」 used to re-bind B's table to
+// A, which was a silent attach: it collided with A's own table and popped the
+// merge question out of a plain scope pick. 「Attach to This Book」 is the only
+// button that re-homes a table.
+//
+// The test is the table's own `bookKey`, not its current scope: a card that was
+// switched off (or parked) keeps its scope, so a global table left disabled also
+// reads 「not in this book」 and used to take the same wrong turn.
+//
+// A table with no book yet (a demoted global, or a fresh one) still lands on the
+// open book, so it can never go orphaned.
+export const scopeBookKeyOf = (
+  table: TTSRoleTable,
+  fallbackBookKey: string | null = null,
+): string => {
+  const own = table.bookKey ?? '';
+  if (own && bookHashOf(own) !== bookHashOf(fallbackBookKey)) return own;
+  return fallbackBookKey || own;
 };
+
+const scopeBookKey = scopeBookKeyOf;
 
 // Scope radio on a card. Setting a table global demotes the previous global
 // one to "book only"; demoting a table that has no book binds it to

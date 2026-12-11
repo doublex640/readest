@@ -791,7 +791,10 @@ const AIPanel: React.FC = () => {
         description={_('Save the current provider setup and switch between setups quickly.')}
         className={disabledSection}
       >
-        <div className='flex flex-col gap-2 px-4 py-3'>
+        {/* `ps-4` comes from BoxedList's inner wrapper; adding it again here
+            pushed the whole group one indent to the right of every other row
+            (「当前方案」 started 32px in while 「启用 AI 助手」 started at 16px). */}
+        <div className='flex flex-col gap-2 pe-4 py-3'>
           <div className='flex w-full items-center justify-between gap-2'>
             <SettingLabel>{_('Active profile')}</SettingLabel>
             <span className='text-base-content/60 text-xs'>
@@ -1373,7 +1376,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input w-24 text-end'
+            className='input input-sm w-24 text-end'
             min={ROLE_VOICE_TEMPERATURE_MIN}
             max={ROLE_VOICE_TEMPERATURE_MAX}
             step={0.1}
@@ -1401,7 +1404,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input w-24 text-end'
+            className='input input-sm w-24 text-end'
             min={30}
             max={900}
             step={10}
@@ -1423,7 +1426,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input w-24 text-end'
+            className='input input-sm w-24 text-end'
             min={ROLE_BATCH_MIN}
             max={ROLE_BATCH_MAX}
             step={10}
@@ -1445,7 +1448,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input w-24 text-end'
+            className='input input-sm w-24 text-end'
             min={ROLE_MAX_CHARACTERS_MIN}
             max={ROLE_MAX_CHARACTERS_MAX}
             step={5}
