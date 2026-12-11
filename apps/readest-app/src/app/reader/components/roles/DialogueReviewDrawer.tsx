@@ -306,7 +306,12 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
                     </button>
                   </div>
                   {isOpenRow && (
-                    <div className='border-base-300 bg-base-100 ms-9 mt-2 w-52 rounded-lg border p-1.5'>
+                    // LOCAL CUSTOMIZATION: the panel sits under the trigger that
+                    // opened it (right end of the row) instead of under the
+                    // quoted text on the left, where it looked detached from the
+                    // button. Kept in flow — an absolutely positioned menu inside
+                    // the scroller got clipped at the bottom rows.
+                    <div className='border-base-300 bg-base-100 mt-2 ms-auto w-56 max-w-full rounded-lg border p-1.5'>
                       <input
                         autoFocus
                         type='text'
