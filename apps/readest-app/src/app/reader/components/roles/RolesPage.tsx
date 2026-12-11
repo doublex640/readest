@@ -8,6 +8,7 @@ import {
   MdDelete,
   MdEdit,
   MdExpandMore,
+  MdFace,
   MdOpenInNew,
   MdOutlineAutoAwesome,
   MdRecordVoiceOver,
@@ -65,6 +66,8 @@ import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
 import {
   RecognizeDialog,
   ScanBar,
+  detectSpeakersForBook,
+  fillGendersForBook,
   recognizeRunningLabel,
   useRoleRecognize,
 } from './roleRecognizeRun';
@@ -146,9 +149,17 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
   const [ruleSuggestions, setRuleSuggestions] = useState<SuggestionChip[] | null>(null);
-  // Which card the last 「Extract Characters」 ran for, so the chips add to
-  // that table instead of silently landing on the book's newest one.
+  // Which table the last 「Extract Characters」 ran for. The button now lives
+  // in the book-wide toolbar, so its chips are rendered there too; the id still
+  // matters so a chip lands on the table that was actually scanned.
   const [ruleTargetId, setRuleTargetId] = useState<string | null>(null);
+  // LOCAL CUSTOMIZATION (L124): standalone per-book steps. Each step has its
+  // own busy slot so two AI passes never overlap; the toolbar shows a phase
+  // line while one is running and the result toast is the completion signal.
+  const [singleBusy, setSingleBusy] = useState<
+    'extract' | 'gender' | 'speaker' | 'assign' | 'clean' | null
+  >(null);
+  const [singlePhase, setSinglePhase] = useState('');
   // AI cleanup only proposes names; nothing is deleted until the user confirms.
   // `names` is everything to delete (evidence + model), `aiNames` is the model's
   // half alone so the dialog can show why each name is on the list.
@@ -285,13 +296,25 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
     setter((chips ?? []).filter((item) => item.name !== chip.name));
   };
 
-  const handleExtract = (tableId?: string) => {
-    if (!bookKey) return;
+  // The toolbar's 「提取角色」 is book-scoped: it scans this chapter and files
+  // the confirmed chips into this book's table (never a global one).
+  const handleExtract = () => {
+    if (!bookKey || singleBusy) return;
     const paragraphs = chapterParagraphs();
-    const names = suggestCharacterNames(paragraphs);
-    setRuleTargetId(tableId ?? null);
-    setRuleSuggestions(names.map((item) => ({ name: item.name, count: item.count })));
-    if (!names.length) toast('warning', _('No speaker names found in this chapter'));
+    if (!paragraphs.length) {
+      toast('warning', _('Open a chapter with text first'));
+      return;
+    }
+    setSingleBusy('extract');
+    try {
+      const names = suggestCharacterNames(paragraphs);
+      const table = ensureBookTable(envConfig);
+      setRuleTargetId(table?.id ?? null);
+      setRuleSuggestions(names.map((item) => ({ name: item.name, count: item.count })));
+      if (!names.length) toast('warning', _('No speaker names found in this chapter'));
+    } finally {
+      setSingleBusy(null);
+    }
   };
 
   const focusAddInput = (tableId: string) => {
@@ -420,6 +443,118 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
     }
     setCleanupProposal(null);
     toast('success', _('Removed {{count}} false characters', { count: removed }));
+  };
+
+  // LOCAL CUSTOMIZATION (L124): the four remaining single steps. Each targets
+  // this book's table only and runs through the same code as 「AI 识别」, so the
+  // result is identical to running that step inside the full flow.
+  const bookTable = () => ensureBookTable(envConfig);
+
+  const runFillGenders = async () => {
+    if (!bookKey || singleBusy) return;
+    const table = bookTable();
+    if (!table?.characters.length) {
+      toast('warning', _('Add characters to this book first'));
+      return;
+    }
+    if (!aiCreateReady(useSettingsStore.getState().settings?.aiSettings)) {
+      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
+      return;
+    }
+    setSingleBusy('gender');
+    setSinglePhase(_('Judging genders…'));
+    try {
+      const result = await fillGendersForBook({
+        envConfig,
+        bookKey,
+        phase: setSinglePhase,
+        _,
+      });
+      toast(
+        'success',
+        result.gender || result.age
+          ? `${_('Filled {{count}} genders', { count: result.gender })} · ${_('Filled {{count}} ages', { count: result.age })}`
+          : _('Nothing to fill — every character already has a gender and age'),
+      );
+    } catch (err) {
+      toast(
+        'error',
+        _('AI request failed: {{error}}', { error: (err as Error).message || String(err) }),
+      );
+    } finally {
+      setSingleBusy(null);
+      setSinglePhase('');
+    }
+  };
+
+  const runDetectSpeakers = async () => {
+    if (!bookKey || singleBusy) return;
+    const paragraphs = chapterParagraphs();
+    if (!paragraphs.length) {
+      toast('warning', _('Open a chapter with text first'));
+      return;
+    }
+    if (!aiCreateReady(useSettingsStore.getState().settings?.aiSettings)) {
+      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
+      return;
+    }
+    setSingleBusy('speaker');
+    setSinglePhase(_('Attributing dialogue…'));
+    try {
+      const result = await detectSpeakersForBook({
+        envConfig,
+        bookKey,
+        lang,
+        phase: setSinglePhase,
+        _,
+      });
+      toast(
+        'success',
+        `${_('{{count}} dialogue lines attributed', { count: result.attributed })}${
+          result.vetoed
+            ? ` · ${_('{{count}} lines left to the generic voice', { count: result.vetoed })}`
+            : ''
+        }`,
+      );
+    } catch (err) {
+      toast(
+        'error',
+        _('AI request failed: {{error}}', { error: (err as Error).message || String(err) }),
+      );
+    } finally {
+      setSingleBusy(null);
+      setSinglePhase('');
+    }
+  };
+
+  const runAssignBookVoices = async () => {
+    if (!bookKey || singleBusy || assigningId) return;
+    const table = bookTable();
+    if (!table?.characters.length) {
+      toast('warning', _('Add characters to this book first'));
+      return;
+    }
+    setSingleBusy('assign');
+    try {
+      await handleAssignVoices(table);
+    } finally {
+      setSingleBusy(null);
+    }
+  };
+
+  const runCleanBook = async () => {
+    if (!bookKey || singleBusy || aiBusy) return;
+    const table = bookTable();
+    if (!table) {
+      toast('warning', _('Add characters to this book first'));
+      return;
+    }
+    setSingleBusy('clean');
+    try {
+      await handleCleanup(table);
+    } finally {
+      setSingleBusy(null);
+    }
   };
 
   // 「AI 识别」 is one action now: confirm → fallbacks → cast / genders /
@@ -627,12 +762,14 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           </button>
         )}
         <span className='text-base-content/55 w-full text-xs'>
-          {hits.ready
-            ? _('{{located}} of {{dialogue}} dialogue sentences match a character', {
-                located: hits.located,
-                dialogue: hits.dialogue,
-              })
-            : _('Reading this chapter to count matches...')}
+          {!enabled || activeTables.length === 0
+            ? _('No character table takes part in this book yet')
+            : hits.ready
+              ? _('{{located}} of {{dialogue}} dialogue sentences match a character', {
+                  located: hits.located,
+                  dialogue: hits.dialogue,
+                })
+              : _('Reading this chapter to count matches...')}
         </span>
         {/* The AI speaker pass is the only thing that can attribute an untagged
             reply; showing when it last ran (and for how many paragraphs) is what
@@ -660,6 +797,88 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           onResume={() => void recognize.resumeScan()}
         />
       )}
+
+      {/* LOCAL CUSTOMIZATION (L124): standalone per-book steps, kept beside the
+          full-flow button so both are visible. Desktop shows all five in one
+          row; phones wrap to a two-column grid with the last one full width. */}
+      <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border p-3'>
+        <div className='mb-2 flex flex-wrap items-center gap-2'>
+          <span className='text-sm font-medium'>{_('Single steps')}</span>
+          <span className='badge badge-outline badge-sm shrink-0'>{_('This book only')}</span>
+          <span className='text-base-content/55 text-xs'>
+            {_('Each step touches only this book, not the rest of your library')}
+          </span>
+        </div>
+        <div className='grid grid-cols-2 gap-2 sm:grid-cols-5'>
+          <button
+            className='btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs'
+            disabled={!bookKey || !!singleBusy}
+            onClick={handleExtract}
+            title={_('Find speaker names in this chapter')}
+          >
+            <MdAutoFixHigh className='h-4 w-4 shrink-0' />
+            <span>{_('Extract Characters')}</span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs',
+              singleBusy === 'gender' && 'btn-disabled',
+            )}
+            disabled={!bookKey || !!singleBusy}
+            onClick={() => void runFillGenders()}
+            title={_('Infer gender and age for characters without them')}
+          >
+            <MdFace className='h-4 w-4 shrink-0' />
+            <span>{_('Fill Genders')}</span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs',
+              singleBusy === 'speaker' && 'btn-disabled',
+            )}
+            disabled={!bookKey || !!singleBusy}
+            onClick={() => void runDetectSpeakers()}
+            title={_("Attribute this chapter's dialogue to its speakers")}
+          >
+            <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
+            <span>{_('Detect Speakers')}</span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs',
+              singleBusy === 'assign' && 'btn-disabled',
+            )}
+            disabled={!bookKey || !!singleBusy}
+            onClick={() => void runAssignBookVoices()}
+            title={_('Give every character in this book a voice')}
+          >
+            <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
+            <span>{_('Assign Voices')}</span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm col-span-2 h-auto min-h-16 flex-col gap-1 px-2 py-2 text-xs sm:col-span-1',
+              singleBusy === 'clean' && 'btn-disabled',
+            )}
+            disabled={!bookKey || !!singleBusy}
+            onClick={() => void runCleanBook()}
+            title={_('Remove characters that do not appear in this book')}
+          >
+            <MdCleaningServices className='h-4 w-4 shrink-0' />
+            <span>{_('Clean Characters')}</span>
+          </button>
+        </div>
+        {singlePhase && <p className='text-base-content/55 mt-2 text-xs'>{singlePhase}</p>}
+        {/* Extraction chips now render here, next to the button that produced
+            them, rather than hiding inside a collapsed table card. */}
+        {ruleSuggestions &&
+          suggestionBlock(
+            ruleSuggestions,
+            setRuleSuggestions,
+            _('Names found in this chapter'),
+            ruleTargetId ?? undefined,
+          )}
+      </div>
 
       {tables.length === 0 && (
         <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
@@ -778,8 +997,10 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                   )}
                 </div>
 
-                {/* Card-level actions, matching the reference plugin: every
-                    table owns its cast work instead of one global toolbar. */}
+                {/* LOCAL CUSTOMIZATION (L124): cast-wide steps (extract /
+                    clean / assign) moved to the book-wide toolbar above. The
+                    card keeps only its card-level action: adding a character
+                    to this specific table. */}
                 <div className='mt-2 flex flex-wrap items-center gap-1.5'>
                   <button
                     className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
@@ -788,45 +1009,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                     <MdAdd className='h-3.5 w-3.5' />
                     {_('Add Character')}
                   </button>
-                  <button
-                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
-                    disabled={!bookKey}
-                    onClick={() => handleExtract(table.id)}
-                  >
-                    <MdAutoFixHigh className='h-3.5 w-3.5' />
-                    {_('Extract Characters')}
-                  </button>
-                  <button
-                    className={clsx(
-                      'btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs',
-                      aiBusy && 'btn-disabled',
-                    )}
-                    disabled={aiBusy}
-                    onClick={() => handleCleanup(table)}
-                  >
-                    <MdCleaningServices className='h-3.5 w-3.5' />
-                    {aiBusy ? _('Asking AI…') : _('Clean Characters')}
-                  </button>
-                  <button
-                    className={clsx(
-                      'btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs',
-                      assigningId === table.id && 'btn-disabled',
-                    )}
-                    disabled={!!assigningId}
-                    onClick={() => handleAssignVoices(table)}
-                  >
-                    <MdRecordVoiceOver className='h-3.5 w-3.5' />
-                    {assigningId === table.id ? _('Assigning voices…') : _('Assign Voices')}
-                  </button>
                 </div>
-                {ruleTargetId === table.id &&
-                  suggestionBlock(
-                    ruleSuggestions,
-                    setRuleSuggestions,
-                    _('Names found in this chapter'),
-                    table.id,
-                  )}
-
                 <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y border-t pt-0 mt-3 -mx-3'>
                   {table.characters.length === 0 ? (
                     <div className='p-4 text-center'>

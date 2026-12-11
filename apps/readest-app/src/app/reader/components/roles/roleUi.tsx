@@ -116,7 +116,10 @@ export const useChapterRoleHits = (
 
   useEffect(() => {
     if (!bookKey || tables.length === 0) {
-      setHits({ byRole: new Map(), dialogue: 0, located: 0, ready: false });
+      // No table takes part in this book: the count is complete and simply
+      // zero. Leaving ready=false here held the UI on 「正在统计…」 forever —
+      // nothing ever changes `tables` to wake this effect up again.
+      setHits({ byRole: new Map(), dialogue: 0, located: 0, ready: true });
       return;
     }
     let cancelled = false;
@@ -136,7 +139,10 @@ export const useChapterRoleHits = (
         }
       } catch (err) {
         console.warn('[roles] chapter scan failed', err);
-        if (!cancelled) setHits({ byRole: new Map(), dialogue: 0, located: 0, ready: false });
+        // A failed count is a finished count with no matches, not an
+        // endless 「正在统计…」. The failure is logged; the user gets a
+        // settled (zero) result and can retry by changing the table.
+        if (!cancelled) setHits({ byRole: new Map(), dialogue: 0, located: 0, ready: true });
       }
     }, 120);
     return () => {

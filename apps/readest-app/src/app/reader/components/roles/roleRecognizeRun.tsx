@@ -758,6 +758,176 @@ const recognizeSection = async (args: {
   };
 };
 
+// LOCAL CUSTOMIZATION (not upstream): the two AI passes that have no standalone
+// button yet. They mirror step 1b / step 2 of recognizeSection exactly — same
+// prompts, same rule veto, same table writes — so a single step produces the
+// same result as the full 「AI 识别」 flow. The full flow itself is untouched.
+// Both operate on THIS book's table only (bookTableOf / ensureBookTable), so no
+// global table is ever reached from these buttons.
+
+/** 「补性别」: fill gender/age on this book's characters that lack them. */
+export const fillGendersForBook = async (args: {
+  envConfig: EnvConfigType | null;
+  bookKey: string;
+  phase: (text: string) => void;
+  _: (key: string, vars?: Record<string, string | number>) => string;
+}): Promise<{ gender: number; age: number }> => {
+  const { envConfig, bookKey, phase, _ } = args;
+  const state = useTTSRoleStore.getState();
+  const table = bookTableOf(state.globalConfig.tables, bookKey) ?? state.ensureBookTable(envConfig);
+  if (!table) throw new Error(_('No character table for this book'));
+  const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+  if (!aiSettings)
+    throw new Error(_('AI is not configured. Set it up in Settings → AI Assistant first.'));
+  const unjudged = table.characters
+    .filter((character) => !character.gender || !character.age)
+    .map((character) => ({
+      name: character.name,
+      aliases: character.aliases,
+      needsGender: !character.gender,
+      needsAge: !character.age,
+    }));
+  if (!unjudged.length) return { gender: 0, age: 0 };
+  phase(_('Judging genders…'));
+  const judged = await withForegroundAi(() =>
+    aiJudgeGenderAndAge({
+      characters: unjudged.map((item) => ({ name: item.name, aliases: item.aliases })),
+      aiSettings,
+      bookPrompt: useTTSRoleStore.getState().bookConfig.bookPrompt ?? '',
+    }),
+  );
+  let gender = 0;
+  let age = 0;
+  const live =
+    useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ?? table;
+  for (const character of live.characters) {
+    const ask = unjudged.find((item) => item.name === character.name);
+    if (!ask) continue;
+    const patch: { gender?: TTSRoleGender; age?: TTSRoleAge } = {};
+    if (ask.needsGender && judged.genders[character.name]) {
+      patch.gender = judged.genders[character.name];
+    }
+    if (ask.needsAge && judged.ages[character.name]) patch.age = judged.ages[character.name];
+    if (!patch.gender && !patch.age) continue;
+    useTTSRoleStore.getState().updateCharacter(envConfig, table.id, character.id, patch);
+    if (patch.gender) gender += 1;
+    if (patch.age) age += 1;
+  }
+  return { gender, age };
+};
+
+/** 「识别说话人」: attribute this section's dialogue into this book's table. */
+export const detectSpeakersForBook = async (args: {
+  envConfig: EnvConfigType | null;
+  bookKey: string;
+  lang: string;
+  phase: (text: string) => void;
+  _: (key: string, vars?: Record<string, string | number>) => string;
+}): Promise<{ attributed: number; created: number; vetoed: number }> => {
+  const { envConfig, bookKey, lang, phase, _ } = args;
+  const paragraphs = paragraphsOfCurrentSection(bookKey);
+  if (!paragraphs.length) throw new Error(_('Open a chapter with text first'));
+  const aiSettings = useSettingsStore.getState().settings?.aiSettings;
+  if (!aiSettings)
+    throw new Error(_('AI is not configured. Set it up in Settings → AI Assistant first.'));
+  const store = useTTSRoleStore.getState();
+  const table = bookTableOf(store.globalConfig.tables, bookKey) ?? store.ensureBookTable(envConfig);
+  if (!table) throw new Error(_('No character table for this book'));
+  const bookPrompt = store.bookConfig.bookPrompt ?? '';
+  phase(_('Attributing dialogue…'));
+  const detected = await withForegroundAi(() =>
+    aiDetectSpeakers({
+      paragraphs,
+      aiSettings,
+      bookPrompt,
+      tables: activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey),
+      lang,
+      onProgress: (done, total) => phase(`${_('Attributing dialogue…')} ${done}/${total}`),
+    }),
+  );
+  const model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
+  const flatten = paragraphs.join('').replace(/\s+/g, '');
+  const inText = (value: string) => {
+    const name = String(value || '').replace(/\s+/g, '');
+    return name.length >= 2 && flatten.includes(name);
+  };
+  const live = () =>
+    useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ?? table;
+  const findKnown = (name: string) =>
+    live().characters.find((character) =>
+      [character.name, ...character.aliases].some((known) => isSameCharacterName(known, name)),
+    );
+  const limit = maxCharactersOf();
+  const genderByName = new Map<string, TTSRoleGender>();
+  const ageByName = new Map<string, TTSRoleAge>();
+  for (const role of detected.roles) {
+    if (role.gender && !genderByName.has(role.name)) genderByName.set(role.name, role.gender);
+    if (role.age && !ageByName.has(role.name)) ageByName.set(role.name, role.age);
+  }
+  const answerNames = new Set<string>();
+  for (const answers of Object.values(detected.entries)) {
+    for (const answer of answers) if (answer?.trim()) answerNames.add(answer.trim());
+  }
+  let created = 0;
+  for (const name of answerNames) {
+    if (!inText(name) || findKnown(name)) continue;
+    if (
+      findCharacterByName(
+        name,
+        activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey),
+        lang,
+      )
+    ) {
+      continue;
+    }
+    if (live().characters.length >= limit) break;
+    const made = useTTSRoleStore.getState().addCharacter(envConfig, table.id, name);
+    if (!made) continue;
+    created += 1;
+    const gender = genderByName.get(name);
+    const age = ageByName.get(name);
+    if (gender || age) {
+      useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.id, {
+        ...(gender ? { gender } : {}),
+        ...(age ? { age } : {}),
+      });
+    }
+  }
+  const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+  const excluded = excludedSpeakersByParagraph(
+    paragraphs,
+    tablesNow,
+    lang,
+    (code) => new Intl.Segmenter(code, { granularity: 'sentence' }),
+  );
+  let vetoed = 0;
+  for (const [key, answers] of Object.entries(detected.entries)) {
+    const ids = excluded.get(key);
+    if (!ids?.size) continue;
+    for (let index = 0; index < answers.length; index += 1) {
+      const answer = answers[index];
+      if (!answer) continue;
+      const hit = findCharacterByName(answer, tablesNow, lang);
+      if (hit && ids.has(hit.character.id)) {
+        answers[index] = null;
+        vetoed += 1;
+      }
+    }
+  }
+  let attributed = 0;
+  for (const answers of Object.values(detected.entries)) {
+    for (const answer of answers) if (answer) attributed += 1;
+  }
+  useTTSRoleStore
+    .getState()
+    .setSpeakerMap(
+      envConfig,
+      live().id,
+      replaceChapterSpeakerAnswers(live().speakerMap, paragraphs, detected, model),
+    );
+  return { attributed, created, vetoed };
+};
+
 interface RecognizeDialogProps {
   plan: RecognizePlan;
   busy: boolean;
