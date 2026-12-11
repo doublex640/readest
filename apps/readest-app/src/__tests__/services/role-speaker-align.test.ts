@@ -1,5 +1,10 @@
 import { describe, expect, test } from 'vitest';
-import { alignSpeakerAnswers, parseRoles, tagSpeakerOf } from '@/services/tts/roleAi';
+import {
+  alignSpeakerAnswers,
+  parseRoles,
+  selfIntroSpeaker,
+  tagSpeakerOf,
+} from '@/services/tts/roleAi';
 import type { TTSRoleTable } from '@/types/book';
 
 // A chapter shaped like a real one: narration, quote, narration, quote.
@@ -137,5 +142,41 @@ describe('parseRoles', () => {
       roles: [{ name: '张十五', sex: 1, aliases: ['张先生', '那人', '说话人'] }],
     });
     expect(parseRoles(raw)[0]?.aliases).toEqual(['张先生']);
+  });
+});
+
+describe('selfIntroSpeaker', () => {
+  const cast: TTSRoleTable = {
+    id: 't2',
+    title: '射鵰',
+    scope: 'book',
+    updatedAt: 0,
+    characters: [
+      { id: 'c1', name: '张十五', aliases: ['张先生'], gender: 'male', voiceByLang: {} },
+      { id: 'c2', name: '郭啸天', aliases: [], gender: 'male', voiceByLang: {} },
+      { id: 'c3', name: '杨铁心', aliases: [], gender: 'male', voiceByLang: {} },
+    ],
+  };
+
+  // 对话测试-射鵰英雄传, paragraph 11: seven quotes in a row with no narration
+  // tag, so the model decided the paragraph alone and gave six of them 张十五 —
+  // including this one, which says who is talking.
+  test('a quote that introduces itself names its speaker', () => {
+    expect(selfIntroSpeaker('喝上三杯，那便相识了。俺姓郭，名叫郭啸天。', [cast], 'zh')).toBe(
+      '郭啸天',
+    );
+    expect(selfIntroSpeaker('在下杨铁心，见过各位。', [cast], 'zh')).toBe('杨铁心');
+    expect(selfIntroSpeaker('我叫郭啸天。', [cast], 'zh')).toBe('郭啸天');
+  });
+
+  test('naming somebody else is not an introduction', () => {
+    expect(selfIntroSpeaker('这位是杨铁心杨兄弟。', [cast], 'zh')).toBeNull();
+    expect(selfIntroSpeaker('张先生，你可是从北方来吗？', [cast], 'zh')).toBeNull();
+    expect(selfIntroSpeaker('正是。', [cast], 'zh')).toBeNull();
+  });
+
+  test('an unknown name is not attributed', () => {
+    expect(selfIntroSpeaker('在下姓段，名延庆。', [cast], 'zh')).toBeNull();
+    expect(selfIntroSpeaker('俺姓郭，名叫郭啸天。', [], 'zh')).toBeNull();
   });
 });

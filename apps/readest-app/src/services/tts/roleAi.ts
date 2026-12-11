@@ -669,6 +669,50 @@ export const tagSpeakerOf = (
   return found.size === 1 ? [...found][0]! : null;
 };
 
+// 「喝上三杯，那便相识了。俺姓郭，名叫郭啸天。」 states its own speaker inside the
+// quote: no context and no model needed. On 对话测试-射鵰英雄传 that line came back
+// as 张十五, because the paragraph is one continuous run of dialogue with no
+// narration tags, so the model decided the whole paragraph on its own and
+// carried the previous paragraph's answer into it. A self-introduction is the
+// one thing in a quote that cannot mean anybody else, so it outranks the answer
+// for that block only — the rest of the paragraph is left as the model had it.
+const SELF_INTRO_RE =
+  /(?:(?:俺|我|在下|本人|小可|老朽|区区|小人|小女子|老身|老夫|妾身)\s*(?:姓|名叫|叫|是|乃)|(?:名叫|叫做|名字叫)|(?:在下|本人|小可|老朽|区区)\s*)\s*([\u4e00-\u9fff]{2,6})/g;
+
+/** The character who introduces himself by name inside this quote, if any. */
+export const selfIntroSpeaker = (
+  block: string,
+  tables: readonly TTSRoleTable[] | undefined,
+  lang: string | undefined,
+): string | null => {
+  if (!tables?.length) return null;
+  for (const match of block.matchAll(SELF_INTRO_RE)) {
+    const raw = match[1] ?? '';
+    // The capture runs on past a name (`名叫郭啸天，江湖人称…`), so try the
+    // longest reading that the cast actually knows before giving up.
+    for (const length of [6, 5, 4, 3, 2]) {
+      const candidate = raw.slice(0, length);
+      if (candidate.length < 2) break;
+      const hit = findCharacterByName(candidate, tables, lang);
+      if (hit) return hit.character.name;
+    }
+  }
+  return null;
+};
+
+/** Apply the self-introduction rule block by block; everything else is left alone. */
+const selfIntroCorrected = (
+  paragraph: string,
+  answers: SpeakerAnswers,
+  tables: readonly TTSRoleTable[] | undefined,
+  lang: string | undefined,
+): SpeakerAnswers => {
+  if (!tables?.length) return answers;
+  const cores = speakerBlockTexts(paragraph);
+  if (cores.length !== answers.length) return answers;
+  return answers.map((answer, index) => selfIntroSpeaker(cores[index]!, tables, lang) ?? answer);
+};
+
 /**
  * Ask the model who speaks each quoted block of every paragraph.
  *
@@ -757,7 +801,9 @@ export async function aiDetectSpeakers(
       const text = texts[local];
       if (text === undefined) continue;
       const tagged = tagSpeakerOf(text, tables, lang);
-      const answers = tagged ? names.map(() => tagged) : names;
+      const answers = tagged
+        ? names.map(() => tagged)
+        : selfIntroCorrected(text, names, tables, lang);
       entries[speakerParagraphKey(text)] = answers;
       blocks.push(...speakerBlocksFor(text, answers));
       answered += 1;
