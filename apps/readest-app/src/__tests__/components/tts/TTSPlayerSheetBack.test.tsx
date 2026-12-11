@@ -206,9 +206,12 @@ describe('TTSPlayerSheet back chain', () => {
 
     fireEvent.click(button);
     // Two stacked modals leave nowhere to go back to, so the sheet closes first;
-    // playback itself is untouched.
+    // playback itself is untouched. The origin makes the tools dialog hand the
+    // sheet back when it closes — a round trip, not a dead end.
     expect(props.onClose).toHaveBeenCalled();
-    expect(setReaderToolsVisibility).toHaveBeenCalledWith(true, 'roles');
+    expect(setReaderToolsVisibility).toHaveBeenCalledWith(true, 'roles', {
+      origin: 'player-sheet',
+    });
   });
 
   test('keeps the button off the player without lyrics', () => {
