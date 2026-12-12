@@ -75,6 +75,41 @@ describe('detectRolesInParagraph', () => {
     expect(out[0]!.dialogue).toBe(true);
   });
 
+  it('keeps a speech that drops its quote marks and closes once more in dialogue', () => {
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“噢，泰德，”气象播音员说，' },
+        { name: '1', text: '“这我可不知道，今天不仅猫头鹰表现反常。”' },
+        {
+          name: '2',
+          text: '全国各地远至肯特郡、约克郡、丹地等地的目击者都纷纷打来电话说，我们原来预报昨天有雨。',
+        },
+        { name: '3', text: '不过向你们保证，今晚一定有雨。”' },
+      ],
+      [],
+      createRoleDetectCarry(),
+    );
+    // The unbracketed run carries no `“`, but the paragraph closes a quote it
+    // never opened: that run is the rest of the report, not narration.
+    expect(out.map((item) => item.dialogue)).toEqual([true, true, true, true]);
+    // The run and the sentence that closes it are one block, apart from the
+    // line before it, so the same speaker can be filled in for the whole run.
+    expect(out[2]!.block).toBe(out[3]!.block);
+    expect(out[2]!.block).not.toBe(out[1]!.block);
+  });
+
+  it('leaves a balanced paragraph narration alone', () => {
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“走吧。”' },
+        { name: '1', text: '他没动，外面下着雨。' },
+      ],
+      [],
+      createRoleDetectCarry(),
+    );
+    expect(out.map((item) => item.dialogue)).toEqual([true, false]);
+  });
+
   it('takes the speaker from the lead-in before the quote', () => {
     const t = table(['哈利', '罗恩']);
     const out = detectRolesInParagraph(

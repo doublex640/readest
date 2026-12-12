@@ -353,6 +353,48 @@ export const detectRolesInParagraph = (
   let inheritCount = 0;
   let openBlock = carry.openBlock;
 
+  // LOCAL CUSTOMIZATION (not upstream): a speech that closes its quote, goes on
+  // without quote marks, then closes once more at the end of the paragraph.
+  // `“噢，泰德，”…说，“这我可不知道，…表现反常。”全国各地…今晚一定有雨。”`
+  // is how the report is typeset: the run between the two closing marks carries
+  // no `“`, so it read as narration and the whole report fell to the narrator
+  // voice while the lines on either side were dialogue (reported 2026-12-12).
+  //
+  // The paragraph's own quote ledger is the signal: closing marks outnumber
+  // opening ones by exactly that stray `”`, so the run that ends on it belongs
+  // to the speech. Well-formed paragraphs balance (or leave one quote open for
+  // the carry), so nothing changes there; a read that starts inside the run
+  // sees `closes > opens` on its own and repairs the same way.
+  const ledger = sentences.map((sentence) => scanQuotes(String(sentence?.text || '').trim(), null));
+  let quoteOpens = 0;
+  let quoteCloses = 0;
+  for (const item of ledger) {
+    quoteOpens += item.opens;
+    quoteCloses += item.closes;
+  }
+  let strayTail = -1;
+  if (quoteCloses > quoteOpens + (open ? 1 : 0)) {
+    for (let index = sentences.length - 1; index >= 0; index -= 1) {
+      if (ledger[index]!.closes > 0) {
+        strayTail = index;
+        break;
+      }
+    }
+  }
+  // The run starts after the last quote mark before that stray close.
+  let strayFrom = 0;
+  if (strayTail > 0) {
+    for (let index = strayTail - 1; index >= 0; index -= 1) {
+      if (ledger[index]!.closes > 0 || ledger[index]!.opens > 0) {
+        strayFrom = index + 1;
+        break;
+      }
+    }
+  }
+  // One block for the whole run: the stray close ends it, it does not start a
+  // new one, so the run and its closing sentence share the speaker.
+  let strayBlock = 0;
+
   for (let i = 0; i < sentences.length; i += 1) {
     const text = String(sentences[i]?.text || '').trim();
     const hadOpen = Boolean(open);
@@ -364,7 +406,9 @@ export const detectRolesInParagraph = (
     // harmless (the block owner fills the voice in), the across-paragraph one
     // only survives when playback carries the open quote over (see TTSController).
     const tailOfQuote = !hadOpen && marks.opens === 0 && marks.closes > 0;
-    const isDialogue = hadOpen || marks.opens > 0 || LEADING_CLOSE.test(text) || tailOfQuote;
+    const stray = strayTail > 0 && i >= strayFrom && i <= strayTail;
+    const isDialogue =
+      hadOpen || marks.opens > 0 || LEADING_CLOSE.test(text) || tailOfQuote || stray;
 
     // Block identity: an unterminated quote keeps its block; a sentence that
     // begins with a closing quote is the tail of the previous block (the
@@ -373,7 +417,14 @@ export const detectRolesInParagraph = (
     if (isDialogue) {
       if (hadOpen) block = openBlock;
       else if (LEADING_CLOSE.test(text) && openBlock) block = openBlock;
-      else {
+      else if (stray) {
+        if (!strayBlock) {
+          carry.blockSeq += 1;
+          strayBlock = carry.blockSeq;
+        }
+        block = strayBlock;
+        openBlock = block;
+      } else {
         carry.blockSeq += 1;
         block = carry.blockSeq;
         openBlock = block;
