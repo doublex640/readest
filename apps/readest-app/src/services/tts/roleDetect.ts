@@ -402,7 +402,7 @@ export const detectRolesInParagraph = (
   sentences: readonly RoleSentence[],
   tables: readonly TTSRoleTable[],
   carry: RoleDetectCarry,
-  options: { inheritSpeaker?: boolean } = {},
+  options: { inheritSpeaker?: boolean; crossSentence?: boolean } = {},
 ): DetectedRole[] => {
   // An empty table still classifies: the quote scan decides narration vs
   // dialogue (and a pronoun tag's gender) with no name matching at all, so the
@@ -411,6 +411,14 @@ export const detectRolesInParagraph = (
     return [];
   }
   const inheritSpeaker = options.inheritSpeaker !== false;
+  // LOCAL CUSTOMIZATION (L157): whether the gender may be read off a DIFFERENT
+  // sentence. Reading a voice off the surrounding narration is the rule layer
+  // guessing at what a model reads better, and once the book has AI answers the
+  // model settles both the speaker and the gender. Off, the guesses stay out of
+  // `gender` while the in-sentence tag, the quote block and the character's own
+  // record still speak; playback then leaves the line to the model's answer
+  // instead of pinning a wrong default.
+  const crossSentence = options.crossSentence !== false;
   const out: DetectedRole[] = [];
   let open = carry.open;
   // Whether this paragraph begins in the middle of a quote opened earlier —
@@ -617,7 +625,10 @@ export const detectRolesInParagraph = (
       // the quote's own attribution, closest thing to a speaker we have.
       if (!speaker && !gender) {
         genderFromNext = pronounAttributionAfter(sentences, i);
-        if (genderFromNext) gender = genderFromNext;
+        // LOCAL CUSTOMIZATION (L157): still recorded either way — it is what
+        // stops inheritance from handing the line to the previous speaker — but
+        // it only claims a gender when cross-sentence inference is on.
+        if (genderFromNext && crossSentence) gender = genderFromNext;
       }
       // An interjection with a nearby owner (`弗农姨父又哼了一声。` + `“哼。”`).
       if (!speaker) {
@@ -660,14 +671,14 @@ export const detectRolesInParagraph = (
       // generic-dialogue bucket (a man reading the woman's line, reported
       // 2026-12-12). The sentence immediately before a new quote is that
       // quote's attribution, so its gender carries over.
-      if (!gender && !speaker && !hadOpen && i > 0 && out[i - 1]?.dialogue) {
+      if (crossSentence && !gender && !speaker && !hadOpen && i > 0 && out[i - 1]?.dialogue) {
         gender = out[i - 1]!.gender;
       }
       // A narration beat can sit between the two halves of one speech
       // (`“…”她恼火地说，` + `她猛地把头转过去。` + `“我都听见了。…”`). The
       // nearest dialogue gender still describes the person speaking, so it is
       // used when nothing closer says otherwise.
-      if (!gender && !speaker && !hadOpen) {
+      if (crossSentence && !gender && !speaker && !hadOpen) {
         gender = lastDialogueGender;
       }
     }

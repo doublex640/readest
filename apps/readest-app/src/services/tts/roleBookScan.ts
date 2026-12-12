@@ -29,8 +29,7 @@ import { aiDetectSpeakers, roleMaxCharactersOf, type AiCharacterSuggestion } fro
 import { sanitizeAliases } from './roleAliases';
 import { waitForForegroundAi } from './roleAiLock';
 import { activeRoleTables } from './roleStore';
-import { excludedSpeakersByParagraph } from './roleDetect';
-import { findCharacterByName, replaceChapterSpeakerAnswers } from './speakerMap';
+import { replaceChapterSpeakerAnswers } from './speakerMap';
 import { paragraphsOfBody, hasQuotedDialogue, sectionSignature } from './chapterText';
 import { transformTTSSectionDocument } from './transformDoc';
 import { isSameCharacterName } from './roleNames';
@@ -328,30 +327,15 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         signal: controller.signal,
       });
 
-      // Local vetoes land before the answers are stored, exactly like the
-      // foreground pass: a name the rules tied to listening is not a speaker.
-      const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+      // LOCAL CUSTOMIZATION (L157): the answers are taken as the model gave them
+      // — attribution is its call now, so the rule layer no longer blanks an
+      // answer it had tied to a listener (see the note in roleRecognizeRun).
       const flatten = paragraphs.join('').replace(/\s+/g, '');
-      const excluded = excludedSpeakersByParagraph(
-        paragraphs,
-        tablesNow,
-        lang,
-        (code) => new Intl.Segmenter(code, { granularity: 'sentence' }),
-      );
       const answerNames: string[] = [];
       let answered = 0;
-      for (const [paragraphKey, answers] of Object.entries(detected.entries)) {
-        const ids = excluded.get(paragraphKey);
-        for (let position = 0; position < answers.length; position += 1) {
-          const answer = answers[position];
+      for (const answers of Object.values(detected.entries)) {
+        for (const answer of answers) {
           if (!answer) continue;
-          if (ids?.size) {
-            const hit = findCharacterByName(answer, tablesNow, lang);
-            if (hit && ids.has(hit.character.id)) {
-              answers[position] = null;
-              continue;
-            }
-          }
           answerNames.push(answer);
           answered += 1;
         }

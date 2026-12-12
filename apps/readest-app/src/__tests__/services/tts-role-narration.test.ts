@@ -392,6 +392,68 @@ describe('detectRolesInParagraph', () => {
   });
 });
 
+// LOCAL CUSTOMIZATION (L157): with AI answers for a book, the model owns the
+// speaker and the gender, so the rule layer stops reading a gender off another
+// sentence. These pin down what "off" removes and what it must keep.
+describe('crossSentence off', () => {
+  it('leaves a gender that came from the next sentence unset', () => {
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“您怎么认出那是我？”' },
+        { name: '1', text: '她问。' },
+      ],
+      [],
+      createRoleDetectCarry(),
+      { crossSentence: false },
+    );
+    expect(out[0]!.gender).toBe('');
+    expect(out[0]!.roleId).toBe('');
+  });
+
+  it('still refuses to inherit the previous speaker', () => {
+    const t = table(['哈利']);
+    t.characters[0]!.gender = 'male';
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“我看见了。”哈利说。' },
+        { name: '1', text: '“您怎么认出那是我？”' },
+        { name: '2', text: '她问。' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+      { crossSentence: false },
+    );
+    expect(out[1]!.roleId).toBe('');
+    expect(out[1]!.gender).toBe('');
+  });
+
+  it('does not carry the last dialogue gender across a narration beat', () => {
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“没有！”她恼火地说，' },
+        { name: '1', text: '她猛地把头转向窗口。' },
+        { name: '2', text: '“我都听见了。”' },
+      ],
+      [],
+      createRoleDetectCarry(),
+      { crossSentence: false },
+    );
+    expect(out[0]!.gender).toBe('female');
+    expect(out[2]!.dialogue).toBe(true);
+    expect(out[2]!.gender).toBe('');
+  });
+
+  it('keeps the gender the quote carries in its own sentence', () => {
+    const out = detectRolesInParagraph(
+      [{ name: '0', text: '“没有，”她厉声说，“怎么了？”' }],
+      [],
+      createRoleDetectCarry(),
+      { crossSentence: false },
+    );
+    expect(out[0]!.gender).toBe('female');
+  });
+});
+
 describe('excludedSpeakersByParagraph', () => {
   const segmenterFor = (lang: string) => new Intl.Segmenter(lang, { granularity: 'sentence' });
 

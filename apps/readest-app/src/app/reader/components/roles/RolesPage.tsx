@@ -598,14 +598,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
         phase: setSinglePhase,
         _,
       });
-      toast(
-        'success',
-        `${_('{{count}} dialogue lines attributed', { count: result.attributed })}${
-          result.vetoed
-            ? ` · ${_('{{count}} lines left to the generic voice', { count: result.vetoed })}`
-            : ''
-        }`,
-      );
+      toast('success', _('{{count}} dialogue lines attributed', { count: result.attributed }));
     } catch (err) {
       toast(
         'error',

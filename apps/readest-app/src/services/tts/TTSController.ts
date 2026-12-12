@@ -2341,10 +2341,17 @@ export class TTSController extends EventTarget {
     if (marks.length === 0) return ssml;
 
     const enterQuote = carry.open;
+    // LOCAL CUSTOMIZATION (L157): once this book has AI answers, the model owns
+    // attribution and gender. The rule layer stops reading a gender off the
+    // surrounding sentences here — such a guess would only compete with the
+    // answer applied a few lines below, and the answer wins.
+    const hasAiAnswers =
+      !!source.speakerBlocks?.length || Object.keys(source.speakerMap ?? {}).length > 0;
     const detected = detectRolesInParagraph(
       marks.map((mark) => ({ name: mark.name, text: mark.text })),
       source.tables,
       carry,
+      { crossSentence: !hasAiAnswers },
     );
     this.#roleChainLast = authored;
     if (this.#roleQuoteChain.size > 400) this.#roleQuoteChain.clear();

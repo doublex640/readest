@@ -26,7 +26,6 @@ import {
 } from '@/services/tts/roleAi';
 import { withForegroundAi } from '@/services/tts/roleAiLock';
 import { activeRoleTables, bookHashOf, bookScopeRival } from '@/services/tts/roleStore';
-import { excludedSpeakersByParagraph } from '@/services/tts/roleDetect';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
 import { isSameCharacterName } from '@/services/tts/roleNames';
 import { planFallbackFill, type FallbackFillPlan } from '@/services/tts/roleFallbackFill';
@@ -726,30 +725,11 @@ const recognizeSection = async (args: {
     }
   }
 
-  // The rule layer's vetoes land before anything is stored — see the long note
-  // in the original implementation: a wrong-but-plausible voice is heard as a
-  // fact, so a line the rules tie to listening stays unanswered.
+  // LOCAL CUSTOMIZATION (L157): the model's answer is stored exactly as it came
+  // back. The rule layer used to blank an answer it had tied to a listener; now
+  // that the model owns attribution its verdict wins, and the rules keep
+  // `avoidId` for their own use inside detection.
   const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
-  const excluded = excludedSpeakersByParagraph(
-    paragraphs,
-    tablesNow,
-    lang,
-    (code) => new Intl.Segmenter(code, { granularity: 'sentence' }),
-  );
-  let vetoed = 0;
-  for (const [key, answers] of Object.entries(detected.entries)) {
-    const ids = excluded.get(key);
-    if (!ids?.size) continue;
-    for (let index = 0; index < answers.length; index += 1) {
-      const answer = answers[index];
-      if (!answer) continue;
-      const hit = findCharacterByName(answer, tablesNow, lang);
-      if (hit && ids.has(hit.character.id)) {
-        answers[index] = null;
-        vetoed += 1;
-      }
-    }
-  }
 
   let named = 0;
   let unresolved = 0;
@@ -798,10 +778,8 @@ const recognizeSection = async (args: {
   const genderPart =
     genderFilled > 0 ? ` · ${_('{{count}} genders filled', { count: genderFilled })}` : '';
   const agePart = ageFilled > 0 ? ` · ${_('{{count}} ages filled', { count: ageFilled })}` : '';
-  const vetoPart =
-    vetoed > 0 ? ` · ${_('{{count}} lines left to the generic voice', { count: vetoed })}` : '';
   return {
-    text: `${summary}${genderPart}${agePart}${vetoPart}${skipped}${missing}${blank}${cappedNote}`,
+    text: `${summary}${genderPart}${agePart}${skipped}${missing}${blank}${cappedNote}`,
     added,
     recognised,
   };
@@ -872,7 +850,7 @@ export const detectSpeakersForBook = async (args: {
   lang: string;
   phase: (text: string) => void;
   _: (key: string, vars?: Record<string, string | number>) => string;
-}): Promise<{ attributed: number; created: number; vetoed: number }> => {
+}): Promise<{ attributed: number; created: number }> => {
   const { envConfig, bookKey, lang, phase, _ } = args;
   const paragraphs = paragraphsOfCurrentSection(bookKey);
   if (!paragraphs.length) throw new Error(_('Open a chapter with text first'));
@@ -942,27 +920,6 @@ export const detectSpeakersForBook = async (args: {
       });
     }
   }
-  const tablesNow = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
-  const excluded = excludedSpeakersByParagraph(
-    paragraphs,
-    tablesNow,
-    lang,
-    (code) => new Intl.Segmenter(code, { granularity: 'sentence' }),
-  );
-  let vetoed = 0;
-  for (const [key, answers] of Object.entries(detected.entries)) {
-    const ids = excluded.get(key);
-    if (!ids?.size) continue;
-    for (let index = 0; index < answers.length; index += 1) {
-      const answer = answers[index];
-      if (!answer) continue;
-      const hit = findCharacterByName(answer, tablesNow, lang);
-      if (hit && ids.has(hit.character.id)) {
-        answers[index] = null;
-        vetoed += 1;
-      }
-    }
-  }
   let attributed = 0;
   for (const answers of Object.values(detected.entries)) {
     for (const answer of answers) if (answer) attributed += 1;
@@ -974,7 +931,7 @@ export const detectSpeakersForBook = async (args: {
       live().id,
       replaceChapterSpeakerAnswers(live().speakerMap, paragraphs, detected, model),
     );
-  return { attributed, created, vetoed };
+  return { attributed, created };
 };
 
 interface RecognizeDialogProps {
