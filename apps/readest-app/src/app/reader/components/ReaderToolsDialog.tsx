@@ -583,7 +583,13 @@ const ReaderToolsDialog: React.FC = () => {
                   Dialog's `useOverlayScroll`: that would wrap the strip too and
                   roll it out of view. */}
               <OverlayScrollbarsComponent
-                className='min-h-0 flex-1'
+                // L138: let the track hug the dialog's right edge (like the
+                // Settings page) while the tab strip above stays frozen.
+                // Negative margins cancel the column's p-4 / sm:p-6, and the
+                // matching host padding keeps every tab's content inset as
+                // before — OverlayScrollbars puts the track on the host edge,
+                // not inside its padding.
+                className='min-h-0 flex-1 -mx-4 px-4 sm:-mx-6 sm:px-6'
                 options={{
                   scrollbars: { autoHide: 'scroll', clickScroll: true },
                   showNativeOverlaidScrollbars: false,
