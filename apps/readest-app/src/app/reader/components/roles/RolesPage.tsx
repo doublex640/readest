@@ -105,8 +105,13 @@ const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = 
   { value: 'off', labelKey: 'Off' },
 ];
 
-const tableScopeOf = (table: TTSRoleTable): TTSRoleTableScope | 'off' =>
-  table.enabled === false ? 'off' : (table.scope ?? 'book');
+// Scope is the table's binding (book / global), not whether it is currently
+// switched on. Parking a table (creating another table for the same book, or
+// picking 「Off」) only sets `enabled: false`; it deliberately keeps `scope`.
+// Mapping `enabled === false` to 「Off」 here made a parked book table read as
+// unbound, so the user could not tell it still belonged to this book and had
+// no way back. The header badge already shows the on/off state.
+const tableScopeOf = (table: TTSRoleTable): TTSRoleTableScope | 'off' => table.scope ?? 'book';
 
 /* LOCAL CUSTOMIZATION (L124b): the five standalone steps share one row on a
    desktop dialog but only ~3 characters per column inside the character-table
@@ -648,6 +653,21 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   };
 
   const handleAttach = (tableId: string) => {
+    const table = tables.find((item) => item.id === tableId);
+    // A table still bound to this book but parked (creating another table for
+    // the same book parks the old one) only needs its slot back. Reviving it
+    // parks / merges the table that holds the slot now — the same flow as
+    // picking 「This Book」. The foreign-table attach below would instead fold
+    // THIS card into the newer table and drop it, the opposite of the intent.
+    const parkedHere =
+      !!table &&
+      table.enabled === false &&
+      !!table.bookKey &&
+      bookHashOf(table.bookKey) === bookHashOf(bookKey);
+    if (parkedHere) {
+      changeScope(table, 'book');
+      return;
+    }
     // A table already in use here would be absorbed (or parked) by the attach;
     // the user chooses, exactly like the scope select's 「This Book」.
     const rival = bookScopeRival(tables, tableId, bookKey);
@@ -955,9 +975,6 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
           table.scope === 'book' &&
           table.enabled !== false;
         const isGlobal = table.scope === 'global' && table.enabled !== false;
-        // Bound to some other book — either as its own book table or as a global
-        // one that drifted here. Only 「Attach to This Book」 moves it.
-        const isForeign = !!table.bookKey && bookHashOf(table.bookKey) !== hash;
         const isOpen = !!expanded[table.id];
         return (
           <div
@@ -1066,11 +1083,12 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                       label: _(option.labelKey),
                     }))}
                   />
-                  {/* LOCAL CUSTOMIZATION: the button belongs to a card that
-                      lives in another book — that holds for a global table that
-                      drifted here too, since 「This Book」 no longer re-homes it.
-                      Attaching is an explicit merge and always asks first. */}
-                  {isForeign && (
+                  {/* LOCAL CUSTOMIZATION: every card that is not taking part
+                      in this book gets a way back — a table from another book,
+                      a global table, or one parked here when a newer table was
+                      created. For the parked-on-this-book case `handleAttach`
+                      revives the card instead of folding it into the newer one. */}
+                  {!isOwn && !isGlobal && (
                     <button
                       className='btn btn-ghost btn-xs h-8 gap-1 text-xs'
                       onClick={() => handleAttach(table.id)}
