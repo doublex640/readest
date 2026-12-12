@@ -607,7 +607,18 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         </SettingsRow>
       </BoxedList>
 
-      <div className='flex flex-wrap gap-1.5'>
+      {/* LOCAL CUSTOMIZATION (not upstream): the category strip freezes at the
+          top of the scrolling column once scrolled past it, the same way the
+          dialog's tab strip does. Plain `sticky`, not a scroll listener: the
+          scroll owner is the OverlayScrollbars viewport above (ReaderToolsDialog),
+          the page root has no overflow of its own, and nothing between the strip
+          and that viewport clips — so the browser does the freezing for free and
+          the strip scrolls back into place on its own.
+          The solid fill is what makes it read as frozen: without it the cards
+          behind it show through. `z-10` keeps it above the rows but below the
+          dialog header; the vertical padding is the breathing room it gets once
+          it is pinned, and the bottom hairline closes the band off. */}
+      <div className='bg-base-200 border-base-300/60 eink:bg-base-100 sticky top-0 z-10 flex flex-wrap gap-1.5 border-b py-2'>
         {ROLE_POOL_CATEGORIES.map((item) => {
           const active = category === item.id;
           return (

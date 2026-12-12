@@ -112,4 +112,15 @@ describe('声音池 buckets', () => {
     pickBucket('Generic Dialogue');
     expect(addButton().disabled).toBe(false);
   });
+
+  it('freezes the category strip once it is scrolled past', () => {
+    renderPage();
+    const strip = screen.getByRole('button', { name: /Narrator/ }).parentElement!;
+    // Plain CSS sticky: the scroll owner is the OverlayScrollbars viewport in
+    // ReaderToolsDialog, and nothing between the strip and it clips.
+    expect(strip.className).toContain('sticky');
+    expect(strip.className).toContain('top-0');
+    // A solid fill, or the cards behind it show through while pinned.
+    expect(strip.className).toContain('bg-base-200');
+  });
 });
