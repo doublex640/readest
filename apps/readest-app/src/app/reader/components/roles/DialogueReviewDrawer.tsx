@@ -221,11 +221,15 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
           </button>
         </div>
 
-        <div className='relative'>
-          <MdSearch className='text-base-content/40 pointer-events-none absolute start-2.5 top-1/2 size-4 -translate-y-1/2' />
+        {/* LOCAL CUSTOMIZATION: icon and input share one flex row, like the
+            assignment page's search. The old absolutely positioned icon sat
+            behind the input's opaque background, and the placeholder started
+            a long way in — it read as centred rather than left-aligned. */}
+        <label className='border-base-300 flex items-center gap-2 rounded-lg border px-3'>
+          <MdSearch className='text-base-content/50 h-4 w-4 shrink-0' />
           <input
             type='text'
-            className='input input-sm w-full ps-8 pe-8'
+            className='input input-sm w-full min-w-0 border-0! bg-transparent! px-0! text-start shadow-none! focus:border-0! focus:outline-hidden! focus:shadow-none!'
             placeholder={_('Search dialogue')}
             aria-label={_('Search dialogue')}
             value={search}
@@ -250,12 +254,12 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
                 setSearch('');
                 setJump(0);
               }}
-              className='text-base-content/50 hover:text-base-content absolute end-2 top-1/2 -translate-y-1/2'
+              className='text-base-content/50 hover:text-base-content shrink-0 px-1'
             >
               <MdClose className='size-4' />
             </button>
           )}
-        </div>
+        </label>
 
         <div className='border-base-300 min-h-0 flex-1 overflow-y-auto rounded-lg border'>
           {!visible.length ? (

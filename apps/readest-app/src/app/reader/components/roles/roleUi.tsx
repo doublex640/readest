@@ -563,6 +563,8 @@ interface RoleVoiceSelectProps {
   options: { value: string; label: string }[];
   label: (key: string) => string;
   className?: string;
+  /** Font/width utilities for the <select> itself, without touching the wrapper. */
+  selectClassName?: string;
 }
 
 // Chromeless voice picker for a row that is *not* a `<SettingsRow>`.
@@ -585,6 +587,7 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
   options,
   label,
   className,
+  selectClassName,
 }) => {
   const selectRef = useRef<HTMLSelectElement>(null);
 
@@ -626,7 +629,10 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
         // left the tap on bare wrapper space — the arrow looked clickable but
         // did nothing. Width hugs the label up to the cap; text is start-aligned
         // so truncation keeps the beginning of a long voice name.
-        className='select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
+        className={clsx(
+          'select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!',
+          selectClassName,
+        )}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>

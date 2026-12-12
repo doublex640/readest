@@ -3340,6 +3340,7 @@
   "{{resolved}} of {{total}} lines attributed": "共 {{total}} 句 · 已識別 {{resolved}}",
   "Bulk": "批次",
   "Allow the same voice for several characters": "允許聲音重複分配",
+  "A voice may be assigned to several characters": "允許一個音色分配給多個角色",
   "Off: each voice is handed out once per assignment": "關閉時，每次分配每個音色只會給一個角色",
   "Per age band": "每個年齡層個數",
   "Random fill tops each gender × age band up to this count": "隨機新增把每個「性別 × 年齡層」補足到這個數量",

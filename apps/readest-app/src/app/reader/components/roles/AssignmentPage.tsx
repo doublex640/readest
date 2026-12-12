@@ -214,9 +214,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             {_('Allow the same voice for several characters')}
           </span>
           <span className='text-base-content/55 block'>
-            {allowRepeat
-              ? _('On: one voice may read several characters when the pool is short.')
-              : _('Off: each voice is handed out once per assignment')}
+            {_('A voice may be assigned to several characters')}
           </span>
         </span>
       </label>
@@ -267,6 +265,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
         </>
       ) : (
         <>
+          {/* LOCAL CUSTOMIZATION: the book's table name gets its own line
+              above the bulk actions; trailing it on the button row made it
+              compete with 「逐句核对」 on narrow screens. */}
+          <div className='text-base-content/60 -mb-1 truncate text-xs'>
+            {table.title || _('Untitled Table')}
+          </div>
           <div className='flex flex-wrap items-center gap-2'>
             <button
               className={clsx(
@@ -304,9 +308,6 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                 </span>
               )}
             </button>
-            <span className='text-base-content/55 ms-auto truncate text-xs'>
-              {table.title || _('Untitled Table')}
-            </span>
           </div>
 
           {voiceSwitches}
@@ -563,6 +564,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               <div className='col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-span-1'>
                 <RoleVoiceSelect
                   className='min-w-0 sm:flex-none'
+                  selectClassName='text-xs!'
                   value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
                   label={_}
                   onChange={(next) => {

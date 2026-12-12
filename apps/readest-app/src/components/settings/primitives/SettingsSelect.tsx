@@ -1,3 +1,4 @@
+import clsx from 'clsx';
 import React, { useEffect, useRef } from 'react';
 import { MdArrowDropDown } from 'react-icons/md';
 
@@ -13,6 +14,8 @@ interface SettingsSelectProps {
   options: SettingsSelectOption[];
   disabled?: boolean;
   ariaLabel?: string;
+  /** Optional utility classes on the <select> itself (e.g. a smaller font). */
+  className?: string;
 }
 
 // `:open` is unknown to engines without the in-page picker (WebKit), where
@@ -45,6 +48,7 @@ const SettingsSelect: React.FC<SettingsSelectProps> = ({
   options,
   disabled,
   ariaLabel,
+  className,
 }) => {
   const selectRef = useRef<HTMLSelectElement>(null);
 
@@ -80,7 +84,10 @@ const SettingsSelect: React.FC<SettingsSelectProps> = ({
         onKeyDown={(e) => e.stopPropagation()}
         disabled={disabled}
         aria-label={ariaLabel}
-        className='select settings-content h-9 w-auto min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!'
+        className={clsx(
+          'select settings-content h-9 w-auto min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-end focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!',
+          className,
+        )}
         style={{
           textAlignLast: 'end',
         }}

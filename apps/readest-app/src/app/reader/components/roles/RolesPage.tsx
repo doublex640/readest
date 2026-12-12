@@ -1054,6 +1054,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                   </button>
                   <span aria-hidden='true' className='flex-1' />
                   <SettingsSelect
+                    className='text-xs!'
                     value={tableScopeOf(table)}
                     ariaLabel={_('Apply to')}
                     onChange={(event) => {
@@ -1103,7 +1104,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                               <div className='min-w-0 sm:flex-1'>
                                 <div className='flex min-w-0 items-center gap-1.5'>
                                   <GenderMark gender={character.gender} label={_} />
-                                  <span className='max-w-24 shrink-0 truncate font-medium'>
+                                  <span className='max-w-24 shrink-0 truncate text-xs font-medium'>
                                     {character.name}
                                   </span>
                                   {/* LOCAL CUSTOMIZATION: age + sentence count sit
