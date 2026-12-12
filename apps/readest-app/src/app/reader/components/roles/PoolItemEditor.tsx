@@ -3,7 +3,12 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSRoleAge, TTSRoleGender, TTSRolePoolCategory, TTSRolePoolItem } from '@/types/book';
 import type { VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
-import { ROLE_POOL_CATEGORIES, voiceLang } from '@/services/tts/roleStore';
+import {
+  ROLE_POOL_CATEGORIES,
+  poolCategoryAcceptsGender,
+  poolCategoryForGender,
+  voiceLang,
+} from '@/services/tts/roleStore';
 import {
   VOICE_AGES,
   VOICE_AGE_LABEL,
@@ -156,9 +161,13 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
     setVoiceUri(flat.voice.id);
     setEngineId(flat.engineId);
     // Gender is metadata of the voice; carry it over unless the user overrode it
-    // afterwards (they still can, the select stays editable).
+    // afterwards (they still can, the select stays editable). The bucket follows
+    // it when the new gender no longer fits the one the editor is on.
     if (flat.voice.gender === 'female' || flat.voice.gender === 'male') {
       setGender(flat.voice.gender);
+      if (!poolCategoryAcceptsGender(category, flat.voice.gender)) {
+        setCategory(poolCategoryForGender(flat.voice.gender));
+      }
     }
     // Age follows the voice the same way; '' means the catalog has no answer.
     setAge(voiceAgeOf(flat.engineId, flat.voice.id));
@@ -235,7 +244,16 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
             className={controlClass}
             value={gender}
             aria-label={_('Gender')}
-            onChange={(event) => setGender(event.target.value as TTSRoleGender)}
+            onChange={(event) => {
+              const next = event.target.value as TTSRoleGender;
+              setGender(next);
+              // The bucket is defined by the gender: changing one to the
+              // opposite sex moves the row to that bucket's candidate group
+              // instead of leaving 「女声候选」 holding a male voice.
+              if (!poolCategoryAcceptsGender(category, next)) {
+                setCategory(poolCategoryForGender(next));
+              }
+            }}
           >
             <option value=''>{_('Unassigned')}</option>
             <option value='female'>{_('Female')}</option>
@@ -324,11 +342,18 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
             aria-label={_('Voice Category')}
             onChange={(event) => setCategory(event.target.value as TTSRolePoolCategory)}
           >
-            {ROLE_POOL_CATEGORIES.map((option) => (
-              <option key={option.id} value={option.id}>
-                {_(option.label)}
-              </option>
-            ))}
+            {ROLE_POOL_CATEGORIES.map((option) => {
+              // A gender-mismatched bucket is not a destination: 「女声候选」
+              // cannot hold a male voice, so the option says so instead of
+              // letting the save produce a row the pool rejects.
+              const fits = poolCategoryAcceptsGender(option.id, gender);
+              return (
+                <option key={option.id} value={option.id} disabled={!fits}>
+                  {_(option.label)}
+                  {fits ? '' : ` · ${_('gender mismatch')}`}
+                </option>
+              );
+            })}
           </select>
         </Field>
 

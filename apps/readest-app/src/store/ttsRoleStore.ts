@@ -32,6 +32,7 @@ import {
   mergeTableIntoBookScope,
   normalizeRoleConfig,
   normalizeRolePool,
+  poolEntryKey,
   poolFallbackVoice,
   poolItemsForLang,
   poolLangCode,
@@ -331,8 +332,20 @@ interface TTSRoleState {
   ) => void;
 
   addPoolItems: (envConfig: EnvConfigType | null, items: TTSRolePoolItem[]) => number;
-  removePoolItem: (envConfig: EnvConfigType | null, engineId: string, voiceUri: string) => void;
-  togglePoolItem: (envConfig: EnvConfigType | null, engineId: string, voiceUri: string) => void;
+  // A voice may sit in several buckets, so every row-level operation names the
+  // bucket it acts on — deleting 「男声候选 A」 must leave 「旁白 A」 alone.
+  removePoolItem: (
+    envConfig: EnvConfigType | null,
+    engineId: string,
+    voiceUri: string,
+    category: TTSRolePoolCategory,
+  ) => void;
+  togglePoolItem: (
+    envConfig: EnvConfigType | null,
+    engineId: string,
+    voiceUri: string,
+    category: TTSRolePoolCategory,
+  ) => void;
   // LOCAL CUSTOMIZATION (not upstream): which pool entry a fallback bucket
   // speaks. The pool is ordered and the first enabled entry of a bucket wins,
   // so "select this one in the assignment page" is a reorder that puts the
@@ -350,7 +363,7 @@ interface TTSRoleState {
   // the pool would silently leave every assigned role on the old voice.
   updatePoolItem: (
     envConfig: EnvConfigType | null,
-    from: { engineId: string; voiceUri: string },
+    from: { engineId: string; voiceUri: string; category: TTSRolePoolCategory },
     next: TTSRolePoolItem,
   ) => { characters: number; rebound: boolean };
   setPoolGroupEnabled: (
@@ -827,18 +840,19 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     return added;
   },
 
-  removePoolItem: (envConfig, engineId, voiceUri) => {
+  removePoolItem: (envConfig, engineId, voiceUri, category) => {
     const state = get();
     const pool = (state.globalConfig.pool ?? []).filter(
-      (item) => !(item.engineId === engineId && item.voiceUri === voiceUri),
+      (item) =>
+        !(item.engineId === engineId && item.voiceUri === voiceUri && item.category === category),
     );
     updateGlobal(envConfig, state, set, { pool });
   },
 
-  togglePoolItem: (envConfig, engineId, voiceUri) => {
+  togglePoolItem: (envConfig, engineId, voiceUri, category) => {
     const state = get();
     const pool = (state.globalConfig.pool ?? []).map((item) =>
-      item.engineId === engineId && item.voiceUri === voiceUri
+      item.engineId === engineId && item.voiceUri === voiceUri && item.category === category
         ? { ...item, enabled: !item.enabled }
         : item,
     );
@@ -869,22 +883,24 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     const state = get();
     const current = state.globalConfig.pool ?? [];
     const fromIndex = current.findIndex(
-      (item) => item.engineId === from.engineId && item.voiceUri === from.voiceUri,
+      (item) =>
+        item.engineId === from.engineId &&
+        item.voiceUri === from.voiceUri &&
+        item.category === from.category,
     );
     if (fromIndex < 0) return { characters: 0, rebound: false };
 
     // Keep the entry in its slot: the pool is ordered, and the first enabled
     // entry of a bucket is the one playback speaks. Appending the edited entry
     // would quietly demote it behind its neighbours.
-    const nextKey = `${next.engineId}\u0000${next.voiceUri}`;
+    const nextKey = poolEntryKey(next);
     const pool = normalizeRolePool(
       current
         .map((item, index) => (index === fromIndex ? { ...next } : item))
-        // The voice it now points at may already be in the pool; the edit wins.
-        .filter(
-          (item, index) =>
-            index === fromIndex || `${item.engineId}\u0000${item.voiceUri}` !== nextKey,
-        ),
+        // The bucket it now points at may already hold this voice (moving
+        // 「男声候选 A」 into a bucket that already has A); the edit wins there,
+        // and every other bucket's row for the same voice is left alone.
+        .filter((item, index) => index === fromIndex || poolEntryKey(item) !== nextKey),
     );
 
     const voice: TTSRoleVoice = {

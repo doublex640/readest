@@ -11,6 +11,7 @@ import {
   isPoolGroupEnabled,
   poolItemsForLang,
   poolLangCode,
+  poolCategoryAcceptsGender,
   poolSchemeDiff,
   poolSchemeItemsEqual,
   voiceLang,
@@ -154,7 +155,14 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   const poolForLang = (globalConfig.pool ?? []).filter(
     (item) => (item.lang || voiceLang(item)) === lang.split('-')[0],
   );
-  const inPool = new Set(poolForLang.map((item) => `${item.engineId}\u0000${item.voiceUri}`));
+  // Rows of the bucket on screen only. A voice already filed under 「男声候选」
+  // must still be addable to 「旁白」 — the pool keeps one row per bucket, so
+  // 「已在池中」 is a per-bucket fact, not a per-language one.
+  const inCategory = new Set(
+    poolForLang
+      .filter((item) => item.category === category)
+      .map((item) => `${item.engineId}\u0000${item.voiceUri}`),
+  );
 
   // --- Voice schemes -------------------------------------------------------
   // The pool stays the working copy: edits land there immediately and survive a
@@ -272,6 +280,16 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   };
 
   const addVoice = (item: FlatVoice) => {
+    // The buckets carry a gender: a male voice never belongs to 「女声候选」
+    // (or 「默认女声」), and the reverse. Unknown gender is let through — the
+    // catalog simply has no answer for that voice.
+    if (!poolCategoryAcceptsGender(category, item.voice.gender)) {
+      toast(
+        'warning',
+        _('This voice cannot go into the selected group: its gender does not match'),
+      );
+      return;
+    }
     const poolItem: TTSRolePoolItem = {
       engineId: item.engineId,
       voiceUri: item.voice.id,
@@ -386,7 +404,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   const savePoolItem = (entry: TTSRolePoolItem, next: TTSRolePoolItem) => {
     const result = updatePoolItem(
       envConfig,
-      { engineId: entry.engineId, voiceUri: entry.voiceUri },
+      { engineId: entry.engineId, voiceUri: entry.voiceUri, category: entry.category },
       next,
     );
     setEditing('');
@@ -705,7 +723,12 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                                   title={_('Delete')}
                                   onClick={() => {
                                     if (editing === key) setEditing('');
-                                    removePoolItem(envConfig, entry.engineId, entry.voiceUri);
+                                    removePoolItem(
+                                      envConfig,
+                                      entry.engineId,
+                                      entry.voiceUri,
+                                      entry.category,
+                                    );
                                   }}
                                 >
                                   <MdDelete className='h-4 w-4' />
@@ -728,7 +751,12 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                               checked={entry.enabled !== false}
                               aria-label={_('Enabled')}
                               onChange={() =>
-                                togglePoolItem(envConfig, entry.engineId, entry.voiceUri)
+                                togglePoolItem(
+                                  envConfig,
+                                  entry.engineId,
+                                  entry.voiceUri,
+                                  entry.category,
+                                )
                               }
                             />
                           </div>
@@ -799,7 +827,14 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 max-h-[32vh] divide-y overflow-y-auto rounded-lg border'>
             {filtered.map((item) => {
               const key = `${item.engineId}\u0000${item.voice.id}`;
-              const added = inPool.has(key);
+              const added = inCategory.has(key);
+              const genderBlocked = !poolCategoryAcceptsGender(category, item.voice.gender);
+              const addBlocked = added || genderBlocked;
+              const addHint = genderBlocked
+                ? _('This voice cannot go into the selected group: its gender does not match')
+                : added
+                  ? _('Already in this group')
+                  : undefined;
               const style = currentStyleLabel(item);
               const voiceLanguage =
                 langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
@@ -835,10 +870,12 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                   <button
                     className={clsx(
                       'btn btn-sm h-8 px-2.5 text-xs',
-                      added ? 'btn-disabled' : 'btn-ghost',
+                      addBlocked ? 'btn-disabled' : 'btn-ghost',
                     )}
                     onClick={() => addVoice(item)}
-                    disabled={added}
+                    disabled={addBlocked}
+                    title={addHint}
+                    aria-label={addHint}
                   >
                     <MdAdd className='h-4 w-4' />
                     {_('Add')}

@@ -178,8 +178,32 @@ const migratePoolCategory = (item: Partial<TTSRolePoolItem>): TTSRolePoolCategor
   return '';
 };
 
-// Drop entries that cannot speak (no engine, no uri), dedupe by engine + uri,
-// and fill the language tag the grouping depends on.
+// One voice may sit in several buckets: a male voice can be both a 「男声候选」
+// and the 「旁白」, and the pool has to hold both rows. So the identity of an
+// entry is engine + uri + category — the same voice twice in the SAME bucket is
+// still a duplicate. Everything that keys the pool by voice alone has to say
+// which bucket it means (see `poolEntryKey`).
+export const poolEntryKey = (
+  item: Pick<TTSRolePoolItem, 'engineId' | 'voiceUri' | 'category'>,
+): string => `${item.engineId}\u0000${item.voiceUri}\u0000${item.category}`;
+
+/** The bucket a definite gender is allowed to sit in; unknown fits anywhere. */
+export const poolCategoryAcceptsGender = (
+  category: TTSRolePoolCategory,
+  gender: TTSRoleGender | string | undefined,
+): boolean => {
+  if (!gender) return true;
+  if (category === 'female' || category === 'mismatch-female') return gender === 'female';
+  if (category === 'male' || category === 'mismatch-male') return gender === 'male';
+  return true;
+};
+
+/** The candidate bucket a gender falls back to when its bucket had to change. */
+export const poolCategoryForGender = (gender: TTSRoleGender): TTSRolePoolCategory =>
+  gender === 'female' ? 'female' : gender === 'male' ? 'male' : 'narrator';
+
+// Drop entries that cannot speak (no engine, no uri), dedupe by engine + uri +
+// category, and fill the language tag the grouping depends on.
 export const normalizeRolePool = (pool: unknown): TTSRolePoolItem[] => {
   if (!Array.isArray(pool)) return [];
   const seen = new Set<string>();
@@ -187,11 +211,11 @@ export const normalizeRolePool = (pool: unknown): TTSRolePoolItem[] => {
   for (const raw of pool) {
     const item = raw as Partial<TTSRolePoolItem>;
     if (!item || !item.voiceUri || !item.engineId) continue;
-    const key = `${item.engineId}|${item.voiceUri}`;
-    if (seen.has(key)) continue;
-    seen.add(key);
     const category = migratePoolCategory(item);
     if (!category) continue;
+    const key = `${item.engineId}|${item.voiceUri}|${category}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
     out.push({
       engineId: String(item.engineId),
       voiceUri: String(item.voiceUri),
@@ -275,7 +299,7 @@ export const poolSchemeDiff = (
   current: readonly TTSRolePoolItem[],
   saved: readonly TTSRolePoolItem[],
 ): PoolSchemeDiff => {
-  const keyOf = (item: TTSRolePoolItem) => `${item.engineId}\u0000${item.voiceUri}`;
+  const keyOf = (item: TTSRolePoolItem) => poolEntryKey(item);
   const currentKeys = new Set(current.map(keyOf));
   const savedKeys = new Set(saved.map(keyOf));
   return {

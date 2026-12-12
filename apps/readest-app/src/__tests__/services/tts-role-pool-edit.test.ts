@@ -106,7 +106,7 @@ describe('updatePoolItem', () => {
       .getState()
       .updatePoolItem(
         {} as never,
-        { engineId: 'edge', voiceUri: 'b' },
+        { engineId: 'edge', voiceUri: 'b', category: 'female' },
         item({ voiceUri: 'b2', name: 'B2' }),
       );
     const config = readConfig();
@@ -118,7 +118,7 @@ describe('updatePoolItem', () => {
     loaded([item()], [tableWith()]);
     const result = useTTSRoleStore.getState().updatePoolItem(
       {} as never,
-      { engineId: 'edge', voiceUri: 'zh-CN-XiaoxiaoNeural' },
+      { engineId: 'edge', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'female' },
       item({
         engineId: 'doubao',
         voiceUri: 'doubao-1',
@@ -151,7 +151,7 @@ describe('updatePoolItem', () => {
       .getState()
       .updatePoolItem(
         {} as never,
-        { engineId: 'edge', voiceUri: 'zh-CN-XiaoxiaoNeural' },
+        { engineId: 'edge', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'female' },
         item({ style: 'sad', styleDegree: '1.4' }),
       );
     expect(result).toEqual({ characters: 1, rebound: false });
@@ -169,7 +169,7 @@ describe('updatePoolItem', () => {
       .getState()
       .updatePoolItem(
         {} as never,
-        { engineId: 'edge', voiceUri: 'a' },
+        { engineId: 'edge', voiceUri: 'a', category: 'female' },
         item({ voiceUri: 'b', name: 'B (renamed)' }),
       );
     const config = readConfig();
@@ -181,10 +181,72 @@ describe('updatePoolItem', () => {
     loaded([item()]);
     const result = useTTSRoleStore
       .getState()
-      .updatePoolItem({} as never, { engineId: 'edge', voiceUri: 'nope' }, item({ voiceUri: 'x' }));
+      .updatePoolItem(
+        {} as never,
+        { engineId: 'edge', voiceUri: 'nope', category: 'female' },
+        item({ voiceUri: 'x' }),
+      );
     expect(result).toEqual({ characters: 0, rebound: false });
     const config = readConfig();
     expect(config.pool).toHaveLength(1);
     expect(config.pool[0]!.voiceUri).toBe('zh-CN-XiaoxiaoNeural');
+  });
+});
+
+// A voice is allowed to sit in several buckets — 旁白 plus one of the candidate
+// groups is the usual case — so every row-level operation names its bucket.
+describe('one voice in several buckets', () => {
+  it('keeps both rows when the same voice is added to a second bucket', () => {
+    loaded([item({ gender: 'male', category: 'male' })]);
+    const added = useTTSRoleStore
+      .getState()
+      .addPoolItems({} as never, [item({ gender: 'male', category: 'narrator' })]);
+    expect(added).toBe(1);
+    expect(
+      readConfig()
+        .pool.map((entry) => entry.category)
+        .sort(),
+    ).toEqual(['male', 'narrator']);
+  });
+
+  it('deletes only the row of the bucket it was called for', () => {
+    loaded([
+      item({ gender: 'male', category: 'male' }),
+      item({ gender: 'male', category: 'narrator' }),
+    ]);
+    useTTSRoleStore.getState().removePoolItem({} as never, 'edge', 'zh-CN-XiaoxiaoNeural', 'male');
+    expect(readConfig().pool.map((entry) => entry.category)).toEqual(['narrator']);
+  });
+
+  it('toggles only its own bucket', () => {
+    loaded([
+      item({ gender: 'male', category: 'male' }),
+      item({ gender: 'male', category: 'narrator' }),
+    ]);
+    useTTSRoleStore
+      .getState()
+      .togglePoolItem({} as never, 'edge', 'zh-CN-XiaoxiaoNeural', 'narrator');
+    const enabled = readConfig().pool.map((entry) => [entry.category, entry.enabled]);
+    expect(enabled).toEqual([
+      ['male', true],
+      ['narrator', false],
+    ]);
+  });
+
+  it('editing into a bucket that already holds the voice merges the two rows', () => {
+    loaded([
+      item({ gender: 'male', category: 'male' }),
+      item({ gender: 'male', category: 'narrator' }),
+    ]);
+    useTTSRoleStore
+      .getState()
+      .updatePoolItem(
+        {} as never,
+        { engineId: 'edge', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'male' },
+        item({ gender: 'male', category: 'narrator', name: '旁白改' }),
+      );
+    const config = readConfig();
+    expect(config.pool).toHaveLength(1);
+    expect(config.pool[0]).toMatchObject({ category: 'narrator', name: '旁白改' });
   });
 });

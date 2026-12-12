@@ -93,7 +93,7 @@ describe('pool schemes on the page', () => {
     const idB = store().globalConfig.poolSchemes!.find((s) => s.name === 'B')!.id;
     store().applyPoolScheme(ENV, idA);
     // Drop one entry: the draft now differs from 「A」.
-    store().removePoolItem(ENV, 'edge', 'b');
+    store().removePoolItem(ENV, 'edge', 'b', 'narrator');
 
     renderPage();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();

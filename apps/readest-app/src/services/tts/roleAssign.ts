@@ -75,14 +75,23 @@ export const assignablePoolOf = (
   groupEnabled?: Record<string, boolean>,
 ): TTSRolePoolItem[] => {
   const code = langCodeOf(lang);
-  return pool.filter((item) => {
-    if (!item.enabled || !item.voiceUri) return false;
-    if (item.category !== 'female' && item.category !== 'male') return false;
+  const out: TTSRolePoolItem[] = [];
+  // One voice may be filed under both candidate buckets (or the same voice was
+  // added twice). Assignment deals one voice per character, so the candidate
+  // list is deduped by voice, keeping the first row the pool lists.
+  const seen = new Set<string>();
+  for (const item of pool) {
+    if (!item.enabled || !item.voiceUri) continue;
+    if (item.category !== 'female' && item.category !== 'male') continue;
     const itemCode = langCodeOf(item.lang || voiceLang(item) || '');
-    if (code && itemCode !== code) return false;
-    if (groupEnabled && !isPoolGroupEnabled(groupEnabled, itemCode, item.category)) return false;
-    return true;
-  });
+    if (code && itemCode !== code) continue;
+    if (groupEnabled && !isPoolGroupEnabled(groupEnabled, itemCode, item.category)) continue;
+    const key = `${item.engineId}\u0000${item.voiceUri}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    out.push(item);
+  }
+  return out;
 };
 
 export const planVoiceAssignments = async (

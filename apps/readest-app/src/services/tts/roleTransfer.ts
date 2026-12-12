@@ -1,5 +1,10 @@
 import type { TTSRoleCharacter, TTSRolePoolItem, TTSRoleTable } from '@/types/book';
-import { normalizeRoleCharacter, normalizeRolePool, voiceLang } from '@/services/tts/roleStore';
+import {
+  normalizeRoleCharacter,
+  normalizeRolePool,
+  poolEntryKey,
+  voiceLang,
+} from '@/services/tts/roleStore';
 
 // LOCAL CUSTOMIZATION (not upstream): import/export of multi-role narration
 // data, in the OnlyRead ↔ Readest interop format v1 (see
@@ -12,8 +17,8 @@ import { normalizeRoleCharacter, normalizeRolePool, voiceLang } from '@/services
 // - Only the six shared engines travel. Readest-only engines (readest-tts,
 //   custom-tts, …) are skipped on export AND on import, and counted so the
 //   toast can say "N entries stayed behind" instead of data vanishing quietly.
-// - The pool merges by engineId|voiceUri; for an existing entry the enabled
-//   flag follows the file, everything else stays local.
+// - The pool merges by engineId|voiceUri|category; for an existing entry the
+//   enabled flag follows the file, everything else stays local.
 // - Tables are matched by title: the same title overwrites the local table's
 //   characters (keeping its binding), a new title lands on the current book.
 
@@ -86,7 +91,10 @@ export const serializeRoleExport = (
       skippedEngines += 1;
       continue;
     }
-    const key = `${item.engineId}|${item.voiceUri}`;
+    // A voice may be filed under several buckets, so the export keys on the
+    // bucket too — otherwise 「旁白 A」 would be dropped just because
+    // 「男声候选 A」 was written first.
+    const key = `${item.engineId}|${item.voiceUri}|${item.category}`;
     if (seen.has(key)) continue;
     seen.add(key);
     exportedPool.push({
@@ -257,9 +265,7 @@ export const applyRoleImport = (
     skippedEngines: 0,
   };
 
-  const poolByKey = new Map(
-    current.pool.map((item) => [`${item.engineId}|${item.voiceUri}`, item]),
-  );
+  const poolByKey = new Map(current.pool.map((item) => [poolEntryKey(item), item]));
   const nextPool = [...current.pool];
   for (const raw of payload.pool ?? []) {
     const item = (raw ?? {}) as Partial<TTSRolePoolItem>;
@@ -268,21 +274,24 @@ export const applyRoleImport = (
       summary.skippedEngines += 1;
       continue;
     }
-    const key = `${item.engineId}|${item.voiceUri}`;
+    // Keyed per bucket: an import that files the voice under a second bucket
+    // adds a row instead of being mistaken for the existing one. Normalising
+    // first also folds a legacy gender-only row into the bucket it migrates to.
+    const normalized = normalizeRolePool([item])[0];
+    if (!normalized) continue;
+    const key = poolEntryKey(normalized);
     const existing = poolByKey.get(key);
     if (existing) {
       // The enabled flag follows the file; name/gender/category stay local.
-      if ((existing.enabled !== false) !== (item.enabled !== false)) {
-        const flipped = { ...existing, enabled: item.enabled !== false };
+      if ((existing.enabled !== false) !== (normalized.enabled !== false)) {
+        const flipped = { ...existing, enabled: normalized.enabled !== false };
         poolByKey.set(key, flipped);
-        const index = nextPool.findIndex((entry) => `${entry.engineId}|${entry.voiceUri}` === key);
+        const index = nextPool.findIndex((entry) => poolEntryKey(entry) === key);
         if (index >= 0) nextPool[index] = flipped;
         summary.poolEnabledUpdated += 1;
       }
       continue;
     }
-    const normalized = normalizeRolePool([item])[0];
-    if (!normalized) continue;
     poolByKey.set(key, normalized);
     nextPool.push(normalized);
     summary.poolAdded += 1;

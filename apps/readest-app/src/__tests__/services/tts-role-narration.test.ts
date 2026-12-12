@@ -280,15 +280,17 @@ describe('assignRoleVoices', () => {
 });
 
 describe('pool helpers', () => {
-  it('drops entries that cannot speak and dedupes by engine + voice', () => {
+  it('drops entries that cannot speak and dedupes by engine + voice + bucket', () => {
     const normalized = normalizeRolePool([
       { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'female', lang: 'zh' },
       { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'male', lang: 'zh' },
+      // The same voice twice in the SAME bucket is still one row.
+      { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoxiaoNeural', category: 'female', lang: 'zh' },
       { engineId: '', voiceUri: 'orphan', category: 'female' },
       { engineId: 'edge-tts', voiceUri: 'no-category' },
     ]);
-    expect(normalized).toHaveLength(1);
-    expect(normalized[0]!.voiceUri).toBe('zh-CN-XiaoxiaoNeural');
+    // One voice may hold a row per bucket: 男声候选 A and 女声候选 A coexist.
+    expect(normalized.map((entry) => entry.category).sort()).toEqual(['female', 'male']);
   });
 
   it('reads the first enabled entry of a bucket, and honours its switch', () => {
