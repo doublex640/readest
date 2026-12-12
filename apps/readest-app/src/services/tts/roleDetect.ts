@@ -112,11 +112,31 @@ const genderFromText = (text: string): TTSRoleGender => {
 // Scan this sentence's quotes: how many open, how many close, and what stays
 // open for the next one. A `"` is both an opener and a closer: it opens when
 // nothing is open and closes otherwise.
+//
+// LOCAL CUSTOMIZATION (not upstream): quotes inside a parenthetical aside do
+// not count. `还说达力又学会了一个新词（“决不”）` is narration that mentions a
+// word, not a line of dialogue — counting that `“` made the whole sentence
+// dialogue and had it read by the generic-dialogue voice (reported 2026-12-12).
+// Parentheses win over quotes because the asides are always commented on, never
+// spoken: `（他喊道：“快走！”）` stays narration for the same reason.
+const PAREN_OPEN = new Set(['（', '(']);
+const PAREN_CLOSE = new Set(['）', ')']);
+
 const scanQuotes = (text: string, open: string | null) => {
   let nextOpen = open;
   let opens = 0;
   let closes = 0;
+  let parens = 0;
   for (const ch of String(text || '')) {
+    if (PAREN_OPEN.has(ch)) {
+      parens += 1;
+      continue;
+    }
+    if (PAREN_CLOSE.has(ch)) {
+      if (parens > 0) parens -= 1;
+      continue;
+    }
+    if (parens > 0) continue;
     if (OPEN_QUOTES.has(ch)) {
       if (!nextOpen) {
         nextOpen = ch;

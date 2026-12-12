@@ -47,6 +47,34 @@ describe('detectRolesInParagraph', () => {
     expect(out[1]!.dialogue).toBe(false);
   });
 
+  it('reads a quoted word inside a parenthesis as narration', () => {
+    const out = detectRolesInParagraph(
+      [
+        {
+          name: '0',
+          text: '晚饭桌上，德思礼太太向他讲述了邻居家的母女矛盾，还说达力又学会了一个新词（“决不”），德思礼先生也尽量表现得正常。',
+        },
+      ],
+      [],
+      createRoleDetectCarry(),
+    );
+    // The `“”` are quoting a word the way an aside does, not a line somebody
+    // speaks: counting it as dialogue handed this narration line the generic
+    // dialogue voice.
+    expect(out[0]!.dialogue).toBe(false);
+    expect(out[0]!.roleId).toBe('');
+  });
+
+  it('still reads a quote outside the parenthesis as dialogue', () => {
+    const t = table(['哈利']);
+    const out = detectRolesInParagraph(
+      [{ name: '0', text: '他说了一个新词（“决不”）：“我们走吧。”' }],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]!.dialogue).toBe(true);
+  });
+
   it('takes the speaker from the lead-in before the quote', () => {
     const t = table(['哈利', '罗恩']);
     const out = detectRolesInParagraph(
