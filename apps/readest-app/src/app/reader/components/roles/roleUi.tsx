@@ -468,19 +468,30 @@ export const useRoleVoicePreview = (lang: string) => {
     flat?.find((item) => item.engineId === engineId && item.voice.id === voiceUri);
   const keyOf = (engineId: string, voiceUri: string) => `${engineId}\u0000${voiceUri}`;
   return {
-    toggle: (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string) => {
+    // `owner` names the row this tap came from. Character rows must pass their
+    // own id: a whole gender often shares one voice, and without an owner every
+    // row holding that voice showed the spinner while only one of them spoke.
+    toggle: (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string, owner?: string) => {
       const found = resolve(flat, engineId, voiceUri);
-      if (found) preview.toggle(found.group, found.voice);
+      if (found) preview.toggle(found.group, found.voice, owner);
     },
-    statusOf: (flat: FlatVoice[] | undefined, engineId: string, voiceUri: string) => {
+    statusOf: (
+      flat: FlatVoice[] | undefined,
+      engineId: string,
+      voiceUri: string,
+      owner?: string,
+    ) => {
       const found = resolve(flat, engineId, voiceUri);
-      return found ? preview.statusOf(found.group, found.voice) : null;
+      return found ? preview.statusOf(found.group, found.voice, owner) : null;
     },
     // Same answer without the O(n) resolve. A list already knows the row's
     // engine/voice ids, so it can ask this once per row instead of scanning
     // every voice on the page for each one.
-    statusOfKey: (engineId: string, voiceUri: string) =>
-      preview.activeKey === keyOf(engineId, voiceUri) ? preview.activeStatus : null,
+    statusOfKey: (engineId: string, voiceUri: string, owner?: string) =>
+      preview.activeKey === keyOf(engineId, voiceUri) &&
+      (preview.activeOwner ?? null) === (owner ?? null)
+        ? preview.activeStatus
+        : null,
   };
 };
 
@@ -498,6 +509,13 @@ interface RoleVoicePreviewButtonProps {
    */
   installed?: boolean;
   playing?: VoicePreviewStatus | null;
+  /**
+   * Identity of the row this button belongs to. Two characters sharing one
+   * voice are two rows but one `engine+voice` key, so the loading/playing
+   * state has to be attributed to the row that was tapped. Pass the character
+   * id (or any stable per-row id). Omit it only where one row == one voice.
+   */
+  owner?: string;
   // A row with no assigned voice still renders the button at the trailing
   // edge, dimmed and inert, so the preview column stays put when a voice is
   // picked or cleared. The reason is carried by the caller instead of being
@@ -515,10 +533,12 @@ export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
   disabledReason,
   installed,
   playing,
+  owner,
 }) => {
   const present =
     installed ?? voices.some((item) => item.engineId === engineId && item.voice.id === voiceUri);
-  const state = playing === undefined ? preview.statusOf(voices, engineId, voiceUri) : playing;
+  const state =
+    playing === undefined ? preview.statusOf(voices, engineId, voiceUri, owner) : playing;
   const disabled = !!disabledReason || !present;
   const tip = disabledReason || (present ? label('Preview') : label('Voice engine not installed'));
   return (
@@ -543,7 +563,7 @@ export const RoleVoicePreviewButton: React.FC<RoleVoicePreviewButtonProps> = ({
         )}
         aria-label={label('Preview')}
         disabled={disabled}
-        onClick={() => preview.toggle(voices, engineId, voiceUri)}
+        onClick={() => preview.toggle(voices, engineId, voiceUri, owner)}
       >
         {state === 'loading' ? (
           <PiSpinner className='h-5 w-5 animate-spin' />

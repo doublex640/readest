@@ -454,7 +454,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                         !!voice?.voiceUri &&
                         installedKeys.has(`${voice.engineId ?? ''}\u0000${voice.voiceUri ?? ''}`)
                       }
-                      playing={preview.statusOfKey(voice?.engineId ?? '', voice?.voiceUri ?? '')}
+                      owner={character.id}
+                      playing={preview.statusOfKey(
+                        voice?.engineId ?? '',
+                        voice?.voiceUri ?? '',
+                        character.id,
+                      )}
                       disabledReason={
                         voice?.voiceUri ? undefined : _('No voice assigned, cannot preview')
                       }
@@ -582,7 +587,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                     !!item?.voiceUri &&
                     installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
                   }
-                  playing={preview.statusOfKey(item?.engineId ?? '', item?.voiceUri ?? '')}
+                  owner={row.category}
+                  playing={preview.statusOfKey(
+                    item?.engineId ?? '',
+                    item?.voiceUri ?? '',
+                    row.category,
+                  )}
                   disabledReason={
                     item?.voiceUri ? undefined : _('No voice assigned, cannot preview')
                   }

@@ -29,7 +29,16 @@ export const useVoicePreview = (
   const _ = useTranslation();
   const router = useAppRouter();
   const { user } = useAuth();
-  const [active, setActive] = useState<{ key: string; status: VoicePreviewStatus } | null>(null);
+  // `owner` is the row that started the preview. A voice library row is
+  // identified by its voice, but a character row is not: several characters
+  // routinely share one voice (batch assignment picks by gender), so matching
+  // on `key` alone painted the spinner on every row that happened to carry the
+  // same voice. Voice-only callers leave it null and keep the old behaviour.
+  const [active, setActive] = useState<{
+    key: string;
+    owner: string | null;
+    status: VoicePreviewStatus;
+  } | null>(null);
   const [pausedReading, setPausedReading] = useState(false);
   const abortRef = useRef<AbortController | null>(null);
 
@@ -41,9 +50,10 @@ export const useVoicePreview = (
 
   useEffect(() => stop, [stop]);
 
-  const toggle = (group: TTSVoicesGroup, voice: TTSVoice) => {
+  const toggle = (group: TTSVoicesGroup, voice: TTSVoice, owner?: string) => {
     const key = previewKey(group, voice);
-    const wasActive = active?.key === key;
+    const row = owner ?? null;
+    const wasActive = active?.key === key && active.owner === row;
     stop();
     if (wasActive || !group.engine) return;
     // Readest Voice previews are synthesized for the reader's account.
@@ -55,7 +65,7 @@ export const useVoicePreview = (
     primeVoicePreview();
     const controller = new AbortController();
     abortRef.current = controller;
-    setActive({ key, status: 'loading' });
+    setActive({ key, owner: row, status: 'loading' });
     const { text, lang } = getText(voice);
     (async () => {
       try {
@@ -64,7 +74,8 @@ export const useVoicePreview = (
           { engine: group.engine!, voiceId: voice.id, lang, text },
           controller.signal,
           {
-            onStart: () => !controller.signal.aborted && setActive({ key, status: 'playing' }),
+            onStart: () =>
+              !controller.signal.aborted && setActive({ key, owner: row, status: 'playing' }),
             customServices: getEnabledCustomTTSServices,
           },
         );
@@ -91,8 +102,14 @@ export const useVoicePreview = (
     })();
   };
 
-  const statusOf = (group: TTSVoicesGroup, voice: TTSVoice): VoicePreviewStatus | null =>
-    active?.key === previewKey(group, voice) ? active.status : null;
+  const statusOf = (
+    group: TTSVoicesGroup,
+    voice: TTSVoice,
+    owner?: string,
+  ): VoicePreviewStatus | null =>
+    active && active.key === previewKey(group, voice) && active.owner === (owner ?? null)
+      ? active.status
+      : null;
 
   const clearPausedReading = useCallback(() => setPausedReading(false), []);
 
@@ -104,6 +121,7 @@ export const useVoicePreview = (
     stop,
     statusOf,
     activeKey: active?.key ?? null,
+    activeOwner: active?.owner ?? null,
     activeStatus: active?.status ?? null,
     pausedReading,
     clearPausedReading,

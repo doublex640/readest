@@ -1238,6 +1238,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                         voices={voiceChoices}
                                         preview={preview}
                                         label={_}
+                                        owner={character.id}
                                       />
                                     </span>
                                   )}
@@ -1264,6 +1265,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                     voices={voiceChoices}
                                     preview={preview}
                                     label={_}
+                                    owner={character.id}
                                   />
                                 </span>
                               )}
