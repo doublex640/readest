@@ -574,10 +574,9 @@ interface RoleVoiceSelectProps {
 // percentage resolves against the control's own content width, so every label
 // was clipped to 60% of what it needed: 「阳光男生 · 豆包 TTS · 冷漠」 printed as
 // 「阳光男生 · 豆…」, and 「无」 came out narrower than its own padding, putting the
-// text behind the chevron. The cap here is an absolute `rem` value, so it can
-// never collapse against the control's own size: the picker hugs its text, the
-// chevron sits in the trailing `pe-6` with the same tight gap as a settings
-// row, and only a very long label reaches the cap and ellipsizes.
+// text behind the chevron. Here the wrapper has no cap of its own: it hugs the
+// label and gives the row's spare space back, so nothing is clipped while there
+// is room.
 //
 // Escape is claimed the same way `SettingsSelect` claims it: while the in-page
 // picker is open the key belongs to the picker, not to the dialog behind it.
@@ -607,43 +606,46 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
     return () => select.removeEventListener('keydown', onKeyDown);
   }, []);
 
-  // The native select paints its value through the UA's shadow tree, where
-  // `text-overflow` is ignored — a long label simply ran under the chevron.
-  // Keep the select for interaction (and its native picker) but make that
-  // value transparent, then paint the same label in a sibling span whose own
-  // ellipsis works. The span is pointer-events-none, so taps still reach the
-  // select; `start-2` / `end-6` match `ps-2!` / `pe-6!`, leaving the chevron
-  // its 4px gap.
+  // The UA paints a select's value in its shadow tree, where `text-overflow`
+  // is ignored — a long voice name simply ran under the chevron. So the select
+  // now carries only the interaction (and its native picker), with transparent
+  // text; the visible label is a sibling span. Being a normal flex item, the
+  // span shows the whole name while the row has room and ellipsizes only when
+  // it does not — always a `gap-1` (4px) before the chevron, never under it.
+  // 12px: the same size as the 「语音」 label and the pool categories.
   const selectedLabel = options.find((option) => option.value === value)?.label ?? '';
   return (
     // Same anchor pairing as `SettingsSelect`, so the picker lines up with the
     // control the user sees (chevron included) and each row resolves its own.
     <div
       className={clsx(
-        // No fixed `max-w-[19rem]` cap: the row right-aligns this group, and
-        // the picker may use all the space the row has. Only when the row is
-        // narrower than the label does the flex shrink + ellipsis kick in.
-        '[anchor-name:--settings-select] [anchor-scope:--settings-select] relative flex min-w-0 max-w-full items-center',
+        // No fixed `max-w` cap: the row right-aligns this group and the label
+        // may use whatever the row has. `min-w-0` lets the span shrink first;
+        // the chevron is `shrink-0`, so it is never clipped or covered.
+        '[anchor-name:--settings-select] [anchor-scope:--settings-select] relative flex h-9 min-w-0 max-w-full items-center justify-end gap-1',
         className,
       )}
     >
+      <span aria-hidden='true' className='pointer-events-none min-w-0 truncate text-xs'>
+        {selectedLabel}
+      </span>
+      <MdArrowDropDown
+        aria-hidden='true'
+        className='text-base-content/55 pointer-events-none h-5 w-5 shrink-0'
+      />
       <select
         ref={selectRef}
         value={value}
         onChange={(event) => onChange(event.target.value)}
         onKeyDown={(event) => event.stopPropagation()}
         aria-label={label('Voice')}
-        // Same chevron geometry as the system settings select (`pe-6!` +
-        // `-ms-5` + pointer-events-none): the arrow is painted over the
-        // select's trailing padding, so a tap on it lands on the SELECT and
-        // opens the native picker. A separate trailing column (tried earlier)
-        // left the tap on bare wrapper space — the arrow looked clickable but
-        // did nothing. Width hugs the label; the visible text is the overlay.
+        // Transparent, stretched over the whole wrapper: the native picker
+        // still anchors to the control the user sees, and every tap — the
+        // label and the chevron alike — lands on the select and opens it.
         className={clsx(
-          'select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!',
+          'select settings-content role-voice-picker absolute! inset-0 h-full! w-full! cursor-pointer border-0! bg-transparent! bg-none! p-0! text-xs! text-transparent shadow-none! focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!',
           selectClassName,
         )}
-        style={{ color: 'transparent', textAlignLast: 'end' }}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -651,16 +653,6 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
           </option>
         ))}
       </select>
-      <span
-        aria-hidden='true'
-        className='pointer-events-none absolute inset-y-0 start-2 end-6 flex min-w-0 items-center'
-      >
-        <span className='block min-w-0 max-w-full truncate'>{selectedLabel}</span>
-      </span>
-      <MdArrowDropDown
-        aria-hidden='true'
-        className='text-base-content/55 pointer-events-none -ms-5 h-5 w-5 shrink-0'
-      />
     </div>
   );
 };

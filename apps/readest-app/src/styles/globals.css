@@ -970,11 +970,27 @@
     overflow-y: auto;
   }
 
-  /* RoleVoiceSelect hides the native value and paints its own overlay label
-     (the UA shadow value ignores text-overflow). The popup's options are a
-     separate tree, so they keep a visible colour. */
+  /* RoleVoiceSelect keeps the select's own value transparent and paints the
+     label itself, in a sibling span (the UA shadow value ignores
+     text-overflow). The popup's options are a separate tree, so they keep a
+     visible colour. */
   :where(.role-voice-picker) option {
     color: var(--color-base-content);
+  }
+
+  /* LOCAL CUSTOMIZATION: the four number fields on the AI recognition card.
+     daisyUI's number input reserves a hidden spinner gutter and keeps 12px end
+     padding, so a centred value sat ~6px right of the box centre. Drop the
+     gutter and the padding — the digits are then centred for real. */
+  input.role-setting-number {
+    text-align: center;
+    padding-inline: 0;
+  }
+  input.role-setting-number::-webkit-inner-spin-button,
+  input.role-setting-number::-webkit-outer-spin-button {
+    -webkit-appearance: none;
+    appearance: none;
+    margin: 0;
   }
 
   :where(.select) option {

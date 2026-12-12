@@ -1376,7 +1376,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input input-sm w-16 text-center'
+            className='input input-sm role-setting-number w-16'
             min={ROLE_VOICE_TEMPERATURE_MIN}
             max={ROLE_VOICE_TEMPERATURE_MAX}
             step={0.1}
@@ -1404,7 +1404,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input input-sm w-16 text-center'
+            className='input input-sm role-setting-number w-16'
             min={30}
             max={900}
             step={10}
@@ -1426,7 +1426,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input input-sm w-16 text-center'
+            className='input input-sm role-setting-number w-16'
             min={ROLE_BATCH_MIN}
             max={ROLE_BATCH_MAX}
             step={10}
@@ -1448,7 +1448,7 @@ const AIPanel: React.FC = () => {
         >
           <input
             type='number'
-            className='input input-sm w-16 text-center'
+            className='input input-sm role-setting-number w-16'
             min={ROLE_MAX_CHARACTERS_MIN}
             max={ROLE_MAX_CHARACTERS_MAX}
             step={5}
