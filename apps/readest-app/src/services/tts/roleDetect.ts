@@ -153,6 +153,25 @@ const scanQuotes = (text: string, open: string | null) => {
   return { opens, closes, nextOpen };
 };
 
+// LOCAL CUSTOMIZATION (not upstream): a short quote a WORD is quoted with, not a
+// line somebody speaks. 「把听到“哈利”名字的事告诉她」 opened a speech block on
+// that `“`, so the whole narration sentence was dialogue — and the character
+// named in it read it (reported 2026-12-12). The quoted word keeps its text (the
+// name matcher still needs it); only its quote marks drop out of the scan.
+const QUOTED_WORD_BEFORE =
+  /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|名叫|称为|所谓|写上|写着|念作|称作)$/;
+const QUOTED_WORD_AFTER = /^(?:这个名字|这个词|这几个字|这两个字|三个字|一词|二字|这词)/;
+const QUOTED_WORD = /[“「『"]([^”」』"]{1,8})[”」』"]/g;
+
+const quotedWordStripped = (text: string): string => {
+  if (!text || !/[“「『"]/.test(text)) return text;
+  return text.replace(QUOTED_WORD, (whole: string, inner: string, offset: number, all: string) => {
+    const before = all.slice(Math.max(0, offset - 4), offset);
+    const after = all.slice(offset + whole.length, offset + whole.length + 6);
+    return QUOTED_WORD_BEFORE.test(before) || QUOTED_WORD_AFTER.test(after) ? inner : whole;
+  });
+};
+
 interface NameHit {
   characterId: string;
   tableId: string;
@@ -268,7 +287,6 @@ const pronounGender = (tag: string): TTSRoleGender => {
 // it (reported 2026-12-12). A short tail is accepted as long as it does not name
 // somebody else — `“没有，”她旁边的那个男人说，` keeps resolving nobody.
 const LEADING_PRONOUN = /^(他们|她们|他|她)/;
-
 const pronounGenderLoose = (tag: string): TTSRoleGender => {
   const text = String(tag || '').trim();
   const strict = pronounGender(text);
@@ -281,11 +299,24 @@ const pronounGenderLoose = (tag: string): TTSRoleGender => {
   return lead[0].includes('她') ? 'female' : 'male';
 };
 
+// LOCAL CUSTOMIZATION (not upstream): `知道` 的 `道` is not a speech verb. The
+// narration line 「德思礼先生不知道自己是不是该大胆地把听到“哈利”名字的事
+// 告诉她。」 stopped at that 道, took 「德思礼先生不知」 as the tag and was read
+// in his voice (reported 2026-12-12). The check looks at the verb the pattern
+// actually stopped on, so `说道` / `答道` / `笑道` — where 道 follows another
+// verb — are untouched, and so is a real `他道：`.
+const FAKE_DAO_TAIL = /[知难味街通要报轨渠正公地航道]$/;
+const isFakeSpeechVerb = (prefix: string, verb: string): boolean =>
+  verb === '道' && FAKE_DAO_TAIL.test(prefix);
+
 // `哈利说道：“……”` — the speaker sits before the verb.
 const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
   const matched = FORWARD_RE.exec(String(text || ''));
   if (!matched) return { hit: null as NameHit | null, gender: '' as TTSRoleGender };
   const prefix = matched[1] || '';
+  if (isFakeSpeechVerb(prefix, matched[0].slice(prefix.length))) {
+    return { hit: null as NameHit | null, gender: '' as TTSRoleGender };
+  }
   const found = matchNameLeftmost(prefix, tables);
   if (found) return { hit: found, gender: '' as TTSRoleGender };
   // `他说道：` names a gender, not a person — and so does `“……”她说。`, whose
@@ -386,7 +417,9 @@ export const detectRolesInParagraph = (
   // to the speech. Well-formed paragraphs balance (or leave one quote open for
   // the carry), so nothing changes there; a read that starts inside the run
   // sees `closes > opens` on its own and repairs the same way.
-  const ledger = sentences.map((sentence) => scanQuotes(String(sentence?.text || '').trim(), null));
+  const ledger = sentences.map((sentence) =>
+    scanQuotes(quotedWordStripped(String(sentence?.text || '').trim()), null),
+  );
   let quoteOpens = 0;
   let quoteCloses = 0;
   for (const item of ledger) {
@@ -419,7 +452,7 @@ export const detectRolesInParagraph = (
   for (let i = 0; i < sentences.length; i += 1) {
     const text = String(sentences[i]?.text || '').trim();
     const hadOpen = Boolean(open);
-    const marks = scanQuotes(text, open);
+    const marks = scanQuotes(quotedWordStripped(text), open);
     // LOCAL CUSTOMIZATION (L97): a sentence carrying a closing quote but no
     // opening one is the TAIL of a quote that started earlier — a paragraph of
     // a speech that spans paragraphs (`唱道：“小桃…` + `几处…人家。”`) is exactly
@@ -475,7 +508,11 @@ export const detectRolesInParagraph = (
         const prev = textOf(sentences, i - 1);
         if (prev && !QUOTE_RE.test(prev)) {
           const prevTag = TAG_RE.exec(prev);
-          const found = prevTag ? matchName(prevTag[1] || '', tables) : null;
+          const tagText = prevTag?.[1] || '';
+          const found =
+            prevTag && !isFakeSpeechVerb(tagText, prevTag[0].slice(tagText.length))
+              ? matchName(tagText, tables)
+              : null;
           if (found) speaker = found;
           // A lead-in ending in a colon: take the subject from its LAST speech
           // verb backwards (`那说话人将木板敲了几下，说道：`).
@@ -492,7 +529,9 @@ export const detectRolesInParagraph = (
               let only: NameHit | null = null;
               for (let back = 2; back <= 4 && i - back >= 0; back += 1) {
                 const earlier = textOf(sentences, i - back);
-                if (!earlier || QUOTE_RE.test(earlier)) break;
+                // A quoted WORD (`听到“哈利”名字`) is not another speech, so it
+                // does not stop the walk back to the name that was mentioned.
+                if (!earlier || QUOTE_RE.test(quotedWordStripped(earlier))) break;
                 const nameHit = matchName(earlier, tables);
                 if (nameHit && !names.has(nameHit.characterId)) {
                   names.add(nameHit.characterId);
@@ -500,10 +539,46 @@ export const detectRolesInParagraph = (
                 }
               }
               if (names.size === 1) speaker = only;
-            } else if (/^(?:他|她|他们|她们)/.test(subject) && !PERSON_NOUN.test(subject)) {
+            } else if (
+              // A lead-in may open with a connective before the pronoun
+              // (`于是他…说：`), so that is skipped rather than sent to the
+              // "unknown tag" branch below.
+              /^(?:于是|然后|接着|随后|最后|所以|但|可是|便|就|又|却)?(?:他们|她们|他|她)/.test(
+                subject,
+              ) &&
+              !PERSON_NOUN.test(subject)
+            ) {
               // A bare pronoun lead-in (`他说道：`) is usually still the last
               // speaker; only its gender is certain.
-              if (!gender) gender = genderFromText(subject);
+              const tagGender = genderFromText(subject);
+              if (!gender) gender = tagGender;
+              // LOCAL CUSTOMIZATION (not upstream): `…他决定还是不要太冒失。于是
+              // 他尽量漫不经心地改口说：“他们的儿子…？”` — the pronoun points
+              // back at the person the narration named a sentence or two earlier
+              // (德思礼先生). Without this the quote only knew its gender and fell
+              // to the default-male bucket, so 弗农姨父's own line was read by
+              // somebody else (reported 2026-12-12). The reference is taken only
+              // when exactly one name appears in those sentences and its gender
+              // agrees with the pronoun — `她小声说：` after a man was named keeps
+              // resolving nobody.
+              // Nearest name wins: the pronoun points at whoever the narration
+              // mentioned last, and walking further back only finds people who
+              // are not in the sentence at all (德思礼太太 one line earlier).
+              let only: NameHit | null = null;
+              for (let back = 2; back <= 4 && i - back >= 0; back += 1) {
+                const earlier = textOf(sentences, i - back);
+                // A quoted WORD (`听到“哈利”名字`) is not another speech, so it
+                // does not stop the walk back to the name that was mentioned.
+                if (!earlier || QUOTE_RE.test(quotedWordStripped(earlier))) break;
+                const nameHit = matchName(earlier, tables);
+                if (nameHit) {
+                  only = nameHit;
+                  break;
+                }
+              }
+              if (only && only.gender && (!tagGender || only.gender === tagGender)) {
+                speaker = only;
+              }
             } else {
               // The tag names someone the table does not know (`那大汉道：`).
               // He is NOT the previous speaker, so inheritance must not apply.

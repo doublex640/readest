@@ -135,6 +135,59 @@ describe('detectRolesInParagraph', () => {
     expect(out[0]!.gender).not.toBe('female');
   });
 
+  it('reads a sentence that only quotes a word as narration', () => {
+    const t = table(['弗农姨父']);
+    t.characters[0]!.aliases = ['德思礼先生'];
+    const out = detectRolesInParagraph(
+      [
+        {
+          name: '0',
+          text: '德思礼先生不知道自己是不是该大胆地把听到“哈利”名字的事告诉她。',
+        },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    // `“哈利”` quotes the name, it is not a line; and the 道 of 知道 is not a
+    // speech verb, so the sentence must not be filed under 德思礼先生.
+    expect(out[0]!.dialogue).toBe(false);
+    expect(out[0]!.roleId).toBe('');
+  });
+
+  it('takes a pronoun lead-in back to the name the narration just gave', () => {
+    const t = table(['弗农姨父']);
+    t.characters[0]!.aliases = ['德思礼先生'];
+    t.characters[0]!.gender = 'male';
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '德思礼先生不知道自己是不是该大胆地把听到“哈利”名字的事告诉她。' },
+        { name: '1', text: '他决定还是不要太冒失。' },
+        { name: '2', text: '于是他尽量漫不经心地改口说：' },
+        { name: '3', text: '“他们的儿子——他现在该有达力这么大了吧？”' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]!.dialogue).toBe(false);
+    expect(out[3]).toMatchObject({ dialogue: true, roleId: byName(t, '弗农姨父').id });
+  });
+
+  it('keeps a woman pronoun away from the man named before it', () => {
+    const t = table(['弗农姨父']);
+    t.characters[0]!.aliases = ['德思礼先生'];
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '德思礼先生站在门口。' },
+        { name: '1', text: '她小声说：' },
+        { name: '2', text: '“我这就去。”' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[2]!.roleId).toBe('');
+    expect(out[2]!.gender).toBe('female');
+  });
+
   it('takes the speaker from the lead-in before the quote', () => {
     const t = table(['哈利', '罗恩']);
     const out = detectRolesInParagraph(
