@@ -91,14 +91,14 @@ describe('voice pool schemes', () => {
     expect(schemes).toHaveLength(1);
     expect(schemes[0]).toMatchObject({ name: '男声 · 沉稳版', lang: 'zh' });
     expect(schemes[0]!.items.map((entry) => entry.voiceUri)).toEqual(['a', 'b']);
-    expect(state.globalConfig.poolSchemeByLang?.zh).toBe(schemes[0]!.id);
+    expect(state.globalConfig.poolSchemeByLang?.['zh']).toBe(schemes[0]!.id);
     expect(isPoolSchemeDirty(state.globalConfig, 'zh')).toBe(false);
   });
 
   it('switching replaces one language and leaves the other language alone', () => {
     reset([item('a', 'narrator'), item('b', 'female'), item('e', 'narrator', { lang: 'en' })]);
     store().savePoolSchemeAs(ENV, 'zh', 'A');
-    const schemeId = store().globalConfig.poolSchemeByLang?.zh;
+    const schemeId = store().globalConfig.poolSchemeByLang?.['zh'];
 
     // Edit the draft: one more Chinese voice, one more English voice.
     setPool([
@@ -132,10 +132,10 @@ describe('voice pool schemes', () => {
       [{ id: 'table-1', title: '本书', updatedAt: 1, characters: [character] }],
     );
     store().savePoolSchemeAs(ENV, 'zh', 'A');
-    store().applyPoolScheme(ENV, store().globalConfig.poolSchemeByLang!.zh!);
+    store().applyPoolScheme(ENV, store().globalConfig.poolSchemeByLang!['zh']!);
 
     const tables = store().globalConfig.tables ?? [];
-    expect(tables[0]!.characters[0]!.voiceByLang.zh!.voiceUri).toBe('assigned');
+    expect(tables[0]!.characters[0]!.voiceByLang['zh']!.voiceUri).toBe('assigned');
   });
 
   it('counts the order as part of the scheme', () => {
@@ -169,7 +169,7 @@ describe('voice pool schemes', () => {
     expect(schemes).toHaveLength(2);
     const empty = schemes.find((item) => item.name === '从零开始')!;
     expect(empty.items).toEqual([]);
-    expect(state.globalConfig.poolSchemeByLang?.zh).toBe(empty.id);
+    expect(state.globalConfig.poolSchemeByLang?.['zh']).toBe(empty.id);
     const copy = schemes.find((item) => item.id !== empty.id)!;
     expect(copy.items.map((entry) => entry.voiceUri)).toEqual(['a', 'b']);
   });
@@ -177,13 +177,13 @@ describe('voice pool schemes', () => {
   it('deleting a scheme keeps the pool and drops the pointer', () => {
     reset([item('a', 'narrator')]);
     store().savePoolSchemeAs(ENV, 'zh', 'A');
-    const id = store().globalConfig.poolSchemeByLang!.zh!;
+    const id = store().globalConfig.poolSchemeByLang!['zh']!;
 
     store().deletePoolScheme(ENV, id);
 
     const state = store();
     expect(state.globalConfig.poolSchemes).toEqual([]);
-    expect(state.globalConfig.poolSchemeByLang?.zh).toBeUndefined();
+    expect(state.globalConfig.poolSchemeByLang?.['zh']).toBeUndefined();
     expect(poolItemsForLang(state.globalConfig.pool, 'zh')).toHaveLength(1);
     expect(isPoolSchemeDirty(state.globalConfig, 'zh')).toBe(false);
   });

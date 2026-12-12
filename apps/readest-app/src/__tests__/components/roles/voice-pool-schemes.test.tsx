@@ -106,7 +106,7 @@ describe('pool schemes on the page', () => {
 
     fireEvent.click(screen.getByText('Discard and switch'));
 
-    await waitFor(() => expect(store().globalConfig.poolSchemeByLang?.zh).toBe(idB));
+    await waitFor(() => expect(store().globalConfig.poolSchemeByLang?.['zh']).toBe(idB));
     expect(
       poolItemsForLang(store().globalConfig.pool, 'zh').map((entry) => entry.voiceUri),
     ).toEqual(['a', 'b', 'c']);
@@ -131,7 +131,7 @@ describe('pool schemes on the page', () => {
   it('deletes only after the confirm dialog', async () => {
     store().addPoolItems(ENV, [item('a', 'narrator')]);
     store().savePoolSchemeAs(ENV, 'zh', 'A');
-    const id = store().globalConfig.poolSchemeByLang!.zh!;
+    const id = store().globalConfig.poolSchemeByLang!['zh']!;
 
     renderPage();
     fireEvent.click(screen.getByText('Delete'));
@@ -140,7 +140,7 @@ describe('pool schemes on the page', () => {
 
     fireEvent.click(screen.getAllByText('Delete').at(-1)!);
     await waitFor(() => expect(store().globalConfig.poolSchemes).toEqual([]));
-    expect(store().globalConfig.poolSchemeByLang?.zh).toBeUndefined();
+    expect(store().globalConfig.poolSchemeByLang?.['zh']).toBeUndefined();
     expect(id).toBeTruthy();
     expect(poolItemsForLang(store().globalConfig.pool, 'zh')).toHaveLength(1);
   });
