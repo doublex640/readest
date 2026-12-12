@@ -417,6 +417,13 @@ export const detectRolesInParagraph = (
   // the only case where the carried block's owner may be inherited.
   const startsInsideQuote = Boolean(open);
   let lastSpeaker: NameHit | null = null;
+  // LOCAL CUSTOMIZATION (not upstream): the gender of the last dialogue sentence,
+  // even when it named only a pronoun. `“…”她恼火地说，` + a narration beat +
+  // `“我都听见了。…”` is one person's speech split by the narrator; the second
+  // quote has no tag of its own and used to fall to the generic-dialogue bucket,
+  // so 麦格教授's whole speech came out in other voices (reported 2026-12-12).
+  // `lastSpeaker` cannot carry this: a pronoun tag names no character.
+  let lastDialogueGender: TTSRoleGender = '';
   let inheritCount = 0;
   let openBlock = carry.openBlock;
 
@@ -656,6 +663,13 @@ export const detectRolesInParagraph = (
       if (!gender && !speaker && !hadOpen && i > 0 && out[i - 1]?.dialogue) {
         gender = out[i - 1]!.gender;
       }
+      // A narration beat can sit between the two halves of one speech
+      // (`“…”她恼火地说，` + `她猛地把头转过去。` + `“我都听见了。…”`). The
+      // nearest dialogue gender still describes the person speaking, so it is
+      // used when nothing closer says otherwise.
+      if (!gender && !speaker && !hadOpen) {
+        gender = lastDialogueGender;
+      }
     }
 
     out.push({
@@ -689,6 +703,7 @@ export const detectRolesInParagraph = (
     if (tagUnknown && block) carry.blockUnknown.set(block, true);
     open = marks.nextOpen;
     if (speaker) lastSpeaker = speaker;
+    if (isDialogue && gender) lastDialogueGender = gender;
   }
 
   // One quote block, one speaker: a block split by the segmenter into several

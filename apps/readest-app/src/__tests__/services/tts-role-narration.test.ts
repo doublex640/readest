@@ -223,6 +223,25 @@ describe('detectRolesInParagraph', () => {
     expect(out[1]!.roleId).toBe('');
   });
 
+  it('keeps one speech in its gender across a narration beat', () => {
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“哦，不错，人人都在庆贺，很好！”她恼火地说，' },
+        { name: '1', text: '“您以为他们会更小心谨慎，其实不然。”' },
+        { name: '2', text: '她猛地把头转向德思礼家漆黑的起居室窗口。' },
+        { name: '3', text: '“我都听见了。成群的猫头鹰……流星雨……' },
+        { name: '4', text: '他本来就没多少头脑。”' },
+      ],
+      [],
+      createRoleDetectCarry(),
+    );
+    // A pronoun tag names no character, so `lastSpeaker` cannot carry the
+    // gender; without it the second half of 麦格教授's speech (after the
+    // narration) fell to the generic-dialogue bucket and was read by others.
+    expect(out.map((item) => item.dialogue)).toEqual([true, true, false, true, true]);
+    expect(out.map((item) => item.gender)).toEqual(['female', 'female', '', 'female', 'female']);
+  });
+
   it('takes the speaker from the lead-in before the quote', () => {
     const t = table(['哈利', '罗恩']);
     const out = detectRolesInParagraph(
