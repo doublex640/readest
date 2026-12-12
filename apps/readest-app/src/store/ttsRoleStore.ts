@@ -999,7 +999,7 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       const active = activePoolScheme(state.globalConfig, code);
       const copy: TTSPoolScheme = {
         id: poolSchemeId(),
-        name: uniquePoolSchemeName(schemes, code, `${active?.name || 'Untitled pool'} 副本`),
+        name: uniquePoolSchemeName(schemes, code, `${active?.name || trimmed} 副本`),
         lang: code,
         items: poolItemsForLang(state.globalConfig.pool, code),
         savedAt: Date.now(),
