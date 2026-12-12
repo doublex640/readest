@@ -340,6 +340,21 @@ const matchBackward = (text: string, tables: readonly TTSRoleTable[]) => {
 const textOf = (sentences: readonly RoleSentence[], index: number): string =>
   String(sentences[index]?.text || '').trim();
 
+// `“您怎么认出那是我？”她问。` — when the segmenter hands the attribution its
+// own sentence, the tag sits AFTER the quote. It names a gender, and being right
+// next to the line it beats a speaker carried over from an earlier one (which
+// read a woman's question in the previous speaker's male voice, reported
+// 2026-12-12).
+const pronounAttributionAfter = (
+  sentences: readonly RoleSentence[],
+  index: number,
+): TTSRoleGender => {
+  const text = textOf(sentences, index + 1);
+  if (!text || QUOTE_RE.test(quotedWordStripped(text))) return '';
+  const matched = TAG_RE.exec(text);
+  return matched ? pronounGenderLoose(matched[1] || '') : '';
+};
+
 // The next sentence is `name + speech verb` (`“嗯。”哈利说。`).
 const attributionAfter = (
   sentences: readonly RoleSentence[],
@@ -488,6 +503,9 @@ export const detectRolesInParagraph = (
     let speaker: NameHit | null = null;
     let gender: TTSRoleGender = '';
     let tagUnknown = false;
+    // Set when the tag is the NEXT sentence (`“…”她问。`): its gender is closer
+    // than anything carried over, so inheritance must not override it.
+    let genderFromNext: TTSRoleGender = '';
     // A character the narration places as the LISTENER of this quote.
     let avoid: NameHit | null = null;
 
@@ -588,6 +606,12 @@ export const detectRolesInParagraph = (
           }
         }
       }
+      // The tag may live in the NEXT sentence (`“您怎么认出那是我？”她问。`):
+      // the quote's own attribution, closest thing to a speaker we have.
+      if (!speaker && !gender) {
+        genderFromNext = pronounAttributionAfter(sentences, i);
+        if (genderFromNext) gender = genderFromNext;
+      }
       // An interjection with a nearby owner (`弗农姨父又哼了一声。` + `“哼。”`).
       if (!speaker) {
         const observer = observerAfter(sentences, i, tables);
@@ -605,11 +629,17 @@ export const detectRolesInParagraph = (
       // when the tag pointed at someone else or the block's owner is unknown.
       if (
         !speaker &&
+        !genderFromNext &&
         !tagUnknown &&
         !carry.blockUnknown.get(block) &&
         inheritSpeaker &&
         lastSpeaker &&
-        inheritCount < 3
+        inheritCount < 3 &&
+        // A line that names its own gender (`“…”她问。`) must not be handed to a
+        // speaker of the other sex just because the last one was inherited —
+        // that is what read 麦格教授's question in 哈利's voice (reported
+        // 2026-12-12). Unknown gender on either side still allows the carry.
+        (!gender || !lastSpeaker.gender || lastSpeaker.gender === gender)
       ) {
         speaker = lastSpeaker;
         inheritCount += 1;

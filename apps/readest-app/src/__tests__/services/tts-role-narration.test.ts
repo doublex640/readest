@@ -188,6 +188,41 @@ describe('detectRolesInParagraph', () => {
     expect(out[2]!.gender).toBe('female');
   });
 
+  it('takes the gender from a tag that landed in the next sentence', () => {
+    const t = table(['哈利', '麦格教授']);
+    t.characters[0]!.gender = 'male';
+    t.characters[1]!.gender = 'female';
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“我看见了。”哈利说。' },
+        { name: '1', text: '“您怎么认出那是我？”' },
+        { name: '2', text: '她问。' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    // `她问。` is the quote's own attribution, closer than the speaker of the
+    // previous line — which used to be inherited and read 麦格教授's question
+    // in 哈利's voice.
+    expect(out[1]!.gender).toBe('female');
+    expect(out[1]!.roleId).toBe('');
+  });
+
+  it('does not hand an inherited speaker to a line of the other sex', () => {
+    const t = table(['哈利']);
+    t.characters[0]!.gender = 'male';
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '“我看见了。”哈利说。' },
+        { name: '1', text: '“您怎么认出那是我？”她问。' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[1]!.gender).toBe('female');
+    expect(out[1]!.roleId).toBe('');
+  });
+
   it('takes the speaker from the lead-in before the quote', () => {
     const t = table(['哈利', '罗恩']);
     const out = detectRolesInParagraph(
