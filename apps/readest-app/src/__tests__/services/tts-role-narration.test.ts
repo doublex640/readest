@@ -110,6 +110,31 @@ describe('detectRolesInParagraph', () => {
     expect(out.map((item) => item.dialogue)).toEqual([true, false]);
   });
 
+  it('carries the tag gender into the second quote of one speaker', () => {
+    const out = detectRolesInParagraph(
+      [
+        { name: '0', text: '不出所料，德思礼太太大为吃惊，' },
+        { name: '1', text: '“没有，”她厉声说，' },
+        { name: '2', text: '“怎么了？”' },
+      ],
+      [],
+      createRoleDetectCarry(),
+    );
+    // `她厉声说` names a gender, not just a bare pronoun; the second quote has
+    // no name and no pronoun of its own and must not fall to the generic bucket.
+    expect(out[1]!.gender).toBe('female');
+    expect(out[2]!.gender).toBe('female');
+  });
+
+  it('does not read a woman into a tag that names another man', () => {
+    const out = detectRolesInParagraph(
+      [{ name: '0', text: '“没有，”她旁边的那个男人说，' }],
+      [],
+      createRoleDetectCarry(),
+    );
+    expect(out[0]!.gender).not.toBe('female');
+  });
+
   it('takes the speaker from the lead-in before the quote', () => {
     const t = table(['哈利', '罗恩']);
     const out = detectRolesInParagraph(

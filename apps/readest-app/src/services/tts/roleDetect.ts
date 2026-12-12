@@ -260,6 +260,27 @@ const pronounGender = (tag: string): TTSRoleGender => {
   return pronoun ? (/她/.test(pronoun[1]!) ? 'female' : 'male') : ('' as TTSRoleGender);
 };
 
+// LOCAL CUSTOMIZATION (not upstream): `她厉声说` / `他冷冷地说` — the pronoun is
+// the subject of the tag, followed by the manner of speech. PRONOUN_ONLY wants
+// the tag to be nothing but the pronoun, so `“没有，”她厉声说，“怎么了？”`
+// resolved no gender at all: 「没有，」 was read by the default-female bucket and
+// the second quote fell through to the generic-dialogue bucket, where a man read
+// it (reported 2026-12-12). A short tail is accepted as long as it does not name
+// somebody else — `“没有，”她旁边的那个男人说，` keeps resolving nobody.
+const LEADING_PRONOUN = /^(他们|她们|他|她)/;
+
+const pronounGenderLoose = (tag: string): TTSRoleGender => {
+  const text = String(tag || '').trim();
+  const strict = pronounGender(text);
+  if (strict) return strict;
+  const lead = LEADING_PRONOUN.exec(text);
+  if (!lead) return '';
+  const rest = text.slice(lead[0].length);
+  if (rest.length > 8) return '';
+  if (rest && (MALE_HINT.test(rest) || FEMALE_HINT.test(rest))) return '';
+  return lead[0].includes('她') ? 'female' : 'male';
+};
+
 // `哈利说道：“……”` — the speaker sits before the verb.
 const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
   const matched = FORWARD_RE.exec(String(text || ''));
@@ -269,7 +290,7 @@ const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
   if (found) return { hit: found, gender: '' as TTSRoleGender };
   // `他说道：` names a gender, not a person — and so does `“……”她说。`, whose
   // tag only becomes visible after the quote is stripped off.
-  const gender = pronounGender(prefix) || pronounGender(afterLastCloseQuote(prefix));
+  const gender = pronounGender(prefix) || pronounGenderLoose(afterLastCloseQuote(prefix));
   return { hit: null, gender };
 };
 
@@ -282,7 +303,7 @@ const matchBackward = (text: string, tables: readonly TTSRoleTable[]) => {
   if (!matched) return { hit: null as NameHit | null, gender: '' as TTSRoleGender };
   const found = matchName(matched[1] || '', tables);
   if (found) return { hit: found, gender: '' as TTSRoleGender };
-  return { hit: null as NameHit | null, gender: pronounGender(matched[1] || '') };
+  return { hit: null as NameHit | null, gender: pronounGenderLoose(matched[1] || '') };
 };
 
 const textOf = (sentences: readonly RoleSentence[], index: number): string =>
@@ -519,6 +540,16 @@ export const detectRolesInParagraph = (
         inheritCount += 1;
       } else if (speaker) {
         inheritCount = 0;
+      }
+      // LOCAL CUSTOMIZATION (not upstream): `“没有，”她厉声说，“怎么了？”` — the
+      // same speaker opens a second quote right after the tag that names her.
+      // That quote starts its own block, so the block-level gender fill cannot
+      // reach it, and with no name and no pronoun of its own it dropped to the
+      // generic-dialogue bucket (a man reading the woman's line, reported
+      // 2026-12-12). The sentence immediately before a new quote is that
+      // quote's attribution, so its gender carries over.
+      if (!gender && !speaker && !hadOpen && i > 0 && out[i - 1]?.dialogue) {
+        gender = out[i - 1]!.gender;
       }
     }
 

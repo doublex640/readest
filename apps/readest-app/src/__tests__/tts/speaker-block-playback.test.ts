@@ -179,7 +179,12 @@ describe('lead-in tags and quotes that span paragraphs', () => {
         {
           id: 'c-zhang',
           name: '张十五',
-          aliases: ['那说话人', '那人'],
+          // The source text calls him 「那说话人」 before his name is given.
+          // That is a generic address and may no longer be stored as an alias
+          // (L135 rejects 那… / 说话人 outright), so these two cases use the
+          // real name: what they guard is the span-across-paragraphs behaviour
+          // (L97), not how the name is learnt.
+          aliases: [],
           gender: 'male',
           voiceByLang: {},
         },
@@ -205,7 +210,7 @@ describe('lead-in tags and quotes that span paragraphs', () => {
   test('the tag is narration and the quote keeps the speaker', () => {
     const run1 = run(
       ssmlWithMarks([
-        '那说话人五十来岁年纪，一件青布长袍早洗得褪成了蓝灰带白。',
+        '张十五五十来岁年纪，一件青布长袍早洗得褪成了蓝灰带白。',
         '唱道：“小桃无主自开花，烟草茫茫带晚鸦。',
       ]),
     );
@@ -216,7 +221,7 @@ describe('lead-in tags and quotes that span paragraphs', () => {
   });
 
   test('the second half of the quote reads with the same speaker', () => {
-    const first = run(ssmlWithMarks(['那人又道：“众位听了，常言道得好：']));
+    const first = run(ssmlWithMarks(['张十五又道：“众位听了，常言道得好：']));
     expect(first.detected[0]!.dialogue).toBe(false);
     expect(first.detected[1]!.dialogue).toBe(true);
 
@@ -230,7 +235,7 @@ describe('lead-in tags and quotes that span paragraphs', () => {
   });
 
   test('a paragraph that only closes the quote is attributed from the paragraph answer', () => {
-    const first = run(ssmlWithMarks(['那人又道：“众位听了，常言道得好：']));
+    const first = run(ssmlWithMarks(['张十五又道：“众位听了，常言道得好：']));
     const tail = '几处败垣围故井，向来一一是人家。”';
     const step = run(ssmlWithMarks([tail]), first.carry);
     // The block index cannot key this paragraph (no opening quote), so the
