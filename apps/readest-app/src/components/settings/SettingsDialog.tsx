@@ -164,12 +164,25 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
     const top = savedScroll?.panel === activePanel ? savedScroll.top : 0;
 
     // OverlayScrollbars initializes deferred, so on open the scroller cannot
-    // take a position yet. Hide the panel until it becomes the viewport.
+    // take a position yet. Hide the panel until it becomes the viewport —
+    // but only briefly: on Android a busy main thread (just after closing
+    // another sheet) could delay that for seconds, and the sheet sat there with
+    // its header over an empty body until this cleared. The timer guarantees
+    // the panel is never invisible for longer than one beat; the observer still
+    // restores the offset if the viewport turns up afterwards.
     let observer: MutationObserver | null = null;
+    let revealTimer: ReturnType<typeof setTimeout> | null = null;
+    const reveal = () => {
+      if (revealTimer) {
+        clearTimeout(revealTimer);
+        revealTimer = null;
+      }
+      panel.style.visibility = '';
+    };
     const apply = () => {
       if (!scroller.hasAttribute('data-overlayscrollbars-viewport')) return false;
       scroller.scrollTop = top;
-      panel.style.visibility = '';
+      reveal();
       observer?.disconnect();
       observer = null;
       return true;
@@ -178,11 +191,13 @@ const SettingsDialog: React.FC<{ bookKey: string }> = ({ bookKey }) => {
       panel.style.visibility = 'hidden';
       observer = new MutationObserver(apply);
       observer.observe(scroller, { attributeFilter: ['data-overlayscrollbars-viewport'] });
+      revealTimer = setTimeout(reveal, 120);
     }
     const untrackSubPages = trackSettingsScroll(scroller);
 
     return () => {
       untrackSubPages();
+      if (revealTimer) clearTimeout(revealTimer);
       if (observer) observer.disconnect();
       else savedScroll = { panel: activePanel, top: scroller.scrollTop };
       panel.style.visibility = '';

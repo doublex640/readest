@@ -1098,17 +1098,20 @@ const RolesPage: React.FC<RolesPageProps> = ({
             </div>
 
             {isOpen && (
-              <div className='border-base-300/60 border-t p-3'>
+              <div className='border-base-300/60 border-t px-3 py-1.5'>
                 {/* LOCAL CUSTOMIZATION: one action row — adding a character on
                     the left, the scope pick and attach button pushed to the
-                    trailing edge, where the card's other controls live. */}
-                <div className='flex flex-wrap items-center gap-2'>
+                    trailing edge, where the card's other controls live. Kept
+                    tight (`py-1.5`, 28px controls): the row holds one line of
+                    chrome-only controls, so a `p-3` frame around a 36px select
+                    read as an empty band between the header and the list. */}
+                <div className='flex flex-wrap items-center gap-1.5'>
                   {/* LOCAL CUSTOMIZATION (L124): cast-wide steps (extract /
                       clean / assign) moved to the book-wide toolbar above. The
                       card keeps only its card-level action: adding a character
                       to this specific table. */}
                   <button
-                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    className='btn btn-ghost btn-xs h-7 gap-1 px-2 text-xs'
                     onClick={() => focusAddInput(table.id)}
                   >
                     <MdAdd className='h-3.5 w-3.5' />
@@ -1116,7 +1119,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   </button>
                   <span aria-hidden='true' className='flex-1' />
                   <SettingsSelect
-                    className='text-xs!'
+                    className='text-xs! h-8!'
                     value={tableScopeOf(table)}
                     ariaLabel={_('Apply to')}
                     onChange={(event) => {
@@ -1135,7 +1138,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                       revives the card instead of folding it into the newer one. */}
                   {!isOwn && !isGlobal && (
                     <button
-                      className='btn btn-ghost btn-xs h-8 gap-1 text-xs'
+                      className='btn btn-ghost btn-xs h-7 gap-1 text-xs'
                       onClick={() => handleAttach(table.id)}
                     >
                       <MdOpenInNew className='h-3.5 w-3.5' />

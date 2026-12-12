@@ -1,6 +1,5 @@
 import { EdgeSpeechTTS } from '@/libs/edgeTTS';
 import { isTauriAppPlatform } from '@/services/environment';
-import { useSettingsStore } from '@/store/settingsStore';
 import type { CustomTTSService } from '@/types/customTTS';
 import { getAccessToken } from '@/utils/access';
 import { NativeTTSClient } from './NativeTTSClient';
@@ -91,11 +90,10 @@ export const suspendReadingForPreview = async (): Promise<boolean> => {
   return true;
 };
 
-// The player's speed: the live session's, else the one the player last saved.
-const getPlayerRate = () => {
-  const controller = asTTSController(ttsSessionManager.getActiveSession()?.controller);
-  return controller?.ttsRate ?? useSettingsStore.getState().settings.globalViewSettings.ttsRate;
-};
+// LOCAL CUSTOMIZATION: previews always speak at 1.0. They exist to compare
+// voices, and borrowing the player's speed made the same voice sound different
+// depending on a setting that belongs to reading, not auditioning.
+const PREVIEW_RATE = 1;
 
 const audioType = (data: ArrayBuffer) => {
   const magic = String.fromCharCode(...new Uint8Array(data.slice(0, 4)));
@@ -193,7 +191,7 @@ export const playVoicePreview = async (
   }: { onStart?: () => void; customServices?: () => CustomTTSService[] } = {},
 ): Promise<void> => {
   const { engine, voiceId, lang, text } = preview;
-  const rate = getPlayerRate();
+  const rate = PREVIEW_RATE;
   if (engine === WEB_SPEECH_ENGINE) {
     onStart();
     return speakWebSpeech(preview, rate, signal);

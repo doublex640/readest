@@ -426,7 +426,10 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                 >
                   <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
                     <GenderMark gender={character.gender} label={_} />
-                    <span className='min-w-0 truncate text-sm font-medium'>{character.name}</span>
+                    {/* LOCAL CUSTOMIZATION: same 12px as the character table,
+                        the voice pool and the fallback categories — the name is
+                        the row's label, not a heading. */}
+                    <span className='min-w-0 truncate text-xs font-medium'>{character.name}</span>
                     {hits.byRole.get(character.id) ? (
                       <span
                         className='badge badge-sm badge-ghost eink-bordered shrink-0'

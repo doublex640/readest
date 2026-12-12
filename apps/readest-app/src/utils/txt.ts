@@ -611,7 +611,11 @@ export class TxtToEpubConverter {
         const chunks = paragraphs.slice(i, i + fallbackParagraphsPerChapter);
         const formattedSegment = this.formatSegment(chunks.join('\n'));
         const title = `${chapterOffset + chapters.length + 1}`;
-        const content = `<h2>${title}</h2><p>${formattedSegment}</p>`;
+        // The number is only a placeholder for the TOC: a TXT without any
+        // chapter heading has no titles to show, and printing the index as
+        // `<h2>1</h2>` put a stray "1" at the top of the book that read-aloud
+        // then spoke. See the 对话测试 book where the source has no "1".
+        const content = `<p>${formattedSegment}</p>`;
         chapters.push({ title, content, isVolume: false, detected: false });
       }
       return chapters;
