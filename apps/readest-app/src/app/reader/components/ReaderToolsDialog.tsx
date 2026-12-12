@@ -276,6 +276,15 @@ const ReaderToolsDialog: React.FC = () => {
   const [mode, setMode] = useState<ReaderToolsMode>('replace');
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [rolesTab, setRolesTab] = useState<RolesTab>('characters');
+  // Card expansion lives here so switching the four roles tabs (which
+  // unmounts RolesPage) does not forget which cards were opened. A fresh
+  // opening starts clean; RolesPage defaults the current book's card to open.
+  const [rolesExpanded, setRolesExpanded] = useState<Record<string, boolean>>({});
+  const wasOpenRef = useRef(false);
+  useEffect(() => {
+    if (isOpen && !wasOpenRef.current) setRolesExpanded({});
+    wasOpenRef.current = isOpen;
+  }, [isOpen]);
   // The review sub-page hangs off the assignment tab (「分配表 › 逐句核对」).
   // It lives here rather than inside AssignmentPage because it must own the
   // whole tab body — the tab strip yields to its breadcrumb while it is up.
@@ -602,6 +611,8 @@ const ReaderToolsDialog: React.FC = () => {
                     bookKey={sideBarBookKey}
                     lang={lang}
                     groups={groups}
+                    expanded={rolesExpanded}
+                    onExpandedChange={setRolesExpanded}
                     onOpenAiSettings={() => openModeFrom('roles', 'ai')}
                   />
                 )}

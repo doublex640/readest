@@ -88,6 +88,9 @@ interface RolesPageProps {
   bookKey: string | null;
   lang: string;
   groups: TTSVoicesGroup[] | null;
+  /** Held by the tools dialog so tab switches keep each card's open state. */
+  expanded: Record<string, boolean>;
+  onExpandedChange: React.Dispatch<React.SetStateAction<Record<string, boolean>>>;
   /** Opens the AI Assistant settings; the dialog returns here on back. */
   onOpenAiSettings?: () => void;
 }
@@ -126,7 +129,14 @@ const cjkBreak = (text: string, at = 2): string => {
   return `${text.slice(0, at)}\u200B${text.slice(at)}`;
 };
 
-const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSettings }) => {
+const RolesPage: React.FC<RolesPageProps> = ({
+  bookKey,
+  lang,
+  groups,
+  expanded,
+  onExpandedChange,
+  onOpenAiSettings,
+}) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const store = useTTSRoleStore();
@@ -163,7 +173,24 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   }, [tables, bookKey]);
   const hits = useChapterRoleHits(bookKey, activeTables, lang);
 
-  const [expanded, setExpanded] = useState<Record<string, boolean>>({});
+  // Entering the roles page opens the current book's card. An explicit
+  // collapse is remembered (the state lives in the tools dialog), so switching
+  // tabs never reopens a card the user closed, and a newly created table —
+  // with no stored entry — opens as the new current card.
+  useEffect(() => {
+    const hash = bookHashOf(bookKey);
+    const current = tables.find(
+      (table) =>
+        !!hash &&
+        bookHashOf(table.bookKey) === hash &&
+        table.scope === 'book' &&
+        table.enabled !== false,
+    );
+    if (current && expanded[current.id] === undefined) {
+      onExpandedChange((prev) => ({ ...prev, [current.id]: true }));
+    }
+  }, [bookKey, tables, expanded, onExpandedChange]);
+
   const [addName, setAddName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
@@ -365,7 +392,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
   };
 
   const focusAddInput = (tableId: string) => {
-    setExpanded((prev) => ({ ...prev, [tableId]: true }));
+    onExpandedChange((prev) => ({ ...prev, [tableId]: true }));
     setTimeout(() => addInputRefs.current[tableId]?.focus(), 0);
   };
 
@@ -991,7 +1018,9 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
               <button
                 className='order-0 flex min-w-0 flex-1 items-center gap-2 text-start sm:flex-initial'
                 aria-label={_('Table options')}
-                onClick={() => setExpanded((prev) => ({ ...prev, [table.id]: !prev[table.id] }))}
+                onClick={() =>
+                  onExpandedChange((prev) => ({ ...prev, [table.id]: !prev[table.id] }))
+                }
               >
                 <MdExpandMore
                   className={clsx(

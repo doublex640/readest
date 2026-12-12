@@ -3287,7 +3287,7 @@
   "Assigned {{count}} voices from the pool": "已从声音池分配 {{count}} 个音色",
   "Nothing to assign: add candidate voices to the pool first": "没有可分配的：请先往声音池里加候选音色",
   "Cleared every character voice": "已清除所有角色音色",
-  "No characters to assign yet. Add them on the Character Table page first.": "还没有角色可分配，请先在「角色表」页添加。",
+  "No characters to assign yet. Add them on the Character Table page first.": "请先前往角色表添加角色",
   "Outside the pool for this language": "不在该语言的声音池里",
   "Fallback voices": "兜底音色",
   "Enable for this book": "本书启用多角色朗读",

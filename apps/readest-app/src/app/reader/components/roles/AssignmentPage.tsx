@@ -474,7 +474,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       )}
                       <RoleVoiceSelect
                         className='min-w-0 w-full sm:w-auto'
-                        selectClassName='text-xs! w-full sm:w-auto'
+                        selectClassName='text-xs! ellipsis-value'
                         value={voiceOptionValue(voice)}
                         label={_}
                         onChange={(next) => {
@@ -543,12 +543,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               key={row.category}
               className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex sm:gap-3'
             >
-              {/* LOCAL CUSTOMIZATION: same shape as the character rows — the
-                  category + hint sit on row 1 with the preview at its trailing
-                  edge, and the voice picker is a right-aligned second row. */}
+              {/* LOCAL CUSTOMIZATION: two tight rows — category on the left of
+                  row 1 with its preview at the trailing edge, voice picker on
+                  row 2. The bucket hint is gone: it repeated what the category
+                  name already says and made every block needlessly tall. */}
               <div className='min-w-0 sm:flex-1'>
                 <div className='shrink-0 text-xs whitespace-nowrap'>{_(row.label)}</div>
-                <div className='text-base-content/55 truncate text-xs'>{_(row.hint)}</div>
               </div>
               <div className='justify-self-end sm:order-last'>
                 <RoleVoicePreviewButton
@@ -570,8 +570,8 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               </div>
               <div className='col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-span-1'>
                 <RoleVoiceSelect
-                  className='min-w-0 sm:flex-none'
-                  selectClassName='text-xs!'
+                  className='min-w-0 w-full sm:w-auto sm:flex-none'
+                  selectClassName='text-xs! ellipsis-value'
                   value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
                   label={_}
                   onChange={(next) => {

@@ -970,6 +970,21 @@
     overflow-y: auto;
   }
 
+  /* Long voice names (e.g. 度老崔·亲和男声（4154·112）·百度 TTS) used to paint
+     right through the separate chevron: the base-select value ignores
+     text-overflow while `field-sizing: content` is driving the width. Below
+     `sm` the row has a fixed grid column, so let the select fill it and
+     ellipsize; `pe-6!` on the control keeps the gap before the chevron. */
+  @media (max-width: 639px) {
+    .role-voice-picker.ellipsis-value {
+      field-sizing: fixed;
+      width: 100%;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      white-space: nowrap;
+    }
+  }
+
   :where(.select) option {
     overflow: hidden;
     text-overflow: ellipsis;
