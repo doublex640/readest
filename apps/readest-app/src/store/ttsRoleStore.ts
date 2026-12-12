@@ -4,6 +4,7 @@ import type {
   RoleScanProgress,
   RoleRecognizeRun,
   TTSBookPromptProfile,
+  TTSPoolScheme,
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRolePoolCategory,
@@ -19,6 +20,7 @@ import { saveViewSettings } from '@/helpers/settings';
 import { useSettingsStore } from './settingsStore';
 import { useBookDataStore } from './bookDataStore';
 import {
+  activePoolScheme,
   activeRoleTables,
   assignRoleVoices,
   attachRoleTableToBook,
@@ -31,6 +33,8 @@ import {
   normalizeRoleConfig,
   normalizeRolePool,
   poolFallbackVoice,
+  poolItemsForLang,
+  poolLangCode,
   roleFallbackCategory,
   setRoleTableEnabled,
   setRoleTableScope,
@@ -91,6 +95,25 @@ const persistBook = (
 ): void => {
   if (!envConfig || !bookKey) return;
   void saveViewSettings(envConfig, bookKey, 'ttsRoleVoices', config, true, false, false);
+};
+
+const poolSchemeId = (): string =>
+  `ps${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+
+// Two schemes of one language must not share a label: the picker shows the name
+// only, and 「保存」 would have to guess which one the user meant.
+const uniquePoolSchemeName = (
+  schemes: readonly TTSPoolScheme[],
+  lang: string,
+  base: string,
+): string => {
+  const taken = new Set(schemes.filter((item) => item.lang === lang).map((item) => item.name));
+  if (!taken.has(base)) return base;
+  for (let index = 2; index < 100; index += 1) {
+    const candidate = `${base} ${index}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return `${base} ${Date.now()}`;
 };
 
 // One-time, idempotent migration of the v1 layout (a per-book table plus a
@@ -340,6 +363,25 @@ interface TTSRoleState {
   // the global config because the pool is one library-wide list.
   setAllowRepeatVoices: (envConfig: EnvConfigType | null, allow: boolean) => void;
   setPoolRandomCount: (envConfig: EnvConfigType | null, count: number) => void;
+
+  // LOCAL CUSTOMIZATION (not upstream): named snapshots of ONE language's pool.
+  //
+  // The pool stays the working copy — it is persisted on every edit and is what
+  // playback reads. A scheme is a saved copy of one language's entries, so
+  // 「保存」 writes the current entries back onto it, 「切换」 replaces that
+  // language's entries and leaves every other language and every character's
+  // assigned voice untouched.
+  updatePoolScheme: (envConfig: EnvConfigType | null, lang: string) => boolean;
+  savePoolSchemeAs: (envConfig: EnvConfigType | null, lang: string, name: string) => boolean;
+  createEmptyPoolScheme: (
+    envConfig: EnvConfigType | null,
+    lang: string,
+    name: string,
+    options?: { saveCopy?: boolean },
+  ) => boolean;
+  applyPoolScheme: (envConfig: EnvConfigType | null, schemeId: string) => boolean;
+  deletePoolScheme: (envConfig: EnvConfigType | null, schemeId: string) => void;
+
   // LOCAL CUSTOMIZATION (not upstream): the assignment page's
   // 「覆盖已有音色（含手选）」 switch. Remembered between runs, off by default.
   setAssignOverwriteVoices: (envConfig: EnvConfigType | null, overwrite: boolean) => void;
@@ -385,6 +427,8 @@ const updateGlobal = (
       | 'poolRandomCount'
       | 'assignOverwriteVoices'
       | 'bookPromptProfiles'
+      | 'poolSchemes'
+      | 'poolSchemeByLang'
     >
   >,
 ): void => {
@@ -901,6 +945,119 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     updateGlobal(envConfig, state, set, { poolRandomCount: next });
   },
 
+  updatePoolScheme: (envConfig, lang) => {
+    const state = get();
+    const code = poolLangCode(lang);
+    const scheme = activePoolScheme(state.globalConfig, code);
+    if (!scheme) return false;
+    const items = poolItemsForLang(state.globalConfig.pool, code);
+    const poolSchemes = (state.globalConfig.poolSchemes ?? []).map((item) =>
+      item.id === scheme.id ? { ...item, items, savedAt: Date.now() } : item,
+    );
+    updateGlobal(envConfig, state, set, { poolSchemes });
+    return true;
+  },
+
+  savePoolSchemeAs: (envConfig, lang, name) => {
+    const code = poolLangCode(lang);
+    const trimmed = String(name ?? '')
+      .trim()
+      .slice(0, 40);
+    if (!code || !trimmed) return false;
+    const state = get();
+    const schemes = state.globalConfig.poolSchemes ?? [];
+    // Same language + same name is a clash: the picker could not tell the two
+    // apart, and 「保存」 would go to whichever came first.
+    if (schemes.some((item) => item.lang === code && item.name === trimmed)) return false;
+    const scheme: TTSPoolScheme = {
+      id: poolSchemeId(),
+      name: trimmed,
+      lang: code,
+      items: poolItemsForLang(state.globalConfig.pool, code),
+      savedAt: Date.now(),
+    };
+    updateGlobal(envConfig, state, set, {
+      poolSchemes: [...schemes, scheme],
+      poolSchemeByLang: { ...(state.globalConfig.poolSchemeByLang ?? {}), [code]: scheme.id },
+    });
+    return true;
+  },
+
+  createEmptyPoolScheme: (envConfig, lang, name, options) => {
+    const code = poolLangCode(lang);
+    const trimmed = String(name ?? '')
+      .trim()
+      .slice(0, 40);
+    if (!code || !trimmed) return false;
+    const state = get();
+    const schemes = state.globalConfig.poolSchemes ?? [];
+    if (schemes.some((item) => item.lang === code && item.name === trimmed)) return false;
+    let poolSchemes = schemes;
+    if (options?.saveCopy) {
+      // 「先存成副本再清空」: the pool has no scheme to fall back to, so the copy
+      // IS the safety net. Named after the pool it copies, made unique.
+      const active = activePoolScheme(state.globalConfig, code);
+      const copy: TTSPoolScheme = {
+        id: poolSchemeId(),
+        name: uniquePoolSchemeName(schemes, code, `${active?.name || 'Untitled pool'} 副本`),
+        lang: code,
+        items: poolItemsForLang(state.globalConfig.pool, code),
+        savedAt: Date.now(),
+      };
+      poolSchemes = [...poolSchemes, copy];
+    }
+    const scheme: TTSPoolScheme = {
+      id: poolSchemeId(),
+      name: trimmed,
+      lang: code,
+      items: [],
+      savedAt: Date.now(),
+    };
+    const pool = (state.globalConfig.pool ?? []).filter(
+      (item) => poolLangCode(item.lang || voiceLang(item)) !== code,
+    );
+    updateGlobal(envConfig, state, set, {
+      pool,
+      poolSchemes: [...poolSchemes, scheme],
+      poolSchemeByLang: { ...(state.globalConfig.poolSchemeByLang ?? {}), [code]: scheme.id },
+    });
+    return true;
+  },
+
+  applyPoolScheme: (envConfig, schemeId) => {
+    const state = get();
+    const scheme = (state.globalConfig.poolSchemes ?? []).find((item) => item.id === schemeId);
+    if (!scheme) return false;
+    // Only this language is replaced: the entries of every other language keep
+    // their relative order, and character tables are not touched at all.
+    const others = (state.globalConfig.pool ?? []).filter(
+      (item) => poolLangCode(item.lang || voiceLang(item)) !== scheme.lang,
+    );
+    const items = scheme.items.map((item) => ({ ...item, lang: scheme.lang }));
+    updateGlobal(envConfig, state, set, {
+      pool: [...others, ...items],
+      poolSchemeByLang: {
+        ...(state.globalConfig.poolSchemeByLang ?? {}),
+        [scheme.lang]: scheme.id,
+      },
+    });
+    return true;
+  },
+
+  deletePoolScheme: (envConfig, schemeId) => {
+    const state = get();
+    const scheme = (state.globalConfig.poolSchemes ?? []).find((item) => item.id === schemeId);
+    if (!scheme) return;
+    const poolSchemes = (state.globalConfig.poolSchemes ?? []).filter(
+      (item) => item.id !== schemeId,
+    );
+    // The pool itself stays exactly as it is — deleting a saved copy must not
+    // silently change what the library sounds like.
+    const poolSchemeByLang = { ...(state.globalConfig.poolSchemeByLang ?? {}) };
+    if (poolSchemeByLang[scheme.lang] === schemeId) delete poolSchemeByLang[scheme.lang];
+    updateGlobal(envConfig, state, set, { poolSchemes, poolSchemeByLang });
+  },
+
   setAssignOverwriteVoices: (envConfig, overwrite) => {
     const state = get();
     updateGlobal(envConfig, state, set, { assignOverwriteVoices: overwrite === true });
@@ -979,7 +1136,10 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   },
 
   clearPool: (envConfig) => {
-    updateGlobal(envConfig, get(), set, { pool: [], groupEnabled: {} });
+    // The saved schemes survive a wipe (they hold their own copies), but the
+    // pointers go: the empty pool is a free state, not an unsaved edit of
+    // whichever scheme happened to be active.
+    updateGlobal(envConfig, get(), set, { pool: [], groupEnabled: {}, poolSchemeByLang: {} });
   },
 }));
 

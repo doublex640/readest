@@ -592,6 +592,27 @@ export interface TTSRolePoolItem extends TTSRoleVoice {
   enabled: boolean;
 }
 
+/**
+ * LOCAL CUSTOMIZATION (not upstream): a saved 「声音方案」 — one named snapshot
+ * of a SINGLE language's voice pool (旁白 / 候选声音组 / 默认声音组 / 通用对白),
+ * in pool order, with every entry's category, style and enable flag.
+ *
+ * Switching schemes replaces that language's pool entries and nothing else:
+ * the character tables — and every voice already handed to a character — stay
+ * exactly as they are, and another language's pool is untouched. Schemes are
+ * library-wide but each one belongs to one language, so a Chinese scheme can
+ * never land in the English pool by accident.
+ */
+export interface TTSPoolScheme {
+  id: string;
+  name: string;
+  /** Primary subtag ('zh', 'en' — the pool buckets' own key). */
+  lang: string;
+  /** Snapshot, in pool order. */
+  items: TTSRolePoolItem[];
+  savedAt: number;
+}
+
 export interface TTSRoleCharacter {
   id: string;
   name: string;
@@ -697,6 +718,13 @@ export interface TTSRoleVoicesConfig {
   pool?: TTSRolePoolItem[];
   // Pool group switches keyed `lang|category`; an absent key means enabled.
   groupEnabled?: Record<string, boolean>;
+  // LOCAL CUSTOMIZATION (not upstream): saved pool schemes, library-wide. Each
+  // one holds a SINGLE language's entries (`TTSPoolScheme.lang`), and
+  // `poolSchemeByLang` remembers which scheme a language is currently on.
+  // Only the entries are snapshotted — the pool-wide switches above and
+  // 「随机填入个数」 are preferences, not part of a scheme.
+  poolSchemes?: TTSPoolScheme[];
+  poolSchemeByLang?: Record<string, string>;
   // LOCAL CUSTOMIZATION (not upstream): lets one pool voice land on several
   // characters. Absent/false keeps the reference plugin's default — a voice is
   // handed out once per pass, so two characters never sound the same.

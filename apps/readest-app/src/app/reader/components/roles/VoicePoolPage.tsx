@@ -5,12 +5,22 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSRolePoolCategory, TTSRolePoolItem } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import { ROLE_POOL_CATEGORIES, isPoolGroupEnabled, voiceLang } from '@/services/tts/roleStore';
+import {
+  ROLE_POOL_CATEGORIES,
+  activePoolScheme,
+  isPoolGroupEnabled,
+  poolItemsForLang,
+  poolLangCode,
+  poolSchemeDiff,
+  poolSchemeItemsEqual,
+  voiceLang,
+} from '@/services/tts/roleStore';
 import { createVoiceStyleSettings, styleLabelsOf } from '@/services/tts/voiceStyleSettings';
 import { voiceAgeOf } from '@/services/tts/voiceAge';
 import { randomFillPool } from '@/services/tts/poolRandom';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
+import ModalPortal from '@/components/ModalPortal';
 import {
   BoxedList,
   SettingsInput,
@@ -42,6 +52,37 @@ interface VoicePoolPageProps {
   onLangChange: (lang: string) => void;
 }
 
+// The four groups the scheme summary speaks in — the six buckets folded into
+// 旁白 / 候选 / 默认 / 通用对白, so 「哪些分类是空的」 reads at a glance.
+const poolCountsOf = (items: TTSRolePoolItem[]) => {
+  const of = (category: TTSRolePoolCategory) =>
+    items.filter((item) => item.category === category).length;
+  return {
+    narrator: of('narrator'),
+    candidateFemale: of('female'),
+    candidateMale: of('male'),
+    defaultFemale: of('mismatch-female'),
+    defaultMale: of('mismatch-male'),
+    dialogue: of('dialogue'),
+  };
+};
+
+const namesOf = (items: TTSRolePoolItem[]): string => {
+  const names = items.slice(0, 3).map((item) => item.name);
+  return items.length > 3 ? `${names.join('、')} ${items.length - 3}+` : names.join('、');
+};
+
+const savedAtLabel = (value: number): string => {
+  if (!value) return '';
+  const date = new Date(value);
+  return date.toLocaleString(undefined, {
+    month: 'numeric',
+    day: 'numeric',
+    hour: '2-digit',
+    minute: '2-digit',
+  });
+};
+
 const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, onLangChange }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -54,6 +95,11 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     setPoolGroupEnabled,
 
     setPoolRandomCount,
+    updatePoolScheme,
+    savePoolSchemeAs,
+    createEmptyPoolScheme,
+    applyPoolScheme,
+    deletePoolScheme,
   } = useTTSRoleStore();
 
   const [category, setCategory] = useState<TTSRolePoolCategory>('narrator');
@@ -109,6 +155,121 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     (item) => (item.lang || voiceLang(item)) === lang.split('-')[0],
   );
   const inPool = new Set(poolForLang.map((item) => `${item.engineId}\u0000${item.voiceUri}`));
+
+  // --- Voice schemes -------------------------------------------------------
+  // The pool stays the working copy: edits land there immediately and survive a
+  // reopen. A scheme is only a saved copy of this language's entries, so the
+  // page can say "these edits are not saved into 「X」 yet" without changing how
+  // editing itself works.
+  const langCode = poolLangCode(lang);
+  const langSchemes = useMemo(
+    () => (globalConfig.poolSchemes ?? []).filter((item) => item.lang === langCode),
+    [globalConfig.poolSchemes, langCode],
+  );
+  const activeScheme = activePoolScheme(globalConfig, langCode);
+  const currentItems = poolItemsForLang(globalConfig.pool, langCode);
+  const schemeDirty = !!activeScheme && !poolSchemeItemsEqual(currentItems, activeScheme.items);
+  const schemeDiff = activeScheme ? poolSchemeDiff(currentItems, activeScheme.items) : null;
+  const counts = poolCountsOf(currentItems);
+  type SwitchRequest = { id: string; reload?: boolean };
+  // A switch that has to ask first, because the pool holds edits the active
+  // scheme never got. `reload` means "drop the edits and go back to the scheme
+  // that is already selected" — the one case the select cannot trigger itself.
+  const [switchRequest, setSwitchRequest] = useState<SwitchRequest | null>(null);
+  const [saveAsPrompt, setSaveAsPrompt] = useState<{ name: string; error: string } | null>(null);
+  const [emptyPrompt, setEmptyPrompt] = useState<{ name: string; error: string } | null>(null);
+  const [deletePrompt, setDeletePrompt] = useState(false);
+  const switchTarget = switchRequest
+    ? (langSchemes.find((item) => item.id === switchRequest.id) ?? null)
+    : null;
+  const switchDiff = switchTarget ? poolSchemeDiff(currentItems, switchTarget.items) : null;
+
+  const toast = (type: 'success' | 'warning', message: string) =>
+    void eventDispatcher.dispatch('toast', { type, message, timeout: 3000 });
+
+  const schemeNameError = (name: string): string => {
+    if (!name.trim()) return _('Enter a scheme name first');
+    return langSchemes.some((item) => item.name === name.trim())
+      ? _('A scheme with this name already exists')
+      : '';
+  };
+
+  const switchTo = (id: string) => {
+    const scheme = langSchemes.find((item) => item.id === id);
+    if (!scheme) return;
+    applyPoolScheme(envConfig, id);
+    setEditing('');
+    toast('success', _('Switched to “{{name}}”', { name: scheme.name }));
+  };
+
+  const requestSwitch = (id: string) => {
+    if (!id || id === activeScheme?.id) return;
+    if (schemeDirty) {
+      setSwitchRequest({ id });
+      return;
+    }
+    switchTo(id);
+  };
+
+  const discardAndSwitch = () => {
+    if (!switchRequest) return;
+    switchTo(switchRequest.id);
+    setSwitchRequest(null);
+  };
+
+  const saveAndSwitch = () => {
+    if (!switchRequest) return;
+    updatePoolScheme(envConfig, langCode);
+    switchTo(switchRequest.id);
+    setSwitchRequest(null);
+  };
+
+  const saveScheme = () => {
+    if (!activeScheme) {
+      // Nothing to overwrite yet: the first save needs a name.
+      setSaveAsPrompt({ name: '', error: '' });
+      return;
+    }
+    updatePoolScheme(envConfig, langCode);
+    toast('success', _('Scheme saved'));
+  };
+
+  const commitSaveAs = () => {
+    if (!saveAsPrompt) return;
+    const error = schemeNameError(saveAsPrompt.name);
+    if (error) {
+      setSaveAsPrompt({ ...saveAsPrompt, error });
+      return;
+    }
+    if (!savePoolSchemeAs(envConfig, langCode, saveAsPrompt.name)) return;
+    setSaveAsPrompt(null);
+    toast('success', _('Saved as a new scheme'));
+  };
+
+  const commitEmpty = (saveCopy: boolean) => {
+    if (!emptyPrompt) return;
+    const error = schemeNameError(emptyPrompt.name);
+    if (error) {
+      setEmptyPrompt({ ...emptyPrompt, error });
+      return;
+    }
+    if (!createEmptyPoolScheme(envConfig, langCode, emptyPrompt.name, { saveCopy })) return;
+    setEmptyPrompt(null);
+    setEditing('');
+    toast(
+      'success',
+      saveCopy
+        ? _('Copied the pool, then created an empty scheme')
+        : _('Empty scheme created and the pool cleared'),
+    );
+  };
+
+  const confirmDelete = () => {
+    if (!activeScheme) return;
+    deletePoolScheme(envConfig, activeScheme.id);
+    setDeletePrompt(false);
+    toast('success', _('Scheme deleted'));
+  };
 
   const addVoice = (item: FlatVoice) => {
     const poolItem: TTSRolePoolItem = {
@@ -256,6 +417,121 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           'The voices multi-role narration may draw from, shared by every book. Group by group, the first enabled entry is the one playback uses.',
         )}
       </p>
+
+      {/* LOCAL CUSTOMIZATION (not upstream): 「声音方案」 — a named snapshot of
+          THIS language's pool. Switching replaces the pool of one language and
+          leaves every character's assigned voice alone. Editing the pool stays
+          a draft (persisted, but not written into the scheme) until 「保存」. */}
+      <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
+        <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
+          <div className='flex items-center gap-1.5 text-sm font-medium'>
+            {_('Voice Scheme')}
+            <span className='text-base-content/55 text-xs'>{langLabel(langCode) || langCode}</span>
+            {schemeDirty && (
+              <span className='badge badge-warning badge-sm h-5 border-0 px-2 text-[0.7em]'>
+                {_('Unsaved changes')}
+              </span>
+            )}
+          </div>
+          <div className='flex flex-wrap items-center gap-1.5'>
+            <button
+              type='button'
+              className={clsx(
+                'btn btn-sm h-8 px-2.5 text-xs',
+                schemeDirty || !activeScheme ? 'btn-contrast' : 'btn-ghost border-base-300 border',
+              )}
+              onClick={saveScheme}
+            >
+              {_('Save')}
+            </button>
+            <button
+              type='button'
+              className='btn btn-ghost border-base-300 h-8 border px-2.5 text-xs'
+              onClick={() => setSaveAsPrompt({ name: '', error: '' })}
+            >
+              {_('Save as…')}
+            </button>
+            <button
+              type='button'
+              className='btn btn-ghost border-base-300 h-8 border px-2.5 text-xs'
+              onClick={() => setEmptyPrompt({ name: '', error: '' })}
+            >
+              {_('New empty scheme')}
+            </button>
+            <button
+              type='button'
+              className='btn btn-ghost h-8 px-2 text-xs text-error'
+              disabled={!activeScheme}
+              onClick={() => setDeletePrompt(true)}
+            >
+              {_('Delete')}
+            </button>
+          </div>
+        </div>
+
+        <select
+          aria-label={_('Voice Scheme')}
+          className='select select-sm eink-bordered mb-2 w-full text-xs'
+          value={activeScheme?.id ?? ''}
+          onChange={(event) => requestSwitch(event.target.value)}
+        >
+          <option value='' disabled={!!activeScheme}>
+            {_('Unsaved pool')}
+          </option>
+          {langSchemes.map((scheme) => (
+            <option key={scheme.id} value={scheme.id}>
+              {scheme.name}
+            </option>
+          ))}
+        </select>
+
+        <div className='text-base-content/55 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.72em]'>
+          <span>{_('{{count}} voices', { count: currentItems.length })}</span>
+          <span>
+            {_(ROLE_POOL_CATEGORIES[0]!.label)} {counts.narrator}
+          </span>
+          <span>
+            {_('Candidate voices')} {counts.candidateFemale + counts.candidateMale}（♀{' '}
+            {counts.candidateFemale} / ♂ {counts.candidateMale}）
+          </span>
+          <span>
+            {_('Default voices')} {counts.defaultFemale + counts.defaultMale}（♀{' '}
+            {counts.defaultFemale} / ♂ {counts.defaultMale}）
+          </span>
+          <span>
+            {_(ROLE_POOL_CATEGORIES[5]!.label)} {counts.dialogue}
+          </span>
+          {activeScheme && <span>{savedAtLabel(activeScheme.savedAt)}</span>}
+        </div>
+
+        {schemeDirty && activeScheme && (
+          <div className='mt-2 flex flex-wrap items-center gap-2'>
+            {schemeDiff && schemeDiff.added.length > 0 && (
+              <span className='text-base-content/60 text-[0.72em]'>
+                {_('Added: {{names}}', { names: namesOf(schemeDiff.added) })}
+              </span>
+            )}
+            {schemeDiff && schemeDiff.removed.length > 0 && (
+              <span className='text-base-content/60 text-[0.72em]'>
+                {_('Removed: {{names}}', { names: namesOf(schemeDiff.removed) })}
+              </span>
+            )}
+            <button
+              type='button'
+              className='btn btn-ghost btn-xs h-6 px-1 text-[0.72em] underline'
+              onClick={() => setSwitchRequest({ id: activeScheme.id, reload: true })}
+            >
+              {_('Discard changes')}
+            </button>
+          </div>
+        )}
+
+        {!activeScheme && langSchemes.length === 0 && (
+          <p className='text-base-content/55 mt-2 text-[0.72em]'>
+            {_('No scheme yet. Save this pool as one, or start a new empty scheme.')}
+          </p>
+        )}
+      </div>
 
       <BoxedList title={_('Language')}>
         <SettingsRow label={_('Language')}>
@@ -573,6 +849,169 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           </div>
         )}
       </>
+
+      {/* LOCAL CUSTOMIZATION (not upstream): the three scheme prompts. A pool
+          edit is persisted as it happens, so the only way to lose work is to
+          switch schemes / reload while the draft has diverged — that is what
+          the first dialog guards. */}
+      {switchRequest && switchTarget && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-md'>
+              <h3 className='text-base font-semibold'>{_('Unsaved changes in this pool')}</h3>
+              <p className='text-base-content/70 mt-2 text-sm'>
+                {switchRequest.reload
+                  ? _('Reloading “{{name}}” discards these changes.', {
+                      name: switchTarget.name,
+                    })
+                  : _(
+                      'Switching to “{{name}}” replaces the pool with its {{count}} voices. These changes will be lost.',
+                      { name: switchTarget.name, count: switchTarget.items.length },
+                    )}
+              </p>
+              {switchDiff && (switchDiff.added.length > 0 || switchDiff.removed.length > 0) && (
+                <div className='bg-base-200 mt-3 rounded-md p-2 text-xs leading-relaxed'>
+                  {switchDiff.added.length > 0 && (
+                    <div>{_('Added: {{names}}', { names: namesOf(switchDiff.added) })}</div>
+                  )}
+                  {switchDiff.removed.length > 0 && (
+                    <div>{_('Removed: {{names}}', { names: namesOf(switchDiff.removed) })}</div>
+                  )}
+                </div>
+              )}
+              <div className='modal-action'>
+                <button className='btn btn-ghost btn-sm' onClick={() => setSwitchRequest(null)}>
+                  {_('Cancel')}
+                </button>
+                <button className='btn btn-sm' onClick={discardAndSwitch}>
+                  {switchRequest.reload ? _('Discard changes') : _('Discard and switch')}
+                </button>
+                {!switchRequest.reload && (
+                  <button className='btn btn-contrast btn-sm' onClick={saveAndSwitch}>
+                    {_('Save and switch')}
+                  </button>
+                )}
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setSwitchRequest(null)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
+
+      {saveAsPrompt && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-md'>
+              <h3 className='text-base font-semibold'>{_('Save as new scheme')}</h3>
+              <p className='text-base-content/70 mt-2 text-sm'>
+                {_('Saves the current pool as a new scheme. The active one stays as it is.')}
+              </p>
+              <input
+                className='input input-bordered input-sm mt-3 w-full'
+                aria-label={_('Scheme name')}
+                placeholder={_('Scheme name')}
+                value={saveAsPrompt.name}
+                onChange={(event) => setSaveAsPrompt({ name: event.target.value, error: '' })}
+                onKeyDown={(event) => {
+                  if (event.key === 'Enter') commitSaveAs();
+                }}
+              />
+              {saveAsPrompt.error && (
+                <p className='text-error mt-1 text-xs'>{saveAsPrompt.error}</p>
+              )}
+              <div className='modal-action'>
+                <button className='btn btn-ghost btn-sm' onClick={() => setSaveAsPrompt(null)}>
+                  {_('Cancel')}
+                </button>
+                <button className='btn btn-contrast btn-sm' onClick={commitSaveAs}>
+                  {_('Save as new scheme')}
+                </button>
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setSaveAsPrompt(null)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
+
+      {emptyPrompt && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-md'>
+              <h3 className='text-base font-semibold'>{_('New empty scheme')}</h3>
+              <p className='text-base-content/70 mt-2 text-sm'>
+                {_(
+                  'This creates an empty scheme and clears the {{count}} voices of the current pool. Character assignments are not affected.',
+                  { count: currentItems.length },
+                )}
+              </p>
+              <input
+                className='input input-bordered input-sm mt-3 w-full'
+                aria-label={_('Scheme name')}
+                placeholder={_('Scheme name')}
+                value={emptyPrompt.name}
+                onChange={(event) => setEmptyPrompt({ name: event.target.value, error: '' })}
+              />
+              {emptyPrompt.error && <p className='text-error mt-1 text-xs'>{emptyPrompt.error}</p>}
+              <div className='modal-action'>
+                <button className='btn btn-ghost btn-sm' onClick={() => setEmptyPrompt(null)}>
+                  {_('Cancel')}
+                </button>
+                <button className='btn btn-sm' onClick={() => commitEmpty(true)}>
+                  {_('Keep a copy first, then clear')}
+                </button>
+                <button className='btn btn-contrast btn-sm' onClick={() => commitEmpty(false)}>
+                  {_('Create and clear')}
+                </button>
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setEmptyPrompt(null)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
+
+      {deletePrompt && activeScheme && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-sm'>
+              <h3 className='text-base font-semibold'>{_('Delete scheme')}</h3>
+              <p className='text-base-content/70 mt-2 text-sm'>
+                {_('Delete “{{name}}”? The pool itself stays as it is.', {
+                  name: activeScheme.name,
+                })}
+              </p>
+              <div className='modal-action'>
+                <button className='btn btn-ghost btn-sm' onClick={() => setDeletePrompt(false)}>
+                  {_('Cancel')}
+                </button>
+                <button className='btn btn-error btn-sm' onClick={confirmDelete}>
+                  {_('Delete')}
+                </button>
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setDeletePrompt(false)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
     </div>
   );
 };

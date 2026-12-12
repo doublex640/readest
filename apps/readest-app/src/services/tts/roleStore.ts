@@ -1,5 +1,6 @@
 import type {
   TTSBookPromptProfile,
+  TTSPoolScheme,
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRolePoolCategory,
@@ -215,6 +216,98 @@ export const normalizeRolePool = (pool: unknown): TTSRolePoolItem[] => {
   return out;
 };
 
+// LOCAL CUSTOMIZATION (not upstream): 「声音方案」 — named snapshots of ONE
+// language's pool.
+//
+// The pool itself stays the working copy: it is what playback reads and what
+// the page edits, and it is persisted on every change. A scheme is only a saved
+// copy of one language's entries, so switching one can replace 旁白 / 候选 /
+// 默认 / 通用对白 in a single action while never touching another language or
+// the voices already handed to characters.
+
+export const poolLangCode = (lang: string): string =>
+  String(lang || '')
+    .split('-')[0]!
+    .toLowerCase();
+
+/** The entries of one language, in pool order — a scheme's exact shape. */
+export const poolItemsForLang = (
+  pool: readonly TTSRolePoolItem[] | undefined,
+  lang: string,
+): TTSRolePoolItem[] => {
+  const code = poolLangCode(lang);
+  if (!code) return [];
+  return (pool ?? [])
+    .filter((item) => poolLangCode(item.lang || voiceLang(item)) === code)
+    .map((item) => ({ ...item }));
+};
+
+// Everything that changes what a scheme sounds like, plus the row's labels.
+// `lang` is implied by the scheme and `source` only records who picked the
+// voice, so neither is compared.
+const samePoolEntry = (a: TTSRolePoolItem, b: TTSRolePoolItem): boolean =>
+  a.engineId === b.engineId &&
+  a.voiceUri === b.voiceUri &&
+  a.name === b.name &&
+  a.gender === b.gender &&
+  a.category === b.category &&
+  (a.enabled !== false) === (b.enabled !== false) &&
+  (a.style ?? '') === (b.style ?? '') &&
+  (a.styleDegree ?? '') === (b.styleDegree ?? '') &&
+  (a.age ?? '') === (b.age ?? '');
+
+// Order counts: the first enabled entry of a bucket is the one that speaks, so
+// a reorder is a real change even when the set is identical.
+export const poolSchemeItemsEqual = (
+  a: readonly TTSRolePoolItem[],
+  b: readonly TTSRolePoolItem[],
+): boolean => a.length === b.length && a.every((item, index) => samePoolEntry(item, b[index]!));
+
+export interface PoolSchemeDiff {
+  added: TTSRolePoolItem[];
+  removed: TTSRolePoolItem[];
+  currentCount: number;
+  savedCount: number;
+}
+
+/** What the unsaved-changes prompt lists: entries the pool gained and lost. */
+export const poolSchemeDiff = (
+  current: readonly TTSRolePoolItem[],
+  saved: readonly TTSRolePoolItem[],
+): PoolSchemeDiff => {
+  const keyOf = (item: TTSRolePoolItem) => `${item.engineId}\u0000${item.voiceUri}`;
+  const currentKeys = new Set(current.map(keyOf));
+  const savedKeys = new Set(saved.map(keyOf));
+  return {
+    added: current.filter((item) => !savedKeys.has(keyOf(item))),
+    removed: saved.filter((item) => !currentKeys.has(keyOf(item))),
+    currentCount: current.length,
+    savedCount: saved.length,
+  };
+};
+
+export const activePoolScheme = (
+  config: TTSRoleVoicesConfig | null | undefined,
+  lang: string,
+): TTSPoolScheme | null => {
+  const code = poolLangCode(lang);
+  const id = (config?.poolSchemeByLang ?? {})[code];
+  if (!id) return null;
+  return (
+    (config?.poolSchemes ?? []).find((scheme) => scheme.id === id && scheme.lang === code) ?? null
+  );
+};
+
+/** The pool has edits the active scheme does not hold yet. */
+export const isPoolSchemeDirty = (
+  config: TTSRoleVoicesConfig | null | undefined,
+  lang: string,
+): boolean => {
+  const scheme = activePoolScheme(config, lang);
+  if (!scheme) return false;
+  return !poolSchemeItemsEqual(poolItemsForLang(config?.pool, lang), scheme.items);
+};
+
 export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleCharacter | null => {
   const name = String(raw.name || '')
     .trim()
@@ -375,12 +468,19 @@ export const normalizeRoleConfig = (
   for (const [key, value] of Object.entries(raw?.groupEnabled || {})) {
     if (value === false) groupEnabled[key] = false;
   }
+  // Schemes are library-wide but each one belongs to one language; the pointer
+  // map is pruned against the list, so a deleted scheme can never leave the
+  // picker claiming one that is no longer there.
+  const poolSchemes = normalizePoolSchemes(raw?.poolSchemes);
+  const poolSchemeByLang = normalizePoolSchemeByLang(raw?.poolSchemeByLang, poolSchemes);
   return {
     enabled: raw?.enabled !== false,
     scope,
     table: normalizeRoleTable(raw?.table ?? null),
     pool: normalizeRolePool(raw?.pool),
     groupEnabled,
+    ...(poolSchemes.length ? { poolSchemes } : {}),
+    ...(Object.keys(poolSchemeByLang).length ? { poolSchemeByLang } : {}),
     tables: (Array.isArray(raw?.tables) ? raw.tables : [])
       .map((table) => normalizeRoleTable(table))
       .filter((table): table is TTSRoleTable => !!table),
@@ -432,6 +532,51 @@ const normalizeBookPromptProfiles = (raw: unknown): TTSBookPromptProfile[] => {
       bookTitle: String(value?.bookTitle ?? ''),
       savedAt: Number(value?.savedAt) || 0,
     });
+  }
+  return out;
+};
+
+// A scheme without a name, an id or a language could never be picked or
+// deleted, so it is dropped instead of rendered as a dead row. An empty
+// `items` list IS valid — 「新建空方案」 creates one on purpose.
+const normalizePoolSchemes = (raw: unknown): TTSPoolScheme[] => {
+  if (!Array.isArray(raw)) return [];
+  const out: TTSPoolScheme[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const value = item as Partial<TTSPoolScheme> | null;
+    const id = String(value?.id ?? '');
+    const name = String(value?.name ?? '').trim();
+    const items = normalizeRolePool(value?.items);
+    const lang = poolLangCode(value?.lang || items[0]?.lang || '');
+    if (!id || !name || !lang || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      name,
+      lang,
+      // The scheme owns the language: an entry written before the field
+      // existed still lands in the scheme's bucket after a reload.
+      items: items.map((entry) => ({ ...entry, lang })),
+      savedAt: Number(value?.savedAt) || 0,
+    });
+  }
+  return out;
+};
+
+// A pointer to a missing scheme, or to one of another language, would leave the
+// picker claiming something it cannot apply.
+const normalizePoolSchemeByLang = (
+  raw: unknown,
+  schemes: TTSPoolScheme[],
+): Record<string, string> => {
+  const out: Record<string, string> = {};
+  if (!raw || typeof raw !== 'object') return out;
+  for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
+    const code = poolLangCode(key);
+    const scheme = schemes.find((item) => item.id === String(value ?? ''));
+    if (!code || !scheme || scheme.lang !== code) continue;
+    out[code] = scheme.id;
   }
   return out;
 };
