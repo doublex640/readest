@@ -214,7 +214,9 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             {_('Allow the same voice for several characters')}
           </span>
           <span className='text-base-content/55 block'>
-            {_('A voice may be assigned to several characters')}
+            {allowRepeat
+              ? _('A voice may be assigned to several characters')
+              : _('Off: each voice is handed out once per assignment')}
           </span>
         </span>
       </label>
@@ -249,9 +251,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   return (
     <div className='flex flex-col gap-4'>
       <p className='text-base-content/70 text-sm leading-relaxed'>
-        {_(
-          'Assign a voice to each character. "Batch assign" runs every table of this book in one pass: AI picks by gender and the pool rule fills whatever it leaves empty. A voice you picked by hand is only replaced when the overwrite switch below is on.',
-        )}
+        {_('Assign voices for this book')}
       </p>
 
       {!table || table.characters.length === 0 ? (
