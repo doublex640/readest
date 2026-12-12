@@ -4,6 +4,7 @@ import {
   parseRoles,
   selfIntroSpeaker,
   speakerAnswersOf,
+  taggedBlocksOf,
   tagSpeakerOf,
 } from '@/services/tts/roleAi';
 import type { TTSRoleTable } from '@/types/book';
@@ -256,5 +257,58 @@ describe('speakerAnswersOf without the introduced name in the cast', () => {
     );
     expect(out.length).toBe(5);
     expect(out.filter(Boolean)).toEqual(['郭啸天']);
+  });
+});
+
+// 对话测试-射鵰英雄传 第 10 段，一字未改的原文。七个引号块、四处叙述标签
+// （「那大汉道」不点名，只有三处写着张十五）。整段曾被规则层判给张十五一人。
+describe('对话测试-射鵰英雄传 第 10 段（真实原文）', () => {
+  const PARA =
+    '村民中走出一个二十来岁的大汉，说道：“张先生，你可是从北方来吗？”说的是北方口音。' +
+    '张十五见他身材魁梧，浓眉大眼，便道：“正是。”' +
+    '那大汉道：“小弟做东，请先生去饮上三杯如何？”' +
+    '张十五大喜，说道：“素不相识，怎敢叨扰？”' +
+    '那大汉笑道：“喝上三杯，那便相识了。俺姓郭，名叫郭啸天。”' +
+    '指着身旁一个白净面皮的汉子道：“这位是杨铁心杨兄弟。适才俺二人听先生说唱叶三姐节烈记，果然是说得好，却有几句话想要请问。”' +
+    '张十五道：“好说，好说。今日得遇郭杨二位，也是有缘。”';
+  const TRUE_ANSWERS = ['郭啸天', '张十五', '郭啸天', '张十五', '郭啸天', '郭啸天', '张十五'];
+  const cast: TTSRoleTable = {
+    id: 't5',
+    title: '射鵰',
+    scope: 'book',
+    updatedAt: 0,
+    characters: [
+      { id: 'c1', name: '张十五', aliases: ['张先生'], gender: 'male', voiceByLang: {} },
+    ],
+  };
+
+  test('a tag names only the quote it sits next to', () => {
+    // 「张十五道：“好说…”」 closes one quote and opens the next at the same
+    // offset; the name belongs to the opening one, not the closing one.
+    const got = [...taggedBlocksOf(PARA, [cast], 'zh').entries()].sort((a, b) => a[0] - b[0]);
+    expect(got).toEqual([
+      [1, '张十五'],
+      [3, '张十五'],
+      [6, '张十五'],
+    ]);
+  });
+
+  test('a correct answer survives the post-processing untouched', () => {
+    expect(speakerAnswersOf(PARA, TRUE_ANSWERS, [cast], 'zh')).toEqual(TRUE_ANSWERS);
+  });
+
+  test('a fanned-out answer never puts a wrong name on a quote', () => {
+    const out = speakerAnswersOf(
+      PARA,
+      TRUE_ANSWERS.map(() => '张十五'),
+      [cast],
+      'zh',
+    );
+    expect(out).toHaveLength(7);
+    out.forEach((name, index) => {
+      if (name) expect(name).toBe(TRUE_ANSWERS[index]);
+    });
+    // Tags, the self-introduction and the elided-subject tag carry five.
+    expect(out.filter(Boolean)).toEqual(['张十五', '张十五', '郭啸天', '郭啸天', '张十五']);
   });
 });

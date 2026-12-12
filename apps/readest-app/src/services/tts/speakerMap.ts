@@ -103,8 +103,8 @@ const blockCore = (text: string): string =>
     .replace(/[“”「」『』"]/g, '')
     .replace(/\s+/g, '');
 
-const OPEN_QUOTES = new Set(['“', '「', '"']);
-const CLOSE_QUOTES = new Set(['”', '」']);
+export const OPEN_QUOTES = new Set(['“', '「', '"']);
+export const CLOSE_QUOTES = new Set(['”', '」']);
 
 // How much of a quote a stored key keeps. See `speakerBlockKeys`.
 const BLOCK_KEY_LIMIT = 240;

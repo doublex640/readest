@@ -4,7 +4,9 @@ import { noThinkProviderOptions } from '@/services/ai/noThink';
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRoleAge, TTSRoleGender, TTSRoleTable } from '@/types/book';
 import {
+  CLOSE_QUOTES,
   findCharacterByName,
+  OPEN_QUOTES,
   speakerBlockTexts,
   speakerBlocksFor,
   speakerParagraphKey,
@@ -669,6 +671,151 @@ export const tagSpeakerOf = (
   return found.size === 1 ? [...found][0]! : null;
 };
 
+/**
+ * 一处「某某道」只说明**紧挨着的那一处对白**是谁说的，不说明整段。
+ *
+ * `tagSpeakerOf` returns one name for the whole paragraph and the caller then
+ * gives that name to every quote in it. That is right when the paragraph holds a
+ * single quote and wrong the moment it holds a run of them: 对话测试-射鵰英雄传
+ * paragraph 11 opens with one 「张十五道：“…”」 followed by six more unattributed
+ * quotes, and all seven were stored as 张十五 — including the one that says
+ * 「俺姓郭，名叫郭啸天」. Nothing downstream could repair that: the per-block rules
+ * never ran, because the tag branch replaced the model's answer outright.
+ *
+ * This maps a block index to the speaker its own tag names, and nothing else.
+ */
+/** How far a speech tag can sit from the quote it belongs to. */
+const TAG_WINDOW = 12;
+
+interface BlockRange {
+  start: number;
+  end: number;
+}
+
+/** Where each quoted block sits in the paragraph, in reading order. */
+const blockRanges = (paragraph: string): BlockRange[] => {
+  const out: BlockRange[] = [];
+  let start = -1;
+  for (let index = 0; index < paragraph.length; index += 1) {
+    const ch = paragraph[index]!;
+    if (OPEN_QUOTES.has(ch)) {
+      if (start < 0) {
+        start = index;
+        continue;
+      }
+      // `"` closes as well as opens; the inner branch keeps the existing rule.
+      if (ch === '"') {
+        out.push({ start, end: index });
+        start = -1;
+      }
+      continue;
+    }
+    if (CLOSE_QUOTES.has(ch) && start >= 0) {
+      out.push({ start, end: index });
+      start = -1;
+    }
+  }
+  if (start >= 0) out.push({ start, end: paragraph.length });
+  return out;
+};
+
+const CLAUSE_BREAK = /[。！？；\n　]/;
+
+/** The narration with every quoted span blanked, keeping the original offsets. */
+const narrationMasked = (paragraph: string, ranges: readonly BlockRange[]): string => {
+  if (!ranges.length) return paragraph;
+  const chars = paragraph.split('');
+  for (const range of ranges) {
+    for (let index = range.start; index <= range.end && index < chars.length; index += 1) {
+      chars[index] = '　';
+    }
+  }
+  return chars.join('');
+};
+
+/**
+ * The cast member named nearest before `at`, inside the same clause.
+ * `张十五见他身材魁梧，浓眉大眼，便道：` puts fifteen characters between the
+ * name and the verb, so a name has to be searched for rather than matched by
+ * adjacency — which is why those three tags of 射雕 were invisible and the one
+ * surviving tag took the whole paragraph.
+ */
+const speakerNamedBefore = (
+  masked: string,
+  at: number,
+  tables: readonly TTSRoleTable[],
+  lang: string | undefined,
+): string | null => {
+  const window = masked.slice(Math.max(0, at - 24), at);
+  let tail = window;
+  for (let index = window.length - 1; index >= 0; index -= 1) {
+    if (CLAUSE_BREAK.test(window[index]!)) {
+      tail = window.slice(index + 1);
+      break;
+    }
+  }
+  let best: string | null = null;
+  let bestAt = -1;
+  for (const table of tables) {
+    for (const character of table.characters) {
+      const names = [character.name, ...(character.aliases ?? [])]
+        .map((name) => String(name || '').trim())
+        .filter((name) => name.length >= 2);
+      for (const name of names) {
+        const index = tail.lastIndexOf(name);
+        if (index <= bestAt) continue;
+        const hit = findCharacterByName(name, tables, lang);
+        if (!hit) continue;
+        best = hit.character.name;
+        bestAt = index;
+      }
+    }
+  }
+  return best;
+};
+
+export const taggedBlocksOf = (
+  paragraph: string,
+  tables: readonly TTSRoleTable[] | undefined,
+  lang: string | undefined,
+): Map<number, string> => {
+  const out = new Map<number, string>();
+  if (!tables?.length) return out;
+  const ranges = blockRanges(paragraph);
+  if (!ranges.length) return out;
+  const masked = narrationMasked(paragraph, ranges);
+  const pattern = new RegExp(`(?:${SPEECH_TAG_VERB})`, 'g');
+  for (const match of masked.matchAll(pattern)) {
+    const verbStart = match.index ?? 0;
+    const speaker = speakerNamedBefore(masked, verbStart, tables, lang);
+    if (!speaker) continue;
+    const at = verbStart + match[0].length;
+    // A speech verb inside a quote is the character talking, not a tag.
+    if (ranges.some((range) => at > range.start && at < range.end)) continue;
+    // Two shapes exist: `张三道：“…”` puts the tag before its quote, `“…”张三道`
+    // puts it after. Nearest wins within one clause. Ties go to the quote that
+    // follows: `…道：“…”` closes one quote and opens the next at the same offset,
+    // and Chinese punctuation puts the name on the opening side.
+    let best = -1;
+    let bestGap = TAG_WINDOW + 1;
+    let bestBefore = false;
+    ranges.forEach((range, index) => {
+      if (at > range.start && at < range.end) return;
+      const before = at <= range.start;
+      const gap = before ? range.start - at : at - range.end;
+      if (gap > TAG_WINDOW) return;
+      // `before` wins a tie, so it may replace an equal gap that came after.
+      if (gap < bestGap || (gap === bestGap && before && !bestBefore)) {
+        best = index;
+        bestGap = gap;
+        bestBefore = before;
+      }
+    });
+    if (best >= 0) out.set(best, speaker);
+  }
+  return out;
+};
+
 // 「喝上三杯，那便相识了。俺姓郭，名叫郭啸天。」 states its own speaker inside the
 // quote: no context and no model needed. On 对话测试-射鵰英雄传 that line came back
 // as 张十五, because the paragraph is one continuous run of dialogue with no
@@ -792,6 +939,70 @@ const vocativeTargetOf = (
  * block, a blanket answer is reduced to what the text actually states, and a
  * quote that addresses somebody is never recorded as that person speaking.
  */
+/**
+ * Between two adjacent quotes, a speech verb whose subject is left out keeps the
+ * subject of the clause before it: 射雕 has
+ * `那大汉笑道：“…俺姓郭，名叫郭啸天。”指着身旁…汉子道：“这位是杨铁心杨兄弟。”`
+ * — the 道 that opens the second quote has no subject of its own, so it is still
+ * the 大汉, the man who just gave his name.
+ *
+ * Deliberately narrow. It stays out of the way whenever the gap names a cast
+ * member or expresses a subject of its own (他/她/那/这/有人/另一个…), which is
+ * the case where the speaker changes. Without either cue the gap is left
+ * unattributed rather than guessed, so a wrong answer never spreads.
+ */
+const SUBJECT_EXPRESSED = /[他她它那这此其众]|有人|某人|众人|另一个|另一个人|每人|各自/;
+
+const continuesPrevious = (
+  paragraph: string,
+  previous: BlockRange,
+  next: BlockRange,
+  tables: readonly TTSRoleTable[] | undefined,
+): boolean => {
+  const gap = paragraph.slice(previous.end + 1, next.start);
+  if (!gap || gap.length > 40) return false;
+  if (!new RegExp(`(?:${SPEECH_TAG_VERB})`).test(gap)) return false;
+  if (SUBJECT_EXPRESSED.test(gap)) return false;
+  for (const table of tables ?? []) {
+    for (const character of table.characters) {
+      const names = [character.name, ...(character.aliases ?? [])];
+      for (const name of names) {
+        const trimmed = String(name || '').trim();
+        if (trimmed.length >= 2 && gap.includes(trimmed)) return false;
+      }
+    }
+  }
+  return true;
+};
+
+/**
+ * The speaker the text itself names for each quote, most reliable source first:
+ * a self-introduction inside the quote, then the tag beside it, then a tag whose
+ * subject was elided and therefore carries over. `null` means the text says
+ * nothing, and only then does the model's answer count.
+ */
+const provenSpeakers = (
+  paragraph: string,
+  cores: readonly string[],
+  ranges: readonly BlockRange[],
+  tags: Map<number, string>,
+  tables: readonly TTSRoleTable[] | undefined,
+  lang: string | undefined,
+): SpeakerAnswers => {
+  const proven: SpeakerAnswers = cores.map(
+    (core, index) => selfIntroSpeaker(core, tables, lang) ?? tags.get(index) ?? null,
+  );
+  if (ranges.length !== cores.length) return proven;
+  for (let index = 1; index < proven.length; index += 1) {
+    if (proven[index]) continue;
+    const previous = proven[index - 1];
+    if (!previous) continue;
+    if (!continuesPrevious(paragraph, ranges[index - 1]!, ranges[index]!, tables)) continue;
+    proven[index] = previous;
+  }
+  return proven;
+};
+
 export const speakerAnswersOf = (
   paragraph: string,
   answers: SpeakerAnswers,
@@ -799,15 +1010,29 @@ export const speakerAnswersOf = (
   lang: string | undefined,
 ): SpeakerAnswers => {
   const cores = speakerBlockTexts(paragraph);
-  const blanket = speakerAnswerIsBlanket(paragraph, answers, tables);
-  if (blanket) {
-    return cores.map((core) => selfIntroSpeaker(core, tables, lang));
+  const ranges = blockRanges(paragraph);
+  const tagged = taggedBlocksOf(paragraph, tables, lang);
+  // The tag indices are block positions, so they may only be used when the two
+  // scans agree on how many blocks the paragraph holds.
+  const usableTags = ranges.length === cores.length ? tagged : new Map<number, string>();
+  const proven = provenSpeakers(paragraph, cores, ranges, usableTags, tables, lang);
+
+  const base: SpeakerAnswers = cores.map((_, index) => answers[index] ?? null);
+  for (const [index, name] of usableTags) {
+    if (index < base.length) base[index] = name;
   }
-  if (cores.length !== answers.length) return answers;
-  return answers.map((answer, index) => {
-    const core = cores[index]!;
-    const intro = selfIntroSpeaker(core, tables, lang);
-    if (intro) return intro;
+  // Judge the blanket shape on the model's own answer, before any per-block
+  // repair: block 4 of 射雕 carries a self-introduction, so after the repair the
+  // answers no longer all match and the check would miss a fanned-out run.
+  const blanket = speakerAnswerIsBlanket(paragraph, base, tables);
+
+  return cores.map((core, index) => {
+    const certain = proven[index];
+    if (certain) return certain;
+    // The model fanned one name across the whole paragraph, so its answer for
+    // this quote is worth nothing; leave it unattributed instead of guessing.
+    if (blanket) return null;
+    const answer = base[index] ?? null;
     const addressed = vocativeTargetOf(core, tables);
     if (addressed && answer === addressed) return null;
     return answer;
@@ -905,10 +1130,12 @@ export async function aiDetectSpeakers(
       const local = Number(index);
       const text = texts[local];
       if (text === undefined) continue;
-      const tagged = tagSpeakerOf(text, tables, lang);
-      const answers = tagged
-        ? names.map(() => tagged)
-        : speakerAnswersOf(text, names, tables, lang);
+      // The tag no longer decides the paragraph on its own: `speakerAnswersOf`
+      // gives it only the block it sits next to, and keeps the model's answer
+      // for the rest. Measured on the real chapter, qwen4-35b-a3b answers all
+      // seven quotes correctly; it was this broadcast that turned six of them
+      // into the one name the narration happened to contain.
+      const answers = speakerAnswersOf(text, names, tables, lang);
       entries[speakerParagraphKey(text)] = answers;
       blocks.push(...speakerBlocksFor(text, answers));
       // A name this paragraph introduced about itself, and the cast has never
