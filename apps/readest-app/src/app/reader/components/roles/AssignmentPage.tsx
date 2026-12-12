@@ -539,41 +539,17 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               : _('Not set'),
           );
           const picks = entries.map((entry, index) => ({ ...entry, label: labels[index]! }));
-          // LOCAL CUSTOMIZATION: same two-row layout as the character rows on
-          // phones; the category label must never wrap into a vertical column.
+          // LOCAL CUSTOMIZATION: one line at every width — category on the
+          // left, then the voice picker and its preview at the trailing edge.
+          // The phone-only two-row split left a band of empty space above the
+          // picker; the picker still truncates before the chevron when the row
+          // cannot hold the whole name.
           return (
-            <div
-              key={row.category}
-              className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex sm:gap-3'
-            >
-              {/* LOCAL CUSTOMIZATION: two tight rows — category on the left of
-                  row 1 with its preview at the trailing edge, voice picker on
-                  row 2. The bucket hint is gone: it repeated what the category
-                  name already says and made every block needlessly tall. */}
-              <div className='min-w-0 sm:flex-1'>
-                <div className='shrink-0 text-xs whitespace-nowrap'>{_(row.label)}</div>
-              </div>
-              <div className='justify-self-end sm:order-last'>
-                <RoleVoicePreviewButton
-                  engineId={item?.engineId ?? ''}
-                  voiceUri={item?.voiceUri ?? ''}
-                  voices={voices}
-                  preview={preview}
-                  label={_}
-                  className='h-7 w-7'
-                  installed={
-                    !!item?.voiceUri &&
-                    installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
-                  }
-                  playing={preview.statusOfKey(item?.engineId ?? '', item?.voiceUri ?? '')}
-                  disabledReason={
-                    item?.voiceUri ? undefined : _('No voice assigned, cannot preview')
-                  }
-                />
-              </div>
-              <div className='col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-span-1'>
+            <div key={row.category} className='flex items-center gap-2 px-3 py-2'>
+              <div className='shrink-0 text-xs whitespace-nowrap'>{_(row.label)}</div>
+              <div className='ms-auto flex min-w-0 items-center justify-end gap-1.5'>
                 <RoleVoiceSelect
-                  className='min-w-0 sm:flex-none'
+                  className='min-w-0'
                   selectClassName='text-xs!'
                   value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
                   label={_}
@@ -594,6 +570,22 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                     }
                   }}
                   options={picks}
+                />
+                <RoleVoicePreviewButton
+                  engineId={item?.engineId ?? ''}
+                  voiceUri={item?.voiceUri ?? ''}
+                  voices={voices}
+                  preview={preview}
+                  label={_}
+                  className='h-7 w-7 shrink-0'
+                  installed={
+                    !!item?.voiceUri &&
+                    installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
+                  }
+                  playing={preview.statusOfKey(item?.engineId ?? '', item?.voiceUri ?? '')}
+                  disabledReason={
+                    item?.voiceUri ? undefined : _('No voice assigned, cannot preview')
+                  }
                 />
               </div>
             </div>

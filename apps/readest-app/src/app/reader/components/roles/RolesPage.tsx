@@ -1153,7 +1153,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     whole blank block and said nothing the 「0 个角色」 badge on
                     the header did not already say. */}
                 {table.characters.length > 0 && (
-                  <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y mt-3 -mx-3 border-t pt-0'>
+                  <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y -mx-3 border-t pt-0'>
                     {table.characters.map((character) => {
                       const voice = voiceForLang(character, lang);
                       const voiceName = store.globalConfig.pool?.find(
