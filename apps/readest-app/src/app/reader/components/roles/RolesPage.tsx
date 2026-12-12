@@ -173,6 +173,22 @@ const RolesPage: React.FC<RolesPageProps> = ({
   }, [tables, bookKey]);
   const hits = useChapterRoleHits(bookKey, activeTables, lang);
 
+  // Cards render with this book's active table first; every other card keeps
+  // its original relative order. Store actions still use `tables` directly —
+  // this order is presentation only, never the persisted registry order.
+  const displayTables = useMemo(() => {
+    const hash = bookHashOf(bookKey);
+    const current = tables.find(
+      (table) =>
+        !!hash &&
+        bookHashOf(table.bookKey) === hash &&
+        table.scope === 'book' &&
+        table.enabled !== false,
+    );
+    if (!current) return tables;
+    return [current, ...tables.filter((table) => table.id !== current.id)];
+  }, [tables, bookKey]);
+
   // Entering the roles page opens the current book's card. An explicit
   // collapse is remembered (the state lives in the tools dialog), so switching
   // tabs never reopens a card the user closed, and a newly created table —
@@ -994,7 +1010,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
         </div>
       )}
 
-      {tables.map((table) => {
+      {displayTables.map((table) => {
         const hash = bookHashOf(bookKey);
         const isOwn =
           !!hash &&
@@ -1127,13 +1143,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     </button>
                   )}
                 </div>
-                <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y mt-3 -mx-3 border-t pt-0'>
-                  {table.characters.length === 0 ? (
-                    <div className='p-4 text-center'>
-                      <p className='text-base-content/60 text-sm'>{_('No characters yet.')}</p>
-                    </div>
-                  ) : (
-                    table.characters.map((character) => {
+                {/* LOCAL CUSTOMIZATION: an empty table shows only its actions
+                    and the add row below — the old 「还没有角色。」 line cost a
+                    whole blank block and said nothing the 「0 个角色」 badge on
+                    the header did not already say. */}
+                {table.characters.length > 0 && (
+                  <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y mt-3 -mx-3 border-t pt-0'>
+                    {table.characters.map((character) => {
                       const voice = voiceForLang(character, lang);
                       const voiceName = store.globalConfig.pool?.find(
                         (item) =>
@@ -1415,9 +1431,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
                           )}
                         </div>
                       );
-                    })
-                  )}
-                </div>
+                    })}
+                  </div>
+                )}
 
                 <div className='mt-3 flex gap-2'>
                   <SettingsInput

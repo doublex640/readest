@@ -473,8 +473,8 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                         />
                       )}
                       <RoleVoiceSelect
-                        className='min-w-0 w-full sm:w-auto'
-                        selectClassName='text-xs! ellipsis-value'
+                        className='min-w-0'
+                        selectClassName='text-xs!'
                         value={voiceOptionValue(voice)}
                         label={_}
                         onChange={(next) => {
@@ -570,8 +570,8 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               </div>
               <div className='col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-span-1'>
                 <RoleVoiceSelect
-                  className='min-w-0 w-full sm:w-auto sm:flex-none'
-                  selectClassName='text-xs! ellipsis-value'
+                  className='min-w-0 sm:flex-none'
+                  selectClassName='text-xs!'
                   value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
                   label={_}
                   onChange={(next) => {

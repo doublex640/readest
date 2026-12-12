@@ -607,12 +607,23 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
     return () => select.removeEventListener('keydown', onKeyDown);
   }, []);
 
+  // The native select paints its value through the UA's shadow tree, where
+  // `text-overflow` is ignored — a long label simply ran under the chevron.
+  // Keep the select for interaction (and its native picker) but make that
+  // value transparent, then paint the same label in a sibling span whose own
+  // ellipsis works. The span is pointer-events-none, so taps still reach the
+  // select; `start-2` / `end-6` match `ps-2!` / `pe-6!`, leaving the chevron
+  // its 4px gap.
+  const selectedLabel = options.find((option) => option.value === value)?.label ?? '';
   return (
     // Same anchor pairing as `SettingsSelect`, so the picker lines up with the
     // control the user sees (chevron included) and each row resolves its own.
     <div
       className={clsx(
-        '[anchor-name:--settings-select] [anchor-scope:--settings-select] flex max-w-[19rem] min-w-0 items-center',
+        // No fixed `max-w-[19rem]` cap: the row right-aligns this group, and
+        // the picker may use all the space the row has. Only when the row is
+        // narrower than the label does the flex shrink + ellipsis kick in.
+        '[anchor-name:--settings-select] [anchor-scope:--settings-select] relative flex min-w-0 max-w-full items-center',
         className,
       )}
     >
@@ -627,12 +638,12 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
         // select's trailing padding, so a tap on it lands on the SELECT and
         // opens the native picker. A separate trailing column (tried earlier)
         // left the tap on bare wrapper space — the arrow looked clickable but
-        // did nothing. Width hugs the label up to the cap; text is start-aligned
-        // so truncation keeps the beginning of a long voice name.
+        // did nothing. Width hugs the label; the visible text is the overlay.
         className={clsx(
           'select settings-content role-voice-picker h-9 w-auto max-w-full min-w-0 [field-sizing:content] cursor-pointer truncate border-0! bg-transparent! bg-none! pe-6! ps-2! text-xs focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!',
           selectClassName,
         )}
+        style={{ color: 'transparent', textAlignLast: 'end' }}
       >
         {options.map((option) => (
           <option key={option.value} value={option.value}>
@@ -640,6 +651,12 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
           </option>
         ))}
       </select>
+      <span
+        aria-hidden='true'
+        className='pointer-events-none absolute inset-y-0 start-2 end-6 flex min-w-0 items-center'
+      >
+        <span className='block min-w-0 max-w-full truncate'>{selectedLabel}</span>
+      </span>
       <MdArrowDropDown
         aria-hidden='true'
         className='text-base-content/55 pointer-events-none -ms-5 h-5 w-5 shrink-0'
