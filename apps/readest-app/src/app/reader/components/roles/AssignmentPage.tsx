@@ -457,32 +457,39 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       }
                     />
                   </div>
-                  <div className='col-span-2 flex min-w-0 items-center justify-end gap-2 sm:col-span-1'>
-                    {outsidePool && (
-                      <span
-                        className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
-                        title={_('Outside the pool for this language')}
-                      />
-                    )}
+                  {/* LOCAL CUSTOMIZATION: 「语音」 owns column 1 on phones, so
+                      its start no longer drifts with the voice label. The
+                      picker sits right-aligned in column 2 and is allowed to
+                      truncate before the chevron instead of covering it. */}
+                  <div className='col-span-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 sm:col-span-1 sm:flex sm:justify-end'>
                     <span className='text-base-content/55 shrink-0 text-xs sm:hidden'>
                       {_('Voice')}
                     </span>
-                    <RoleVoiceSelect
-                      className='min-w-0'
-                      value={voiceOptionValue(voice)}
-                      label={_}
-                      onChange={(next) => {
-                        const picked = picks.find((item) => item.value === next);
-                        setCharacterVoice(
-                          envConfig,
-                          table.id,
-                          character.id,
-                          lang,
-                          picked?.voice ?? null,
-                        );
-                      }}
-                      options={picks}
-                    />
+                    <div className='flex min-w-0 items-center justify-end gap-2'>
+                      {outsidePool && (
+                        <span
+                          className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
+                          title={_('Outside the pool for this language')}
+                        />
+                      )}
+                      <RoleVoiceSelect
+                        className='min-w-0 w-full sm:w-auto'
+                        selectClassName='text-xs! w-full sm:w-auto'
+                        value={voiceOptionValue(voice)}
+                        label={_}
+                        onChange={(next) => {
+                          const picked = picks.find((item) => item.value === next);
+                          setCharacterVoice(
+                            envConfig,
+                            table.id,
+                            character.id,
+                            lang,
+                            picked?.voice ?? null,
+                          );
+                        }}
+                        options={picks}
+                      />
+                    </div>
                   </div>
                 </div>
               );

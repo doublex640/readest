@@ -1377,7 +1377,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                     ref={(el) => {
                       addInputRefs.current[table.id] = el;
                     }}
-                    className='max-w-none! flex-1'
+                    className='max-w-none! h-8! flex-1 text-xs!'
                     placeholder={_('New character name')}
                     value={addName}
                     onChange={(event) => setAddName(event.target.value)}
@@ -1390,7 +1390,7 @@ const RolesPage: React.FC<RolesPageProps> = ({ bookKey, lang, groups, onOpenAiSe
                   />
                   <button
                     className={clsx(
-                      'btn btn-contrast btn-sm h-9 px-4',
+                      'btn btn-contrast btn-xs h-8 px-3',
                       !addName.trim() && 'btn-disabled',
                     )}
                     onClick={() => {
