@@ -63,4 +63,21 @@ describe('planCleanupCandidates', () => {
     const plan = planCleanupCandidates(characters, { chapterBody: '哈利。' });
     expect(plan.candidates).toEqual([]);
   });
+
+  it('flags speech fragments even when the word occurs in the text', () => {
+    // These were created by the old quote-first rule and then protected forever:
+    // 「什么」「一半一半」 occur in dialogue all the time, so an occurrence-based
+    // guard alone reported "nothing to remove". The creation rule and the
+    // cleanup rule now share the same fragment test.
+    const characters = cast('哈利', '什么', '一个', '一半一半', '学生们', '的名字');
+    const plan = planCleanupCandidates(characters, {
+      chapterBody: '“什么，一半一半，”学生们说。哈利站了起来。',
+    });
+    expect(plan.nonNames.sort()).toEqual(['一个', '一半一半', '的名字', '什么', '学生们'].sort());
+    for (const name of plan.nonNames) {
+      expect(plan.candidates.map((character) => character.name)).toContain(name);
+    }
+    // A real name mentioned in the chapter stays protected.
+    expect(plan.candidates.map((character) => character.name)).not.toContain('哈利');
+  });
 });

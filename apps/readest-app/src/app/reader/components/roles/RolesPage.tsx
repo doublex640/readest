@@ -248,6 +248,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
     tableId: string;
     names: string[];
     aiNames: string[];
+    nonNames: string[];
     pruned: { id: string; name: string; dropped: string[] }[];
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
@@ -511,7 +512,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       bookBody,
       locatedOf: (id) => hits.byRole.get(id) || 0,
     });
-    const { candidates, zeroHit } = plan;
+    const { candidates, zeroHit, nonNames } = plan;
 
     // ---- ③ the model, on the suspects only -----------------------------------
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
@@ -541,7 +542,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('error', _('AI cleanup failed: {{error}}', { error: aiFailed }));
     }
 
-    const names = [...new Set([...zeroHit, ...aiNames])];
+    const names = [...new Set([...nonNames, ...zeroHit, ...aiNames])];
     if (!names.length) {
       toast(
         'warning',
@@ -552,7 +553,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
     setCleanupProposal({
       tableId: table.id,
       names,
-      aiNames: aiNames.filter((name) => !zeroHit.includes(name)),
+      aiNames: aiNames.filter((name) => !zeroHit.includes(name) && !nonNames.includes(name)),
+      nonNames,
       pruned: pruned.removed,
     });
   };
@@ -1796,7 +1798,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
               </p>
               {(() => {
                 const aiNames = cleanupProposal.aiNames;
-                const evidence = cleanupProposal.names.filter((name) => !aiNames.includes(name));
+                const nonNames = cleanupProposal.nonNames ?? [];
+                const evidence = cleanupProposal.names.filter(
+                  (name) => !aiNames.includes(name) && !nonNames.includes(name),
+                );
                 const group = (label: string, names: string[]) =>
                   names.length > 0 && (
                     <div className='mt-2'>
@@ -1812,6 +1817,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   );
                 return (
                   <>
+                    {group(_('Not a person’s name (speech fragment)'), nonNames)}
                     {group(_('Not found in the loaded text of this book'), evidence)}
                     {group(_('AI suggests removing these characters'), aiNames)}
                   </>

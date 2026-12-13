@@ -62,8 +62,14 @@ const PRONOUN_ONLY = /^(他|她|他们|她们)\s*$/;
 // someone being addressed. Without this, `“什么，…`, `“一半一半，…`,
 // `“学生们，…` and `他的名字` all became character cards. Genuine names such
 // as 邓布利多 / 哈利 / 麦格教授 contain none of these.
+// Shared with roleCleanup: a card with one of these names must never be protected
+// just because the word occurs in the text — the same rule that stops it being
+// CREATED has to let an already-created one be CLEANED.
 const NON_NAME_FRAGMENT =
   /(?:什么|怎么|怎样|为什么|谁|哪|哪里|哪儿|多少|一个|一半|两半|一名|一位|一群|这些|那些|这么|那么|如此|全部|大家|众人|人们|我们|你们|他们|她们|咱们|我不知|不知道|不知|的名字|的话|的时候|们$)/;
+
+/** Whether a candidate name is a speech fragment, not a person (shared with cleanup). */
+export const isNonNameFragment = (name: string): boolean => NON_NAME_FRAGMENT.test(name);
 
 export interface RoleSentence {
   // The mark name inside the paragraph — the identity playback uses.

@@ -13,6 +13,7 @@
 //   • one character always survives, so a plan can never empty the table.
 
 import type { TTSRoleCharacter } from '@/types/book';
+import { isNonNameFragment } from './roleDetect';
 
 const namesOf = (character: TTSRoleCharacter): string[] =>
   [character.name, ...character.aliases]
@@ -44,6 +45,9 @@ export interface CleanupPlan {
   candidates: TTSRoleCharacter[];
   /** Absent from everything loaded. Strong evidence, not a verdict. */
   zeroHit: string[];
+  /** Cards whose NAME is a speech fragment (什么/一个/一半一半/…), even though
+   * the word occurs in the text. Same rule that stopped them being created. */
+  nonNames: string[];
   /** How often each character is named in the loaded text, by character id. */
   bookHits: Map<string, number>;
 }
@@ -58,6 +62,7 @@ export const planCleanupCandidates = (
   const bookHits = new Map<string, number>();
   const candidates: TTSRoleCharacter[] = [];
   const zeroHit: string[] = [];
+  const nonNames: string[] = [];
   const protectedList: TTSRoleCharacter[] = [];
 
   for (const character of characters) {
@@ -65,6 +70,15 @@ export const planCleanupCandidates = (
     const chapterHits = names.reduce((sum, name) => sum + countOccurrences(chapterBody, name), 0);
     const bookCount = names.reduce((sum, name) => sum + countOccurrences(bookBody, name), 0);
     bookHits.set(character.id, bookCount);
+    // A speech fragment is never a person, whatever the text says: 「什么」 and
+    // 「一半一半」 occur in dialogue all the time, so an occurrence-based guard
+    // would protect them forever and the cleanup pass would report "nothing to
+    // remove". The creation rule and the cleanup rule must agree.
+    if (isNonNameFragment(character.name)) {
+      nonNames.push(character.name);
+      candidates.push(character);
+      continue;
+    }
     // Speaking on this page, or named in it, both prove the character exists.
     if (chapterHits > 0 || locatedOf(character.id) > 0) {
       protectedList.push(character);
@@ -84,5 +98,5 @@ export const planCleanupCandidates = (
     }
   }
 
-  return { candidates, zeroHit, bookHits };
+  return { candidates, zeroHit, nonNames, bookHits };
 };
