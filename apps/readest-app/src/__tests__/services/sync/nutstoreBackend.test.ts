@@ -41,7 +41,24 @@ import type { SystemSettings, WebDAVSettings } from '@/types/settings';
  * every hand-maintained persistence allowlist — the places a type check cannot
  * catch.
  */
-const s = (patch: Partial<SystemSettings>): SystemSettings => ({ ...patch }) as SystemSettings;
+// The merge walks every provider's own object (keepLocal reads fields off it),
+// so a partial fixture must still carry them: an absent provider used to be
+// tolerated, and upstream's grouped merge now expects the shape.
+const s = (patch: Partial<SystemSettings>): SystemSettings =>
+  ({
+    readwise: {},
+    hardcover: {},
+    pagebound: {},
+    neodb: {},
+    notion: {},
+    webdav: {},
+    googleDrive: {},
+    s3: {},
+    onedrive: {},
+    icloud: {},
+    nutstore: {},
+    ...patch,
+  }) as SystemSettings;
 
 const nutstore: WebDAVSettings = {
   ...DEFAULT_NUTSTORE_SETTINGS,
@@ -172,15 +189,19 @@ describe('nutstore persistence wiring', () => {
 
   test('cross-window broadcasts carry the nutstore switch without credentials', () => {
     const local = s({ nutstore: { ...nutstore, enabled: false } } as never);
-    const merged = mergeSyncedGlobalSettings(local, {
-      globalViewSettings: {} as never,
-      globalReadSettings: {} as never,
-      cloudSyncProviders: {
-        webdav: { enabled: false },
-        googleDrive: { enabled: false },
-        nutstore: { enabled: true },
+    // Upstream split the broadcast payload out of the disk copy: the switch
+    // arrives as the third argument, the disk copy keeps what this window had.
+    const merged = mergeSyncedGlobalSettings(
+      local,
+      s({ nutstore: { ...nutstore, enabled: false } } as never),
+      {
+        cloudSyncProviders: {
+          webdav: { enabled: false },
+          googleDrive: { enabled: false },
+          nutstore: { enabled: true },
+        },
       },
-    });
+    );
     expect(merged.nutstore.enabled).toBe(true);
     expect(merged.nutstore.password).toBe('app-password');
   });

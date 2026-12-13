@@ -10,7 +10,7 @@ import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 import type { AISettings } from '@/services/ai/types';
 import { rolePromptOf, type RolePromptKind } from '@/services/tts/roleAi';
 import { bookHashOf } from '@/services/tts/roleStore';
-import type { TTSBookPromptProfile, TTSUserPromptKind } from '@/types/book';
+import type { TTSBookPromptProfile, TTSUserPromptEntry, TTSUserPromptKind } from '@/types/book';
 import { eventDispatcher } from '@/utils/event';
 
 // LOCAL CUSTOMIZATION (not upstream): the fifth pane of the multi-role panel.
@@ -26,6 +26,12 @@ import { eventDispatcher } from '@/utils/event';
 // behaved differently. Schemes now keep the first box's shape (name + body +
 // buttons) yet live on one shared list keyed by book, so every book's schemes
 // are visible from any book while only the owning book has one applied.
+
+// Stable fallbacks for the store selectors below. A literal `[]`/`{}` inside a
+// selector is a new reference on every render, and useSyncExternalStore treats
+// that as a changed snapshot: React loops until it throws #185.
+const NO_PROMPTS: TTSUserPromptEntry[] = [];
+const NO_SELECTION: Partial<Record<TTSUserPromptKind, string>> = {};
 
 const TABS: { kind: RolePromptKind; labelKey: string }[] = [
   { kind: 'create', labelKey: 'Create Characters Prompt' },
@@ -59,8 +65,14 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
   const deleteBookPromptProfile = useTTSRoleStore((state) => state.deleteBookPromptProfile);
   // L174: step-scoped user prompts. These are new store fields; the legacy
   // book prompt/profile hooks above stay for the one-time migration + legacy UI.
-  const userPrompts = useTTSRoleStore((state) => state.globalConfig.userPrompts ?? []);
-  const selection = useTTSRoleStore((state) => state.bookConfig.userPromptSelection ?? {});
+  //
+  // The fallback must be a module-level constant: `?? []` inside the selector
+  // hands useSyncExternalStore a fresh array on every render, which never
+  // compares equal and spins React into "Maximum update depth exceeded"
+  // (opening the 提示词 tab crashed the reader).
+  const userPrompts = useTTSRoleStore((state) => state.globalConfig.userPrompts) ?? NO_PROMPTS;
+  const selection =
+    useTTSRoleStore((state) => state.bookConfig.userPromptSelection) ?? NO_SELECTION;
   const saveUserPrompt = useTTSRoleStore((state) => state.saveUserPrompt);
   const deleteUserPrompt = useTTSRoleStore((state) => state.deleteUserPrompt);
   const selectUserPrompt = useTTSRoleStore((state) => state.selectUserPrompt);
