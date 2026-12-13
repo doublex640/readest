@@ -16,6 +16,7 @@ import type {
   TTSRoleTableScope,
   TTSRoleVoice,
   TTSRoleVoicesConfig,
+  TTSUserPromptKind,
 } from '@/types/book';
 import { saveViewSettings } from '@/helpers/settings';
 import { useSettingsStore } from './settingsStore';
@@ -31,6 +32,7 @@ import {
   exclusiveBookBinding,
   mergeSpeakerMaps,
   mergeTableIntoBookScope,
+  migrateUserPrompts,
   normalizeRoleConfig,
   normalizeRolePool,
   poolEntryKey,
@@ -206,10 +208,24 @@ const migrateLegacy = (
     }
   }
 
-  const nextGlobal: TTSRoleVoicesConfig = { ...globalConfig, tables: registry };
+  let nextGlobal: TTSRoleVoicesConfig = { ...globalConfig, tables: registry };
+  let migratedBook = nextBook;
+  // L174: one-time fold of the legacy single bookPrompt + bookPromptProfiles
+  // into the step-scoped library. Runs once; the marker is persisted on the
+  // global config, so a later book never re-clones the same schemes.
+  if (!nextGlobal.userPromptsMigrated) {
+    const migrated = migrateUserPrompts({
+      legacyProfiles: nextGlobal.bookPromptProfiles ?? [],
+      legacyBookPrompt: nextBook.bookPrompt ?? '',
+      existing: nextGlobal.userPrompts ?? [],
+      selection: nextBook.userPromptSelection ?? {},
+    });
+    nextGlobal = { ...nextGlobal, userPrompts: migrated.prompts, userPromptsMigrated: true };
+    migratedBook = { ...nextBook, userPromptSelection: migrated.selection };
+  }
   persistGlobal(envConfig, nextGlobal);
-  persistBook(envConfig, bookKey, nextBook);
-  return { globalConfig: nextGlobal, bookConfig: nextBook };
+  persistBook(envConfig, bookKey, migratedBook);
+  return { globalConfig: nextGlobal, bookConfig: migratedBook };
 };
 
 // What a scope switch did when the book already had a table in use. `null`
@@ -247,6 +263,23 @@ interface TTSRoleState {
   ) => void;
   applyBookPromptProfile: (envConfig: EnvConfigType | null, profileId: string) => void;
   deleteBookPromptProfile: (envConfig: EnvConfigType | null, profileId: string) => void;
+
+  // LOCAL CUSTOMIZATION (L174): step-scoped user prompts. One global library,
+  // per-book selection. Legacy bookPrompt/bookPromptProfiles are migrated once
+  // on first load (see migrateUserPrompts) and then left untouched.
+  saveUserPrompt: (
+    envConfig: EnvConfigType | null,
+    input: { id?: string; name: string; prompt: string; kind: TTSUserPromptKind },
+  ) => string;
+  deleteUserPrompt: (envConfig: EnvConfigType | null, id: string) => void;
+  selectUserPrompt: (
+    envConfig: EnvConfigType | null,
+    kind: TTSUserPromptKind,
+    id: string | null,
+  ) => void;
+  /** Effective user prompt for a step on the current book: the selected
+   *  entry's text, or '' when this book has not picked one. */
+  userPromptOf: (kind: TTSUserPromptKind) => string;
 
   // Speakers are part of the character table, so 「挂载到本书」 carries them and
   // a table recognised on another book keeps its attribution. One pass, one
@@ -416,7 +449,11 @@ interface TTSRoleState {
   ) => number;
   clearVoices: (envConfig: EnvConfigType | null, tableId: string, lang: string) => void;
 
-  importRoles: (envConfig: EnvConfigType | null, payload: RoleExportPayload) => RoleImportSummary;
+  importRoles: (
+    envConfig: EnvConfigType | null,
+    payload: RoleExportPayload,
+    mode?: import('@/services/tts/roleTransfer').RoleImportMode,
+  ) => RoleImportSummary;
   clearTables: (envConfig: EnvConfigType | null) => void;
   clearPool: (envConfig: EnvConfigType | null) => void;
 }
@@ -447,6 +484,7 @@ const updateGlobal = (
       | 'poolRandomCount'
       | 'assignOverwriteVoices'
       | 'bookPromptProfiles'
+      | 'userPrompts'
       | 'poolSchemes'
       | 'poolSchemeByLang'
     >
@@ -622,6 +660,78 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       persistBook(envConfig, state.bookKey, bookConfig);
       set({ bookConfig });
     }
+  },
+
+  // ---- L174: step-scoped user prompts ---------------------------------------
+  saveUserPrompt: (envConfig, input) => {
+    const state = get();
+    const name = String(input.name ?? '').trim();
+    const prompt = String(input.prompt ?? '');
+    if (!name || !prompt.trim()) return '';
+    const existing = state.globalConfig.userPrompts ?? [];
+    // Same kind + same name edits that entry; a name in another step is a
+    // different entry (no cross-talk).
+    const clash = input.id
+      ? existing.find((item) => item.id === input.id)
+      : existing.find((item) => item.kind === input.kind && item.name === name);
+    const id = clash?.id ?? `up${Date.now().toString(36)}${Math.random().toString(36).slice(2, 6)}`;
+    const entry = {
+      id,
+      name,
+      prompt,
+      kind: input.kind,
+      savedAt: clash?.savedAt ?? Date.now(),
+    };
+    const list = clash
+      ? existing.map((item) => (item.id === clash.id ? entry : item))
+      : [...existing, entry];
+    updateGlobal(envConfig, state, set, { userPrompts: list });
+    return id;
+  },
+
+  deleteUserPrompt: (envConfig, id) => {
+    const state = get();
+    const list = (state.globalConfig.userPrompts ?? []).filter((item) => item.id !== id);
+    updateGlobal(envConfig, state, set, { userPrompts: list });
+    // Clear any book holding this as its current entry for that step.
+    const selection = { ...(state.bookConfig.userPromptSelection ?? {}) };
+    let changed = false;
+    for (const kind of Object.keys(selection) as TTSUserPromptKind[]) {
+      if (selection[kind] === id) {
+        delete selection[kind];
+        changed = true;
+      }
+    }
+    if (changed) {
+      const bookConfig: TTSRoleVoicesConfig = {
+        ...state.bookConfig,
+        userPromptSelection: selection,
+      };
+      persistBook(envConfig, state.bookKey, bookConfig);
+      set({ bookConfig });
+    }
+  },
+
+  selectUserPrompt: (envConfig, kind, id) => {
+    const state = get();
+    const selection = { ...(state.bookConfig.userPromptSelection ?? {}) };
+    if (id) selection[kind] = id;
+    else delete selection[kind];
+    const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig, userPromptSelection: selection };
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
+
+  userPromptOf: (kind) => {
+    const state = get();
+    const id = state.bookConfig.userPromptSelection?.[kind];
+    if (id) {
+      const entry = (state.globalConfig.userPrompts ?? []).find((item) => item.id === id);
+      if (entry) return entry.prompt;
+    }
+    // Fallback: a book that never picked a step-scoped prompt still obeys its
+    // legacy single bookPrompt, so no old setup goes silent after the upgrade.
+    return state.bookConfig.bookPrompt ?? '';
   },
 
   setSpeakerMap: (envConfig, tableId, map) =>
@@ -1142,18 +1252,62 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       updatedAt: Date.now(),
     })),
 
-  importRoles: (envConfig, payload) => {
+  importRoles: (envConfig, payload, mode) => {
     const state = get();
-    const applied = applyRoleImport(payload, {
-      tables: state.globalConfig.tables ?? [],
-      pool: state.globalConfig.pool ?? [],
-      groupEnabled: state.globalConfig.groupEnabled ?? {},
-    });
-    updateGlobal(envConfig, state, set, {
+    const applied = applyRoleImport(
+      payload,
+      {
+        tables: state.globalConfig.tables ?? [],
+        pool: state.globalConfig.pool ?? [],
+        groupEnabled: state.globalConfig.groupEnabled ?? {},
+        userPrompts: state.globalConfig.userPrompts ?? [],
+      },
+      mode,
+    );
+    const patch: Partial<TTSRoleVoicesConfig> = {
       pool: applied.pool,
       groupEnabled: applied.groupEnabled,
       tables: applied.tables,
-    });
+    };
+    // v2 prompts: fold imported user entries into the global library with fresh
+    // ids (applyRoleImport already resolved name clashes to "(N)").
+    if (applied.userPrompts?.length) {
+      const list = [...(state.globalConfig.userPrompts ?? [])];
+      for (const entry of applied.userPrompts) {
+        list.push({
+          ...entry,
+          id: `up${Date.now().toString(36)}${Math.random().toString(36).slice(2, 8)}`,
+        });
+      }
+      patch.userPrompts = list;
+    }
+    // System prompts are in the separate settings store; write back only the
+    // non-empty fields the file supplied (whitelisted in roleTransfer).
+    if (applied.systemPrompts) {
+      const settings = useSettingsStore.getState().settings;
+      if (settings) {
+        const fieldOf: Record<string, string> = {
+          create: 'createSystemPrompt',
+          speaker: 'roleSystemPrompt',
+          gender: 'genderSystemPrompt',
+          voice: 'voiceSystemPrompt',
+          cleanup: 'cleanupSystemPrompt',
+        };
+        const aiPatch: Record<string, string> = {};
+        for (const [kind, value] of Object.entries(applied.systemPrompts)) {
+          if (value) aiPatch[fieldOf[kind] ?? ''] = value;
+        }
+        if (Object.keys(aiPatch).length) {
+          const next = {
+            ...settings,
+            aiSettings: { ...(settings.aiSettings ?? {}), ...aiPatch },
+          };
+          useSettingsStore.getState().setSettings(next);
+          if (envConfig) void useSettingsStore.getState().saveSettings(envConfig, next);
+        }
+      }
+    }
+    updateGlobal(envConfig, state, set, patch);
     return applied.summary;
   },
 

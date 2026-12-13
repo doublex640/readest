@@ -11,6 +11,8 @@ import type {
   TTSRoleTableScope,
   TTSRoleVoice,
   TTSRoleVoicesConfig,
+  TTSUserPromptEntry,
+  TTSUserPromptKind,
 } from '@/types/book';
 import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
 import { sanitizeAliases } from './roleAliases';
@@ -517,6 +519,20 @@ export const normalizeRoleConfig = (
     ...(Array.isArray(raw?.bookPromptProfiles)
       ? { bookPromptProfiles: normalizeBookPromptProfiles(raw.bookPromptProfiles) }
       : {}),
+    // LOCAL CUSTOMIZATION (L174): step-scoped user prompts — new fields only.
+    ...(Array.isArray(raw?.userPrompts)
+      ? { userPrompts: normalizeUserPrompts(raw.userPrompts) }
+      : {}),
+    ...(raw?.userPromptSelection && typeof raw.userPromptSelection === 'object'
+      ? {
+          userPromptSelection: Object.fromEntries(
+            USER_PROMPT_KINDS.filter(
+              (kind) => typeof raw.userPromptSelection?.[kind] === 'string',
+            ).map((kind) => [kind, String(raw.userPromptSelection![kind])]),
+          ) as Partial<Record<TTSUserPromptKind, string>>,
+        }
+      : {}),
+    ...(raw?.userPromptsMigrated === true ? { userPromptsMigrated: true } : {}),
     // LOCAL CUSTOMIZATION: the assignment page's overwrite switch and the
     // per-book whole-book scan ledger. Both are book-scope fields.
     ...(raw?.assignOverwriteVoices === true ? { assignOverwriteVoices: true } : {}),
@@ -558,6 +574,92 @@ const normalizeBookPromptProfiles = (raw: unknown): TTSBookPromptProfile[] => {
     });
   }
   return out;
+};
+
+// LOCAL CUSTOMIZATION (L174): step-scoped user prompts. See the type comments
+// in book.ts. All five steps are listed in this fixed order so a migration that
+// clones one legacy scheme into five steps is deterministic.
+export const USER_PROMPT_KINDS: readonly TTSUserPromptKind[] = [
+  'create',
+  'speaker',
+  'gender',
+  'voice',
+  'cleanup',
+] as const;
+
+export const isUserPromptKind = (value: unknown): value is TTSUserPromptKind =>
+  USER_PROMPT_KINDS.includes(value as TTSUserPromptKind);
+
+/** Normalize the global user-prompt library; drop malformed entries. */
+export const normalizeUserPrompts = (raw: unknown): TTSUserPromptEntry[] => {
+  if (!Array.isArray(raw)) return [];
+  const out: TTSUserPromptEntry[] = [];
+  const seen = new Set<string>();
+  for (const item of raw) {
+    const value = item as Partial<TTSUserPromptEntry> | null;
+    const id = String(value?.id ?? '').trim();
+    const name = String(value?.name ?? '').trim();
+    const prompt = String(value?.prompt ?? '');
+    if (!id || !name || !prompt.trim() || !isUserPromptKind(value?.kind) || seen.has(id)) continue;
+    seen.add(id);
+    out.push({
+      id,
+      name,
+      prompt,
+      kind: value.kind,
+      savedAt: Number(value?.savedAt) || 0,
+    });
+  }
+  return out;
+};
+
+/**
+ * One-time migration of the legacy single `bookPrompt` + `bookPromptProfiles`
+ * into the step-scoped library. Per 希子's choice, a legacy scheme is cloned
+ * into ALL five steps (it used to be appended to every step), and a hand-typed
+ * bookPrompt becomes one entry per step selected on this book. `alreadyDone`
+ * stops the clone from ever running twice.
+ */
+export const migrateUserPrompts = (options: {
+  legacyProfiles: readonly TTSBookPromptProfile[];
+  legacyBookPrompt: string;
+  existing: readonly TTSUserPromptEntry[];
+  selection: Partial<Record<TTSUserPromptKind, string>>;
+}): { prompts: TTSUserPromptEntry[]; selection: Partial<Record<TTSUserPromptKind, string>> } => {
+  const prompts = [...options.existing];
+  const selection = { ...options.selection };
+  // A legacy scheme is cloned into each step with a kind-specific id.
+  for (const legacy of options.legacyProfiles) {
+    for (const kind of USER_PROMPT_KINDS) {
+      const id = `up-${legacy.id}-${kind}`;
+      if (prompts.some((item) => item.id === id)) continue;
+      prompts.push({
+        id,
+        name: legacy.name,
+        prompt: legacy.prompt,
+        kind,
+        savedAt: legacy.savedAt || Date.now(),
+      });
+    }
+  }
+  // A hand-typed bookPrompt (not from any scheme) becomes one entry per step.
+  const text = String(options.legacyBookPrompt || '').trim();
+  if (text && !options.legacyProfiles.some((item) => item.prompt.trim() === text)) {
+    for (const kind of USER_PROMPT_KINDS) {
+      const id = `up-legacy-bookprompt-${kind}`;
+      if (!prompts.some((item) => item.id === id)) {
+        prompts.push({
+          id,
+          name: text.length > 12 ? `${text.slice(0, 12)}…` : text,
+          prompt: text,
+          kind,
+          savedAt: Date.now(),
+        });
+      }
+      if (!selection[kind]) selection[kind] = id;
+    }
+  }
+  return { prompts, selection };
 };
 
 // A scheme without a name, an id or a language could never be picked or

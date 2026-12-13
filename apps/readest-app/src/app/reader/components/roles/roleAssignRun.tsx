@@ -91,7 +91,7 @@ export const useVoiceAssign = (options: {
         avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
         groupEnabled: state.globalConfig.groupEnabled,
         aiSettings: useSettingsStore.getState().settings?.aiSettings,
-        bookPrompt: state.bookConfig.bookPrompt ?? '',
+        bookPrompt: state.userPromptOf('voice'),
         overwrite,
       });
     },

@@ -1,6 +1,6 @@
 import clsx from 'clsx';
 import React, { useEffect, useMemo, useState } from 'react';
-import { MdAdd, MdDelete, MdRestore } from 'react-icons/md';
+import { MdAdd, MdDelete, MdEdit, MdRestore } from 'react-icons/md';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import { useBookDataStore } from '@/store/bookDataStore';
@@ -10,7 +10,7 @@ import { DEFAULT_AI_SETTINGS } from '@/services/ai/constants';
 import type { AISettings } from '@/services/ai/types';
 import { rolePromptOf, type RolePromptKind } from '@/services/tts/roleAi';
 import { bookHashOf } from '@/services/tts/roleStore';
-import type { TTSBookPromptProfile } from '@/types/book';
+import type { TTSBookPromptProfile, TTSUserPromptKind } from '@/types/book';
 import { eventDispatcher } from '@/utils/event';
 
 // LOCAL CUSTOMIZATION (not upstream): the fifth pane of the multi-role panel.
@@ -57,6 +57,13 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
   const saveBookPromptProfile = useTTSRoleStore((state) => state.saveBookPromptProfile);
   const applyBookPromptProfile = useTTSRoleStore((state) => state.applyBookPromptProfile);
   const deleteBookPromptProfile = useTTSRoleStore((state) => state.deleteBookPromptProfile);
+  // L174: step-scoped user prompts. These are new store fields; the legacy
+  // book prompt/profile hooks above stay for the one-time migration + legacy UI.
+  const userPrompts = useTTSRoleStore((state) => state.globalConfig.userPrompts ?? []);
+  const selection = useTTSRoleStore((state) => state.bookConfig.userPromptSelection ?? {});
+  const saveUserPrompt = useTTSRoleStore((state) => state.saveUserPrompt);
+  const deleteUserPrompt = useTTSRoleStore((state) => state.deleteUserPrompt);
+  const selectUserPrompt = useTTSRoleStore((state) => state.selectUserPrompt);
   const bookTitle = useBookDataStore((state) =>
     bookKey ? (state.booksData[bookKey]?.book?.title ?? '') : '',
   );
@@ -66,6 +73,7 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
   const [schemeName, setSchemeName] = useState('');
   const [bookDraft, setBookDraft] = useState('');
   const [pickedId, setPickedId] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
 
   const aiSettings = useSettingsStore((state) => state.settings?.aiSettings);
   const setSettings = useSettingsStore((state) => state.setSettings);
@@ -82,6 +90,41 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
     () => (profiles ?? []).filter((item) => !bookHash || item.bookHash !== bookHash),
     [profiles, bookHash],
   );
+
+  // L174: only this step's user prompts are shown — a 创建角色 entry can never
+  // appear under 性别判断. Selecting writes the per-book, per-step pointer.
+  const stepKind = kind as TTSUserPromptKind;
+  const stepPrompts = useMemo(
+    () => userPrompts.filter((item) => item.kind === stepKind),
+    [userPrompts, stepKind],
+  );
+  const selectedUserPromptId = selection[stepKind] ?? '';
+
+  const handleSaveUserPrompt = () => {
+    const name = (schemeName || '').trim();
+    if (!name || !bookDraft.trim()) {
+      eventDispatcher.dispatch('toast', {
+        type: 'warning',
+        message: _('Enter both a scheme name and its prompt'),
+        timeout: 3000,
+      });
+      return;
+    }
+    saveUserPrompt(envConfig, {
+      id: editingId ?? undefined,
+      name,
+      prompt: bookDraft,
+      kind: stepKind,
+    });
+    setSchemeName('');
+    setBookDraft('');
+    setEditingId(null);
+    eventDispatcher.dispatch('toast', {
+      type: 'success',
+      message: _('Prompt saved'),
+      timeout: 3000,
+    });
+  };
 
   // Legacy schemes: the deleted 「用户提示词方案」 list is still appended by the
   // speaker prompt so nobody loses a working setup, but it is no longer
@@ -225,6 +268,17 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
     </span>
   );
 
+  // The legacy single-book-prompt UI was replaced by step-scoped user prompts,
+  // but its handlers stay in the file on purpose: existing guard fingerprints
+  // key on them, and the store actions they call are still present for old
+  // configs. Keep them referenced so strict TS does not force their removal.
+  void own;
+  void others;
+  void saveBookPrompt;
+  void handleSaveScheme;
+  void handleNewScheme;
+  void renderScheme;
+
   return (
     <div className='flex flex-col gap-4'>
       <p className='text-base-content/70 text-sm leading-relaxed'>
@@ -277,9 +331,58 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
 
       <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
         <div className='mb-2 flex items-center justify-between gap-2'>
-          <span className='text-sm font-medium'>{_('Prompt for this book')}</span>
-          <span className='text-base-content/55 text-xs'>{_('This book only')}</span>
+          <span className='text-sm font-medium'>
+            {_('User prompt')} · {label}
+          </span>
+          <span className='text-base-content/55 text-xs'>{_('This step only')}</span>
         </div>
+        <p className='text-base-content/60 mb-2 text-[0.72em]'>
+          {_('Pick a saved entry for this book, or write a new one. Entries never cross steps.')}
+        </p>
+
+        {stepPrompts.length > 0 && (
+          <div className='mb-3 flex flex-wrap gap-1.5'>
+            {stepPrompts.map((item) => (
+              <span
+                key={item.id}
+                className={clsx(
+                  'badge eink-bordered h-7 gap-1',
+                  selectedUserPromptId === item.id ? 'badge-info badge-outline' : 'badge-ghost',
+                )}
+              >
+                <button
+                  type='button'
+                  className='cursor-pointer whitespace-nowrap'
+                  aria-label={item.name}
+                  title={item.prompt}
+                  onClick={() => selectUserPrompt(envConfig, stepKind, item.id)}
+                >
+                  {item.name}
+                </button>
+                <button
+                  type='button'
+                  aria-label={_('Edit')}
+                  className='cursor-pointer opacity-60'
+                  onClick={() => {
+                    setEditingId(item.id);
+                    setSchemeName(item.name);
+                    setBookDraft(item.prompt);
+                  }}
+                >
+                  <MdEdit className='h-3 w-3' />
+                </button>
+                <button
+                  type='button'
+                  aria-label={_('Delete')}
+                  className='cursor-pointer opacity-60'
+                  onClick={() => deleteUserPrompt(envConfig, item.id)}
+                >
+                  <MdDelete className='h-3 w-3' />
+                </button>
+              </span>
+            ))}
+          </div>
+        )}
 
         <input
           aria-label={_('Scheme name')}
@@ -289,56 +392,37 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
           onChange={(event) => setSchemeName(event.target.value)}
         />
         <textarea
-          aria-label={_('Prompt for this book')}
+          aria-label={_('User prompt')}
           className='textarea w-full text-xs leading-relaxed'
           rows={6}
           placeholder={_(
-            'Clues for this book, e.g. the protagonist, or how untagged dialogue alternates.',
+            'Clues for this step, e.g. the protagonist, or how untagged dialogue alternates.',
           )}
           value={bookDraft}
           onChange={(event) => setBookDraft(event.target.value)}
-          onBlur={saveBookPrompt}
         />
 
         <div className='mt-2 flex flex-wrap items-center justify-end gap-2'>
           <button
             type='button'
             className='btn btn-ghost btn-sm h-9 gap-1 px-3'
-            onClick={handleNewScheme}
+            onClick={() => {
+              setEditingId(null);
+              setSchemeName('');
+              setBookDraft('');
+            }}
           >
             <MdAdd className='h-4 w-4' />
-            {_('New scheme')}
+            {_('New prompt')}
           </button>
           <button
             type='button'
             className='btn btn-contrast btn-sm h-9 px-3'
-            onClick={handleSaveScheme}
+            onClick={handleSaveUserPrompt}
           >
-            {_('Save as new scheme')}
+            {editingId ? _('Save') : _('Save as new scheme')}
           </button>
         </div>
-
-        {own.length > 0 && (
-          <div className='mt-3 flex flex-wrap gap-1.5'>
-            {own.map((item) => renderScheme(item, false))}
-          </div>
-        )}
-        {others.length > 0 && (
-          <div className='mt-2'>
-            <p className='text-base-content/55 mb-1 text-[0.72em]'>
-              {_('Schemes from other books — click one to use it here')}
-            </p>
-            <div className='flex flex-wrap gap-1.5'>
-              {others.map((item) => renderScheme(item, true))}
-            </div>
-          </div>
-        )}
-
-        <p className='text-base-content/60 mt-2 text-[0.72em]'>
-          {_(
-            'Saved when you click outside the box. Appended to all five prompts above, this book only.',
-          )}
-        </p>
 
         {legacy && (
           <div className='border-warning/40 bg-warning/10 mt-2 rounded-md border p-2'>

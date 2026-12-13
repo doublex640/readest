@@ -35,9 +35,11 @@ import { suggestCharacterNames } from '@/services/tts/roleDetect';
 import {
   aiCleanupCharacters,
   aiCreateReady,
+  aiMergeCharacters,
   roleBatchOf,
   roleMaxCharactersOf,
   roleTimeoutOf,
+  type AiMergeGroup,
 } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
 import { bookSectionCount, collectBookParagraphs } from '@/services/tts/roleBookScope';
@@ -250,6 +252,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
     aiNames: string[];
     nonNames: string[];
     pruned: { id: string; name: string; dropped: string[] }[];
+    // Same-person cards to fold into a primary's aliases. Kept separate from
+    // `names` (deletions) so the dialog can show both and the user confirms each.
+    merges: AiMergeGroup[];
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   // Which card is running its own 「分配音色」 pass; the buttons share one busy
@@ -297,9 +302,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
     () => resolveSpeakerMap(activeTables, store.bookConfig.speakerMap),
     [activeTables, store.bookConfig.speakerMap],
   );
-  // Read-only here: the per-book clue is edited on the Prompts page, but the
-  // AI passes below still append it to every system prompt.
-  const bookPrompt = store.bookConfig.bookPrompt ?? '';
+  // Read-only here: the step-scoped user prompt is edited on the Prompts page.
+  // Cleanup and its merge pass both use the cleanup step's user prompt.
+  const bookPrompt = store.userPromptOf('cleanup');
 
   // Shared per-voice preview (roles / pool / assignment all use the same sample
   // sentence and stop button semantics).
@@ -542,8 +547,40 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('error', _('AI cleanup failed: {{error}}', { error: aiFailed }));
     }
 
+    // ---- ④ same-person merge, on the WHOLE cast -------------------------------
+    // Cleanup protects any card named in the book, so a duplicate ("邓布利多"
+    // beside "阿不思·邓布利多") is never a suspect — this pass has to see every
+    // card and is a separate request. Its failure never blocks the delete plan.
+    let merges: AiMergeGroup[] = [];
+    if (aiReady && live.characters.length >= 2) {
+      setAiBusy(true);
+      try {
+        const result = await aiMergeCharacters({
+          characters: live.characters.map((item) => ({
+            name: item.name,
+            aliases: item.aliases,
+            gender: item.gender,
+          })),
+          aiSettings,
+          bookPrompt,
+        });
+        // A card already queued for deletion must not also be folded away.
+        const removing = new Set([...nonNames, ...zeroHit, ...aiNames]);
+        merges = result.merges
+          .map((group) => ({
+            primary: group.primary,
+            names: group.names.filter((name) => !removing.has(name)),
+          }))
+          .filter((group) => !removing.has(group.primary) && group.names.length > 0);
+      } catch (err) {
+        console.warn('[roles] same-person merge failed', err);
+      } finally {
+        setAiBusy(false);
+      }
+    }
+
     const names = [...new Set([...nonNames, ...zeroHit, ...aiNames])];
-    if (!names.length) {
+    if (!names.length && !merges.length) {
       toast(
         'warning',
         aiReady ? _('Nothing to remove') : _('AI is not configured, so only the alias check ran'),
@@ -556,6 +593,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       aiNames: aiNames.filter((name) => !zeroHit.includes(name) && !nonNames.includes(name)),
       nonNames,
       pruned: pruned.removed,
+      merges,
     });
   };
 
@@ -570,8 +608,30 @@ const RolesPage: React.FC<RolesPageProps> = ({
       removeCharacter(envConfig, cleanupProposal.tableId, character.id);
       removed += 1;
     }
+
+    // Fold same-person cards into the survivor's aliases, then delete them.
+    // Adding the names first means any stored speaker answer still resolves to
+    // the surviving card by alias, so playback does not fall back to a generic
+    // voice in the gap between the two writes.
+    let merged = 0;
+    for (const group of cleanupProposal.merges ?? []) {
+      const primary = table?.characters.find((item) => item.name === group.primary);
+      if (!primary) continue;
+      const folded = table?.characters.filter((item) => group.names.includes(item.name)) ?? [];
+      const aliases = [
+        ...new Set([...primary.aliases, ...group.names, ...folded.flatMap((item) => item.aliases)]),
+      ].filter((name) => name !== primary.name);
+      updateCharacter(envConfig, cleanupProposal.tableId, primary.id, { aliases });
+      for (const item of folded) {
+        removeCharacter(envConfig, cleanupProposal.tableId, item.id);
+        merged += 1;
+      }
+    }
     setCleanupProposal(null);
-    toast('success', _('Removed {{count}} false characters', { count: removed }));
+    const parts = [];
+    if (removed) parts.push(_('Removed {{count}} false characters', { count: removed }));
+    if (merged) parts.push(_('Merged {{count}} duplicate characters', { count: merged }));
+    toast('success', parts.join('；') || _('Nothing changed'));
   };
 
   // LOCAL CUSTOMIZATION (L124): the four remaining single steps. Each targets
@@ -782,8 +842,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
       case 'clean':
         title = _('Clean Characters');
         scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
-        detail = _('Remove characters that never appear anywhere in this book.');
-        requests = 1;
+        detail = _(
+          'Remove characters that never appear anywhere in this book, and merge cards that are the same person.',
+        );
+        // One pass always looks for same-person cards (when there are ≥2);
+        // the removal pass only runs if the book evidence leaves a suspect.
+        requests = characters >= 2 ? 1 : 0;
         break;
     }
     setStepPlan({ step, title, scope, detail, requests, batch, model, timeoutSec, warning });
@@ -1801,7 +1865,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                 </div>
               )}
               <p className='text-base-content/70 mt-2 text-sm'>
-                {_('Nothing is deleted until you confirm.')}
+                {_('Nothing is deleted or merged until you confirm.')}
               </p>
               {(() => {
                 const aiNames = cleanupProposal.aiNames;
@@ -1827,6 +1891,22 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     {group(_('Not a person’s name (speech fragment)'), nonNames)}
                     {group(_('Not found in the loaded text of this book'), evidence)}
                     {group(_('AI suggests removing these characters'), aiNames)}
+                    {(cleanupProposal.merges ?? []).map((item) => (
+                      <div key={item.primary} className='mt-2'>
+                        <p className='text-base-content/60 text-[0.75em]'>
+                          {_('Same person — merge as aliases')}
+                        </p>
+                        <p className='mt-1 text-xs'>
+                          <span className='badge badge-ghost eink-bordered'>{item.primary}</span>
+                          <span className='text-base-content/50 mx-1'>←</span>
+                          {item.names.map((name) => (
+                            <span key={name} className='badge badge-ghost eink-bordered mr-1'>
+                              {name}
+                            </span>
+                          ))}
+                        </p>
+                      </div>
+                    ))}
                   </>
                 );
               })()}
@@ -1835,7 +1915,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   {_('Cancel')}
                 </button>
                 <button className='btn btn-error btn-sm' onClick={commitCleanup}>
-                  {_('Delete')}
+                  {cleanupProposal.names.length ? _('Delete') : _('Apply')}
                 </button>
               </div>
             </div>

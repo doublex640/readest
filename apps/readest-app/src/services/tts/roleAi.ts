@@ -99,6 +99,29 @@ export const AI_CLEANUP_PROMPT = `你是小说角色名单清洗器。下面是�
 返回 JSON，不要包含其他文字：
 {"remove":["许瞒迟","金库里"]}`;
 
+// LOCAL CUSTOMIZATION (not upstream): cross-batch alias merge. The cast pass
+// runs in 60-paragraph batches and `mergeSuggestions` only joins identical
+// primary names, so the same person extracted in different batches survives as
+// two cards ("阿不思·邓布利多" here, a bare "邓布利多" there). This pass runs
+// once over the finished cast and asks the model to fold those duplicates into
+// aliases. It shares the cleanup button but is a separate request: cleanup
+// only sees suspects and often has none, while this must see every card.
+export const AI_MERGE_PROMPT = `你是小说角色归并助手。下面是从一部小说全文各批次提取出的角色名单，每条带主名和别名。
+因为分批提取，同一人物的不同称呼可能被拆成了多个独立角色（例如某批记为"阿不思·邓布利多"，另一批只出现简称"邓布利多"就记成了独立角色）。
+
+任务：找出指向同一人物的独立角色，输出归并组。
+
+规则：
+1. 只有明确指向同一人才合并。依据包括：全名与简称的包含关系（"阿不思·邓布利多"包含"邓布利多"）；A 的别名等于 B 的主名；上下文已知的身份对应（哈利的姨父、霍格沃茨校长）。
+2. 夫妻、亲属绝不合并（"德思礼先生"与"德思礼太太"、"哈利"与"达力"是不同的人）。
+3. 仅姓氏相同但名字不同的人不合并。
+4. 每组 primary 取信息最完整的称呼（优先全名），names 列出所有要并入的独立角色主名。
+5. 性别不同的一定不是同一人，不要合并。
+6. 没有需要归并的独立角色时返回空数组。
+
+只返回 JSON，不要其他文字：
+{"merge":[{"primary":"主名","names":["被归并的角色主名1","角色主名2"]}]}`;
+
 // LOCAL CUSTOMIZATION (not upstream): two layers, same split as the browser
 // reading plugin's AI page —
 //   • `roleSystemPrompt` (AI settings) is the speaker prompt itself, prefilled
@@ -1500,4 +1523,87 @@ export const aiCleanupCharacters = async (options: AiCleanupOptions): Promise<Ai
     ]),
   ];
   return { remove };
+};
+
+// ---------------------------------------------------------------------------
+// Cross-batch alias merge (see AI_MERGE_PROMPT). Unlike cleanup this sees the
+// WHOLE cast — a duplicate card is usually named in the text, so cleanup would
+// protect it and never call the model. The result is validated hard: only real
+// primary names may be merged, no self-merge, no name in two groups, and a
+// known-gender conflict vetoes a group. The model proposes; the user confirms.
+export interface AiMergeOptions extends AiRoleTaskOptions {
+  characters: { name: string; aliases?: string[]; gender?: TTSRoleGender }[];
+}
+
+export interface AiMergeGroup {
+  /** Card that survives, keeping its id. */
+  primary: string;
+  /** Cards folded into `primary` as aliases; their cards are removed. */
+  names: string[];
+}
+
+export interface AiMergeResult {
+  merges: AiMergeGroup[];
+}
+
+/**
+ * Turn the model's `{merge:[...]}` answer into a safe, de-duplicated plan.
+ * Exported for unit tests: the guardrails here are what stop a bad model reply
+ * from deleting a real character.
+ */
+export const parseMergeAnswer = (
+  raw: Record<string, unknown>,
+  characters: readonly { name: string; gender?: TTSRoleGender }[],
+): AiMergeGroup[] => {
+  const byName = new Map<string, (typeof characters)[number]>();
+  for (const character of characters) {
+    const name = String(character?.name || '').trim();
+    if (name && !byName.has(name)) byName.set(name, character);
+  }
+  const claimed = new Set<string>();
+  const out: AiMergeGroup[] = [];
+  const rawMerge = raw['merge'];
+  if (!Array.isArray(rawMerge)) return out;
+  for (const entry of rawMerge) {
+    const primary = String((entry as { primary?: unknown })?.primary ?? '').trim();
+    const primaryCharacter = byName.get(primary);
+    // The survivor must be a real card and must not already be folded elsewhere.
+    if (!primaryCharacter || claimed.has(primary)) continue;
+    const rawNames = (entry as { names?: unknown }).names;
+    if (!Array.isArray(rawNames)) continue;
+    const names: string[] = [];
+    for (const value of rawNames) {
+      const name = String(value ?? '').trim();
+      if (!name || name === primary || claimed.has(name)) continue;
+      const other = byName.get(name);
+      if (!other) continue;
+      // Known, conflicting genders are never the same person. An unknown
+      // ('') gender is not a veto — most cards have no gender yet.
+      if (primaryCharacter.gender && other.gender && primaryCharacter.gender !== other.gender) {
+        continue;
+      }
+      names.push(name);
+      claimed.add(name);
+    }
+    if (!names.length) continue;
+    claimed.add(primary);
+    out.push({ primary, names });
+  }
+  return out;
+};
+
+export const aiMergeCharacters = async (options: AiMergeOptions): Promise<AiMergeResult> => {
+  const { aiSettings, characters, bookPrompt, timeoutMs, signal } = options;
+  if (characters.length < 2) return { merges: [] };
+  const system = `${AI_MERGE_PROMPT}${bookCluesSuffix(bookPrompt)}`;
+  const prompt = `角色名单（主名 | 别名 | 性别）：\n${characters
+    .map(
+      (item) =>
+        `${item.name}${item.aliases?.length ? `（${item.aliases.join('、')}）` : ''} | ${
+          item.gender || '未知'
+        }`,
+    )
+    .join('\n')}\n\n按 JSON 返回需要合并的组，没有则 merge 为空数组。`;
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
+  return { merges: parseMergeAnswer(json, characters) };
 };

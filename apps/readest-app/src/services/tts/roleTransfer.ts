@@ -35,7 +35,34 @@ export const isInteropEngine = (engineId: string): boolean =>
   (INTEROP_ENGINES as readonly string[]).includes(engineId);
 
 export const EXPORT_KIND = 'tts-role-export';
-export const EXPORT_VERSION = 1;
+// v2 (L174) adds the optional `prompts` section. v1 files have no such key and
+// stay readable — parseRoleExport only rejects a version NEWER than this one.
+export const EXPORT_VERSION = 2;
+
+/** The five role-AI steps; a user prompt belongs to exactly one of them. */
+export const PROMPT_KINDS = ['create', 'speaker', 'gender', 'voice', 'cleanup'] as const;
+export type PromptKind = (typeof PROMPT_KINDS)[number];
+
+/** System prompts are the five `*SystemPrompt` fields of AI settings. */
+export interface ExportedSystemPrompts {
+  create?: string;
+  speaker?: string;
+  gender?: string;
+  voice?: string;
+  cleanup?: string;
+}
+
+/** One user-prompt entry, without its local id (the importer mints a new one). */
+export interface ExportedUserPrompt {
+  name: string;
+  prompt: string;
+  savedAt: number;
+}
+
+export interface ExportedPrompts {
+  system: ExportedSystemPrompts;
+  users: Record<PromptKind, ExportedUserPrompt[]>;
+}
 
 export interface RoleExportPayload {
   kind: string;
@@ -45,6 +72,20 @@ export interface RoleExportPayload {
   pool: unknown[];
   groupEnabled: Record<string, boolean>;
   tables: unknown[];
+  prompts?: ExportedPrompts;
+}
+
+/** Per-file import choices: which sections to apply and how. All optional so
+ *  existing callers keep the v1 behaviour (everything merged, no prompts). */
+export interface RoleImportMode {
+  /** Sections to apply; absent section = skip. Defaults: tables+pool+group. */
+  sections?: { tables?: boolean; pool?: boolean; prompts?: boolean };
+  /** tables: 'overwrite' replaces the matching table's cast, 'merge' unions. */
+  tables?: 'overwrite' | 'merge';
+  /** pool: 'overwrite' replaces an entry wholesale, 'merge' keeps local fields. */
+  pool?: 'overwrite' | 'merge';
+  /** Injected system-prompt values (whitelisted, non-empty wins on import). */
+  systemPrompts?: ExportedSystemPrompts;
 }
 
 const asString = (value: unknown): string => (value == null ? '' : String(value));
@@ -81,6 +122,7 @@ export const serializeRoleExport = (
   tables: TTSRoleTable[],
   pool: TTSRolePoolItem[],
   groupEnabled: Record<string, boolean> | undefined,
+  prompts?: ExportedPrompts,
 ): SerializeRoleResult => {
   let skippedEngines = 0;
   const seen = new Set<string>();
@@ -106,6 +148,9 @@ export const serializeRoleExport = (
       category: item.category,
       style: item.style ?? '',
       styleDegree: item.styleDegree ?? '',
+      // v2: carry the hand-set age so a 'overwrite' import can truly replace
+      // the local entry. Older/other-side readers ignore the extra key.
+      ...(item.age ? { age: item.age } : {}),
       enabled: item.enabled !== false,
     });
   }
@@ -134,6 +179,9 @@ export const serializeRoleExport = (
     pool: exportedPool,
     groupEnabled: exportedGroups,
     tables: exportedTables,
+    // Only include `prompts` when the caller supplied it: a plain v1-shaped
+    // export stays byte-for-byte compatible with the interop counterpart.
+    ...(prompts ? { prompts } : {}),
   };
   return {
     json: JSON.stringify(payload, null, 2),
@@ -227,17 +275,25 @@ const characterFromImport = (raw: unknown): TTSRoleCharacter | null => {
 export interface RoleImportSummary {
   poolAdded: number;
   poolEnabledUpdated: number;
+  poolOverwritten: number;
   groupKeys: number;
   tablesCreated: number;
   tablesOverwritten: number;
+  tablesMerged: number;
   charactersImported: number;
   skippedEngines: number;
+  promptsSystem: number;
+  promptsUsers: number;
 }
 
 export interface RoleImportResult {
   tables: TTSRoleTable[];
   pool: TTSRolePoolItem[];
   groupEnabled: Record<string, boolean>;
+  // New in v2; only populated when the file has prompts and the section was
+  // selected. Existing callers ignore these.
+  systemPrompts?: ExportedSystemPrompts;
+  userPrompts?: { name: string; prompt: string; kind: PromptKind; savedAt: number }[];
   summary: RoleImportSummary;
 }
 
@@ -253,21 +309,31 @@ export const applyRoleImport = (
     tables: TTSRoleTable[];
     pool: TTSRolePoolItem[];
     groupEnabled: Record<string, boolean>;
+    userPrompts?: { name: string; prompt: string; kind: PromptKind; savedAt: number }[];
   },
+  mode: RoleImportMode = {},
 ): RoleImportResult => {
   const summary: RoleImportSummary = {
     poolAdded: 0,
     poolEnabledUpdated: 0,
+    poolOverwritten: 0,
     groupKeys: 0,
     tablesCreated: 0,
     tablesOverwritten: 0,
+    tablesMerged: 0,
     charactersImported: 0,
     skippedEngines: 0,
+    promptsSystem: 0,
+    promptsUsers: 0,
   };
+  // Absent section = apply it, so a bare v1 import keeps its old behaviour.
+  const want = (key: 'tables' | 'pool' | 'prompts') => mode.sections?.[key] !== false;
+  const tableMode = mode.tables ?? 'overwrite';
+  const poolMode = mode.pool ?? 'merge';
 
   const poolByKey = new Map(current.pool.map((item) => [poolEntryKey(item), item]));
   const nextPool = [...current.pool];
-  for (const raw of payload.pool ?? []) {
+  for (const raw of want('pool') ? (payload.pool ?? []) : []) {
     const item = (raw ?? {}) as Partial<TTSRolePoolItem>;
     if (!item.voiceUri || !item.engineId) continue;
     if (!isInteropEngine(item.engineId)) {
@@ -282,7 +348,17 @@ export const applyRoleImport = (
     const key = poolEntryKey(normalized);
     const existing = poolByKey.get(key);
     if (existing) {
-      // The enabled flag follows the file; name/gender/category stay local.
+      if (poolMode === 'overwrite') {
+        // 'overwrite' replaces the whole local entry with the file's — including
+        // a hand-set age/style — while keeping its slot in the ordered pool.
+        const index = nextPool.findIndex((entry) => poolEntryKey(entry) === key);
+        if (index >= 0) nextPool[index] = normalized;
+        poolByKey.set(key, normalized);
+        summary.poolOverwritten += 1;
+        continue;
+      }
+      // Default 'merge': only the enabled flag follows the file; the rest is
+      // the local user's data. (v1 behaviour.)
       if ((existing.enabled !== false) !== (normalized.enabled !== false)) {
         const flipped = { ...existing, enabled: normalized.enabled !== false };
         poolByKey.set(key, flipped);
@@ -298,15 +374,17 @@ export const applyRoleImport = (
   }
 
   const groupEnabled = { ...current.groupEnabled };
-  for (const [key, value] of Object.entries(payload.groupEnabled || {})) {
-    if (value === false) groupEnabled[key] = false;
-    else delete groupEnabled[key];
-    summary.groupKeys += 1;
+  if (want('pool')) {
+    for (const [key, value] of Object.entries(payload.groupEnabled || {})) {
+      if (value === false) groupEnabled[key] = false;
+      else delete groupEnabled[key];
+      summary.groupKeys += 1;
+    }
   }
 
   const tables = [...current.tables];
   const byTitle = new Map(tables.map((table, index) => [table.title, index]));
-  for (const raw of payload.tables ?? []) {
+  for (const raw of want('tables') ? (payload.tables ?? []) : []) {
     const source = (raw ?? {}) as Partial<TTSRoleTable>;
     if (!source || typeof source !== 'object') continue;
     const title = asString(source.title).slice(0, 60);
@@ -316,10 +394,36 @@ export const applyRoleImport = (
     summary.charactersImported += characters.length;
     const index = title ? byTitle.get(title) : undefined;
     if (index !== undefined) {
-      // Same title: overwrite the characters, keep the local binding.
       const existing = tables[index]!;
-      tables[index] = { ...existing, characters, updatedAt: Date.now() };
-      summary.tablesOverwritten += 1;
+      if (tableMode === 'merge') {
+        // Same title: union by character name. An existing card keeps its id,
+        // voices and aliases; only genuinely new names are appended. Bindings
+        // (bookKey/scope/enabled) are left exactly as they were.
+        const byName = new Map(existing.characters.map((c) => [c.name, c]));
+        const merged = [...existing.characters];
+        for (const incoming of characters) {
+          const local = byName.get(incoming.name);
+          if (!local) {
+            merged.push(incoming);
+            byName.set(incoming.name, incoming);
+            continue;
+          }
+          const aliases = [...new Set([...local.aliases, ...incoming.aliases])].filter(
+            (a) => a !== local.name,
+          );
+          const voiceByLang = { ...incoming.voiceByLang, ...local.voiceByLang };
+          const updated = { ...local, aliases, voiceByLang };
+          const at = merged.findIndex((c) => c.name === incoming.name);
+          if (at >= 0) merged[at] = updated;
+          byName.set(incoming.name, updated);
+        }
+        tables[index] = { ...existing, characters: merged, updatedAt: Date.now() };
+        summary.tablesMerged += 1;
+      } else {
+        // Same title: overwrite the characters, keep the local binding.
+        tables[index] = { ...existing, characters, updatedAt: Date.now() };
+        summary.tablesOverwritten += 1;
+      }
     } else {
       const created: TTSRoleTable = {
         id: asString(source.id) || `role-${Date.now()}-${Math.random().toString(36).slice(2, 8)}`,
@@ -336,5 +440,69 @@ export const applyRoleImport = (
     }
   }
 
-  return { tables, pool: nextPool, groupEnabled, summary };
+  // ---- prompts (v2) ---------------------------------------------------------
+  let systemPrompts: ExportedSystemPrompts | undefined;
+  let importedUsers:
+    | { name: string; prompt: string; kind: PromptKind; savedAt: number }[]
+    | undefined;
+  if (want('prompts') && payload.prompts) {
+    // System prompts: only non-empty values from the file replace anything;
+    // an empty string means "leave the local settings alone".
+    const sys: ExportedSystemPrompts = {};
+    for (const kind of PROMPT_KINDS) {
+      const value = String(payload.prompts.system?.[kind] ?? '').trim();
+      if (value) {
+        sys[kind] = value;
+        summary.promptsSystem += 1;
+      }
+    }
+    if (Object.keys(sys).length) systemPrompts = sys;
+
+    // User prompts: keep BOTH copies on a name clash. The file's entry is
+    // renamed to "name (N)" with the smallest N that is free for that kind.
+    const nextUsers = [...(current.userPrompts ?? [])];
+    const takenByKind = new Map<PromptKind, Set<string>>();
+    for (const entry of nextUsers) {
+      if (!takenByKind.has(entry.kind)) takenByKind.set(entry.kind, new Set());
+      takenByKind.get(entry.kind)!.add(entry.name);
+    }
+    const freeName = (kind: PromptKind, base: string): string => {
+      const taken = takenByKind.get(kind) ?? new Set<string>();
+      if (!taken.has(base)) {
+        taken.add(base);
+        return base;
+      }
+      let n = 2;
+      while (taken.has(`${base} (${n})`)) n += 1;
+      const name = `${base} (${n})`;
+      taken.add(name);
+      return name;
+    };
+    importedUsers = [];
+    for (const kind of PROMPT_KINDS) {
+      for (const entry of payload.prompts.users?.[kind] ?? []) {
+        const name = freeName(kind, asString(entry?.name).trim() || '未命名提示词');
+        const imported = {
+          name,
+          prompt: asString(entry?.prompt),
+          kind,
+          savedAt: Number(entry?.savedAt) || Date.now(),
+        };
+        nextUsers.push(imported);
+        importedUsers.push(imported);
+        summary.promptsUsers += 1;
+      }
+    }
+    // The caller appends these to its own library with freshly minted ids;
+    // `importedUsers` carries the already clash-renamed names.
+  }
+
+  return {
+    tables,
+    pool: nextPool,
+    groupEnabled,
+    ...(systemPrompts ? { systemPrompts } : {}),
+    ...(importedUsers ? { userPrompts: importedUsers } : {}),
+    summary,
+  };
 };

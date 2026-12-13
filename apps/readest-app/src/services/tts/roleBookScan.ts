@@ -321,7 +321,7 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       const detected = await aiDetectSpeakers({
         paragraphs,
         aiSettings,
-        bookPrompt: useTTSRoleStore.getState().bookConfig.bookPrompt ?? '',
+        bookPrompt: useTTSRoleStore.getState().userPromptOf('speaker'),
         tables: activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey),
         lang,
         signal: controller.signal,

@@ -558,7 +558,9 @@ const recognizeSection = async (args: {
   const aiSettings = useSettingsStore.getState().settings?.aiSettings;
   if (!aiSettings) return { text: '', added: 0, recognised: 0 };
   const store = useTTSRoleStore.getState();
-  const bookPrompt = store.bookConfig.bookPrompt ?? '';
+  // L174: each step takes its own user prompt; userPromptOf falls back to the
+  // legacy bookPrompt for books that never picked a step-scoped one.
+  const bookPrompt = store.userPromptOf('create');
   // Stop pressed during the fallback-fill step: no AI pass has begun, so do
   // not start 「提取角色」 at all.
   if (stopped()) return { text: _('Stopped after the current step'), added: 0, recognised: 0 };
@@ -663,7 +665,7 @@ const recognizeSection = async (args: {
     const judged = await aiJudgeGenderAndAge({
       characters: unjudged.map((item) => ({ name: item.name, aliases: item.aliases })),
       aiSettings,
-      bookPrompt,
+      bookPrompt: useTTSRoleStore.getState().userPromptOf('gender'),
     });
     for (const character of live().characters) {
       const ask = unjudged.find((item) => item.name === character.name);
@@ -689,7 +691,7 @@ const recognizeSection = async (args: {
   const detected = await aiDetectSpeakers({
     paragraphs,
     aiSettings,
-    bookPrompt,
+    bookPrompt: useTTSRoleStore.getState().userPromptOf('speaker'),
     tables: activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey),
     lang,
     onProgress: (done, total) => phase(`${_('Attributing dialogue…')} ${done}/${total}`),
@@ -823,7 +825,7 @@ export const fillGendersForBook = async (args: {
     aiJudgeGenderAndAge({
       characters: unjudged.map((item) => ({ name: item.name, aliases: item.aliases })),
       aiSettings,
-      bookPrompt: useTTSRoleStore.getState().bookConfig.bookPrompt ?? '',
+      bookPrompt: useTTSRoleStore.getState().userPromptOf('gender'),
     }),
   );
   let gender = 0;
@@ -863,7 +865,7 @@ export const detectSpeakersForBook = async (args: {
   const store = useTTSRoleStore.getState();
   const table = bookTableOf(store.globalConfig.tables, bookKey) ?? store.ensureBookTable(envConfig);
   if (!table) throw new Error(_('No character table for this book'));
-  const bookPrompt = store.bookConfig.bookPrompt ?? '';
+  const bookPrompt = store.userPromptOf('speaker');
   phase(_('Attributing dialogue…'));
   const detected = await withForegroundAi(() =>
     aiDetectSpeakers({

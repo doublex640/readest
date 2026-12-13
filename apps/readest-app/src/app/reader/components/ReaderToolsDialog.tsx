@@ -8,6 +8,7 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
+import { useSettingsStore } from '@/store/settingsStore';
 import { getEnabledCustomTTSServices } from '@/store/customTTSStore';
 import { isCustomTTSAllowed } from '@/utils/access';
 import { loadVoiceLibrary, type VoiceLibrary } from '@/services/tts/voiceLibrary';
@@ -15,7 +16,11 @@ import type { TTSVoicesGroup } from '@/services/tts/types';
 import {
   parseRoleExport,
   serializeRoleExport,
+  PROMPT_KINDS,
   type RoleImportSummary,
+  type ExportedPrompts,
+  type RoleImportMode,
+  type PromptKind,
 } from '@/services/tts/roleTransfer';
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react';
 import { useFileSelector } from '@/hooks/useFileSelector';
@@ -104,6 +109,13 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
   const store = useTTSRoleStore();
   const [confirmClear, setConfirmClear] = useState<'tables' | 'pool' | null>(null);
   const [busy, setBusy] = useState(false);
+  // v2 import options: shown after a file is parsed, before it is applied.
+  const [pendingImport, setPendingImport] = useState<{
+    payload: import('@/services/tts/roleTransfer').RoleExportPayload;
+    sections: { tables: boolean; pool: boolean; prompts: boolean };
+    tables: 'overwrite' | 'merge';
+    pool: 'overwrite' | 'merge';
+  } | null>(null);
 
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 5000 });
@@ -115,10 +127,36 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
 
   const handleExport = () => {
     if (!appService) return;
+    // v2: pack the five system prompts (whitelisted — no keys) and every step's
+    // user prompts into the file. Only prompt CONTENT travels; which book uses
+    // which entry stays a local decision on the importing side.
+    const ai = useSettingsStore.getState().settings?.aiSettings;
+    const sysField: Record<PromptKind, string> = {
+      create: 'createSystemPrompt',
+      speaker: 'roleSystemPrompt',
+      gender: 'genderSystemPrompt',
+      voice: 'voiceSystemPrompt',
+      cleanup: 'cleanupSystemPrompt',
+    };
+    const system: Record<string, string> = {};
+    for (const kind of PROMPT_KINDS) {
+      const value = String(
+        (ai as unknown as Record<string, string> | undefined)?.[sysField[kind]] ?? '',
+      ).trim();
+      if (value) system[kind] = value;
+    }
+    const users = {} as ExportedPrompts['users'];
+    for (const kind of PROMPT_KINDS) {
+      users[kind] = (store.globalConfig.userPrompts ?? [])
+        .filter((entry) => entry.kind === kind)
+        .map((entry) => ({ name: entry.name, prompt: entry.prompt, savedAt: entry.savedAt }));
+    }
+    const prompts: ExportedPrompts = { system, users };
     const result = serializeRoleExport(
       store.globalConfig.tables ?? [],
       store.globalConfig.pool ?? [],
       store.globalConfig.groupEnabled,
+      prompts,
     );
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     void appService
@@ -167,19 +205,57 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
         );
         return;
       }
-      const summary = store.importRoles(envConfig, parsed.payload);
-      toast(
-        'success',
-        summary.charactersImported || summary.poolAdded || summary.tablesCreated
-          ? _('Imported: {{summary}}', { summary: importSummaryText(summary, _) })
-          : _('Nothing new to import'),
-      );
+      // v2: ask which sections to apply and how, before touching local data.
+      const hasPrompts = !!parsed.payload.prompts;
+      setPendingImport({
+        payload: parsed.payload,
+        sections: { tables: true, pool: true, prompts: hasPrompts },
+        tables: 'overwrite',
+        pool: 'merge',
+      });
     } catch (err) {
       console.warn('[roles] import failed', err);
       toast('error', _('Could not read this file'));
     } finally {
       setBusy(false);
     }
+  };
+
+  // Apply the chosen options. A pool 'overwrite' first snapshots each language's
+  // current pool into a saved scheme, so the user can switch back from the
+  // scheme dropdown — exactly the "delete from pool, not from the library" model.
+  const confirmImport = () => {
+    if (!pendingImport) return;
+    const { payload, sections, tables, pool } = pendingImport;
+    if (sections.pool && pool === 'overwrite') {
+      const langs = new Set<string>();
+      for (const item of store.globalConfig.pool ?? []) {
+        const lang =
+          String(item.lang || '')
+            .split('-')[0]!
+            .toLowerCase() || 'zh';
+        langs.add(lang);
+      }
+      const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
+      for (const lang of langs) {
+        store.savePoolSchemeAs(envConfig, lang, `${_('Before import')}-${stamp}`);
+      }
+    }
+    const mode: RoleImportMode = { sections, tables, pool };
+    const summary = store.importRoles(envConfig, payload, mode);
+    setPendingImport(null);
+    toast(
+      'success',
+      summary.charactersImported ||
+        summary.poolAdded ||
+        summary.poolOverwritten ||
+        summary.tablesCreated ||
+        summary.promptsUsers ||
+        summary.promptsSystem
+        ? _('Imported: {{summary}}', { summary: importSummaryText(summary, _) })
+        : _('Nothing new to import'),
+    );
+    close();
   };
 
   // Wording of the pending clear, `null` when no dialog is open.
@@ -236,6 +312,112 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
           onClick={() => setConfirmClear('pool')}
         />
       </Menu>
+      {pendingImport && (
+        <ModalPortal>
+          <dialog className='modal modal-open' aria-modal='true'>
+            <div className='modal-box max-w-sm'>
+              <h3 className='text-base font-semibold'>{_('Import Role Data')}</h3>
+              <p className='text-base-content/60 mt-1 text-xs'>
+                {_('Choose what to import and how.')}
+              </p>
+              <div className='mt-3 space-y-2 text-sm'>
+                <label className='flex items-center gap-2'>
+                  <input
+                    type='checkbox'
+                    className='checkbox checkbox-sm'
+                    checked={pendingImport.sections.tables}
+                    onChange={(e) =>
+                      setPendingImport({
+                        ...pendingImport,
+                        sections: { ...pendingImport.sections, tables: e.target.checked },
+                      })
+                    }
+                  />
+                  <span className='flex-1'>{_('Character tables')}</span>
+                  <select
+                    className='select select-xs'
+                    value={pendingImport.tables}
+                    disabled={!pendingImport.sections.tables}
+                    onChange={(e) =>
+                      setPendingImport({
+                        ...pendingImport,
+                        tables: e.target.value as 'overwrite' | 'merge',
+                      })
+                    }
+                  >
+                    <option value='overwrite'>{_('Overwrite')}</option>
+                    <option value='merge'>{_('Merge')}</option>
+                  </select>
+                </label>
+                <label className='flex items-center gap-2'>
+                  <input
+                    type='checkbox'
+                    className='checkbox checkbox-sm'
+                    checked={pendingImport.sections.pool}
+                    onChange={(e) =>
+                      setPendingImport({
+                        ...pendingImport,
+                        sections: { ...pendingImport.sections, pool: e.target.checked },
+                      })
+                    }
+                  />
+                  <span className='flex-1'>{_('Voice pool')}</span>
+                  <select
+                    className='select select-xs'
+                    value={pendingImport.pool}
+                    disabled={!pendingImport.sections.pool}
+                    onChange={(e) =>
+                      setPendingImport({
+                        ...pendingImport,
+                        pool: e.target.value as 'overwrite' | 'merge',
+                      })
+                    }
+                  >
+                    <option value='overwrite'>{_('Overwrite')}</option>
+                    <option value='merge'>{_('Merge')}</option>
+                  </select>
+                </label>
+                <label className='flex items-center gap-2'>
+                  <input
+                    type='checkbox'
+                    className='checkbox checkbox-sm'
+                    checked={pendingImport.sections.prompts}
+                    disabled={!pendingImport.payload.prompts}
+                    onChange={(e) =>
+                      setPendingImport({
+                        ...pendingImport,
+                        sections: { ...pendingImport.sections, prompts: e.target.checked },
+                      })
+                    }
+                  />
+                  <span>{_('Prompts (system + user)')}</span>
+                </label>
+                {pendingImport.sections.pool && pendingImport.pool === 'overwrite' && (
+                  <p className='text-warning text-xs'>
+                    {_(
+                      'The current pool will be saved as a scheme first; switch schemes to restore it.',
+                    )}
+                  </p>
+                )}
+              </div>
+              <div className='modal-action'>
+                <button className='btn btn-ghost btn-sm' onClick={() => setPendingImport(null)}>
+                  {_('Cancel')}
+                </button>
+                <button className='btn btn-contrast btn-sm' onClick={confirmImport}>
+                  {_('Import')}
+                </button>
+              </div>
+            </div>
+            <button
+              type='button'
+              aria-label={_('Close')}
+              className='modal-backdrop'
+              onClick={() => setPendingImport(null)}
+            />
+          </dialog>
+        </ModalPortal>
+      )}
       {clearCopy && (
         <ModalPortal>
           <dialog className='modal modal-open' aria-modal='true'>

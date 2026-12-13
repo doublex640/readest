@@ -703,6 +703,22 @@ export interface TTSBookPromptProfile {
   savedAt: number;
 }
 
+// LOCAL CUSTOMIZATION (L174): user prompts, one library for all five role-AI
+// steps. Kept as a NEW type/field set — the legacy `bookPromptProfiles` above
+// stays untouched so every saved scheme and every existing guard still reads.
+// `kind` is the step this entry belongs to; the same name in two steps are two
+// distinct entries (no cross-talk): a "cast sheet" for 创建角色 never shows up
+// under 性别判断.
+export type TTSUserPromptKind = 'create' | 'speaker' | 'gender' | 'voice' | 'cleanup';
+
+export interface TTSUserPromptEntry {
+  id: string;
+  name: string;
+  prompt: string;
+  kind: TTSUserPromptKind;
+  savedAt: number;
+}
+
 export interface TTSRoleVoicesConfig {
   // Book-level master switch. Absent/true = on; `false` reads the book
   // entirely with the language's default voice, cards and data untouched.
@@ -748,6 +764,16 @@ export interface TTSRoleVoicesConfig {
   // LOCAL CUSTOMIZATION (not upstream): every saved scheme of the whole
   // library. Global config only — a book config never carries the list.
   bookPromptProfiles?: TTSBookPromptProfile[];
+  // LOCAL CUSTOMIZATION (L174): the step-scoped user prompt library, global.
+  // Every entry names its `kind`; the UI shows only one step's entries at a
+  // time. Independent of the legacy `bookPromptProfiles` above.
+  userPrompts?: TTSUserPromptEntry[];
+  // Which user prompt each step currently uses, for THIS book only. Never
+  // exported (selection is the importing book's own decision).
+  userPromptSelection?: Partial<Record<TTSUserPromptKind, string>>;
+  // One-time migration marker: legacy bookPrompt/bookPromptProfiles have been
+  // folded into `userPrompts`, so the clone must not happen twice.
+  userPromptsMigrated?: boolean;
   // LOCAL CUSTOMIZATION (not upstream): AI speaker answers of this book. Kept
   // only for data written before speakers moved into the character table; the
   // load path migrates it into the book's table, and playback falls back to it

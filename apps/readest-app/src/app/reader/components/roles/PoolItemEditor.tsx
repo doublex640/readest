@@ -90,6 +90,14 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
   const [age, setAge] = useState<TTSRoleAge>(
     normalizeVoiceAge(item.age) || voiceAgeOf(item.engineId, item.voiceUri),
   );
+  // A hand-picked age outranks the catalog. Treat the age as manual when the
+  // entry already differs from the catalog (a previous save the user changed)
+  // or when the user edits it in this session; only then does re-picking a
+  // voice keep it instead of snapping back to the static table's value.
+  const ageTouched = useRef<boolean>(
+    !!normalizeVoiceAge(item.age) &&
+      normalizeVoiceAge(item.age) !== voiceAgeOf(item.engineId, item.voiceUri),
+  );
   const [category, setCategory] = useState<TTSRolePoolCategory>(item.category);
   const [lang, setLang] = useState(item.lang);
   const [style, setStyle] = useState(initialStyle?.style ?? item.style ?? 'Default');
@@ -170,7 +178,8 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
       }
     }
     // Age follows the voice the same way; '' means the catalog has no answer.
-    setAge(voiceAgeOf(flat.engineId, flat.voice.id));
+    // A hand-picked age is the user's choice and survives a voice re-pick.
+    if (!ageTouched.current) setAge(voiceAgeOf(flat.engineId, flat.voice.id));
     const options = styleSettings.getOptions(flat.voice.id);
     setStyle(options?.style ?? 'Default');
     setStyleDegree(options?.styleDegree ?? '1.0');
@@ -380,7 +389,10 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
             className={controlClass}
             value={age}
             aria-label={_('Age')}
-            onChange={(event) => setAge(event.target.value as TTSRoleAge)}
+            onChange={(event) => {
+              ageTouched.current = true;
+              setAge(event.target.value as TTSRoleAge);
+            }}
           >
             <option value=''>{_('Unknown')}</option>
             {VOICE_AGES.map((option) => (
