@@ -1090,6 +1090,17 @@ export const speakerAnswersOf = (
   // repair: block 4 of 射雕 carries a self-introduction, so after the repair the
   // answers no longer all match and the check would miss a fanned-out run.
   const blanket = speakerAnswerIsBlanket(paragraph, base, tables);
+  // LOCAL CUSTOMIZATION (L170): a model answering a multi-quote paragraph with a
+  // SINGLE name means 「every quote here is this person」 — e.g. 麦格's three
+  // speeches split by 「她猛地把头转向…窗口。」, or 邓布利多's two split by
+  // 「麦格教授打了个寒战，可邓布利多在掰…雪糕」. `base` only carried it to the
+  // first block, so the rest stayed null and fell back to the generic voice —
+  // the recurring 「我都听见了…」/「要是我们还继续…」 complaint. When exactly one
+  // name came back and nothing proves a second speaker (blanket is false), that
+  // name owns every still-unattributed quote. A fanned-out SAME name three or
+  // more times (射雕's six 张十五) never reaches here as a single name.
+  const modelNamed = answers.filter((a): a is string => Boolean(a && a.trim()));
+  const fannedSingle = modelNamed.length === 1 && cores.length > 1 ? modelNamed[0]! : null;
 
   return cores.map((core, index) => {
     const certain = proven[index];
@@ -1097,7 +1108,7 @@ export const speakerAnswersOf = (
     // The model fanned one name across the whole paragraph, so its answer for
     // this quote is worth nothing; leave it unattributed instead of guessing.
     if (blanket) return null;
-    const answer = base[index] ?? null;
+    const answer = base[index] ?? fannedSingle;
     const addressed = vocativeTargetOf(core, tables);
     if (addressed && answer === addressed) return null;
     return answer;

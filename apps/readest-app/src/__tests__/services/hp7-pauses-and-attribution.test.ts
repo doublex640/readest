@@ -12,17 +12,33 @@ import {
 } from '@/services/tts/speakerMap';
 import { parseSSMLMarks, splitQuotedAttributionMarks } from '@/utils/ssml';
 
-// Pauses: a MIRROR of the punctuation part of TTSController.#preprocessSSML.
-// Keep in sync with that method. Ellipsis must become a comma (a pause the TTS
-// engine honours) rather than a space (which Chinese engines read straight
-// through); a short parenthetical must drop its closing bracket so the comma
-// after it pauses. normalizeSpokenText is deliberately NOT changed, so stored
-// AI-answer keys keep resolving.
-const spokenPause = (t: string) =>
+// Pauses: a MIRROR of TTSController.#applySpokenPauses (L169), which runs on the
+// SPOKEN copy only, AFTER `authored` is captured. Ellipsis becomes a comma (a
+// pause the engine honours) and a cited word loses its quote marks so the comma
+// after it is heard. Crucially, #preprocessSSML (which produces `authored`, the
+// AI-answer key source) keeps the old space form — the two must NOT be mixed.
+const spokenPause = (t: string): string => {
+  const QUOTED_WORD_BEFORE =
+    /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|称做|称作|名叫|称为|所谓|写上|写着|念作)$/;
+  const QUOTED_WORD_AFTER = /^(?:这个名字|这个词|这几个字|这两个字|三个字|一词|二字|这词)/;
+  let out = t.replace(/……/g, '，').replace(/（[“「『]([^”」』]{1,12})[”」』]）/g, '，$1');
+  out = out.replace(/[“「『]([^”」』"]{1,8})[”」』"]/g, (whole, inner, offset, all) => {
+    const before = all.slice(Math.max(0, offset - 6), offset);
+    const after = all.slice(offset + whole.length, offset + whole.length + 6);
+    return QUOTED_WORD_BEFORE.test(before) || QUOTED_WORD_AFTER.test(after) ? inner : whole;
+  });
+  return out;
+};
+
+// Mirror of the punctuation part of #preprocessSSML — what `authored` is made
+// from. This must agree with normalizeSpokenText (the recognition-time key).
+const authoredOf = (t: string) =>
   t
     .replace(/[–—]/g, ',')
-    .replace(/……/g, '，')
-    .replace(/（([“「『][^”」』]{1,12}[”」』])）/g, '，$1');
+    .replace(/\.{3,}/g, '   ')
+    .replace(/……/g, '  ')
+    .replace(/\*/g, ' ')
+    .replace(/·/g, ' ');
 
 describe('HP7 spoken pauses', () => {
   it('ellipses become pausing commas, not silent spaces', () => {
@@ -32,10 +48,30 @@ describe('HP7 spoken pauses', () => {
     );
   });
 
-  it('a short parenthetical drops its closing bracket so the following comma pauses', () => {
-    expect(spokenPause('还学会了一个新词（“决不”），德思礼先生也尽量表现得正常。')).toBe(
-      '还学会了一个新词，“决不”，德思礼先生也尽量表现得正常。',
+  it('a cited word before a comma loses its quote so the comma is heard', () => {
+    expect(spokenPause('他还想到自己被称做“麻瓜”，不知这是什么意思。')).toBe(
+      '他还想到自己被称做麻瓜，不知这是什么意思。',
     );
+    expect(spokenPause('还学会了一个新词（“决不”），德思礼先生也尽量表现得正常。')).toBe(
+      '还学会了一个新词，决不，德思礼先生也尽量表现得正常。',
+    );
+  });
+
+  it('L169 REGRESSION: the pause transform must not change the AI-answer key', () => {
+    // L167 applied the comma inside #preprocessSSML, so `authored` — and thus
+    // the playback key — no longer matched the recognition key for any quote
+    // containing ……. The pause now runs on the spoken copy only; authored must
+    // stay byte-for-byte in the old space form so the keys are equal again.
+    for (const text of [
+      '“哦，我是想……说不定……这跟……你知道……”',
+      '“我都听见了。成群的猫头鹰……流星雨……”',
+      '“去……去！”德思礼先生大喝道。',
+    ]) {
+      expect(speakerParagraphKey(authoredOf(text))).toBe(speakerParagraphKey(text));
+      // And the spoken form, while audible, is deliberately a DIFFERENT key —
+      // proving the pause never leaked back into the key source.
+      expect(speakerParagraphKey(spokenPause(text))).not.toBe(speakerParagraphKey(text));
+    }
   });
 });
 
@@ -129,5 +165,10 @@ describe('HP7 attribution against the marked ground truth', () => {
     const p =
       '“我亲爱的教授，像您这样的明白人，总该可以直呼他的大名吧？什么神秘人不神秘人的，全都是瞎扯淡——十一年了，我一直想方设法说服大家，直呼他本人的名字：伏地魔，”麦格教授打了个寒战，可邓布利多在掰两块粘在一起的雪糕，似乎没有留意，“要是我们还继续叫神秘人神秘人的，一切就都乱套了。我看直呼伏地魔的大名也没有任何理由害怕。”';
     expect(resolve(p, ['邓布利多', '邓布利多'])).toEqual(['邓布利多', '旁白', '邓布利多']);
+  });
+
+  it('我是想……说不定… belongs to 弗农姨父', () => {
+    const p = '“哦，我是想……说不定……这跟……你知道……她那一伙人有关系……”';
+    expect(resolve(p, ['弗农姨父'])).toEqual(['弗农姨父']);
   });
 });

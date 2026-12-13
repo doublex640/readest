@@ -2240,22 +2240,19 @@ export class TTSController extends EventTarget {
 
   async #preprocessSSML(ssml?: string) {
     if (!ssml) return;
-    // LOCAL CUSTOMIZATION (L167): ellipsis used to become two plain spaces.
-    // Chinese TTS engines do not pause on spaces, so 「去……去！」 read straight
-    // through. Turn it into a comma, which every engine pauses on, for the
-    // hesitation the punctuation asks for. Same for a short parenthetical
-    // aside: 「新词（“决不”），德思礼」 was heard as 「决不德思礼」 because the
-    // full-width brackets were swallowed; dropping the closing bracket leaves
-    // the following comma to do its job. This is the SPOKEN text only —
-    // normalizeSpokenText (the AI-answer key) stays as it was, so stored
-    // answers are not invalidated.
+    // LOCAL CUSTOMIZATION (L167/L169): ellipsis normally becomes two plain
+    // spaces here — which is ALSO what normalizeSpokenText does to the AI-answer
+    // key. Turning it into a pausing comma in THIS method broke that key: the
+    // authored copy below is captured from this output, so playback looked up
+    // answers under a different key and every quote with …… fell back to the
+    // generic voice (reported again 2026-12-13). The pause is now applied to
+    // the SPOKEN copy only, after `authored` is captured — see #applySpokenPauses.
     ssml = ssml
       .replace(/<emphasis[^>]*>([^<]+)<\/emphasis>/g, '$1')
       .replace(/[–—]/g, ',')
       .replace('<break/>', ' ')
       .replace(/\.{3,}/g, '   ')
-      .replace(/……/g, '，')
-      .replace(/（([“「『][^”」』]{1,12}[”」』])）/g, '，$1')
+      .replace(/……/g, '  ')
       .replace(/\*/g, ' ')
       .replace(/·/g, ' ');
     if (this.ttsTargetLang) {
@@ -2302,11 +2299,44 @@ export class TTSController extends EventTarget {
     // voices are injected (mark names and attributes are untouched).
     ssml = normalizeSSMLFractions(ssml, this.ttsTargetLang || this.ttsLang || '');
 
+    // LOCAL CUSTOMIZATION (L169): audible pauses, on the SPOKEN copy only and
+    // AFTER `authored` was captured — so the AI-answer key (built from authored)
+    // still matches the recognition-time key. L167 applied these inside
+    // #preprocessSSML and silently broke every quote containing …… .
+    ssml = this.#applySpokenPauses(ssml);
+
     // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
     // engine speaks, while the sentences are matched on `authored`.
     ssml = this.#applyRoleVoices(ssml, authored);
 
     return ssml;
+  }
+
+  /**
+   * Make ellipses and cited words pause, without touching the text used for
+   * detection / AI-answer keys. Chinese engines ignore the plain spaces that
+   * `……` normally becomes, but do pause on a comma. A quoted WORD that names a
+   * term (`被称做“麻瓜”，` / `新词（“决不”），`) keeps its closing quote glued
+   * to the comma, which the engine swallows; dropping that quote leaves the
+   * comma after a character, where it pauses just like the ellipsis comma.
+   */
+  #applySpokenPauses(ssml: string): string {
+    const QUOTED_WORD_BEFORE =
+      /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|称做|称作|名叫|称为|所谓|写上|写着|念作)$/;
+    const QUOTED_WORD_AFTER = /^(?:这个名字|这个词|这几个字|这两个字|三个字|一词|二字|这词)/;
+    let out = ssml
+      .replace(/……/g, '，')
+      // A bracketed quoted term: 「新词（“决不”），」 → 「新词，决不，」.
+      // Drop the quotes too, so the closing comma does not glue to a ” and get
+      // swallowed by the engine (the 「决不德思礼」 run-on the user heard).
+      .replace(/（[“「『]([^”」』]{1,12})[”」』]）/g, '，$1');
+    // Cited word: remove just its quote marks so a following comma is heard.
+    out = out.replace(/[“「『]([^”」』"]{1,8})[”」』"]/g, (whole, inner, offset, all) => {
+      const before = all.slice(Math.max(0, offset - 6), offset);
+      const after = all.slice(offset + whole.length, offset + whole.length + 6);
+      return QUOTED_WORD_BEFORE.test(before) || QUOTED_WORD_AFTER.test(after) ? inner : whole;
+    });
+    return out;
   }
 
   // LOCAL CUSTOMIZATION (L94): multi-role narration. The paragraph's sentences
