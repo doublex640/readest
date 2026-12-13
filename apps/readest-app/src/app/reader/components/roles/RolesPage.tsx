@@ -25,14 +25,22 @@ import type {
   TTSRoleAge,
   TTSRoleCharacter,
   TTSRoleGender,
+  TTSRoleStep,
   TTSRoleTable,
   TTSRoleTableScope,
   TTSRoleVoice,
 } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { suggestCharacterNames } from '@/services/tts/roleDetect';
-import { aiCleanupCharacters, aiCreateReady } from '@/services/tts/roleAi';
+import {
+  aiCleanupCharacters,
+  aiCreateReady,
+  roleBatchOf,
+  roleMaxCharactersOf,
+  roleTimeoutOf,
+} from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
+import { bookSectionCount, collectBookParagraphs } from '@/services/tts/roleBookScope';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { VOICE_AGE_LABEL, VOICE_AGES } from '@/services/tts/voiceAge';
 import {
@@ -64,14 +72,15 @@ import {
   useRoleVoicePreview,
 } from './roleUi';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
+import { StepDialog, type StepPlan } from './roleStepDialog';
 import {
   RecognizeDialog,
   ScanBar,
-  detectSpeakersForBook,
   fillGendersForBook,
   recognizeRunningLabel,
   useRoleRecognize,
 } from './roleRecognizeRun';
+import { startRoleScan } from '@/services/tts/roleBookScan';
 
 // LOCAL CUSTOMIZATION (not upstream): the character table page, rebuilt around
 // the registry model (v2) and the browser reading plugin's card layout.
@@ -215,13 +224,23 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // in the book-wide toolbar, so its chips are rendered there too; the id still
   // matters so a chip lands on the table that was actually scanned.
   const [ruleTargetId, setRuleTargetId] = useState<string | null>(null);
-  // LOCAL CUSTOMIZATION (L124): standalone per-book steps. Each step has its
-  // own busy slot so two AI passes never overlap; the toolbar shows a phase
-  // line while one is running and the result toast is the completion signal.
-  const [singleBusy, setSingleBusy] = useState<
-    'extract' | 'gender' | 'speaker' | 'assign' | 'clean' | null
-  >(null);
+  // LOCAL CUSTOMIZATION (L124): standalone per-book steps. One task at a time —
+  // the busy slot lives in the store so it survives a settings-tab switch (the
+  // tools dialog unmounts this page), and it is shared with 「AI 识别」 so a
+  // foreground step and a recognition/book scan can never overlap.
+  const stepBusy = useTTSRoleStore((state) => state.stepBusy);
+  const setStepBusy = useTTSRoleStore((state) => state.setStepBusy);
+  // Live guard, read from the store at call time: a step must refuse to start
+  // while recognition / a book scan / another step is running, even though the
+  // handlers are declared before `recognize` below.
+  const roleTaskRunning = (): boolean => {
+    const state = useTTSRoleStore.getState();
+    return !!state.stepBusy || !!state.recognize || !!state.assignBusy;
+  };
   const [singlePhase, setSinglePhase] = useState('');
+  // Plan-first confirmation for the five standalone steps: the dialog shows the
+  // data scope and the estimated cost before any work starts.
+  const [stepPlan, setStepPlan] = useState<StepPlan | null>(null);
   // AI cleanup only proposes names; nothing is deleted until the user confirms.
   // `names` is everything to delete (evidence + model), `aiNames` is the model's
   // half alone so the dialog can show why each name is on the list.
@@ -307,25 +326,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
       .filter((text) => text.length > 0);
   };
 
-  // Every section the renderer currently holds, not just the first one. Used
-  // only as EVIDENCE when cleaning the cast: foliate renders a few sections at a
-  // time, so "absent here" is not "absent from the book" and must never delete
-  // on its own.
-  const loadedParagraphs = (): string[] => {
-    const view = bookKey ? useReaderStore.getState().getView(bookKey) : null;
-    const contents = view?.renderer?.getContents?.() ?? [];
-    const out: string[] = [];
-    for (const content of contents) {
-      const body = content?.doc?.body;
-      if (!body) continue;
-      for (const el of Array.from(body.querySelectorAll('p, li, blockquote, h1, h2, h3, h4'))) {
-        const text = el.textContent?.trim();
-        if (text) out.push(text);
-      }
-    }
-    return out;
-  };
-
   // Suggestions land on the card that ran the extraction; with no card picked
   // they fall back to the book's newest table (created on demand). A chip that
   // carries gender/aliases writes them onto the fresh character.
@@ -366,16 +366,31 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // to produce a usable cast in one click, not another set of chips to confirm.
   // Once a table already takes part in this book, keep the old flow (chips the
   // user confirms one by one), so an existing cast is never silently changed.
-  const handleExtract = () => {
-    if (!bookKey || singleBusy) return;
-    const paragraphs = chapterParagraphs();
-    if (!paragraphs.length) {
-      toast('warning', _('Open a chapter with text first'));
-      return;
-    }
-    setSingleBusy('extract');
+  const handleExtract = async () => {
+    if (!bookKey || roleTaskRunning()) return;
+    setStepBusy('extract');
+    setSinglePhase(_('Reading the whole book to find characters…'));
     try {
-      const names = suggestCharacterNames(paragraphs);
+      // Rule extraction over the WHOLE book, not the open section. Counting all
+      // paragraphs at once gives a book-wide frequency, so the cap keeps the
+      // protagonists and drops walk-ons. No AI request: this is the local rule
+      // scanner, just fed every section.
+      const sections = await collectBookParagraphs({
+        bookKey,
+        onProgress: (done, total) =>
+          setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
+      });
+      setSinglePhase('');
+      const allParagraphs = sections.flatMap((section) => section.paragraphs);
+      if (!allParagraphs.length) {
+        toast('warning', _('Open a chapter with text first'));
+        return;
+      }
+      const ai = useSettingsStore.getState().settings?.aiSettings;
+      const limit = roleMaxCharactersOf(ai);
+      const names = suggestCharacterNames(allParagraphs)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, limit);
       const hash = bookHashOf(bookKey);
       const hasTable = (store.globalConfig.tables ?? []).some(
         (item) =>
@@ -401,9 +416,15 @@ const RolesPage: React.FC<RolesPageProps> = ({
       const table = ensureBookTable(envConfig);
       setRuleTargetId(table?.id ?? null);
       setRuleSuggestions(names.map((item) => ({ name: item.name, count: item.count })));
-      if (!names.length) toast('warning', _('No speaker names found in this chapter'));
+      if (!names.length) toast('warning', _('No speaker names found in this book'));
+    } catch (err) {
+      toast(
+        'error',
+        _('Reading the book failed: {{error}}', { error: (err as Error).message || String(err) }),
+      );
     } finally {
-      setSingleBusy(null);
+      setSinglePhase('');
+      setStepBusy(null);
     }
   };
 
@@ -441,10 +462,26 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('warning', _('No characters to clean in this table'));
       return;
     }
-    // Without the chapter's text every name counts as "not in the text", so a
-    // pass here would propose the whole cast. Refuse instead.
+    // Evidence now comes from the WHOLE book, not the open section: a name in
+    // any chapter is real. Refuse only when no section could be read at all.
     const paragraphs = chapterParagraphs();
-    if (!paragraphs.length) {
+    setSinglePhase(_('Reading the whole book to check the cast…'));
+    let bookBody = paragraphs.join('').replace(/\s+/g, '');
+    try {
+      const sections = await collectBookParagraphs({
+        bookKey: bookKey ?? '',
+        onProgress: (done, total) =>
+          setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
+      });
+      bookBody = sections
+        .map((section) => section.paragraphs.join(''))
+        .join('')
+        .replace(/\s+/g, '');
+    } catch (err) {
+      console.warn('[roles] whole-book cleanup scan failed', err);
+    }
+    setSinglePhase('');
+    if (!bookBody) {
       toast('warning', _('Open a chapter with text first'));
       return;
     }
@@ -463,15 +500,15 @@ const RolesPage: React.FC<RolesPageProps> = ({
     }
     const live = pruned.table;
 
-    // ---- ② local evidence ----------------------------------------------------
+    // ---- ② local evidence (whole book) --------------------------------------
     const chapterBody = paragraphs.join('').replace(/\s+/g, '');
-    const loadedBody = loadedParagraphs().join('').replace(/\s+/g, '') || chapterBody;
     // The rules live in `roleCleanup` so they can be tested without a DOM: a
-    // name this chapter contains (or already heard speaking) is never a suspect,
-    // and one character always survives.
+    // name anywhere in the book (or already heard speaking) is never a suspect,
+    // and one character always survives. `bookBody` is now the whole book, so
+    // `zeroHit` really means "absent from the entire book".
     const plan = planCleanupCandidates(live.characters, {
       chapterBody,
-      bookBody: loadedBody,
+      bookBody,
       locatedOf: (id) => hits.byRole.get(id) || 0,
     });
     const { candidates, zeroHit } = plan;
@@ -541,7 +578,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
   const bookTable = () => ensureBookTable(envConfig);
 
   const runFillGenders = async () => {
-    if (!bookKey || singleBusy) return;
+    if (!bookKey || roleTaskRunning()) return;
     const table = bookTable();
     if (!table?.characters.length) {
       toast('warning', _('Add characters to this book first'));
@@ -551,7 +588,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
       return;
     }
-    setSingleBusy('gender');
+    setStepBusy('gender');
     setSinglePhase(_('Judging genders…'));
     try {
       const result = await fillGendersForBook({
@@ -572,71 +609,103 @@ const RolesPage: React.FC<RolesPageProps> = ({
         _('AI request failed: {{error}}', { error: (err as Error).message || String(err) }),
       );
     } finally {
-      setSingleBusy(null);
+      setStepBusy(null);
       setSinglePhase('');
     }
   };
 
   const runDetectSpeakers = async () => {
-    if (!bookKey || singleBusy) return;
-    const paragraphs = chapterParagraphs();
-    if (!paragraphs.length) {
-      toast('warning', _('Open a chapter with text first'));
-      return;
-    }
+    if (!bookKey || roleTaskRunning()) return;
     if (!aiCreateReady(useSettingsStore.getState().settings?.aiSettings)) {
       toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
       return;
     }
-    setSingleBusy('speaker');
-    setSinglePhase(_('Attributing dialogue…'));
+    const table = bookTable();
+    if (!table) {
+      toast('warning', _('Add characters to this book first'));
+      return;
+    }
+    setStepBusy('speaker');
+    setSinglePhase(_('Scanning the whole book for speakers…'));
+    // Mirror the full-flow scan: read every section (ledger skips ones already
+    // answered) and attribute dialogue to speakers across the whole book.
+    // `stepBusy('speaker')` holds every button grey until the scan finishes.
+    let unsubscribe: (() => void) | null = null;
     try {
-      const result = await detectSpeakersForBook({
+      unsubscribe = useTTSRoleStore.subscribe((state, prev) => {
+        if (state.scan === prev.scan || !state.scan || state.scan.bookKey !== bookKey) return;
+        if (state.scan.total > 0) {
+          setSinglePhase(
+            _('Scanning the whole book… {{done}}/{{total}}', {
+              done: state.scan.done,
+              total: state.scan.total,
+            }),
+          );
+        }
+      });
+      const summary = await startRoleScan({
         envConfig,
         bookKey,
         lang,
-        phase: setSinglePhase,
-        _,
+        tableId: table.id,
+        fromIndex: 0,
       });
-      toast('success', _('{{count}} dialogue lines attributed', { count: result.attributed }));
+      if (summary.busy) {
+        toast('warning', _('Another scan of this book is already running'));
+      } else if (summary.error) {
+        toast('error', _('Whole-book scan failed: {{error}}', { error: summary.error }));
+      } else if (summary.stopped) {
+        toast('warning', _('Whole-book scan stopped — everything already recognised is kept'));
+      } else {
+        toast(
+          'success',
+          _('Whole-book scan finished: {{scanned}} sections recognised, {{cached}} already done', {
+            scanned: summary.scanned,
+            cached: summary.cached,
+          }),
+        );
+      }
     } catch (err) {
       toast(
         'error',
         _('AI request failed: {{error}}', { error: (err as Error).message || String(err) }),
       );
     } finally {
-      setSingleBusy(null);
+      unsubscribe?.();
+      useTTSRoleStore.getState().setScan(null);
+      setStepBusy(null);
       setSinglePhase('');
     }
   };
 
   const runAssignBookVoices = async () => {
-    if (!bookKey || singleBusy || assigningId) return;
+    if (!bookKey || roleTaskRunning() || assigningId) return;
     const table = bookTable();
     if (!table?.characters.length) {
       toast('warning', _('Add characters to this book first'));
       return;
     }
-    setSingleBusy('assign');
+    setStepBusy('assign');
     try {
       await handleAssignVoices(table);
     } finally {
-      setSingleBusy(null);
+      setStepBusy(null);
     }
   };
 
   const runCleanBook = async () => {
-    if (!bookKey || singleBusy || aiBusy) return;
+    if (!bookKey || roleTaskRunning() || aiBusy) return;
     const table = bookTable();
     if (!table) {
       toast('warning', _('Add characters to this book first'));
       return;
     }
-    setSingleBusy('clean');
+    setStepBusy('clean');
     try {
       await handleCleanup(table);
     } finally {
-      setSingleBusy(null);
+      setSinglePhase('');
+      setStepBusy(null);
     }
   };
 
@@ -650,6 +719,89 @@ const RolesPage: React.FC<RolesPageProps> = ({
     groups,
     assignVoices: handleAssignVoices,
   });
+  // One task at a time: any running role task greys out every role button,
+  // including the full-flow button. Store-backed flags survive tab switches.
+  const anyBusy = !!stepBusy || recognize.busy || !!assigningId;
+
+  // ---- plan-first confirmation for the five standalone steps ----------------
+  const openStep = (step: TTSRoleStep) => {
+    if (!bookKey || anyBusy) return;
+    const ai = useSettingsStore.getState().settings?.aiSettings;
+    const ready = aiCreateReady(ai);
+    const batch = roleBatchOf(ai);
+    const model = ai?.openrouterModel || ai?.ollamaModel || '';
+    const timeoutSec = Math.round(roleTimeoutOf(ai) / 1000);
+    const sections = bookSectionCount(bookKey);
+    const table = bookTable();
+    const characters = table?.characters.length ?? 0;
+    const needsAi = step !== 'assign' && step !== 'extract';
+    const warning =
+      needsAi && !ready ? _('AI is not configured — this step cannot run') : undefined;
+    let title = '';
+    let scope = '';
+    let detail = '';
+    let requests = 0;
+    switch (step) {
+      case 'extract':
+        title = _('Extract Characters');
+        scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
+        detail = _('Find speaker names across the book with the local rule scanner.');
+        requests = 0;
+        break;
+      case 'gender':
+        title = _('Fill Genders');
+        scope = _('Scope: every character in this book’s table ({{count}} characters).', {
+          count: characters,
+        });
+        detail = _('Infer gender and age for characters that lack them.');
+        requests = 1;
+        break;
+      case 'speaker':
+        title = _('Detect Speakers');
+        scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
+        detail = _('Attribute dialogue across the book to its speakers.');
+        requests = Math.max(1, sections);
+        break;
+      case 'assign':
+        title = _('Assign Voices');
+        scope = _('Scope: every character in this book’s table ({{count}} characters).', {
+          count: characters,
+        });
+        detail = _('Give every character in this book a voice from the pool.');
+        requests = 0;
+        break;
+      case 'clean':
+        title = _('Clean Characters');
+        scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
+        detail = _('Remove characters that never appear anywhere in this book.');
+        requests = 1;
+        break;
+    }
+    setStepPlan({ step, title, scope, detail, requests, batch, model, timeoutSec, warning });
+  };
+
+  const confirmStep = () => {
+    const plan = stepPlan;
+    setStepPlan(null);
+    if (!plan || plan.warning) return;
+    switch (plan.step) {
+      case 'extract':
+        void handleExtract();
+        break;
+      case 'gender':
+        void runFillGenders();
+        break;
+      case 'speaker':
+        void runDetectSpeakers();
+        break;
+      case 'assign':
+        void runAssignBookVoices();
+        break;
+      case 'clean':
+        void runCleanBook();
+        break;
+    }
+  };
 
   const handleCreateTable = () => {
     const title = String(book?.title || '')
@@ -843,11 +995,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
           {_('New Character Table')}
         </button>
         <button
-          className={clsx(
-            'btn btn-ghost btn-sm h-9 gap-1.5 px-3',
-            recognize.busy && 'btn-disabled',
-          )}
-          disabled={!bookKey || recognize.busy}
+          className={clsx('btn btn-ghost btn-sm h-9 gap-1.5 px-3', anyBusy && 'btn-disabled')}
+          disabled={!bookKey || anyBusy}
           onClick={recognize.open}
           title={
             recognize.stage === 'book'
@@ -917,8 +1066,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
         <div className='grid grid-cols-2 gap-2 sm:grid-cols-5'>
           <button
             className='btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal'
-            disabled={!bookKey || !!singleBusy}
-            onClick={handleExtract}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('extract')}
             title={_('Find speaker names in this chapter')}
           >
             <MdAutoFixHigh className='h-4 w-4 shrink-0' />
@@ -929,10 +1078,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
           <button
             className={clsx(
               'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-              singleBusy === 'gender' && 'btn-disabled',
+              stepBusy === 'gender' && 'btn-disabled',
             )}
-            disabled={!bookKey || !!singleBusy}
-            onClick={() => void runFillGenders()}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('gender')}
             title={_('Infer gender and age for characters without them')}
           >
             <MdFace className='h-4 w-4 shrink-0' />
@@ -943,10 +1092,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
           <button
             className={clsx(
               'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-              singleBusy === 'speaker' && 'btn-disabled',
+              stepBusy === 'speaker' && 'btn-disabled',
             )}
-            disabled={!bookKey || !!singleBusy}
-            onClick={() => void runDetectSpeakers()}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('speaker')}
             title={_("Attribute this chapter's dialogue to its speakers")}
           >
             <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
@@ -957,10 +1106,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
           <button
             className={clsx(
               'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-              singleBusy === 'assign' && 'btn-disabled',
+              stepBusy === 'assign' && 'btn-disabled',
             )}
-            disabled={!bookKey || !!singleBusy}
-            onClick={() => void runAssignBookVoices()}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('assign')}
             title={_('Give every character in this book a voice')}
           >
             <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
@@ -971,10 +1120,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
           <button
             className={clsx(
               'btn btn-ghost btn-sm col-span-2 h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal sm:col-span-1',
-              singleBusy === 'clean' && 'btn-disabled',
+              stepBusy === 'clean' && 'btn-disabled',
             )}
-            disabled={!bookKey || !!singleBusy}
-            onClick={() => void runCleanBook()}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('clean')}
             title={_('Remove characters that do not appear in this book')}
           >
             <MdCleaningServices className='h-4 w-4 shrink-0' />
@@ -1724,6 +1873,14 @@ const RolesPage: React.FC<RolesPageProps> = ({
             </ModalPortal>
           );
         })()}
+      {stepPlan && (
+        <StepDialog
+          plan={stepPlan}
+          busy={anyBusy}
+          onConfirm={confirmStep}
+          onCancel={() => setStepPlan(null)}
+        />
+      )}
       {recognize.plan && (
         <RecognizeDialog
           plan={recognize.plan}

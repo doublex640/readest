@@ -1,0 +1,80 @@
+// LOCAL CUSTOMIZATION (not upstream): the confirmation box for the five
+// standalone per-book steps. Mirrors 「AI 识别」's plan-first pattern: nothing is
+// executed until the user sees what a step will read and roughly what it costs,
+// then confirms. Kept in its own file so the roles page stays readable and the
+// local-mod guardian has a stable fingerprint target.
+
+import React from 'react';
+import ModalPortal from '@/components/ModalPortal';
+import { useTranslation } from '@/hooks/useTranslation';
+import type { TTSRoleStep } from '@/types/book';
+
+export interface StepPlan {
+  step: TTSRoleStep;
+  /** Step name, already translated. */
+  title: string;
+  /** One line describing the data scope, e.g. 「the whole book」. */
+  scope: string;
+  /** Human-readable detail: sections / characters / what changes. */
+  detail: string;
+  /** Estimated AI request count; 0 means a purely local step. */
+  requests: number;
+  batch: number;
+  model: string;
+  timeoutSec: number;
+  /** Optional warning line (e.g. character cap, AI not configured). */
+  warning?: string;
+}
+
+interface StepDialogProps {
+  plan: StepPlan;
+  busy: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, onCancel }) => {
+  const _ = useTranslation();
+  return (
+    <ModalPortal>
+      <dialog className='modal modal-open' aria-modal='true'>
+        <div className='modal-box max-w-md'>
+          <h3 className='text-base font-semibold'>{plan.title}</h3>
+          <ul className='text-base-content/70 mt-2 space-y-1 text-sm'>
+            <li>{plan.scope}</li>
+            <li>{plan.detail}</li>
+            {plan.requests > 0 ? (
+              <li>
+                {_('About {{count}} AI request(s), at most {{batch}} paragraphs each.', {
+                  count: plan.requests,
+                  batch: plan.batch,
+                })}
+              </li>
+            ) : (
+              <li>{_('This step runs locally and sends no AI request.')}</li>
+            )}
+            {plan.warning && <li className='text-warning'>{plan.warning}</li>}
+            <li className='text-base-content/55 text-xs'>
+              {plan.model || _('AI is not configured')} ·{' '}
+              {_('Each request times out after {{seconds}} s.', { seconds: plan.timeoutSec })}
+            </li>
+          </ul>
+          <div className='modal-action flex-wrap'>
+            <button className='btn btn-ghost btn-sm' disabled={busy} onClick={onCancel}>
+              {_('Cancel')}
+            </button>
+            <button className='btn btn-primary btn-sm' disabled={busy} onClick={onConfirm}>
+              {_('Run')}
+            </button>
+          </div>
+        </div>
+        <button
+          type='button'
+          aria-label={_('Close')}
+          className='modal-backdrop'
+          onClick={onCancel}
+        />
+      </dialog>
+    </ModalPortal>
+  );
+};

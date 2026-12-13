@@ -12,6 +12,7 @@ import type {
   TTSRoleScanEntry,
   TTSRoleSpeakerMap,
   TTSRoleTable,
+  TTSRoleStep,
   TTSRoleTableScope,
   TTSRoleVoice,
   TTSRoleVoicesConfig,
@@ -282,6 +283,12 @@ interface TTSRoleState {
   // so its busy flag lives here too.
   assignBusy: boolean;
   setAssignBusy: (busy: boolean) => void;
+  // LOCAL CUSTOMIZATION: the five standalone per-book steps run one at a time,
+  // and the state has to outlive the page (switching to settings and back must
+  // not make a running step look idle). Mirrors `recognize`: transient only.
+  // Its value names the running step; null means no step is running.
+  stepBusy: TTSRoleStep | null;
+  setStepBusy: (step: TTSRoleStep | null) => void;
 
   createTable: (envConfig: EnvConfigType | null, title: string) => void;
   renameTable: (envConfig: EnvConfigType | null, tableId: string, title: string) => void;
@@ -485,12 +492,15 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   scan: null,
   recognize: null,
   assignBusy: false,
+  stepBusy: null,
 
   setScan: (scan) => set({ scan }),
 
   setRecognize: (run) => set({ recognize: run }),
 
   setAssignBusy: (busy) => set({ assignBusy: busy }),
+
+  setStepBusy: (step) => set({ stepBusy: step }),
 
   setRoleScanEntries: (envConfig, entries) => {
     const state = get();

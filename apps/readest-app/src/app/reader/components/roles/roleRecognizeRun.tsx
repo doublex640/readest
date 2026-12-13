@@ -253,8 +253,10 @@ export const useRoleRecognize = (options: {
   const start = React.useCallback(
     async (scope: RecognizeScope, options?: { rescan?: boolean }) => {
       if (!bookKey) return;
-      // One run per store, not per page: a remount must not look idle.
-      if (useTTSRoleStore.getState().recognize) return;
+      // One task at a time: a standalone step (or a voice pass) must block a
+      // new recognition at the store level too, not just via greyed buttons.
+      const liveState = useTTSRoleStore.getState();
+      if (liveState.recognize || liveState.stepBusy || liveState.assignBusy) return;
       const store = useTTSRoleStore.getState();
       const view = useReaderStore.getState().getView(bookKey);
       const totalSections = Math.max(view?.book?.sections?.length ?? 0, 1);
@@ -436,7 +438,8 @@ export const useRoleRecognize = (options: {
     if (!bookKey) return;
     const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
     if (!table) return;
-    if (useTTSRoleStore.getState().recognize) return;
+    const live = useTTSRoleStore.getState();
+    if (live.recognize || live.stepBusy || live.assignBusy) return;
     // 「继续全书」 is a book pass too: the button must grey out while it runs.
     useTTSRoleStore.getState().setRecognize({
       bookKey,

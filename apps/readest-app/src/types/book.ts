@@ -824,6 +824,9 @@ export interface RoleRecognizeRun {
   startedAt: number;
 }
 
+/** LOCAL CUSTOMIZATION: the standalone per-book steps, one at a time. */
+export type TTSRoleStep = 'extract' | 'gender' | 'speaker' | 'assign' | 'clean';
+
 export interface TranslatorConfig {
   translateSourceLang?: string;
   translationEnabled: boolean;
