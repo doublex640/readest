@@ -215,7 +215,8 @@ const NutstoreForm: React.FC = () => {
           id='nutstore-root'
           type='text'
           placeholder='/'
-          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+          dir='ltr'
+          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden rtl:text-right'
           spellCheck='false'
           value={rootPath}
           onChange={(e) => setRootPath(e.target.value)}

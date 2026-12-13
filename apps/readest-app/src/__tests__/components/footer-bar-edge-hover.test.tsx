@@ -36,6 +36,10 @@ vi.mock('@/store/readerStore', () => {
               renderer: {
                 getContents: () => [{ doc: { body: { style: { cursor: 'pointer' } } } }],
               },
+              // See footer-bar-dir: the hover hook subscribes on the view.
+              addEventListener: () => {},
+              removeEventListener: () => {},
+              annotationHovered: false,
             }
           : null,
       getViewState: () => null,

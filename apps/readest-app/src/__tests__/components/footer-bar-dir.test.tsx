@@ -49,6 +49,11 @@ vi.mock('@/store/readerStore', () => ({
     getView: () => ({
       renderer: { getContents: () => [], prev: () => {}, next: () => {} },
       history: { canGoBack: false, canGoForward: false },
+      // Upstream's useAnnotationHovered subscribes on the view; the fake keeps
+      // the two listener methods so the hook's subscribe() has something to call.
+      addEventListener: () => {},
+      removeEventListener: () => {},
+      annotationHovered: false,
     }),
     getViewState: () => null,
     getViewSettings: () => mocks.settings,
