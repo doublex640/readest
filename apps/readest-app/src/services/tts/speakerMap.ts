@@ -30,7 +30,10 @@ import type { DetectedRole } from './roleDetect';
  * Both sides therefore normalize first: this mirrors the punctuation part of
  * `#preprocessSSML` and nothing else (case, spacing and wording stay as they
  * are, so 脂硯齋 annotations and replace rules still need the block index).
- * `#preprocessSSML` must stay in sync with this list.
+ * `#preprocessSSML` mirrors this list for the SPOKEN text, with one deliberate
+ * divergence since L167: there, …… and a quoted aside in brackets become a
+ * pausing comma; here they stay the old space form so AI-answer keys written
+ * before that change keep resolving. Do not "fix" the difference.
  */
 export const normalizeSpokenText = (text: string): string =>
   String(text ?? '')

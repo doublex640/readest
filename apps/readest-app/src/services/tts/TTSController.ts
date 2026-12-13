@@ -2240,12 +2240,22 @@ export class TTSController extends EventTarget {
 
   async #preprocessSSML(ssml?: string) {
     if (!ssml) return;
+    // LOCAL CUSTOMIZATION (L167): ellipsis used to become two plain spaces.
+    // Chinese TTS engines do not pause on spaces, so 「去……去！」 read straight
+    // through. Turn it into a comma, which every engine pauses on, for the
+    // hesitation the punctuation asks for. Same for a short parenthetical
+    // aside: 「新词（“决不”），德思礼」 was heard as 「决不德思礼」 because the
+    // full-width brackets were swallowed; dropping the closing bracket leaves
+    // the following comma to do its job. This is the SPOKEN text only —
+    // normalizeSpokenText (the AI-answer key) stays as it was, so stored
+    // answers are not invalidated.
     ssml = ssml
       .replace(/<emphasis[^>]*>([^<]+)<\/emphasis>/g, '$1')
       .replace(/[–—]/g, ',')
       .replace('<break/>', ' ')
       .replace(/\.{3,}/g, '   ')
-      .replace(/……/g, '  ')
+      .replace(/……/g, '，')
+      .replace(/（([“「『][^”」』]{1,12}[”」』])）/g, '，$1')
       .replace(/\*/g, ' ')
       .replace(/·/g, ' ');
     if (this.ttsTargetLang) {
