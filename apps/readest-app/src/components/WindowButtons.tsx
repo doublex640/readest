@@ -54,7 +54,7 @@ const WindowButtons: React.FC<WindowButtonsProps> = ({
   const _ = useTranslation();
   const parentRef = useRef<HTMLDivElement>(null);
   const { appService } = useEnv();
-  const [isMaximized, setIsMaximized] = useState(false);
+  const [isRestorable, setIsRestorable] = useState(false);
 
   const touchState = useRef({
     lastPointerTime: 0,
@@ -241,38 +241,26 @@ const WindowButtons: React.FC<WindowButtonsProps> = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appService?.hasWindowBar, headerRef]);
 
-  // The maximize button reads as "restore" once the OS window is maximized.
-  // Follow resizes as well so toggles from the title bar, window snapping and
-  // other windows keep the icon in sync; a token drops stale reads on rapid
-  // changes, and the listener is removed when the header unmounts.
+  // The maximize button also restores a maximized or fullscreen window, which
+  // can get there without it (a double-click on the title bar, a shortcut).
   useEffect(() => {
-    if (!isTauriAppPlatform() || !appService?.hasWindowBar) return;
+    if (!isTauriAppPlatform() || !appService?.hasWindowBar || !showMaximize) return;
+    const currentWindow = getCurrentWindow();
     let disposed = false;
-    let unlisten: (() => void) | undefined;
-    let token = 0;
     const update = async () => {
-      const current = ++token;
-      try {
-        const maximized = await getCurrentWindow().isMaximized();
-        if (!disposed && current === token) setIsMaximized(maximized);
-      } catch {
-        if (!disposed && current === token) setIsMaximized(false);
-      }
+      const [maximized, fullscreen] = await Promise.all([
+        currentWindow.isMaximized(),
+        currentWindow.isFullscreen(),
+      ]);
+      if (!disposed) setIsRestorable(maximized || fullscreen);
     };
-    void update();
-    getCurrentWindow()
-      .onResized(update)
-      .then((stop) => {
-        if (disposed) stop();
-        else unlisten = stop;
-      })
-      .catch(() => {});
+    update();
+    const unlisten = currentWindow.onResized(update);
     return () => {
       disposed = true;
-      token += 1;
-      unlisten?.();
+      unlisten.then((fn) => fn());
     };
-  }, [appService?.hasWindowBar]);
+  }, [appService?.hasWindowBar, showMaximize]);
 
   const handleMinimize = async () => {
     if (onMinimize) {
@@ -322,24 +310,14 @@ const WindowButtons: React.FC<WindowButtonsProps> = ({
           id='titlebar-maximize'
         >
           <svg xmlns='http://www.w3.org/2000/svg' width='1em' height='1em' viewBox='0 0 24 24'>
-            {isMaximized ? (
-              <>
-                {/* Only the exposed top/right edges of the back square are drawn;
-                    the front square covers the rest, like the Windows restore icon. */}
-                <path fill='none' stroke='currentColor' strokeWidth='2' d='M7 7V5h11v11h-2' />
-                <rect
-                  x='5'
-                  y='7'
-                  width='11'
-                  height='11'
-                  fill='none'
-                  stroke='currentColor'
-                  strokeWidth='2'
-                />
-              </>
-            ) : (
-              <path fill='currentColor' d='M4 4h16v16H4zm2 4v10h12V8z' />
-            )}
+            <path
+              fill='currentColor'
+              d={
+                isRestorable
+                  ? 'M4 8h4V4h12v12h-4v4H4zm12 0v6h2V6h-8v2zM6 12v6h8v-6z'
+                  : 'M4 4h16v16H4zm2 4v10h12V8z'
+              }
+            />
           </svg>
         </WindowButton>
       )}

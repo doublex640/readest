@@ -39,7 +39,6 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     return () => document.removeEventListener('reader-tools-closed-for-player', restore);
   }, []);
   const [miniPlayerHovered, setMiniPlayerHovered] = useState(false);
-  const backButtonTimeoutRef = useRef<ReturnType<typeof setTimeout> | null>(null);
   const [shouldMountBackButton, setShouldMountBackButton] = useState(false);
   const [isBackButtonVisible, setIsBackButtonVisible] = useState(false);
   // LOCAL CUSTOMIZATION (not upstream): the open sheet and the view it was on
@@ -151,9 +150,12 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
     tts.getController,
     tts.refreshTtsLang,
   ]);
+  // Paragraph Mode covers the page and follows the voice by itself, with its own
+  // pill in this one's place. The page behind it can fall behind.
+  const showBackButton = tts.showBackToCurrentTTSLocation && !viewSettings?.paragraphMode?.enabled;
 
   useEffect(() => {
-    if (tts.showBackToCurrentTTSLocation) {
+    if (showBackButton) {
       setShouldMountBackButton(true);
       const fadeInTimeout = setTimeout(() => {
         setIsBackButtonVisible(true);
@@ -161,15 +163,12 @@ const TTSControl: React.FC<TTSControlProps> = ({ bookKey, gridInsets }) => {
       return () => clearTimeout(fadeInTimeout);
     } else {
       setIsBackButtonVisible(false);
-      if (backButtonTimeoutRef.current) {
-        clearTimeout(backButtonTimeoutRef.current);
-      }
-      backButtonTimeoutRef.current = setTimeout(() => {
+      const unmountTimeout = setTimeout(() => {
         setShouldMountBackButton(false);
       }, 300);
-      return;
+      return () => clearTimeout(unmountTimeout);
     }
-  }, [tts.showBackToCurrentTTSLocation]);
+  }, [showBackButton]);
 
   // The full player opens whenever the mini player shows, even while the
   // clients initialize: it fills in its voices once they are ready.

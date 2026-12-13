@@ -8,6 +8,7 @@ import React, {
   useSyncExternalStore,
 } from 'react';
 import { useEnv } from '@/context/EnvContext';
+import { useAnnotationHovered } from '@/app/reader/hooks/useAnnotationHovered';
 import { useSpatialNavigation } from '@/app/reader/hooks/useSpatialNavigation';
 import { useWindowFocusRestore } from '@/app/reader/hooks/useWindowFocusRestore';
 import { getBookProgress, useReaderProgressStore } from '@/store/readerProgressStore';
@@ -94,6 +95,7 @@ const FooterBar: React.FC<FooterBarProps> = ({
   // transitions there.
   const systemAnimation = settings.systemAnimation;
 
+  const annotationHovered = useAnnotationHovered(view);
   const isWindowFocusRestore = useWindowFocusRestore();
 
   // A hidden footer keeps the position it last showed and catches up in the
@@ -368,20 +370,20 @@ const FooterBar: React.FC<FooterBarProps> = ({
 
   return (
     <>
-      {/* Hover trigger area: a fixed 4px band along the bottom edge, the same
-          model as the header's (see getHeaderTriggerHeight). It used to be
-          `h-[52px]`, i.e. as tall as the bar itself, which made the whole bar
-          band a lid over the last line of text whenever the footer was off and
-          the bottom margin was 0. It gives way to the right-hand scrollbar slot
-          and lifts with the bar when a sideways scrollbar needs the bottom edge. */}
+      {/* Hover trigger area: as tall as the bar, so a pointer coming back up
+          from a taskbar re-enters it (#8605). It gives way to the right-hand
+          scrollbar slot (LOCAL CUSTOMIZATION: `reserveRightSlot`, which upstream
+          does not have) and lifts with the bar when a sideways scrollbar needs
+          the bottom edge. */}
+
       <div
         role='none'
         tabIndex={-1}
         className={clsx(
-          'absolute bottom-0 left-0 z-10 flex h-[4px]',
-          reserveRightSlot ? 'right-2' : 'right-0',
-          needHorizontalScroll && HORIZONTAL_SCROLLBAR_LIFT,
-          isMobile || pointerInDoc ? 'pointer-events-none' : 'pointer-events-auto',
+          'absolute bottom-0 start-0 z-10 flex h-[52px]',
+          reserveRightSlot ? 'end-2' : 'end-0',
+          needHorizontalScroll && [HORIZONTAL_SCROLLBAR_LIFT, 'sm:h-7!'],
+          isMobile || annotationHovered ? 'pointer-events-none' : '',
         )}
         onMouseEnter={() => !isMobile && setHoveredBookKey(bookKey)}
         onTouchStart={() => !isMobile && setHoveredBookKey(bookKey)}

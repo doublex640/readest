@@ -26,6 +26,11 @@ interface SubPageHeaderProps {
   rightSlotBelow?: boolean;
   /** Let the breadcrumb use the full row width (no clamp on the current label). */
   titleFull?: boolean;
+  /**
+   * The current label is content, such as a book's title, rather than a
+   * page's name: on a narrow row it is cut, and the parent keeps its name.
+   */
+  cutCurrentLabel?: boolean;
 }
 
 /**
@@ -53,6 +58,7 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
   rightSlot,
   rightSlotBelow,
   titleFull,
+  cutCurrentLabel,
 }) => {
   useSettingsSubPageBack(onBack, currentLabel);
 
@@ -69,7 +75,7 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
             onClick={onBack}
             className={clsx(
               'hover:text-primary touch-target min-w-[1.5em] shrink-0 transition-colors duration-150 focus-visible:underline focus-visible:outline-hidden',
-              !titleFull && 'truncate',
+              !titleFull && !cutCurrentLabel && 'truncate',
             )}
           >
             {/* Cut inside the button: a clip on the button would cut its hit area too. */}
@@ -81,9 +87,12 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
           />
           <span
             className={clsx(
-              'text-base-content/70 shrink-0',
-              titleFull ? 'min-w-0' : 'max-w-[calc(100%-2.25rem-1.5em)] truncate',
+              'text-base-content/70 truncate',
+              titleFull || cutCurrentLabel ? 'min-w-0' : 'max-w-[calc(100%-2.25rem-1.5em)] shrink-0',
             )}
+            // content keeps its own direction, so it is cut at its own end
+            dir={cutCurrentLabel ? 'auto' : undefined}
+            title={cutCurrentLabel ? currentLabel : undefined}
           >
             {currentLabel}
           </span>

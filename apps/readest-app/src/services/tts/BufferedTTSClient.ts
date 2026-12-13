@@ -40,12 +40,12 @@ import { TTSAudioBuffer, WebAudioPlayer, WebAudioPlayerEvent } from './WebAudioP
 
 // The generic buffered TTS client: one SpeechProvider synthesizes compressed
 // audio + word boundaries, and everything engine-independent lives here —
-// the scheduler with backpressure, decode/trim/WSOLA (web path), native raw
+// the scheduler with backpressure, decode/trim/time-stretch (web path), native raw
 // playout (iOS), word tracking against the player's media clock, preload,
 // and duration bookkeeping. A new engine is just a new SpeechProvider.
 //
 // Playback pipeline: synthesize MP3 (cached at rate 1.0) -> decode -> trim
-// silence -> WSOLA time-stretch to the playback rate -> schedule gaplessly on
+// silence -> time-stretch (Sonic) to the playback rate -> schedule gaplessly on
 // the shared AudioContext. Marks are dispatched when a chunk becomes AUDIBLE
 // (player chunk-start events ride source onended, which keeps working with
 // the screen off), not when it is fetched — schedule-ahead would otherwise
@@ -152,7 +152,7 @@ export class BufferedTTSClient implements TTSClient {
   // session makes Now Playing, pause-slot retention, AirPods routing, and the
   // mute switch behave like a music app — the WebAudio path renders in
   // WebKit's GPU process under a session the app cannot own. Everywhere else
-  // the gapless WSOLA WebAudio pipeline stays.
+  // the gapless time-stretched WebAudio pipeline stays.
   #player: WebAudioPlayer | NativeAudioPlayer;
   #activeGeneration: number | null = null;
   #activeQueue: AsyncQueue<SpeakQueueEvent> | null = null;
@@ -329,8 +329,10 @@ export class BufferedTTSClient implements TTSClient {
     // Chunk indices restart per session; a stale dispatched index from the
     // previous one would gate the first chunk's position to 0.
     this.#dispatchedChunkIndex = -1;
-    await this.#player.ensureContext();
+    // Before the context wakes, which takes a moment: a Pause meanwhile must
+    // reach the player.
     this.#isPlaying = true;
+    await this.#player.ensureContext();
 
     this.#runScheduler(marks, signal, generation, queue, chunkMeta);
 
@@ -385,8 +387,8 @@ export class BufferedTTSClient implements TTSClient {
       // lingering listener would push a stale 'Aborted' into a dead queue.
       if (abortHandler) signal.removeEventListener('abort', abortHandler);
       this.#stopWordTracking();
-      this.#isPlaying = false;
       if (this.#activeGeneration === generation) {
+        this.#isPlaying = false;
         this.#activeGeneration = null;
         this.#activeQueue = null;
         this.#player.abortSession();
@@ -568,7 +570,7 @@ export class BufferedTTSClient implements TTSClient {
         this.#recordDurations(voiceId, mark.text, audio.boundaries);
 
         if (this.#player instanceof NativeAudioPlayer) {
-          // Native playout: no decode/WSOLA here — the raw MP3 goes to the
+          // Native playout: no decode/time-stretch here — the raw MP3 goes to the
           // AVPlayer, which stops it at the end of speech and time-stretches at
           // the pitch-preserving native rate. Only the tail is cut, so the file
           // still starts where it always did: word boundaries stay in original
@@ -862,7 +864,7 @@ export class BufferedTTSClient implements TTSClient {
   }
 
   async setRate(rate: number) {
-    // Web path: applied client-side via WSOLA time-stretch at schedule time;
+    // Web path: applied client-side via time-stretch (Sonic) at schedule time;
     // takes effect on the next speak() session (the controller restarts
     // playback on rate changes). Native path: applied live by the AVPlayer.
     this.#rate = rate;

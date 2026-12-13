@@ -185,7 +185,8 @@ const WebDAVForm: React.FC = () => {
           id='webdav-server-url'
           type='text'
           placeholder='https://dav.example.com'
-          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+          dir='ltr'
+          className='input eink-bordered settings-content h-11 w-full focus:outline-hidden rtl:text-right'
           spellCheck='false'
           value={url}
           onChange={(e) => setUrl(e.target.value)}
@@ -200,7 +201,7 @@ const WebDAVForm: React.FC = () => {
           id='webdav-username'
           type='text'
           placeholder={_('Your Username')}
-          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+          className='input eink-bordered settings-content h-11 w-full focus:outline-hidden'
           spellCheck='false'
           value={username}
           onChange={(e) => setUsername(e.target.value)}
@@ -217,7 +218,7 @@ const WebDAVForm: React.FC = () => {
             id='webdav-password'
             type={showPassword ? 'text' : 'password'}
             placeholder={_('Your Password')}
-            className='input eink-bordered h-11 w-full pe-11 text-sm focus:outline-hidden'
+            className='input eink-bordered settings-content h-11 w-full pe-11 focus:outline-hidden'
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             autoComplete='current-password'
@@ -253,7 +254,8 @@ const WebDAVForm: React.FC = () => {
           id='webdav-root'
           type='text'
           placeholder='/'
-          className='input eink-bordered h-11 w-full text-sm focus:outline-hidden'
+          dir='ltr'
+          className='input eink-bordered settings-content h-11 w-full focus:outline-hidden rtl:text-right'
           spellCheck='false'
           value={rootPath}
           onChange={(e) => setRootPath(e.target.value)}

@@ -9,15 +9,8 @@ const startDragging = vi.fn().mockResolvedValue(undefined);
 const startPointerWindowMove = vi.fn().mockResolvedValue(undefined);
 let hasWindowBar = false;
 let pointerWindowControls = false;
-let maximized = false;
-let resizedHandler: (() => void) | undefined;
-const isMaximized = vi.fn().mockImplementation(async () => maximized);
-const onResized = vi.fn().mockImplementation((handler: () => void) => {
-  resizedHandler = handler;
-  return Promise.resolve(() => {
-    resizedHandler = undefined;
-  });
-});
+let windowState = { maximized: false, fullscreen: false };
+let onWindowResized: (() => void) | undefined;
 
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { hasWindowBar } }),
@@ -40,8 +33,14 @@ vi.mock('@tauri-apps/api/window', () => ({
   getCurrentWindow: () => ({
     startDragging,
     toggleMaximize: vi.fn().mockResolvedValue(undefined),
-    isMaximized,
-    onResized,
+    isMaximized: async () => windowState.maximized,
+    isFullscreen: async () => windowState.fullscreen,
+    onResized: async (handler: () => void) => {
+      onWindowResized = handler;
+      return () => {
+        onWindowResized = undefined;
+      };
+    },
   }),
 }));
 
@@ -77,38 +76,7 @@ describe('WindowButtons', () => {
     vi.clearAllMocks();
     hasWindowBar = false;
     pointerWindowControls = false;
-    maximized = false;
-    resizedHandler = undefined;
-  });
-
-  it('shows the single-square maximize icon while the window is windowed', async () => {
-    hasWindowBar = true;
-    render(<WindowButtons />);
-    await act(async () => {
-      await flush();
-    });
-
-    const icon = screen.getByRole('button', { name: 'Maximize or Restore' }).querySelector('svg')!;
-    expect(icon.querySelector('path')).not.toBeNull();
-    expect(icon.querySelector('rect')).toBeNull();
-  });
-
-  it('switches to the stacked two-square restore icon when the window is maximized', async () => {
-    hasWindowBar = true;
-    render(<WindowButtons />);
-    await act(async () => {
-      await flush();
-    });
-
-    maximized = true;
-    await act(async () => {
-      resizedHandler?.();
-      await flush();
-    });
-
-    const icon = screen.getByRole('button', { name: 'Maximize or Restore' }).querySelector('svg')!;
-    expect(icon.querySelectorAll('rect')).toHaveLength(1);
-    expect(icon.querySelector('path')).not.toBeNull();
+    windowState = { maximized: false, fullscreen: false };
   });
 
   it('does not register desktop title-bar gestures when the platform has no window bar', async () => {
@@ -156,6 +124,32 @@ describe('WindowButtons', () => {
 
     expect(startPointerWindowMove).toHaveBeenCalledOnce();
     expect(startDragging).not.toHaveBeenCalled();
+  });
+
+  it('shows on the maximize button whether it will maximize or restore (#8637)', async () => {
+    hasWindowBar = true;
+    render(<WindowButtonsHarness />);
+    const icon = () => screen.getByRole('button', { name: 'Maximize or Restore' }).innerHTML;
+    const setWindowState = async (state: typeof windowState) => {
+      windowState = state;
+      await act(async () => {
+        onWindowResized?.();
+        await flush();
+      });
+    };
+    await act(flush);
+    const maximizeIcon = icon();
+
+    await setWindowState({ maximized: true, fullscreen: false });
+    const restoreIcon = icon();
+    expect(restoreIcon).not.toBe(maximizeIcon);
+
+    // The button also leaves fullscreen, so it restores there too.
+    await setWindowState({ maximized: false, fullscreen: true });
+    expect(icon()).toBe(restoreIcon);
+
+    await setWindowState({ maximized: false, fullscreen: false });
+    expect(icon()).toBe(maximizeIcon);
   });
 
   describe('search field in the title bar', () => {

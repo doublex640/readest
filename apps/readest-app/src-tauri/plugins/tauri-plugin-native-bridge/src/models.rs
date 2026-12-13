@@ -1168,6 +1168,9 @@ pub struct OnDeviceLlmGenerateRequest {
     pub temperature: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub max_tokens: Option<u32>,
+    /// A reply shape declared in OnDeviceLLM.swift (`xray`), for guided generation.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub format: Option<String>,
 }
 
 #[derive(Debug, Clone, Deserialize, Serialize)]
