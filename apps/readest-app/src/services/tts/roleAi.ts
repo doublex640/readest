@@ -953,6 +953,17 @@ const vocativeTargetOf = (
  */
 const SUBJECT_EXPRESSED = /[他她它那这此其众]|有人|某人|众人|另一个|另一个人|每人|各自/;
 
+// LOCAL CUSTOMIZATION (L164): `“没有，”她厉声说，“怎么了？”` is one person's
+// speech split by a tag whose subject is a pronoun pointing BACK at the speaker,
+// not at somebody new. `continuesPrevious` must join the two blocks so the model
+// cannot give them two voices. `SUBJECT_EXPRESSED` used to reject any gap with
+// 他/她/它 here, which turned the pronoun tag into a speaker change. A gap that
+// is nothing but a pronoun subject + manner adverb(s) + a speech verb keeps the
+// earlier speaker. A named subject (`另一个人`) or any reverse reference
+// (`她说完，汤姆接话`) still counts as a switch and is left alone.
+const PRONOUN_TAG_GAP =
+  /^(?:他|她|它)(?:[\u4e00-\u9fa5]{0,4}?)(?:说|道|问|答|喊|叫|嚷|吼|回答|追问|反问|嘟囔|嘀咕|咆哮|咕哝|低语|怒吼|插话|打断|提醒|抱怨)[，,。！？!?]*$/;
+
 const continuesPrevious = (
   paragraph: string,
   previous: BlockRange,
@@ -962,7 +973,7 @@ const continuesPrevious = (
   const gap = paragraph.slice(previous.end + 1, next.start);
   if (!gap || gap.length > 40) return false;
   if (!new RegExp(`(?:${SPEECH_TAG_VERB})`).test(gap)) return false;
-  if (SUBJECT_EXPRESSED.test(gap)) return false;
+  if (SUBJECT_EXPRESSED.test(gap) && !PRONOUN_TAG_GAP.test(gap.trim())) return false;
   for (const table of tables ?? []) {
     for (const character of table.characters) {
       const names = [character.name, ...(character.aliases ?? [])];
@@ -1020,6 +1031,20 @@ export const speakerAnswersOf = (
   const base: SpeakerAnswers = cores.map((_, index) => answers[index] ?? null);
   for (const [index, name] of usableTags) {
     if (index < base.length) base[index] = name;
+  }
+  // LOCAL CUSTOMIZATION (L164): a pronoun tag between two quotes (「没有，」她厉声
+  // 说「怎么了？」) points back at the SAME speaker. When the model answered the
+  // two halves with two different names, `provenSpeakers` cannot repair it: both
+  // halves have no named tag, so its carry loop never runs. Join them at the
+  // answer layer instead — one speech broken by its own tag keeps one voice.
+  // Only when the two scans agree on block count, so indices stay aligned.
+  if (ranges.length === cores.length) {
+    for (let index = 1; index < base.length; index += 1) {
+      const previous = base[index - 1] ?? null;
+      if (!previous) continue;
+      if (!continuesPrevious(paragraph, ranges[index - 1]!, ranges[index]!, tables)) continue;
+      base[index] = previous;
+    }
   }
   // Judge the blanket shape on the model's own answer, before any per-block
   // repair: block 4 of 射雕 carries a self-introduction, so after the repair the

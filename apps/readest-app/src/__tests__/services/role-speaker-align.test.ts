@@ -229,6 +229,32 @@ describe('speakerAnswersOf', () => {
     const out = speakerAnswersOf(monologue, ['郭啸天', '郭啸天'], [cast], 'zh');
     expect(out).toEqual(['郭啸天', '郭啸天']);
   });
+
+  // One speech split by a tag whose subject is a pronoun pointing back at the
+  // speaker. The model saw two quotes and named two people; both halves are 她.
+  const pronouns: TTSRoleTable = {
+    ...cast,
+    characters: [
+      { id: 'c4', name: '莉娅', aliases: [], gender: 'female', voiceByLang: {} },
+      { id: 'c5', name: '汤姆', aliases: [], gender: 'male', voiceByLang: {} },
+    ],
+  };
+
+  test('a pronoun tag between two quotes keeps one speaker', () => {
+    const paragraph = '“没有，”她厉声说，“怎么了？”';
+    expect(speakerAnswersOf(paragraph, ['莉娅', '汤姆'], [pronouns], 'zh')).toEqual([
+      '莉娅',
+      '莉娅',
+    ]);
+  });
+
+  test('a genuinely different speaker in the tag still splits the quotes', () => {
+    const paragraph = '“没有，”另一个人厉声说，“怎么了？”';
+    expect(speakerAnswersOf(paragraph, ['莉娅', '汤姆'], [pronouns], 'zh')).toEqual([
+      '莉娅',
+      '汤姆',
+    ]);
+  });
 });
 
 describe('speakerAnswersOf without the introduced name in the cast', () => {
