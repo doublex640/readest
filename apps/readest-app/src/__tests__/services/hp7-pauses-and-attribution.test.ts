@@ -31,12 +31,14 @@ const spokenPause = (t: string): string => {
 };
 
 // Mirror of the punctuation part of #preprocessSSML — what `authored` is made
-// from. This must agree with normalizeSpokenText (the recognition-time key).
+// from. L171: …… is now LEFT INTACT here (it becomes a comma only later, on the
+// spoken copy), so this must not fold it to spaces either. Key safety comes from
+// normalizeSpokenText, which still folds …… to whitespace and drops it in the
+// hash — so both forms resolve to the same stored answer.
 const authoredOf = (t: string) =>
   t
     .replace(/[–—]/g, ',')
     .replace(/\.{3,}/g, '   ')
-    .replace(/……/g, '  ')
     .replace(/\*/g, ' ')
     .replace(/·/g, ' ');
 

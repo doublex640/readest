@@ -2240,19 +2240,19 @@ export class TTSController extends EventTarget {
 
   async #preprocessSSML(ssml?: string) {
     if (!ssml) return;
-    // LOCAL CUSTOMIZATION (L167/L169): ellipsis normally becomes two plain
-    // spaces here — which is ALSO what normalizeSpokenText does to the AI-answer
-    // key. Turning it into a pausing comma in THIS method broke that key: the
-    // authored copy below is captured from this output, so playback looked up
-    // answers under a different key and every quote with …… fell back to the
-    // generic voice (reported again 2026-12-13). The pause is now applied to
-    // the SPOKEN copy only, after `authored` is captured — see #applySpokenPauses.
+    // LOCAL CUSTOMIZATION (L167/L169/L171): do NOT rewrite …… here. `authored`
+    // (the AI-answer key source) is captured from this output, and #applySpokenPauses
+    // — which turns …… into an audible comma — runs AFTER `authored` is taken.
+    // Replacing …… with spaces in this method (the pre-L169 behaviour) left
+    // #applySpokenPauses with nothing to match, so the pause silently disappeared
+    // (reported 2026-12-13 16:11). Leaving …… intact is key-safe: normalizeSpokenText
+    // still folds it to a space and the key hash drops all whitespace, so a stored
+    // answer resolves whether the text holds …… or the old two-space form.
     ssml = ssml
       .replace(/<emphasis[^>]*>([^<]+)<\/emphasis>/g, '$1')
       .replace(/[–—]/g, ',')
       .replace('<break/>', ' ')
       .replace(/\.{3,}/g, '   ')
-      .replace(/……/g, '  ')
       .replace(/\*/g, ' ')
       .replace(/·/g, ' ');
     if (this.ttsTargetLang) {

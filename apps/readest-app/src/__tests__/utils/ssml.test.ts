@@ -447,6 +447,29 @@ describe('splitQuotedAttributionMarks', () => {
     expect(marks.map((m) => m.text)).toEqual(['她出于本能的抵抗着，', '“别碰我！！！”']);
   });
 
+  // LOCAL CUSTOMIZATION (L171): foliate ends a mark at 。 so a narrator beat that
+  // itself ends with a comma stays glued to the PRECEDING quote, and the next
+  // opening quote lives in the NEXT mark — WEDGED_TAG cannot see it. Before the
+  // fix the whole run held a quote, was judged dialogue, and the beat was read
+  // in the character's voice.
+  it('splits a narrator beat that trails its quote to the end of the mark', () => {
+    const ssml = speak(
+      '<mark name="1"/>“最后，据各地鸟类观察者反映，今天全国猫头鹰表现反常。”新闻播音员说到这里，咧嘴一笑，' +
+        '<mark name="2"/>“真是太奇妙了。”',
+    );
+    const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN');
+    expect(marks.map((m) => m.text)).toEqual([
+      '“最后，据各地鸟类观察者反映，今天全国猫头鹰表现反常。”',
+      '新闻播音员说到这里，咧嘴一笑，',
+      '“真是太奇妙了。”',
+    ]);
+  });
+
+  it('keeps a plain quote with no trailing beat whole', () => {
+    const ssml = speak('<mark name="1"/>“你好。”');
+    expect(splitQuotedAttributionMarks(ssml)).toBe(ssml);
+  });
+
   it('splits an action lead-in even when its verb is not a speech verb', () => {
     const ssml = speak(
       '<mark name="6"/>叶绾绾的大脑一片混乱，只能无意识地喃喃着，“为什么……为什么是我……”',

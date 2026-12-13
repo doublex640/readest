@@ -78,4 +78,27 @@ describe('quoted word and narrator beats', () => {
     expect(applied).toBe(1);
     expect(cast.characters.find((c) => c.id === detected[0]?.roleId)?.name).toBe('新闻播音员');
   });
+
+  // LOCAL CUSTOMIZATION (L171): the real foliate shape — the beat (ends with a
+  // comma) sticks to the PRECEDING quote and the next quote is its own mark, so
+  // WEDGED_TAG never fired and the beat was read in the anchor's voice.
+  it('a comma-ended beat glued to its quote becomes its own narration mark', () => {
+    const ssml =
+      '<speak xml:lang="zh-CN">' +
+      '<mark name="1"/>“最后，据各地鸟类观察者反映，今天全国猫头鹰表现反常。”新闻播音员说到这里，咧嘴一笑，' +
+      '<mark name="2"/>“真是太奇妙了。现在我把话筒交给吉姆·麦古，问问他天气情况如何。吉姆，今天夜里还会下猫头鹰雨吗？”' +
+      '</speak>';
+    const marks = parseSSMLMarks(splitQuotedAttributionMarks(ssml), 'zh-CN').marks;
+    expect(marks.map((m) => m.text)).toEqual([
+      '“最后，据各地鸟类观察者反映，今天全国猫头鹰表现反常。”',
+      '新闻播音员说到这里，咧嘴一笑，',
+      '“真是太奇妙了。现在我把话筒交给吉姆·麦古，问问他天气情况如何。吉姆，今天夜里还会下猫头鹰雨吗？”',
+    ]);
+    const detected = detectRolesInParagraph(
+      marks.map((m) => ({ name: m.name, text: m.text })),
+      [cast],
+      createRoleDetectCarry(),
+    );
+    expect(detected.map((d) => d.dialogue)).toEqual([true, false, true]);
+  });
 });

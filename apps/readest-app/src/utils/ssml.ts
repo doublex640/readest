@@ -328,6 +328,20 @@ const attributionCuts = (body: string): number[] => {
     cuts.add(matched.index + 1);
     cuts.add(matched.index + matched[0].length);
   }
+  // LOCAL CUSTOMIZATION (L171): a closing quote followed by the narrator's beat
+  // that runs to the END of this mark. foliate terminates the mark at 。, so
+  // `“…”新闻播音员说到这里，咧嘴一笑，` sits wholly inside one mark with the
+  // next opening quote in the FOLLOWING mark — WEDGED_TAG needs that opening
+  // quote inside the same body and cannot see it, so the whole run was read in
+  // the character's voice (the reported 「新闻播音员说到这里，咧嘴一笑」 line).
+  // Only cut when the tail names speech or a concrete action, same guard as the
+  // wedged case, so a plain尾 such as `“你好。”` stays one piece.
+  const TRAILING_BEAT = /[”」』"]([^“”「」『』"<>]{2,60})$/g;
+  for (const matched of body.matchAll(TRAILING_BEAT)) {
+    const tail = matched[1]!;
+    if (!ATTRIBUTION_VERB.test(tail) && !GESTURE_BEAT.test(tail)) continue;
+    cuts.add(matched.index + 1);
+  }
   return [...cuts].sort((a, b) => a - b);
 };
 
