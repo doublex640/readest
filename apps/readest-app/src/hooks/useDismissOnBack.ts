@@ -22,10 +22,16 @@ export const useDismissOnBack = (onDismiss: (() => void) | undefined, enabled = 
 
     const dismiss = () => dismissRef.current?.();
     const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      // A native picker (an open <select>) owns Escape until it closes.
+      if (event.key !== 'Escape' || event.defaultPrevented) return;
+      // A native picker (an open <select>) owns Escape until it closes: drop
+      // its focus and consume the key, so the first Escape puts the picker
+      // away and the second one dismisses the overlay.
       const active = document.activeElement;
-      if (active instanceof HTMLSelectElement) return;
+      if (active instanceof HTMLSelectElement) {
+        active.blur();
+        event.stopPropagation();
+        return;
+      }
       event.preventDefault();
       event.stopPropagation();
       dismiss();

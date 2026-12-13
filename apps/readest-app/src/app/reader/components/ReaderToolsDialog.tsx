@@ -24,6 +24,7 @@ import {
 } from '@/services/tts/roleTransfer';
 import { OverlayScrollbarsComponent } from 'overlayscrollbars-react';
 import { useFileSelector } from '@/hooks/useFileSelector';
+import { useDismissOnBack } from '@/hooks/useDismissOnBack';
 import { eventDispatcher } from '@/utils/event';
 import Dialog from '@/components/Dialog';
 import Dropdown from '@/components/Dropdown';
@@ -96,6 +97,46 @@ const importSummaryText = (
   return parts.join('，');
 };
 
+// One row of the v2 import dialog: checkbox + name on the left, the mode
+// dropdown on the same line at the right, and a one-line explanation under it.
+// The name is `whitespace-nowrap` on purpose: the old single-line row let the
+// name be squeezed by `flex-1` until a Chinese label broke into one glyph per
+// line ("角/色/表"), and the select ate the rest of the width.
+const ImportRow: React.FC<{
+  label: string;
+  checked: boolean;
+  onCheckedChange: (checked: boolean) => void;
+  hint: string;
+  disabled?: boolean;
+  children?: React.ReactNode;
+}> = ({ label, checked, onCheckedChange, hint, disabled = false, children }) => (
+  <div className='py-3'>
+    <div className='flex items-center gap-2'>
+      <label className='flex flex-1 items-center gap-2'>
+        <input
+          type='checkbox'
+          className='checkbox checkbox-sm shrink-0'
+          checked={checked}
+          disabled={disabled}
+          onChange={(e) => onCheckedChange(e.target.checked)}
+        />
+        <span className={clsx('whitespace-nowrap', !checked && 'text-base-content/50')}>
+          {label}
+        </span>
+      </label>
+      {children}
+    </div>
+    <p
+      className={clsx(
+        'mt-1.5 pl-7 text-xs leading-snug',
+        checked ? 'text-base-content/60' : 'text-base-content/40',
+      )}
+    >
+      {hint}
+    </p>
+  </div>
+);
+
 // The roles page's own ⋮ menu: data in and out, in the shared interop format.
 // The two clear actions ask in a dialog — a two-step menu item only painted a
 // tick on the same row, so the confirmation read as "selected" and a second
@@ -119,6 +160,21 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
 
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 5000 });
+
+  // Escape and the Android Back button, innermost first. The tools dialog owns
+  // a back handler of its own, and it sits on the same window `keydown`; only a
+  // CAPTURE-phase handler wins over it, and only a newest-first `native-key-down`
+  // listener wins on Android. Both live in this one hook.
+  //
+  // - The ⋮ menu closes first; it is mounted only while open, so `enabled` is
+  //   always true here.
+  // - While a confirmation is up it is the innermost layer, so the menu's own
+  //   binding steps aside — two capture handlers would race and the newer one
+  //   would never see the key.
+  const closeMenu = () => setIsDropdownOpen?.(false);
+  useDismissOnBack(closeMenu, !pendingImport && !confirmClear);
+  useDismissOnBack(() => setPendingImport(null), !!pendingImport);
+  useDismissOnBack(() => setConfirmClear(null), !!confirmClear);
 
   const close = () => {
     setConfirmClear(null);
@@ -285,7 +341,10 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
 
   return (
     <>
-      <Menu className={clsx('dialog-menu dropdown-content no-triangle z-20 shadow-2xl')}>
+      <Menu
+        className={clsx('dialog-menu dropdown-content no-triangle z-20 shadow-2xl')}
+        onCancel={closeMenu}
+      >
         <MenuItem
           label={busy ? _('Importing…') : _('Import Role Data')}
           disabled={busy}
@@ -320,22 +379,24 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
               <p className='text-base-content/60 mt-1 text-xs'>
                 {_('Choose what to import and how.')}
               </p>
-              <div className='mt-3 space-y-2 text-sm'>
-                <label className='flex items-center gap-2'>
-                  <input
-                    type='checkbox'
-                    className='checkbox checkbox-sm'
-                    checked={pendingImport.sections.tables}
-                    onChange={(e) =>
-                      setPendingImport({
-                        ...pendingImport,
-                        sections: { ...pendingImport.sections, tables: e.target.checked },
-                      })
-                    }
-                  />
-                  <span className='flex-1'>{_('Character tables')}</span>
+              {/* Three sections instead of three cramped single-line rows: the
+                  dropdown sits on the name's own line, the explanation under it.
+                  A `divide-y` keeps the sections apart without a nested border
+                  on the first one. */}
+              <div className='border-base-300 divide-base-300 mt-3 divide-y border-t text-sm'>
+                <ImportRow
+                  label={_('Character tables')}
+                  checked={pendingImport.sections.tables}
+                  onCheckedChange={(checked) =>
+                    setPendingImport({
+                      ...pendingImport,
+                      sections: { ...pendingImport.sections, tables: checked },
+                    })
+                  }
+                  hint={_('Same-named tables have their characters replaced.')}
+                >
                   <select
-                    className='select select-xs'
+                    className='select select-xs w-28 flex-none'
                     value={pendingImport.tables}
                     disabled={!pendingImport.sections.tables}
                     onChange={(e) =>
@@ -348,22 +409,26 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
                     <option value='overwrite'>{_('Overwrite')}</option>
                     <option value='merge'>{_('Merge')}</option>
                   </select>
-                </label>
-                <label className='flex items-center gap-2'>
-                  <input
-                    type='checkbox'
-                    className='checkbox checkbox-sm'
-                    checked={pendingImport.sections.pool}
-                    onChange={(e) =>
-                      setPendingImport({
-                        ...pendingImport,
-                        sections: { ...pendingImport.sections, pool: e.target.checked },
-                      })
-                    }
-                  />
-                  <span className='flex-1'>{_('Voice pool')}</span>
+                </ImportRow>
+                <ImportRow
+                  label={_('Voice pool')}
+                  checked={pendingImport.sections.pool}
+                  onCheckedChange={(checked) =>
+                    setPendingImport({
+                      ...pendingImport,
+                      sections: { ...pendingImport.sections, pool: checked },
+                    })
+                  }
+                  hint={
+                    pendingImport.pool === 'overwrite'
+                      ? _(
+                          'The current pool will be saved as a scheme first; switch schemes to restore it.',
+                        )
+                      : _('Same-named voices are merged; nothing is removed.')
+                  }
+                >
                   <select
-                    className='select select-xs'
+                    className='select select-xs w-28 flex-none'
                     value={pendingImport.pool}
                     disabled={!pendingImport.sections.pool}
                     onChange={(e) =>
@@ -376,29 +441,21 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
                     <option value='overwrite'>{_('Overwrite')}</option>
                     <option value='merge'>{_('Merge')}</option>
                   </select>
-                </label>
-                <label className='flex items-center gap-2'>
-                  <input
-                    type='checkbox'
-                    className='checkbox checkbox-sm'
-                    checked={pendingImport.sections.prompts}
-                    disabled={!pendingImport.payload.prompts}
-                    onChange={(e) =>
-                      setPendingImport({
-                        ...pendingImport,
-                        sections: { ...pendingImport.sections, prompts: e.target.checked },
-                      })
-                    }
-                  />
-                  <span>{_('Prompts (system + user)')}</span>
-                </label>
-                {pendingImport.sections.pool && pendingImport.pool === 'overwrite' && (
-                  <p className='text-warning text-xs'>
-                    {_(
-                      'The current pool will be saved as a scheme first; switch schemes to restore it.',
-                    )}
-                  </p>
-                )}
+                </ImportRow>
+                <ImportRow
+                  label={_('Prompts (system + user)')}
+                  checked={pendingImport.sections.prompts}
+                  disabled={!pendingImport.payload.prompts}
+                  onCheckedChange={(checked) =>
+                    setPendingImport({
+                      ...pendingImport,
+                      sections: { ...pendingImport.sections, prompts: checked },
+                    })
+                  }
+                  hint={_(
+                    'System prompts overwrite only when non-empty; same-named user prompts are both kept.',
+                  )}
+                />
               </div>
               <div className='modal-action'>
                 <button className='btn btn-ghost btn-sm' onClick={() => setPendingImport(null)}>
