@@ -314,6 +314,20 @@ const attributionCuts = (body: string): number[] => {
     cuts.add(matched.index + 1);
     cuts.add(matched.index + matched[0].length);
   }
+  // LOCAL CUSTOMIZATION (L166): a narrator's ACTION beat wedged between two
+  // quoted runs, with no 说/道 verb at all, still belongs to the narrator:
+  // `…伏地魔，”麦格教授打了个寒战，可邓布利多在掰两块…雪糕，似乎没有留意，“要是…”`
+  // WEDGED_TAG misses it (no speech verb, >24 chars), so the whole run was
+  // spoken in the character's voice. Require a named subject plus a concrete
+  // action complement so `“苹果，”香蕉，“梨子。”` stays untouched.
+  const GESTURE_WEDGE = /[”」』"]([^“”「」『』"<>]{2,60}?)(?=[“「『"])/g;
+  const GESTURE_BEAT =
+    /(?:打了个寒战|咧嘴一笑|摇了摇头|点了点头|瞟了一眼|瞪了一眼|看了[一她他])|(?:\S{2,4}(?:寒战|雪糕|留意|苦笑|冷笑))/;
+  for (const matched of body.matchAll(GESTURE_WEDGE)) {
+    if (!GESTURE_BEAT.test(matched[1]!)) continue;
+    cuts.add(matched.index + 1);
+    cuts.add(matched.index + matched[0].length);
+  }
   return [...cuts].sort((a, b) => a - b);
 };
 

@@ -274,8 +274,11 @@ const scanQuotes = (text: string, open: string | null) => {
 // that `“`, so the whole narration sentence was dialogue — and the character
 // named in it read it (reported 2026-12-12). The quoted word keeps its text (the
 // name matcher still needs it); only its quote marks drop out of the scan.
+// LOCAL CUSTOMIZATION (L166): 称做/称作 are also "this word is CALLED X" —
+// 「被称做“麻瓜”，不知这是什么意思」quotes a WORD, not dialogue. Without 称做
+// the quote stayed open and the whole narration sentence read as a line.
 const QUOTED_WORD_BEFORE =
-  /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|名叫|称为|所谓|写上|写着|念作|称作)$/;
+  /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|称做|称作|名叫|称为|所谓|写上|写着|念作)$/;
 const QUOTED_WORD_AFTER = /^(?:这个名字|这个词|这几个字|这两个字|三个字|一词|二字|这词)/;
 const QUOTED_WORD = /[“「『"]([^”」』"]{1,8})[”」』"]/g;
 

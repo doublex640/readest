@@ -112,7 +112,7 @@ export const CLOSE_QUOTES = new Set(['”', '」']);
 // must agree, or 「德思礼先生…说：“他们的儿子…”」 comes back as TWO blocks —
 // the quoted word steals block 0 and the actual line is left unattributed.
 const QUOTED_WORD_BEFORE =
-  /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|名叫|称为|所谓|写上|写着|念作|称作)$/;
+  /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|称做|称作|名叫|称为|所谓|写上|写着|念作)$/;
 const QUOTED_WORD_AFTER = /^(?:这个名字|这个词|这几个字|这两个字|三个字|一词|二字|这词)/;
 const QUOTED_WORD = /[“「『"]([^”」』"]{1,8})[”」』"]/g;
 
@@ -286,7 +286,23 @@ export const applySpeakerBlocks = (
     if (!best) continue;
     // A sentence that is a piece of a quote IS dialogue, even when the opening
     // quote fell outside the fragment and the local scan saw no dialogue at all.
-    if (best.at < 0) (item as { dialogue: boolean }).dialogue = true;
+    // LOCAL CUSTOMIZATION (L166): do not force a narrator's gesture line to
+    // dialogue just because a stored quoted block happens to CONTAIN its words
+    // (「新闻播音员说到这里，咧嘴一笑，”…」 was read in the speaker's voice).
+    // Such a beat has no quote mark of its own and names an action, unlike a
+    // genuine mid-quote fragment (a bare piece of the spoken words).
+    if (best.at < 0) {
+      const spoken = String(sentences[index]?.text ?? '');
+      if (
+        !/[“”「」『']/.test(spoken) &&
+        /(?:说到这里|说到这儿|咧嘴一笑|打了个寒战|摇了摇头|点了点头|瞟了一眼|瞪了一眼|没有吱声|没有吭声|没有留意)/u.test(
+          spoken,
+        )
+      ) {
+        continue;
+      }
+      (item as { dialogue: boolean }).dialogue = true;
+    }
     // Narration that merely quotes something keeps the narrator's voice.
     if (!item.dialogue) continue;
     const found = findCharacterByName(best.speaker, tables, lang);
