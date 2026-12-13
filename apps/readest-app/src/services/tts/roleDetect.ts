@@ -71,6 +71,22 @@ const NON_NAME_FRAGMENT =
 /** Whether a candidate name is a speech fragment, not a person (shared with cleanup). */
 export const isNonNameFragment = (name: string): boolean => NON_NAME_FRAGMENT.test(name);
 
+// LOCAL CUSTOMIZATION (2026-12-13): inside an open quote block, a line like
+// 「新闻播音员说到这里，咧嘴一笑。」 is the NARRATOR describing the speaker's
+// gesture, not a word the speaker says. The quote block still owns the lines
+// around it, but this line itself must go to the narration voice. Deliberately
+// narrow: it needs a name/subject, a "说到这里 / 说着" lead, a comma and a
+// gesture verb, and no quote mark of its own — so an in-quote line such as
+// 「我说到这里，你就明白了」 (no gesture) stays dialogue.
+const IN_QUOTE_GESTURE =
+  /^[^\p{P}]{2,12}?(?:说到这里|说到这儿|说到此|说着)[，,][^。！？]{0,20}(?:一笑|笑了|摇头|点了点头|点点头|停顿|停了停|停了一下|看了|望了|叹了|挥了|摆了|抬眼|垂眼)[^。！？]*[。！？]?$/u;
+
+/** A narrator's gesture line inside an open quote block — not spoken dialogue. */
+export const isInQuoteGesture = (text: string): boolean => {
+  const trimmed = String(text || '').trim();
+  return !QUOTE_RE.test(trimmed) && IN_QUOTE_GESTURE.test(trimmed);
+};
+
 export interface RoleSentence {
   // The mark name inside the paragraph — the identity playback uses.
   name: string;
@@ -609,8 +625,13 @@ export const detectRolesInParagraph = (
     // only survives when playback carries the open quote over (see TTSController).
     const tailOfQuote = !hadOpen && marks.opens === 0 && marks.closes > 0;
     const stray = strayTail > 0 && i >= strayFrom && i <= strayTail;
+    // A gesture line inside an open quote (「…说到这里，咧嘴一笑。」) describes the
+    // speaker instead of speaking, so it is narration even though the block is
+    // open. The quote stays open — the lines after it still belong to the block.
+    const inQuoteGesture = hadOpen && isInQuoteGesture(text);
     const isDialogue =
-      hadOpen || marks.opens > 0 || LEADING_CLOSE.test(text) || tailOfQuote || stray;
+      !inQuoteGesture &&
+      (hadOpen || marks.opens > 0 || LEADING_CLOSE.test(text) || tailOfQuote || stray);
 
     // Block identity: an unterminated quote keeps its block; a sentence that
     // begins with a closing quote is the tail of the previous block (the
