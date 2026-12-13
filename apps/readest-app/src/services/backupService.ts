@@ -199,6 +199,8 @@ export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
   ]),
   // LOCAL CUSTOMIZATION: 坚果云 WebDAV 的密码同样要剥掉（上游没有这个 provider）。
   'nutstore.password',
+  // LOCAL CUSTOMIZATION: 百度网盘走用户自填凭据，密钥同样要剥掉（上游没有这个 provider）。
+  'baiduPan.appSecret',
   'aiSettings.aiGatewayApiKey',
 ] as const;
 
