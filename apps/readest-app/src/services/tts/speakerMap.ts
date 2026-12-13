@@ -106,6 +106,30 @@ const blockCore = (text: string): string =>
 export const OPEN_QUOTES = new Set(['“', '「', '"']);
 export const CLOSE_QUOTES = new Set(['”', '」']);
 
+// LOCAL CUSTOMIZATION (L165): a short quote that merely NAMES a word
+// (「听到“哈利”名字的事」) is not a line of dialogue. The rule scanner already
+// drops these marks (quotedWordStripped in roleDetect); the AI block splitter
+// must agree, or 「德思礼先生…说：“他们的儿子…”」 comes back as TWO blocks —
+// the quoted word steals block 0 and the actual line is left unattributed.
+const QUOTED_WORD_BEFORE =
+  /(?:听到|听见|听说|提到|说起|说到|叫做|叫作|名叫|称为|所谓|写上|写着|念作|称作)$/;
+const QUOTED_WORD_AFTER = /^(?:这个名字|这个词|这几个字|这两个字|三个字|一词|二字|这词)/;
+const QUOTED_WORD = /[“「『"]([^”」』"]{1,8})[”」』"]/g;
+
+export const stripQuotedWordsForBlocks = (text: string): string => {
+  if (!text || !/[“「『"]/.test(text)) return text;
+  return text.replace(QUOTED_WORD, (whole: string, _inner: string, offset: number, all: string) => {
+    const before = all.slice(Math.max(0, offset - 4), offset);
+    const after = all.slice(offset + whole.length, offset + whole.length + 6);
+    // Keep the LENGTH identical: callers (blockRanges / narrationMasked) index
+    // back into the original paragraph, so only replace the two quote marks
+    // with neutral spaces and leave every character in place.
+    return QUOTED_WORD_BEFORE.test(before) || QUOTED_WORD_AFTER.test(after)
+      ? ' ' + whole.slice(1, -1) + ' '
+      : whole;
+  });
+};
+
 // How much of a quote a stored key keeps. See `speakerBlockKeys`.
 const BLOCK_KEY_LIMIT = 240;
 
@@ -122,7 +146,7 @@ export const speakerBlockTexts = (paragraph: string): string[] => {
   // Normalized first, so the block's words are the ones the engine will speak
   // (see `normalizeSpokenText`): a 「——」 inside a quote must not survive as a
   // dash on the stored side and as a comma on the spoken one.
-  for (const ch of normalizeSpokenText(paragraph)) {
+  for (const ch of normalizeSpokenText(stripQuotedWordsForBlocks(paragraph))) {
     if (OPEN_QUOTES.has(ch)) {
       if (!open) {
         open = true;

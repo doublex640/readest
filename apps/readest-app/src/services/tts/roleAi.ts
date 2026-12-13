@@ -10,6 +10,7 @@ import {
   speakerBlockTexts,
   speakerBlocksFor,
   speakerParagraphKey,
+  stripQuotedWordsForBlocks,
 } from './speakerMap';
 import { isGenericAddress, sanitizeAliases } from './roleAliases';
 import { normalizeRoleAge } from './voiceAge';
@@ -696,8 +697,11 @@ interface BlockRange {
 const blockRanges = (paragraph: string): BlockRange[] => {
   const out: BlockRange[] = [];
   let start = -1;
-  for (let index = 0; index < paragraph.length; index += 1) {
-    const ch = paragraph[index]!;
+  // LOCAL CUSTOMIZATION (L165): strip quoted WORDS first, in step with
+  // speakerBlockTexts, so the two scans count the same dialogue blocks.
+  const source = stripQuotedWordsForBlocks(paragraph);
+  for (let index = 0; index < source.length; index += 1) {
+    const ch = source[index]!;
     if (OPEN_QUOTES.has(ch)) {
       if (start < 0) {
         start = index;
@@ -764,6 +768,24 @@ const speakerNamedBefore = (
       for (const name of names) {
         const index = tail.lastIndexOf(name);
         if (index <= bestAt) continue;
+        // LOCAL CUSTOMIZATION (L165): a name right after 朝/向/瞪了/看了/瞟了
+        // and before 一眼 is the OBJECT of a glance, not the speaker:
+        // 「麦格教授狠狠地瞪了邓布利多一眼，说」 and 「她朝邓布利多斜瞟了一眼…
+        // 说」 both name 邓布利多 nearest to 说, but 麦格教授/她 is speaking.
+        // Skip such a mention so an earlier (subject) name can win; if none,
+        // the block stays unattributed rather than naming the person looked at.
+        const after = tail.slice(index + name.length, index + name.length + 8);
+        const before = tail.slice(Math.max(0, index - 3), index);
+        if (
+          /^(?:斜?瞟|瞪|看|望|瞄|扫|盯)(?:了)?一?眼/.test(after) ||
+          /(?:朝|向|对|冲|瞪了|看了|瞟了|望了)$/.test(before) ||
+          // 「但邓布利多没有吱声，于是她接着说」 — a name that stays SILENT
+          // through the reporting clause is the person being talked about, not
+          // the one who then speaks. The real speaker is 她 (the subject).
+          /^没有(?:吱声|吭声|作声|说话|回答)|^没(?:吱声|吭声)/u.test(after)
+        ) {
+          continue;
+        }
         const hit = findCharacterByName(name, tables, lang);
         if (!hit) continue;
         best = hit.character.name;
@@ -826,7 +848,12 @@ export const taggedBlocksOf = (
 const SELF_INTRO_RE =
   /(?:(?:俺|我|在下|本人|小可|老朽|区区|小人|小女子|老身|老夫|妾身)\s*(?:姓|名叫|叫|是|乃)|(?:名叫|叫做|名字叫)|(?:在下|本人|小可|老朽|区区)\s*)\s*([\u4e00-\u9fff]{2,6})/g;
 /** Not a name: what follows 「我叫…/我认为…」 can be an ordinary word. */
-const SELF_INTRO_NAME_BAD = /^(认为|觉得|知道|明白|听说|听见|看见|想要|答应|相信|记得|说过|姓|名)/;
+// LOCAL CUSTOMIZATION (L165): 「本人的名字」/「他的名字」must not be read as a
+// self-introduction. The `本人/我…` branch used to capture the following
+// 的名字 as a name, so 「直呼他本人的名字：伏地魔」 invented a character called
+// 的名字. A name never starts with a bare 的.
+const SELF_INTRO_NAME_BAD =
+  /^(?:的|认为|觉得|知道|明白|听说|听见|看见|想要|答应|相信|记得|说过|姓|名)/;
 
 /** The character who introduces himself by name inside this quote, if any. */
 export const selfIntroSpeaker = (
@@ -923,11 +950,24 @@ const vocativeTargetOf = (
       ];
       for (const name of names) {
         if (name.length < 2) continue;
-        const at = block.indexOf(name);
-        // 「张先生，你可是从北方来吗？」 — the name sits early and the quote is
-        // addressed to him. Callers run the self-introduction rule first, so a
-        // 「我郭啸天…」 never reaches here.
-        if (at >= 0 && at <= 6) return primary;
+        for (let from = 0; ; ) {
+          const at = block.indexOf(name, from);
+          if (at < 0) break;
+          from = at + name.length;
+          // 「张先生，你可是从北方来吗？」 — the name sits early and the quote is
+          // addressed to him. Callers run the self-introduction rule first, so a
+          // 「我郭啸天…」 never reaches here.
+          if (at <= 6) return primary;
+          // LOCAL CUSTOMIZATION (L165): a vocative also lands at the END of a line
+          // (「我想他真的走了吧，邓布利多？」) or before a reporting clause
+          // (「…伏地魔，」麦格教授打了个寒战). A name immediately followed by a
+          // comma or question/exclamation mark is being addressed — not the one
+          // speaking. This only ever vetoes an answer that named that same
+          // addressee, so a third person merely mentioned mid-sentence
+          // (「庞弗雷女士说她喜欢我的新耳套」) is left to the model.
+          const rest = block.slice(at + name.length);
+          if (/^[，,？?！!]/u.test(rest)) return primary;
+        }
       }
     }
   }
