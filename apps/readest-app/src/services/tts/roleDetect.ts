@@ -284,6 +284,11 @@ const QUOTED_WORD = /[“「『"]([^”」』"]{1,8})[”」』"]/g;
 
 const quotedWordStripped = (text: string): string => {
   if (!text || !/[“「『"]/.test(text)) return text;
+  // LOCAL CUSTOMIZATION (L168): a quoted WORD inside brackets — 「新词（“决不”）」
+  // — names a term, not a line. Its quote marks must not open a dialogue block,
+  // or the narrator sentence gets attributed and read in a character's voice.
+  // Replace the two quote marks with spaces, keeping the length stable.
+  text = text.replace(/（[“「『]([^”」』]{1,8})[”」』]）/g, (_m, word: string) => `（ ${word} ）`);
   return text.replace(QUOTED_WORD, (whole: string, inner: string, offset: number, all: string) => {
     const before = all.slice(Math.max(0, offset - 4), offset);
     const after = all.slice(offset + whole.length, offset + whole.length + 6);

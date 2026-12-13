@@ -121,6 +121,10 @@ const QUOTED_WORD = /[“「『"]([^”」』"]{1,8})[”」』"]/g;
 
 export const stripQuotedWordsForBlocks = (text: string): string => {
   if (!text || !/[“「『"]/.test(text)) return text;
+  // LOCAL CUSTOMIZATION (L168): a quoted WORD inside brackets — 「新词（“决不”）」
+  // — names a term, not a line. Drop its quote marks (length preserved) so it
+  // cannot open a dialogue block; mirrors quotedWordStripped in roleDetect.
+  text = text.replace(/（[“「『]([^”」』]{1,8})[”」』]）/g, (_m, word: string) => `（ ${word} ）`);
   return text.replace(QUOTED_WORD, (whole: string, _inner: string, offset: number, all: string) => {
     const before = all.slice(Math.max(0, offset - 4), offset);
     const after = all.slice(offset + whole.length, offset + whole.length + 6);

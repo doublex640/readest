@@ -651,6 +651,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
         lang,
         tableId: table.id,
         fromIndex: 0,
+        // LOCAL CUSTOMIZATION (L168): this single-step button means "attribute
+        // the dialogue again". Without rescan the per-book ledger skips every
+        // section whose text signature is unchanged, so a second click finished
+        // instantly with zero AI calls (the console log never appeared) and the
+        // old — possibly wrong — answers stayed in place. The full-flow dialog
+        // keeps its own 重新扫描 switch; only this explicit step always redoes it.
+        rescan: true,
       });
       if (summary.busy) {
         toast('warning', _('Another scan of this book is already running'));

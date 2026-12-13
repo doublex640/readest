@@ -6,6 +6,7 @@ import { speakerAnswersOf } from '@/services/tts/roleAi';
 import {
   applySpeakerAnswers,
   applySpeakerBlocks,
+  speakerBlockTexts,
   speakerBlocksFor,
   speakerParagraphKey,
 } from '@/services/tts/speakerMap';
@@ -35,6 +36,25 @@ describe('HP7 spoken pauses', () => {
     expect(spokenPause('还学会了一个新词（“决不”），德思礼先生也尽量表现得正常。')).toBe(
       '还学会了一个新词，“决不”，德思礼先生也尽量表现得正常。',
     );
+  });
+});
+
+describe('HP7 quoted word in brackets is not dialogue', () => {
+  const narrationCast: TTSRoleTable = createRoleTable('hp7-narr');
+  for (const n of ['德思礼先生', '德思礼太太']) {
+    narrationCast.characters.push(createRoleCharacter(n));
+  }
+
+  it('（“决不”） names a term: no dialogue block, narration stays narration', () => {
+    const text =
+      '一切正常。晚饭桌上，德思礼太太向他讲述了邻居家的母女矛盾，还说达力又学会了一个新词（“决不”），德思礼先生也尽量表现得正常。';
+    expect(speakerBlockTexts(text)).toEqual([]);
+    const det = detectRolesInParagraph(
+      [{ name: '1', text }],
+      [narrationCast],
+      createRoleDetectCarry(),
+    );
+    expect(det[0]?.dialogue).toBe(false);
   });
 });
 
