@@ -5,7 +5,7 @@ import {
   normalizeUserPrompts,
   USER_PROMPT_KINDS,
 } from '@/services/tts/roleStore';
-import type { TTSBookPromptProfile, TTSUserPromptEntry } from '@/types/book';
+import type { TTSBookPromptProfile } from '@/types/book';
 
 const legacyProfile = (id: string, prompt: string): TTSBookPromptProfile => ({
   id,
@@ -45,7 +45,7 @@ describe('legacy migration', () => {
     expect(prompts).toHaveLength(5);
     expect(new Set(prompts.map((p) => p.kind))).toEqual(new Set(USER_PROMPT_KINDS));
     for (const p of prompts) expect(p.prompt).toBe('哈利是主角');
-    expect(prompts[0]?.bookHash === undefined).toBe(true);
+    expect(Object.keys(prompts[0] ?? {})).not.toContain('bookHash');
     expect(Object.keys(selection)).toHaveLength(0);
   });
 
