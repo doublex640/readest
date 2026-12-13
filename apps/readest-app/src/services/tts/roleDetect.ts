@@ -57,6 +57,13 @@ const PERSON_NOUN =
 // subject: `劝张十五喝了两杯`、`对郭啸天说道`.
 const OBJECT_MARKER = /[对向跟和与朝冲给替把被劝叫让同问求请骂找]/;
 const PRONOUN_ONLY = /^(他|她|他们|她们)\s*$/;
+// LOCAL CUSTOMIZATION: fragments that satisfy the "name before a comma inside
+// a quote" / "prefix before a speech verb" shapes but are ordinary words, not
+// someone being addressed. Without this, `“什么，…`, `“一半一半，…`,
+// `“学生们，…` and `他的名字` all became character cards. Genuine names such
+// as 邓布利多 / 哈利 / 麦格教授 contain none of these.
+const NON_NAME_FRAGMENT =
+  /(?:什么|怎么|怎样|为什么|谁|哪|哪里|哪儿|多少|一个|一半|两半|一名|一位|一群|这些|那些|这么|那么|如此|全部|大家|众人|人们|我们|你们|他们|她们|咱们|我不知|不知道|不知|的名字|的话|的时候|们$)/;
 
 export interface RoleSentence {
   // The mark name inside the paragraph — the identity playback uses.
@@ -1009,13 +1016,16 @@ export const suggestCharacterNames = (
 ): { name: string; count: number }[] => {
   const counts = new Map<string, number>();
   const bump = (name: string) => {
-    const key = name.trim();
+    // Tag/quote prefixes can carry their own punctuation (`“什么，你`, `“我不知`);
+    // strip it before judging whether the fragment is a name at all.
+    const key = name.trim().replace(/^[“「『"'“]+|[”」』"'”]+$/g, '');
     if (key.length < 2 || key.length > 8) return;
     if (
       PERSON_NOUN.test(key) ||
       PRONOUN_ONLY.test(key) ||
       MALE_HINT.test(key) ||
-      FEMALE_HINT.test(key)
+      FEMALE_HINT.test(key) ||
+      NON_NAME_FRAGMENT.test(key)
     ) {
       return;
     }

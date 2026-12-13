@@ -1255,7 +1255,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                       card keeps only its card-level action: adding a character
                       to this specific table. */}
                   <button
-                    className='btn btn-ghost btn-xs h-8 gap-1 px-2 text-xs'
+                    className='btn btn-ghost btn-xs h-9 gap-1 px-2 text-xs'
                     onClick={() => focusAddInput(table.id)}
                   >
                     <MdAdd className='h-3.5 w-3.5' />

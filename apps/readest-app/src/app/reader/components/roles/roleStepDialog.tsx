@@ -7,6 +7,7 @@
 import React from 'react';
 import ModalPortal from '@/components/ModalPortal';
 import { useTranslation } from '@/hooks/useTranslation';
+import { eventDispatcher } from '@/utils/event';
 import type { TTSRoleStep } from '@/types/book';
 
 export interface StepPlan {
@@ -35,6 +36,34 @@ interface StepDialogProps {
 
 export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, onCancel }) => {
   const _ = useTranslation();
+  // Escape / Android Back must dismiss THIS box first and only reach the
+  // settings dialog on a second press. The box is portalled to document.body,
+  // so the parent Dialog's `querySelector('dialog[open]')` cannot see it and
+  // would close the whole 多角色朗读 page. Claim Escape in the window capture
+  // phase (ahead of the parent's bubbling handler) and Back through dispatchSync
+  // (listeners run newest-first; returning true consumes the key).
+  const cancelRef = React.useRef(onCancel);
+  cancelRef.current = onCancel;
+  React.useEffect(() => {
+    const dismiss = () => cancelRef.current();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      event.preventDefault();
+      event.stopPropagation();
+      dismiss();
+    };
+    const onNativeKey = (event: CustomEvent) => {
+      if (event.detail?.keyName !== 'Back') return false;
+      dismiss();
+      return true;
+    };
+    window.addEventListener('keydown', onKeyDown, true);
+    eventDispatcher.onSync('native-key-down', onNativeKey);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown, true);
+      eventDispatcher.offSync('native-key-down', onNativeKey);
+    };
+  }, []);
   return (
     <ModalPortal>
       <dialog className='modal modal-open' aria-modal='true'>
