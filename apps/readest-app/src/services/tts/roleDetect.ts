@@ -450,7 +450,13 @@ const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
     }
     return { hit: null as NameHit | null, gender: '' as TTSRoleGender, tag: '' };
   }
-  const found = matchNameLeftmost(prefix, tables);
+  // `“噢，泰德，”气象播音员说` — a name INSIDE the opening quote is the person
+  // being addressed, not the speaker. Prefer a name outside the quotes; only if
+  // none is there fall back to the raw prefix (a tag wholly inside the quote).
+  const outsideQuotes = prefix.replace(/[“「『"](?:[^”」』"]*)[”」』"]/g, '');
+  const found =
+    (outsideQuotes !== prefix && matchNameLeftmost(outsideQuotes, tables)) ||
+    matchNameLeftmost(prefix, tables);
   if (found) return { hit: found, gender: '' as TTSRoleGender, tag: prefix };
   // `他说道：` names a gender, not a person — and so does `“……”她说。`, whose
   // tag only becomes visible after the quote is stripped off.
