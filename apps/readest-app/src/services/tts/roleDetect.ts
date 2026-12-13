@@ -102,6 +102,93 @@ export const createRoleDetectCarry = (): RoleDetectCarry => ({
   paragraphSeq: 0,
 });
 
+// LOCAL CUSTOMIZATION (L158): a name's own characters say its gender when
+// neither the sentence nor the cast does. `李婷说道` in a book whose cast is not
+// filled in has no gender anywhere, so the line fell to the generic-dialogue
+// voice while the male lines around it got their bucket. The sets below are
+// the name-final characters MultiTTS ships as 女性/男性名称正则 (310 / 616 after
+// dropping its function words and the one character both tables share). A hit
+// only counts when the run starts with a surname: `她恼火地` and `那大汉` are
+// not names, and reading them as one would invent a gender.
+const COMMON_SURNAMES = new Set(
+  '王李张刘陈杨黄吴赵周徐孙马朱胡林郭何高罗郑梁谢宋唐许邓冯韩曹曾彭萧蔡潘田董袁于余叶蒋杜苏魏程吕丁沈任姚卢傅钟姜崔谭廖范汪陆金石戴贾韦夏邱方侯邹熊孟秦白江阎薛尹段雷黎史龙陶贺顾毛郝龚邵万钱严赖覃洪武莫孔汤向常温康施文牛樊葛邢安齐易乔伍庞颜倪庄聂章鲁岳翟殷詹申欧耿关兰焦俞左柳甘祝包宁尚符舒阮柯纪梅童凌毕单季裴霍涂成苗谷盛曲翁冉骆蓝路游辛靳管柴蒙鲍华喻祁蒲房滕屈饶解牟艾尤阳穆农司卓古吉缪简车项连芦麦褚娄窦戚岑景党宫费卜冷晏席卫米柏宗瞿桂全佟应臧闵苟邬边卞姬师仇栾隋商刁沙荣巫寇桑甄丛仲虞敖巩明佘池查麻苑迟邝官封谈匡鞠惠荆乐翼郁胥南班储原栗燕楚鄢劳谌奚皮粟',
+);
+const COMPOUND_SURNAMES = new Set([
+  '欧阳',
+  '司马',
+  '诸葛',
+  '上官',
+  '皇甫',
+  '令狐',
+  '慕容',
+  '宇文',
+  '长孙',
+  '尉迟',
+  '公孙',
+  '端木',
+  '独孤',
+  '南宫',
+  '东方',
+  '西门',
+  '夏侯',
+  '万俟',
+  '闻人',
+  '澹台',
+  '公冶',
+  '濮阳',
+  '淳于',
+  '单于',
+  '太叔',
+  '申屠',
+  '仲孙',
+  '钟离',
+  '鲜于',
+  '轩辕',
+  '司徒',
+  '司空',
+  '闾丘',
+  '巫马',
+  '公西',
+  '颊孙',
+  '壤驷',
+  '公良',
+  '漆雕',
+  '乐正',
+  '谷梁',
+  '拓跋',
+  '百里',
+  '呼延',
+  '东郭',
+  '南门',
+  '微生',
+]);
+const FEMALE_NAME_CHARS = new Set(
+  '婷媛氏婕婧姝娴妮妹娜娥妍娟娣茵婉莎琴莲娇娅梅霞倩花茶莉菊翠茹姣薇囡萍蕊丽玲素兰淑蓉芬萱珍恬芹茜玫姿雯粉芷卉芯滢香菡琬馨蓓珊丝仙曼侠钗姑甜莹艳枚荷伶芊妃秀雅影燕英美彩蕙晴巧芳莺琼姬朵蔓樱漫容芝女绒怡玥静杏苒凤绮荟枝俐芙依菲盈语苹筱悠芸霜珠腊紫碧璇汐漪伊慧换瑶桃沫丹瑛洁桂梨苓月棉歆颖柔彤琳筠爱微雪梦瑄凝俏儿惠艾绘柠圆岚悦韵鸽蕾幼铃兮央妙诺虹璐恋仪菁米惜苗霏露苑荧红采玛麦吟含宛沁贞瑾欣闪环佩晶鲜秋柳诗盼净园舒芮叶珺音咏穗飘澜靓灵格蓝娃密招蜜嘎阿玉心葵扣敏萌引晚竹涵细颜单屏琪沙函连忆贝勤群色情钰目慈雁雨予淇莫优俞豆艮笑风缘真蕴尹冉早艺小亭欢绿妞鸾奶玟烟眉汝瞳菱针潞湾晞夕草銮羚宜纳芽云因子雲鱼尔范璠漩思朦橙愉榕唯喻沅爽皖',
+);
+const MALE_NAME_CHARS = new Set(
+  '锴策罡焜标坡铖彪勃栋柱翔豪强滔虎鼎鹏猛铠阔魁韬鉴闯烽潮刚森洲城钢骥嵩震锋侃浩壮啸旺帅龙泰骁昊权钊铎豹翀骏亮勇皓楼山涛斌桓灏耿臣仓财峰峻煌镇序政铁统兵磊纲榜雄诚丞雍法昶宾霆挺威晟赐武朋键蛟滨枭超腾麟岗创拓冲骐翰昆凯博通乾岳竣植康达炯瀚军剑健呈坚梁雷港升生炜民州恺楷科河哲驰隆毅野盛湖泉勋展堃劲济川松振耀昂恒奎璋求攀锟航库冠征奇屹奔帝骋淞骅夫琨战彬巨彧东举高宽喆江庚堂蓬印伟基功良经轲翼舟祥铮深邦迅涌朔弘舜秉波钧积淦浚智源羿浪峥忠辉众团富丰寅任尧义致垒亨泽轶行敦委声杭北麒胜成谦孔际殿进志全旭炳章顶特程伯坤柏列吾起铭原昌占晖渊重宇曙发业巍周钟鸣旗谋裕衡力硕承拥国上飞赫彭杰付增洋申赞佑珩前骞玺晋禄佐禹次圣广厚天余录省甫建为帆锐劼中理跃纬观泓崇桥普福光璞聚俊用添名燚轩远佰鸿宏望庭衍炼首尚炎仁实治宸旻明仲陆校根响典兴扬嗣礼繁尊信流岐均伦樟位阳锁德鑫祯见常傲闻争郑辰甲欧保合图体顺土汉赟公庄霖忱朗逢竞启星遵现祖贵记主岸嵘石宪琛默胤岭友捷得家贺林游临集官煜寿永训选长延葛冶毕动宗齐大聪奥兆钦留修照朝鲁淳绍计克烈戈道枫元正玮初相锡玖恩伍庆芃其鹤久焱养善昭非唐谷万焰灼同臻洪继士世村加立铨仑铸昇棚烜苟焘号樑府逊敢海仕燊火舰操材登盟栓颢帮淮淏疆鲲渤坦宙社魏本水珲召浦传驹渠泳显怀茂澍斗学日冀来献应辽树木澎槐胡开卫季模安九里孝冬师农慰弛徽牧运纪领译备喜党沛干千地韩洵潘育昱未熠熹绪祁炀张丙布尘灯满池栩古钱定新文杨交六韦陵宝田乐廷颂人京让睿益郡袁愚革关',
+);
+
+// The last character of the given name is what carries the gender; a surname
+// never does, which is why the run has to start with one.
+export const nameGenderHint = (text: string): TTSRoleGender => {
+  const plain = String(text || '')
+    .replace(/[“”「」『』"]/g, ' ')
+    .replace(/[^一-鿿]+/g, ' ');
+  for (const piece of plain.split(' ')) {
+    const run = piece.trim();
+    if (run.length < 2 || run.length > 4) continue;
+    const compound = run.length >= 3 && COMPOUND_SURNAMES.has(run.slice(0, 2));
+    if (!compound && !COMMON_SURNAMES.has(run[0]!)) continue;
+    const given = compound ? run.slice(2) : run.slice(1);
+    if (!given) continue;
+    const last = given[given.length - 1]!;
+    if (FEMALE_NAME_CHARS.has(last)) return 'female';
+    if (MALE_NAME_CHARS.has(last)) return 'male';
+  }
+  return '';
+};
+
 const genderFromText = (text: string): TTSRoleGender => {
   const value = String(text || '');
   if (FEMALE_HINT.test(value)) return 'female';
@@ -311,18 +398,35 @@ const isFakeSpeechVerb = (prefix: string, verb: string): boolean =>
 
 // `哈利说道：“……”` — the speaker sits before the verb.
 const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
-  const matched = FORWARD_RE.exec(String(text || ''));
-  if (!matched) return { hit: null as NameHit | null, gender: '' as TTSRoleGender };
+  const src = String(text || '');
+  const matched = FORWARD_RE.exec(src);
+  if (!matched) return { hit: null as NameHit | null, gender: '' as TTSRoleGender, tag: '' };
   const prefix = matched[1] || '';
   if (isFakeSpeechVerb(prefix, matched[0].slice(prefix.length))) {
-    return { hit: null as NameHit | null, gender: '' as TTSRoleGender };
+    // LOCAL CUSTOMIZATION (L158): the rejected verb can live inside the quoted
+    // line itself (`“我……不知道。”李婷说。` — the 道 of 知道). The real tag is what
+    // follows the closing quote, and without retrying there the sentence loses
+    // its name and drops to the generic dialogue voice.
+    const tail = afterLastCloseQuote(src);
+    if (tail) {
+      const again = FORWARD_RE.exec(tail);
+      if (again) {
+        const tailPrefix = again[1] || '';
+        const found = matchNameLeftmost(tailPrefix, tables);
+        if (found) return { hit: found, gender: '' as TTSRoleGender, tag: tailPrefix };
+        const tailGender =
+          pronounGender(tailPrefix) || pronounGenderLoose(afterLastCloseQuote(tailPrefix));
+        return { hit: null, gender: tailGender, tag: tailPrefix };
+      }
+    }
+    return { hit: null as NameHit | null, gender: '' as TTSRoleGender, tag: '' };
   }
   const found = matchNameLeftmost(prefix, tables);
-  if (found) return { hit: found, gender: '' as TTSRoleGender };
+  if (found) return { hit: found, gender: '' as TTSRoleGender, tag: prefix };
   // `他说道：` names a gender, not a person — and so does `“……”她说。`, whose
   // tag only becomes visible after the quote is stripped off.
   const gender = pronounGender(prefix) || pronounGenderLoose(afterLastCloseQuote(prefix));
-  return { hit: null, gender };
+  return { hit: null, gender, tag: prefix };
 };
 
 // `“你好。”哈利说。` — the speaker sits after the closing quote. A bare
@@ -331,10 +435,11 @@ const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
 // when no table knows the name.
 const matchBackward = (text: string, tables: readonly TTSRoleTable[]) => {
   const matched = BACKWARD_RE.exec(String(text || ''));
-  if (!matched) return { hit: null as NameHit | null, gender: '' as TTSRoleGender };
-  const found = matchName(matched[1] || '', tables);
-  if (found) return { hit: found, gender: '' as TTSRoleGender };
-  return { hit: null as NameHit | null, gender: pronounGenderLoose(matched[1] || '') };
+  if (!matched) return { hit: null as NameHit | null, gender: '' as TTSRoleGender, tag: '' };
+  const tag = matched[1] || '';
+  const found = matchName(tag, tables);
+  if (found) return { hit: found, gender: '' as TTSRoleGender, tag };
+  return { hit: null as NameHit | null, gender: pronounGenderLoose(tag), tag };
 };
 
 const textOf = (sentences: readonly RoleSentence[], index: number): string =>
@@ -518,6 +623,8 @@ export const detectRolesInParagraph = (
     let speaker: NameHit | null = null;
     let gender: TTSRoleGender = '';
     let tagUnknown = false;
+    // The tag as the text wrote it, kept for the name-character hint (L158).
+    let nameTag = '';
     // Set when the tag is the NEXT sentence (`“…”她问。`): its gender is closer
     // than anything carried over, so inheritance must not override it.
     let genderFromNext: TTSRoleGender = '';
@@ -528,10 +635,12 @@ export const detectRolesInParagraph = (
       // Backward first (`”哈利说` is this sentence's clearest clue), then forward.
       const backward = matchBackward(text, tables);
       speaker = backward.hit;
+      nameTag = backward.tag;
       if (!speaker) {
         const forward = matchForward(text, tables);
         speaker = forward.hit;
         gender = forward.gender;
+        if (forward.tag) nameTag = forward.tag;
       } else if (backward.gender) {
         gender = backward.gender;
       }
@@ -617,6 +726,10 @@ export const detectRolesInParagraph = (
               // He is NOT the previous speaker, so inheritance must not apply.
               tagUnknown = true;
               if (!gender) gender = genderFromText(prev);
+              // The tag as `TAG_RE` cut it, not the lead-in subject: the latter
+              // keeps the speech verb when it is spelled `说道` (`李婷说`), and a
+              // verb's last character is not a name.
+              nameTag = tagText || subject || prev;
             }
           }
         }
@@ -630,6 +743,12 @@ export const detectRolesInParagraph = (
         // it only claims a gender when cross-sentence inference is on.
         if (genderFromNext && crossSentence) gender = genderFromNext;
       }
+      // LOCAL CUSTOMIZATION (L158): nothing named a gender — no tag pronoun, no
+      // table entry, no cast record. The name's last character still does (`李婷
+      // 说道` in a book whose cast is empty). Weakest of the in-sentence hints, so
+      // it runs after the pronoun ones, and it stays out when AI answers own the
+      // book: there the model's speaker carries its own gender.
+      if (!gender && crossSentence) gender = nameGenderHint(nameTag);
       // An interjection with a nearby owner (`弗农姨父又哼了一声。` + `“哼。”`).
       if (!speaker) {
         const observer = observerAfter(sentences, i, tables);
