@@ -8,7 +8,13 @@ import type { TTSController } from './TTSController';
 import { TTSUtils } from './TTSUtils';
 import { groupProviderVoices } from './voiceGroups';
 import { alignBoundariesToSpeech, findBoundaryIndexAtTime } from './wordHighlight';
-import { CLAUSE_TAIL_PAD_SEC, applyEdgeFade, endsAtPeak, findSpeechBounds } from './pcm';
+import {
+  CLAUSE_TAIL_PAD_SEC,
+  applyEdgeFade,
+  endsAtPeak,
+  findSpeechBoundsDetail,
+  suppressPauseBursts,
+} from './pcm';
 import { timeStretchInWorker } from './timeStretchWorker';
 import {
   DEFAULT_PARAGRAPH_GAP_SEC,
@@ -53,6 +59,12 @@ const TICKS_PER_SECOND = 10_000_000;
 // whose heading is uncached still plays: the heading skips, the cached body
 // resets the count. A wholly-uncached run stops instead of racing to the end.
 const MAX_CONSECUTIVE_SKIPS = 3;
+
+// LOCAL CUSTOMIZATION (L175): the shortest release a comma-cut take may end
+// with before it is judged clipped. A natural comma release measures ≥40 ms on
+// the engines checked (Doubao's cut take measured 3 ms); asking for another
+// take is cheap, and the retry is capped at one per mark.
+const MIN_CLAUSE_RELEASE_SEC = 0.03;
 
 // Windowed providers (SpeechProvider.prefetch) are told about upcoming marks so
 // they can synthesize several per request, minutes ahead: a GPU worker is
@@ -705,7 +717,7 @@ export class BufferedTTSClient implements TTSClient {
     const channel = decoded.getChannelData(0);
     // A mark cut mid-clause ends on the comma of a sentence that continues in
     // the next mark; keep its release so the last word is not clipped.
-    const bounds = findSpeechBounds(
+    const bounds = findSpeechBoundsDetail(
       channel,
       sampleRate,
       undefined,
@@ -719,12 +731,27 @@ export class BufferedTTSClient implements TTSClient {
     const trimmedDurationSec = trimmed.length / sampleRate;
     // Checked on the whole decoded buffer, before the silence trim: a cut take
     // ends at full level at the buffer's own end (see pcm.ts).
-    const tailCut = endsAtPeak(channel, sampleRate);
+    //
+    // LOCAL CUSTOMIZATION (L175): a comma cut whose release is shorter than a
+    // syllable is a take stopped where the speaker was still going. The peak
+    // ratio above only catches gross cuts (a take ending at ≥85% of its own
+    // peak RMS), and the measured clipped clause take ended at 29% of its
+    // peak — under that gate, so nothing asked for another take and the 3 ms
+    // fade played the truncation as an audible cut.
+    const releaseSec = channel.length / sampleRate - bounds.lastSpeechSec;
+    const tailCut =
+      endsAtPeak(channel, sampleRate) || (isClauseCut(text) && releaseSec < MIN_CLAUSE_RELEASE_SEC);
     const samples = rate !== 1 ? await timeStretchInWorker(trimmed, sampleRate, rate) : trimmed;
     const buffer = await player.createMonoBuffer(samples, sampleRate);
+    const chunk = buffer.getChannelData(0);
+    // LOCAL CUSTOMIZATION (L175): a glitch left inside the kept tail pad would
+    // otherwise sound as a tick in the clause gap. Trimmed coordinates scale
+    // by 1/rate because the buffer has been time-stretched.
+    const pauseFromSec = Math.max(0, (bounds.lastSpeechSec - startSample / sampleRate) / rate);
+    suppressPauseBursts(chunk, sampleRate, pauseFromSec);
     // Silence-trimmed edges sit on non-zero samples; fade the buffer's own copy
     // so chunk starts/ends don't click against the inter-sentence gap.
-    applyEdgeFade(buffer.getChannelData(0), sampleRate);
+    applyEdgeFade(chunk, sampleRate);
     return { buffer, trimStartSec: startSample / sampleRate, trimmedDurationSec, tailCut };
   }
 

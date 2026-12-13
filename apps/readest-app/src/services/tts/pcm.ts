@@ -22,14 +22,100 @@ const TAIL_PAD_SEC = 0.05;
 // keeps it from reading as a pause.
 export const CLAUSE_TAIL_PAD_SEC = 0.15;
 
-export const findSpeechBounds = (
+// LOCAL CUSTOMIZATION (L175): a take's "silence" is not always empty.
+//
+// The streaming Doubao channel occasionally leaves a short burst in the pause
+// after the last word of a comma-cut mark (`…伏地魔，”`): 7 ms at 1.2% of the
+// take's peak, 230 ms past the release. Measured on the real HP7 line, a
+// per-sample threshold test counts that burst as speech, so the trim keeps it
+// and it lands in the 40 ms clause gap — heard as a tick between two words
+// ("杂音" between 魔 and 麦).
+//
+// A real ending sustains: the release of a final syllable measures ≥60 ms on
+// the same takes. Requiring a run of MIN_SPEECH_RUN_SEC above the threshold
+// (runs merged across gaps shorter than CLUSTER_GAP_SEC) keeps every real
+// ending and drops the burst. Only the END is judged this way — the head still
+// starts at the first sample over the threshold, so nothing about the leading
+// pad changes.
+const MIN_SPEECH_RUN_SEC = 0.03;
+const CLUSTER_GAP_SEC = 0.03;
+
+interface SpeechRun {
+  start: number;
+  end: number;
+  peak: number;
+}
+
+/** Above-threshold runs, merged across gaps shorter than `gapSamples`. */
+const speechRuns = (
+  samples: Float32Array,
+  from: number,
+  threshold: number,
+  gapSamples: number,
+): SpeechRun[] => {
+  const runs: SpeechRun[] = [];
+  let current: SpeechRun | null = null;
+  let quiet = 0;
+  for (let i = from; i < samples.length; i++) {
+    const value = Math.abs(samples[i]!);
+    if (value > threshold) {
+      if (!current) current = { start: i, end: i, peak: value };
+      else {
+        current.end = i;
+        if (value > current.peak) current.peak = value;
+      }
+      quiet = 0;
+      continue;
+    }
+    if (!current) continue;
+    quiet += 1;
+    if (quiet >= gapSamples) {
+      runs.push(current);
+      current = null;
+      quiet = 0;
+    }
+  }
+  if (current) runs.push(current);
+  return runs;
+};
+
+/** Where the last sustained speech run ends, -1 when nothing is sustained. */
+const lastSpeechSample = (
+  samples: Float32Array,
+  from: number,
+  threshold: number,
+  sampleRate: number,
+): number => {
+  const minRun = Math.max(1, Math.round(MIN_SPEECH_RUN_SEC * sampleRate));
+  const runs = speechRuns(
+    samples,
+    from,
+    threshold,
+    Math.max(1, Math.round(CLUSTER_GAP_SEC * sampleRate)),
+  );
+  for (let i = runs.length - 1; i >= 0; i--) {
+    const run = runs[i]!;
+    if (run.end - run.start + 1 >= minRun) return run.end;
+  }
+  return -1;
+};
+
+export interface SpeechBoundsDetail extends SpeechBounds {
+  /**
+   * End of the last sustained speech, unpadded. Callers compare it against the
+   * buffer end to tell a natural release from a take that was cut short.
+   */
+  lastSpeechSec: number;
+}
+
+export const findSpeechBoundsDetail = (
   samples: Float32Array,
   sampleRate: number,
   threshold = DEFAULT_SILENCE_THRESHOLD,
   tailPadSec = TAIL_PAD_SEC,
-): SpeechBounds => {
+): SpeechBoundsDetail => {
   if (samples.length === 0 || sampleRate <= 0) {
-    return { startSec: 0, endSec: 0 };
+    return { startSec: 0, endSec: 0, lastSpeechSec: 0 };
   }
   let first = -1;
   for (let i = 0; i < samples.length; i++) {
@@ -40,17 +126,32 @@ export const findSpeechBounds = (
   }
   if (first === -1) {
     // All silence: play as-is rather than scheduling a zero-length chunk.
-    return { startSec: 0, endSec: samples.length / sampleRate };
+    return { startSec: 0, endSec: samples.length / sampleRate, lastSpeechSec: 0 };
   }
-  let last = first;
-  for (let i = samples.length - 1; i >= first; i--) {
-    if (Math.abs(samples[i]!) > threshold) {
-      last = i;
-      break;
-    }
-  }
+  const sustained = lastSpeechSample(samples, first, threshold, sampleRate);
+  // Nothing sustained (a take of generator dither, or a burst shorter than the
+  // run minimum): fall back to the plain last over-threshold sample, which is
+  // what this function did before, so such takes keep playing unchanged.
+  const last = sustained >= 0 ? sustained : lastOverThreshold(samples, first, threshold);
   const startSec = Math.max(0, first / sampleRate - HEAD_PAD_SEC);
   const endSec = Math.min(samples.length / sampleRate, (last + 1) / sampleRate + tailPadSec);
+  return { startSec, endSec, lastSpeechSec: (last + 1) / sampleRate };
+};
+
+const lastOverThreshold = (samples: Float32Array, from: number, threshold: number): number => {
+  for (let i = samples.length - 1; i >= from; i--) {
+    if (Math.abs(samples[i]!) > threshold) return i;
+  }
+  return from;
+};
+
+export const findSpeechBounds = (
+  samples: Float32Array,
+  sampleRate: number,
+  threshold = DEFAULT_SILENCE_THRESHOLD,
+  tailPadSec = TAIL_PAD_SEC,
+): SpeechBounds => {
+  const { startSec, endSec } = findSpeechBoundsDetail(samples, sampleRate, threshold, tailPadSec);
   return { startSec, endSec };
 };
 
@@ -118,4 +219,89 @@ export const applyEdgeFade = (
     samples[i]! *= gain;
     samples[last - i]! *= gain;
   }
+};
+
+// LOCAL CUSTOMIZATION (L175): burst suppression inside a pause.
+//
+// `findSpeechBoundsDetail` stops the trim at the last *sustained* run, so a
+// burst that sits beyond the tail pad never reaches playback. One that lands
+// inside the pad (a tick 80 ms after the last word, still within the 0.15 s a
+// clause cut keeps) does. It is isolated by definition — shorter than a
+// syllable and far quieter than speech — so it is faded to zero rather than
+// left to sound as a click in the gap.
+//
+// The notch ramps with a raised cosine on both sides so its edges join the
+// untouched audio with matching slope: a plain zeroing would step from the
+// neighbours' level to zero and click by itself.
+const BURST_MAX_SEC = 0.012;
+const BURST_PEAK_RATIO = 0.08;
+const BURST_FADE_SEC = 0.003;
+const BURST_WINDOW_SEC = 0.005;
+
+export interface BurstOptions {
+  /** Longest burst still counted as a glitch rather than a sound. */
+  maxSec?: number;
+  /** Loudest a burst may be, as a fraction of the buffer's peak, to be removed. */
+  peakRatio?: number;
+  threshold?: number;
+}
+
+/** Zeroes isolated bursts at/after `fromSec`; returns how many were removed. */
+export const suppressPauseBursts = (
+  samples: Float32Array,
+  sampleRate: number,
+  fromSec: number,
+  options: BurstOptions = {},
+): number => {
+  if (samples.length === 0 || sampleRate <= 0) return 0;
+  const threshold = options.threshold ?? DEFAULT_SILENCE_THRESHOLD;
+  const maxSec = options.maxSec ?? BURST_MAX_SEC;
+  const peakRatio = options.peakRatio ?? BURST_PEAK_RATIO;
+  let reference = 0;
+  for (let i = 0; i < samples.length; i++) {
+    const value = Math.abs(samples[i]!);
+    if (value > reference) reference = value;
+  }
+  if (reference <= threshold) return 0;
+  const from = Math.max(0, Math.floor(fromSec * sampleRate));
+  // Judge on a 5 ms envelope: a per-sample run would be split at every zero
+  // crossing of a quiet tone and a continuous sound would look like a train of
+  // glitches.
+  const hop = Math.max(1, Math.round(BURST_WINDOW_SEC * sampleRate));
+  const active: { start: number; end: number; peak: number }[] = [];
+  for (let start = from; start < samples.length; start += hop) {
+    const end = Math.min(samples.length, start + hop);
+    let peak = 0;
+    for (let i = start; i < end; i++) {
+      const value = Math.abs(samples[i]!);
+      if (value > peak) peak = value;
+    }
+    if (peak <= threshold) continue;
+    const last = active[active.length - 1];
+    if (last && start <= last.end) {
+      last.end = end;
+      if (peak > last.peak) last.peak = peak;
+    } else active.push({ start, end, peak });
+  }
+  const runs = active.filter(
+    (run) => (run.end - run.start) / sampleRate <= maxSec && run.peak < reference * peakRatio,
+  );
+  if (!runs.length) return 0;
+  const fade = Math.max(1, Math.round(BURST_FADE_SEC * sampleRate));
+  for (const run of runs) {
+    const left = Math.max(0, run.start - fade);
+    const right = Math.min(samples.length - 1, run.end + fade);
+    for (let i = left; i <= right; i++) {
+      if (i >= run.start && i <= run.end) {
+        samples[i] = 0;
+        continue;
+      }
+      const gain =
+        i < run.start
+          ? 0.5 * (1 + Math.cos((Math.PI * (i - left)) / Math.max(1, run.start - left)))
+          : 0.5 * (1 - Math.cos((Math.PI * (i - run.end)) / Math.max(1, right - run.end)));
+      samples[i]! *= gain;
+    }
+  }
+  return runs.length;
 };
