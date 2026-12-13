@@ -284,7 +284,15 @@ const WEDGED_TAG = /[”」』"]([^“”「」『』"<>]{1,24}?)(?=[“「『"]
 // like an utterance: at least four characters and either sentence punctuation
 // or enough length to be a real line.
 const looksLikeSpeech = (rest: string): boolean => {
-  const matched = /^[“「『"]([\s\S]*?)[”」』"]/.exec(rest);
+  // LOCAL CUSTOMIZATION (L172): a quote that is still OPEN when the mark ends is
+  // an utterance too. foliate ends a mark at 。, so any spoken line longer than
+  // one sentence leaves its closing quote in a LATER mark: the real HP7 ch1
+  // mark is `新闻播音员说到这里，咧嘴一笑，“真是太奇妙了。` — no closing quote
+  // inside it. Requiring one made the lead-in split refuse, so the whole run
+  // kept the opening quote, was judged dialogue and the narrator's beat was read
+  // in 新闻播音员's voice. The length test below still rejects a bare quoted word
+  // (`他所谓的“帮忙` stays whole).
+  const matched = /^[“「『"]([\s\S]*?)[”」』"]/.exec(rest) ?? /^[“「『"]([\s\S]*)$/.exec(rest);
   const text = matched?.[1] ?? '';
   if (text.length < 4) return false;
   return /[。！？!?…]/.test(text) || text.length >= 10;
