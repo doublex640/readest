@@ -16,7 +16,7 @@ import { isTauriAppPlatform } from '@/services/environment';
 import type { TTSController } from '@/services/tts/TTSController';
 import { chapterDownloadStatus, type DownloadChapter } from '@/services/tts/downloadChapters';
 import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
-import { parseMp3Frames, planSpeechRanges } from '@/services/tts/mp3Trim';
+import { parseMp3Frames, planSpeechRanges, stripId3Tags } from '@/services/tts/mp3Trim';
 import { useTTSDownloadStore } from '@/store/ttsDownloadStore';
 
 export type ExportMode = 'separate' | 'merge';
@@ -252,10 +252,15 @@ const decodePackAudio = async (bytes: ArrayBuffer): Promise<AudioBuffer | null> 
       .webkitOfflineAudioContext;
   if (!Offline) return null;
   try {
-    // decodeAudioData detaches its input, and the bytes are still needed for
-    // frame parsing, so hand it a copy.
+    // A decoder resynchronizes at each ID3v2 tag and loses samples around it,
+    // so the decoded timeline drifts away from the frame sequence that
+    // planSpeechRanges indexes (cut tails late in a Doubao pack). Strip the tags
+    // before decoding; parseMp3Frames still sees the original bytes so its
+    // offsets stay in raw-file coordinates for the Rust join.
+    const clean = stripId3Tags(new Uint8Array(bytes));
+    // decodeAudioData detaches its input, so hand it a fresh copy.
     const context = new Offline(1, 1, 24000);
-    return await context.decodeAudioData(bytes.slice(0));
+    return await context.decodeAudioData(clean.buffer.slice(0) as ArrayBuffer);
   } catch {
     return null;
   }

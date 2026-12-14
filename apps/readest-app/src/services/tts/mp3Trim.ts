@@ -80,6 +80,28 @@ const id3v2LengthAt = (bytes: Uint8Array, pos: number): number => {
   return pos + 10 + size <= bytes.length ? 10 + size : 0;
 };
 
+// Strip every ID3v2 tag from a pack before decoding. A decoder resynchronizes
+// at each tag and silently drops (or shifts) samples around it: measured on a
+// real Doubao pack, decoding with the 154 tags left in produced 88,128 fewer
+// samples than the frames encode — a 3.67s drift that grew along the pack, so
+// late sentences were trimmed against the WRONG part of the PCM (cut tails).
+// Removing the tags makes decoded samples line up 1:1 with the frame sequence
+// that planSpeechRanges indexes.
+export const stripId3Tags = (bytes: Uint8Array): Uint8Array => {
+  const kept: number[] = [];
+  let pos = 0;
+  while (pos < bytes.length) {
+    const tag = id3v2LengthAt(bytes, pos);
+    if (tag) {
+      pos += tag;
+      continue;
+    }
+    kept.push(bytes[pos]!);
+    pos++;
+  }
+  return new Uint8Array(kept);
+};
+
 // Walks the frame headers of an MPEG stream. ID3v2 tags are transparent: the
 // parser skips them without shifting the offsets it reports, so a pack whose
 // sentences each carry a tag still yields frame offsets in raw-file coordinates

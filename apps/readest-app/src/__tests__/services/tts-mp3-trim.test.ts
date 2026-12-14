@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { parseMp3Frames, planSpeechRanges } from '@/services/tts/mp3Trim';
+import { parseMp3Frames, planSpeechRanges, stripId3Tags } from '@/services/tts/mp3Trim';
 
 // Edge ships 24kHz mono MPEG-2 Layer III at 48kbps: 144-byte frames carrying
 // 576 samples (24ms) each. Building headers byte-for-byte keeps the parser
@@ -82,6 +82,27 @@ describe('parseMp3Frames', () => {
     // Offsets stay in raw-file coordinates so sidecar spans still line up.
     expect(frames[0]!.offset).toBe(45);
     expect(frames[1]!.offset).toBe(45 + FRAME_LENGTH + 45);
+  });
+
+  it('stripId3Tags removes every tag so decoded samples align with frames', () => {
+    const tag = new Uint8Array(45);
+    tag.set([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x23], 0);
+    const one = buildPack(1);
+    const pack = new Uint8Array(tag.length + one.length + tag.length + one.length);
+    pack.set(tag, 0);
+    pack.set(one, tag.length);
+    pack.set(tag, tag.length + one.length);
+    pack.set(one, tag.length + one.length + tag.length);
+
+    const clean = stripId3Tags(pack);
+    // Exactly two tags' worth of bytes removed; the remaining stream is a
+    // clean run of two frames with no ID3 left for the decoder to trip on.
+    expect(clean).toHaveLength(one.length * 2);
+    expect(clean.slice(0, 4)).toEqual(one.slice(0, 4));
+    expect(parseMp3Frames(clean)).toHaveLength(2);
+    expect(clean.some((b, i) => b === 0x49 && clean[i + 1] === 0x44 && clean[i + 2] === 0x33)).toBe(
+      false,
+    );
   });
 
   it('refuses anything that is not a frame stream', () => {
