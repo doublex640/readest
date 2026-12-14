@@ -803,10 +803,17 @@ export const fillGendersForBook = async (args: {
   bookKey: string;
   phase: (text: string) => void;
   _: (key: string, vars?: Record<string, string | number>) => string;
+  // When the single step is launched from a character card, results land on
+  // that exact table (book / global). Without it, keep the original "this
+  // book's table" behaviour — which is what the full recognition flow uses.
+  tableId?: string;
 }): Promise<{ gender: number; age: number }> => {
-  const { envConfig, bookKey, phase, _ } = args;
+  const { envConfig, bookKey, phase, _, tableId } = args;
   const state = useTTSRoleStore.getState();
-  const table = bookTableOf(state.globalConfig.tables, bookKey) ?? state.ensureBookTable(envConfig);
+  const table =
+    (tableId && state.globalConfig.tables?.find((item) => item.id === tableId)) ||
+    bookTableOf(state.globalConfig.tables, bookKey) ||
+    state.ensureBookTable(envConfig);
   if (!table) throw new Error(_('No character table for this book'));
   const aiSettings = useSettingsStore.getState().settings?.aiSettings;
   if (!aiSettings)

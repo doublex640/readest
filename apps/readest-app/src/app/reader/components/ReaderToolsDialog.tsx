@@ -1,5 +1,5 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { MdArrowBackIosNew, MdDelete } from 'react-icons/md';
 import { PiDotsThreeVerticalBold } from 'react-icons/pi';
 import { useEnv } from '@/context/EnvContext';
@@ -22,7 +22,10 @@ import {
   type RoleImportMode,
   type PromptKind,
 } from '@/services/tts/roleTransfer';
-import { OverlayScrollbarsComponent } from 'overlayscrollbars-react';
+import {
+  OverlayScrollbarsComponent,
+  type OverlayScrollbarsComponentRef,
+} from 'overlayscrollbars-react';
 import { useFileSelector } from '@/hooks/useFileSelector';
 import { useDismissOnBack } from '@/hooks/useDismissOnBack';
 import { eventDispatcher } from '@/utils/event';
@@ -515,13 +518,31 @@ const ReaderToolsDialog: React.FC = () => {
   const [mode, setMode] = useState<ReaderToolsMode>('replace');
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [rolesTab, setRolesTab] = useState<RolesTab>('characters');
+  // L175: each of the four roles tabs keeps its own scroll position while the
+  // dialog is open. Switching away saves the current tab's scrollTop, switching
+  // back restores it. Both a fresh open and a reopen start every tab at the top
+  // — the map is cleared the moment the dialog opens. The single
+  // OverlayScrollbarsComponent owns the viewport for all four tab bodies, so
+  // one ref + one per-tab number is enough (no per-page wrappers to sync).
+  const scrollHostRef = useRef<OverlayScrollbarsComponentRef | null>(null);
+  const tabScrollRef = useRef<Partial<Record<RolesTab, number>>>({});
+  const viewportScrollTop = (): number =>
+    scrollHostRef.current?.osInstance()?.elements().viewport.scrollTop ?? 0;
+  const switchRolesTab = (next: RolesTab) => {
+    if (next === rolesTab) return;
+    tabScrollRef.current[rolesTab] = viewportScrollTop();
+    setRolesTab(next);
+  };
   // Card expansion lives here so switching the four roles tabs (which
   // unmounts RolesPage) does not forget which cards were opened. A fresh
   // opening starts clean; RolesPage defaults the current book's card to open.
   const [rolesExpanded, setRolesExpanded] = useState<Record<string, boolean>>({});
   const wasOpenRef = useRef(false);
   useEffect(() => {
-    if (isOpen && !wasOpenRef.current) setRolesExpanded({});
+    if (isOpen && !wasOpenRef.current) {
+      setRolesExpanded({});
+      tabScrollRef.current = {};
+    }
     wasOpenRef.current = isOpen;
   }, [isOpen]);
   // The review sub-page hangs off the assignment tab (「分配表 › 逐句核对」).
@@ -529,6 +550,21 @@ const ReaderToolsDialog: React.FC = () => {
   // whole tab body — the tab strip yields to its breadcrumb while it is up.
   const [rolesSubView, setRolesSubView] = useState<'none' | 'review'>('none');
   const [reviewFocus, setReviewFocus] = useState<DialogueFocus>(null);
+  // Restore the incoming tab's saved offset after its body mounts. rAF lets
+  // OverlayScrollbars finish its deferred init and the tab's own content lay
+  // out before we set scrollTop (a direct set in the same tick is undone when
+  // the viewport is created / content height changes).
+  useLayoutEffect(() => {
+    if (!isOpen || mode !== 'roles' || rolesSubView !== 'none') return;
+    const target = tabScrollRef.current[rolesTab] ?? 0;
+    const apply = () => {
+      const viewport = scrollHostRef.current?.osInstance()?.elements().viewport;
+      if (viewport) viewport.scrollTop = target;
+    };
+    apply();
+    const frame = requestAnimationFrame(apply);
+    return () => cancelAnimationFrame(frame);
+  }, [isOpen, mode, rolesTab, rolesSubView]);
   // Where this page was opened from, innermost last. Back returns to the page
   // it was entered from instead of closing the whole dialog; an external open
   // (the reader's view menu) starts a fresh trail, so Escape there still means
@@ -817,7 +853,7 @@ const ReaderToolsDialog: React.FC = () => {
                         ? 'bg-base-300/60 text-base-content font-medium'
                         : 'text-base-content/60',
                     )}
-                    onClick={() => setRolesTab(tab.id)}
+                    onClick={() => switchRolesTab(tab.id)}
                   >
                     {_(tab.label)}
                   </button>
@@ -831,6 +867,7 @@ const ReaderToolsDialog: React.FC = () => {
                   Dialog's `useOverlayScroll`: that would wrap the strip too and
                   roll it out of view. */}
               <OverlayScrollbarsComponent
+                ref={scrollHostRef}
                 // L138: let the track hug the dialog's right edge (like the
                 // Settings page) while the tab strip above stays frozen.
                 // Negative margins cancel the column's p-4 / sm:p-6, and the

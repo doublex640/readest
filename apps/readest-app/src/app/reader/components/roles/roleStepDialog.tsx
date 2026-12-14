@@ -25,6 +25,8 @@ export interface StepPlan {
   timeoutSec: number;
   /** Optional warning line (e.g. character cap, AI not configured). */
   warning?: string;
+  /** The card this step acts on (book / global table), already translated label. */
+  tableTitle?: string;
 }
 
 interface StepDialogProps {
@@ -70,6 +72,11 @@ export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, o
         <div className='modal-box max-w-md'>
           <h3 className='text-base font-semibold'>{plan.title}</h3>
           <ul className='text-base-content/70 mt-2 space-y-1 text-sm'>
+            {plan.tableTitle && (
+              <li className='text-base-content font-medium'>
+                {_('Target: {{title}}', { title: plan.tableTitle })}
+              </li>
+            )}
             <li>{plan.scope}</li>
             <li>{plan.detail}</li>
             {plan.requests > 0 ? (

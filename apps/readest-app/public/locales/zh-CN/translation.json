@@ -3717,5 +3717,6 @@
   "Scope: every character in this book’s table ({{count}} characters).": "范围：本书角色表的所有角色（{{count}} 个）。",
   "Scope: the whole book (all {{count}} sections).": "范围：全书（共 {{count}} 节）。",
   "This step runs locally and sends no AI request.": "此步骤在本地运行，不发送 AI 请求。",
+  "Target: {{title}}": "目标角色表：{{title}}",
   "Not a person’s name (speech fragment)": "不是人名（对白碎片）"
 }

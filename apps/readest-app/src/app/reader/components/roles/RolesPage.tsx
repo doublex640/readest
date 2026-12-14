@@ -53,7 +53,7 @@ import {
   scopeBookKeyOf,
   voiceForLang,
 } from '@/services/tts/roleStore';
-import { resolveSpeakerMap, useTTSRoleStore } from '@/store/ttsRoleStore';
+import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import {
   BoxedList,
@@ -226,6 +226,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // in the book-wide toolbar, so its chips are rendered there too; the id still
   // matters so a chip lands on the table that was actually scanned.
   const [ruleTargetId, setRuleTargetId] = useState<string | null>(null);
+  // The five single steps now live inside each participating character card
+  // and act on THAT card — including a global table. This id records which
+  // card launched the step so every runner writes to the same table the plan
+  // preview named. Defaults to the book's own table when a step is opened
+  // without a card (defensive; the full AI flow does not use these runners).
+  const [stepTargetId, setStepTargetId] = useState<string | null>(null);
   // LOCAL CUSTOMIZATION (L124): standalone per-book steps. One task at a time —
   // the busy slot lives in the store so it survives a settings-tab switch (the
   // tools dialog unmounts this page), and it is shared with 「AI 识别」 so a
@@ -296,12 +302,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
     ];
   }, [voiceChoices, voiceMeta, _]);
   const enabled = store.bookConfig.enabled !== false;
-  // Speakers ride on the active tables (so attaching carries them); the book
-  // config only holds a pre-migration copy.
-  const speakerMap = useMemo(
-    () => resolveSpeakerMap(activeTables, store.bookConfig.speakerMap),
-    [activeTables, store.bookConfig.speakerMap],
-  );
   // Read-only here: the step-scoped user prompt is edited on the Prompts page.
   // Cleanup and its merge pass both use the cleanup step's user prompt.
   const bookPrompt = store.userPromptOf('cleanup');
@@ -419,7 +419,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
           return;
         }
       }
-      const table = ensureBookTable(envConfig);
+      // File the found names on the card that launched the extraction (which
+      // may be a global table), not unconditionally on this book's own table.
+      const table = stepTable();
       setRuleTargetId(table?.id ?? null);
       setRuleSuggestions(names.map((item) => ({ name: item.name, count: item.count })));
       if (!names.length) toast('warning', _('No speaker names found in this book'));
@@ -635,13 +637,17 @@ const RolesPage: React.FC<RolesPageProps> = ({
   };
 
   // LOCAL CUSTOMIZATION (L124): the four remaining single steps. Each targets
-  // this book's table only and runs through the same code as 「AI 识别」, so the
-  // result is identical to running that step inside the full flow.
-  const bookTable = () => ensureBookTable(envConfig);
+  // the card it was launched from (stepTargetId), which may be a global table;
+  // when no card is recorded it falls back to this book's table. Every step
+  // runs through the same code as 「AI 识别」, so the result is identical to
+  // running that step inside the full flow.
+  const stepTable = () =>
+    (stepTargetId && (store.globalConfig.tables ?? []).find((item) => item.id === stepTargetId)) ||
+    ensureBookTable(envConfig);
 
   const runFillGenders = async () => {
     if (!bookKey || roleTaskRunning()) return;
-    const table = bookTable();
+    const table = stepTable();
     if (!table?.characters.length) {
       toast('warning', _('Add characters to this book first'));
       return;
@@ -656,6 +662,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       const result = await fillGendersForBook({
         envConfig,
         bookKey,
+        tableId: table.id,
         phase: setSinglePhase,
         _,
       });
@@ -682,7 +689,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
       return;
     }
-    const table = bookTable();
+    const table = stepTable();
     if (!table) {
       toast('warning', _('Add characters to this book first'));
       return;
@@ -749,7 +756,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
 
   const runAssignBookVoices = async () => {
     if (!bookKey || roleTaskRunning() || assigningId) return;
-    const table = bookTable();
+    const table = stepTable();
     if (!table?.characters.length) {
       toast('warning', _('Add characters to this book first'));
       return;
@@ -764,7 +771,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
 
   const runCleanBook = async () => {
     if (!bookKey || roleTaskRunning() || aiBusy) return;
-    const table = bookTable();
+    const table = stepTable();
     if (!table) {
       toast('warning', _('Add characters to this book first'));
       return;
@@ -793,16 +800,24 @@ const RolesPage: React.FC<RolesPageProps> = ({
   const anyBusy = !!stepBusy || recognize.busy || !!assigningId;
 
   // ---- plan-first confirmation for the five standalone steps ----------------
-  const openStep = (step: TTSRoleStep) => {
+  // `tableId` is the card that was clicked. Recording it before the plan opens
+  // makes every runner (and the plan's character count) use that same card —
+  // a global table is a valid target, not just this book's own table.
+  const openStep = (step: TTSRoleStep, tableId?: string) => {
     if (!bookKey || anyBusy) return;
+    const target = tableId
+      ? (store.globalConfig.tables ?? []).find((item) => item.id === tableId)
+      : undefined;
+    setStepTargetId(target?.id ?? null);
     const ai = useSettingsStore.getState().settings?.aiSettings;
     const ready = aiCreateReady(ai);
     const batch = roleBatchOf(ai);
     const model = ai?.openrouterModel || ai?.ollamaModel || '';
     const timeoutSec = Math.round(roleTimeoutOf(ai) / 1000);
     const sections = bookSectionCount(bookKey);
-    const table = bookTable();
+    const table = target ?? ensureBookTable(envConfig);
     const characters = table?.characters.length ?? 0;
+    const tableTitle = table?.title || _('Untitled Table');
     const needsAi = step !== 'assign' && step !== 'extract';
     const warning =
       needsAi && !ready ? _('AI is not configured — this step cannot run') : undefined;
@@ -850,7 +865,18 @@ const RolesPage: React.FC<RolesPageProps> = ({
         requests = characters >= 2 ? 1 : 0;
         break;
     }
-    setStepPlan({ step, title, scope, detail, requests, batch, model, timeoutSec, warning });
+    setStepPlan({
+      step,
+      title,
+      scope,
+      detail,
+      requests,
+      batch,
+      model,
+      timeoutSec,
+      warning,
+      tableTitle,
+    });
   };
 
   const confirmStep = () => {
@@ -1044,6 +1070,95 @@ const RolesPage: React.FC<RolesPageProps> = ({
       </div>
     );
 
+  // The five single steps now live on each participating character card, right
+  // under the add-character / scope row, and act on THAT card. No heading or
+  // explanatory line — the card is their context. Phones show two columns with
+  // the last button full width; wider screens show all five in one row.
+  const stepButtons = (table: TTSRoleTable) => (
+    <>
+      <div className='border-base-300/60 grid grid-cols-2 gap-2 border-t px-3 py-2 sm:grid-cols-5'>
+        <button
+          className='btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal'
+          disabled={!bookKey || anyBusy}
+          onClick={() => openStep('extract', table.id)}
+          title={_('Find speaker names in this chapter')}
+        >
+          <MdAutoFixHigh className='h-4 w-4 shrink-0' />
+          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+            {cjkBreak(_('Extract Characters'))}
+          </span>
+        </button>
+        <button
+          className={clsx(
+            'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
+            stepBusy === 'gender' && 'btn-disabled',
+          )}
+          disabled={!bookKey || anyBusy}
+          onClick={() => openStep('gender', table.id)}
+          title={_('Infer gender and age for characters without them')}
+        >
+          <MdFace className='h-4 w-4 shrink-0' />
+          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+            {cjkBreak(_('Fill Genders'))}
+          </span>
+        </button>
+        <button
+          className={clsx(
+            'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
+            stepBusy === 'speaker' && 'btn-disabled',
+          )}
+          disabled={!bookKey || anyBusy}
+          onClick={() => openStep('speaker', table.id)}
+          title={_("Attribute this chapter's dialogue to its speakers")}
+        >
+          <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
+          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+            {cjkBreak(_('Detect Speakers'))}
+          </span>
+        </button>
+        <button
+          className={clsx(
+            'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
+            stepBusy === 'assign' && 'btn-disabled',
+          )}
+          disabled={!bookKey || anyBusy}
+          onClick={() => openStep('assign', table.id)}
+          title={_('Give every character in this book a voice')}
+        >
+          <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
+          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+            {cjkBreak(_('Assign Voices'))}
+          </span>
+        </button>
+        <button
+          className={clsx(
+            'btn btn-ghost btn-sm col-span-2 h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal sm:col-span-1',
+            stepBusy === 'clean' && 'btn-disabled',
+          )}
+          disabled={!bookKey || anyBusy}
+          onClick={() => openStep('clean', table.id)}
+          title={_('Remove characters that do not appear in this book')}
+        >
+          <MdCleaningServices className='h-4 w-4 shrink-0' />
+          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+            {cjkBreak(_('Clean Characters'))}
+          </span>
+        </button>
+      </div>
+      {stepTargetId === table.id && singlePhase && (
+        <p className='text-base-content/55 px-3 text-xs'>{singlePhase}</p>
+      )}
+      {ruleTargetId === table.id &&
+        ruleSuggestions &&
+        suggestionBlock(
+          ruleSuggestions,
+          setRuleSuggestions,
+          _('Names found in this chapter'),
+          ruleTargetId ?? undefined,
+        )}
+    </>
+  );
+
   return (
     <div className='flex flex-col gap-4'>
       <BoxedList title={_('Multi-role Narration')}>
@@ -1088,28 +1203,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
             {_('AI Settings')}
           </button>
         )}
-        <span className='text-base-content/55 w-full text-xs'>
-          {!enabled || activeTables.length === 0
-            ? _('No character table takes part in this book yet')
-            : hits.ready
-              ? _('{{located}} of {{dialogue}} dialogue sentences match a character', {
-                  located: hits.located,
-                  dialogue: hits.dialogue,
-                })
-              : _('Reading this chapter to count matches...')}
-        </span>
-        {/* The AI speaker pass is the only thing that can attribute an untagged
-            reply; showing when it last ran (and for how many paragraphs) is what
-            tells the user whether the generic dialogue voice is expected. */}
-        {speakerMap && (
-          <span className='text-base-content/55 w-full text-xs'>
-            {_('AI attributed {{count}} paragraphs · {{when}}', {
-              count: Object.keys(speakerMap.entries).length,
-              when: new Date(speakerMap.savedAt).toLocaleString(),
-            })}
-            {speakerMap.model ? ` · ${speakerMap.model}` : ''}
-          </span>
-        )}
       </div>
 
       {/* One bar for the whole action: the section pass first, then the
@@ -1124,98 +1217,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
           onResume={() => void recognize.resumeScan()}
         />
       )}
-
-      {/* LOCAL CUSTOMIZATION (L124): standalone per-book steps, kept beside the
-          full-flow button so both are visible. Desktop shows all five in one
-          row; phones wrap to a two-column grid with the last one full width. */}
-      <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border p-3'>
-        <div className='mb-2 flex flex-wrap items-center gap-2'>
-          <span className='text-sm font-medium'>{_('Single steps')}</span>
-          <span className='badge badge-outline badge-sm shrink-0'>{_('This book only')}</span>
-          <span className='text-base-content/55 text-xs'>
-            {_('Each step touches only this book, not the rest of your library')}
-          </span>
-        </div>
-        <div className='grid grid-cols-2 gap-2 sm:grid-cols-5'>
-          <button
-            className='btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal'
-            disabled={!bookKey || anyBusy}
-            onClick={() => openStep('extract')}
-            title={_('Find speaker names in this chapter')}
-          >
-            <MdAutoFixHigh className='h-4 w-4 shrink-0' />
-            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-              {cjkBreak(_('Extract Characters'))}
-            </span>
-          </button>
-          <button
-            className={clsx(
-              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-              stepBusy === 'gender' && 'btn-disabled',
-            )}
-            disabled={!bookKey || anyBusy}
-            onClick={() => openStep('gender')}
-            title={_('Infer gender and age for characters without them')}
-          >
-            <MdFace className='h-4 w-4 shrink-0' />
-            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-              {cjkBreak(_('Fill Genders'))}
-            </span>
-          </button>
-          <button
-            className={clsx(
-              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-              stepBusy === 'speaker' && 'btn-disabled',
-            )}
-            disabled={!bookKey || anyBusy}
-            onClick={() => openStep('speaker')}
-            title={_("Attribute this chapter's dialogue to its speakers")}
-          >
-            <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
-            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-              {cjkBreak(_('Detect Speakers'))}
-            </span>
-          </button>
-          <button
-            className={clsx(
-              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-              stepBusy === 'assign' && 'btn-disabled',
-            )}
-            disabled={!bookKey || anyBusy}
-            onClick={() => openStep('assign')}
-            title={_('Give every character in this book a voice')}
-          >
-            <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
-            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-              {cjkBreak(_('Assign Voices'))}
-            </span>
-          </button>
-          <button
-            className={clsx(
-              'btn btn-ghost btn-sm col-span-2 h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal sm:col-span-1',
-              stepBusy === 'clean' && 'btn-disabled',
-            )}
-            disabled={!bookKey || anyBusy}
-            onClick={() => openStep('clean')}
-            title={_('Remove characters that do not appear in this book')}
-          >
-            <MdCleaningServices className='h-4 w-4 shrink-0' />
-            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-              {cjkBreak(_('Clean Characters'))}
-            </span>
-          </button>
-        </div>
-        {singlePhase && <p className='text-base-content/55 mt-2 text-xs'>{singlePhase}</p>}
-        {/* Extraction chips now render here, next to the button that produced
-            them, rather than hiding inside a collapsed table card. */}
-        {ruleSuggestions &&
-          suggestionBlock(
-            ruleSuggestions,
-            setRuleSuggestions,
-            _('Names found in this chapter'),
-            ruleTargetId ?? undefined,
-          )}
-      </div>
 
       {tables.length === 0 && (
         <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
@@ -1266,9 +1267,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
               <span
                 className={clsx(
                   'badge eink-bordered badge-sm order-1 shrink-0 sm:order-6',
-                  isOwn || isGlobal
+                  // Current Book keeps the existing blue; Global uses green so
+                  // the two participating-card kinds read apart at a glance.
+                  isOwn
                     ? 'badge-info badge-outline'
-                    : 'badge-ghost text-base-content/60',
+                    : isGlobal
+                      ? 'badge-success badge-outline'
+                      : 'badge-ghost text-base-content/60',
                 )}
               >
                 {isOwn ? _('Current Book') : isGlobal ? _('Global') : _('Not in This Book')}
@@ -1363,6 +1368,11 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     </button>
                   )}
                 </div>
+                {/* LOCAL CUSTOMIZATION: the five single steps belong to each
+                    participating card (current book or global), directly under
+                    the add / scope row. Cards not taking part in this book do
+                    not offer them. They act on this exact card. */}
+                {(isOwn || isGlobal) && stepButtons(table)}
                 {/* LOCAL CUSTOMIZATION: an empty table shows only its actions
                     and the add row below — the old 「还没有角色。」 line cost a
                     whole blank block and said nothing the 「0 个角色」 badge on
