@@ -918,13 +918,15 @@ export class BufferedTTSClient implements TTSClient {
   // download lane (cached sentences are filtered out by CachingProvider).
   // Whether it did: its sentences then arrive in windows, in any order.
   async prefetchSentences(
-    sentences: { lang: string; text: string }[],
+    sentences: { lang: string; text: string; voice?: string }[],
     signal?: AbortSignal,
   ): Promise<boolean> {
     if (!this.provider.prefetch) return false;
     const reqs: SpeechSynthesisRequest[] = [];
-    for (const { lang, text } of sentences) {
-      const voice = await this.getVoiceIdFromLang(lang);
+    for (const { lang, text, voice: assigned } of sentences) {
+      // L179: a resolved role voice wins; the language default is only for a
+      // sentence with no assigned voice (the legacy single-voice path).
+      const voice = assigned || (await this.getVoiceIdFromLang(lang));
       reqs.push({ lang, text, voice, pitch: this.#pitch });
     }
     this.provider.prefetch(reqs, 'download', signal ?? new AbortController().signal);
@@ -936,12 +938,13 @@ export class BufferedTTSClient implements TTSClient {
   // few queries).
   async cachedSentences(
     section: number,
-    sentences: { ordinal: number; lang: string; text: string }[],
+    sentences: { ordinal: number; lang: string; text: string; voice?: string }[],
   ): Promise<Set<number>> {
     if (!(this.provider instanceof CachingProvider)) return new Set();
     const reqs = [];
-    for (const { ordinal, lang, text } of sentences) {
-      const voice = await this.getVoiceIdFromLang(lang);
+    for (const { ordinal, lang, text, voice: assigned } of sentences) {
+      // L179: a resolved role voice wins; see prefetchSentences.
+      const voice = assigned || (await this.getVoiceIdFromLang(lang));
       reqs.push({ ordinal, req: { lang, text, voice, pitch: this.#pitch } });
     }
     return this.provider.cachedSentences(section, reqs);
@@ -957,9 +960,12 @@ export class BufferedTTSClient implements TTSClient {
     lang: string,
     text: string,
     signal?: AbortSignal,
+    assignedVoice?: string,
   ): Promise<boolean> {
     if (!(this.provider instanceof CachingProvider)) return false;
-    const voiceId = await this.getVoiceIdFromLang(lang);
+    // L179: a resolved role voice wins; the language default is only for a
+    // sentence with no assigned voice (the legacy single-voice path).
+    const voiceId = assignedVoice || (await this.getVoiceIdFromLang(lang));
     const req = { lang, text, voice: voiceId, pitch: this.#pitch };
     try {
       // Retry transient failures exactly like live playback: a single network
@@ -997,11 +1003,13 @@ export class BufferedTTSClient implements TTSClient {
   // and the download queue fills the gap. No synthesis, no session state.
   async rekeySectionSentences(
     section: number,
-    sentences: { ordinal: number; lang: string; text: string }[],
+    sentences: { ordinal: number; lang: string; text: string; voice?: string }[],
   ): Promise<void> {
     if (!(this.provider instanceof CachingProvider)) return;
-    for (const { ordinal, lang, text } of sentences) {
-      const voice = await this.getVoiceIdFromLang(lang);
+    for (const { ordinal, lang, text, voice: assigned } of sentences) {
+      // L179: re-key to the sentence's resolved role voice, not one global
+      // voice — a multi-role section has no single "voice in use".
+      const voice = assigned || (await this.getVoiceIdFromLang(lang));
       await this.provider.recordMark(section, ordinal, { lang, text, voice, pitch: this.#pitch });
     }
   }

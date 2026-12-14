@@ -161,6 +161,26 @@ export const useTTSExport = ({
       setError(null);
       setOutcome(null);
 
+      // L179: export joins packs as raw bytes, so every spoken sentence must
+      // share one encoding — i.e. one engine. Read the engines the selected
+      // sections actually resolve through playback's own role pass. A voice
+      // merely configured in the pool is not spoken and is not in this set.
+      const sections = plans.flatMap((plan) =>
+        Array.from(
+          { length: Math.max(0, plan.chapter.endSection - plan.chapter.startSection) },
+          (_, i) => plan.chapter.startSection + i,
+        ),
+      );
+      const engines = await controller.getExportEngineSet(sections);
+      if (engines.size > 1) {
+        setError(
+          _('Export needs one engine, but these chapters use {{count}} engines.', {
+            count: engines.size,
+          }),
+        );
+        return;
+      }
+
       // The encoder is fixed by the engine (xunfei = WAV, edge = MP3). Ask
       // for the matching extension so the saved file opens with a player that
       // reads its actual bytes, not a .mp3 name over a WAV payload.

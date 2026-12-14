@@ -1460,15 +1460,21 @@ export class TTSController extends EventTarget {
   }
 
   canDownload(): boolean {
-    // LOCAL CUSTOMIZATION (L94): a chapter pack is synthesized section-wide
-    // under one voice, which a role table turns into a lie — half the chapter
-    // is a different speaker. Rather than cache a wrong-voice pack, the
-    // download/export UI stays off while multi-role narration is on. A source
-    // with neither tables nor pool entries cannot influence speech, so the
-    // book that never touched the feature keeps its downloads.
-    const source = this.getRoleVoices?.();
-    if (source && (source.tables.length > 0 || source.hasFallback)) return false;
+    // L179: chapter caching is now role-aware — each sentence is synthesized
+    // with its resolved role voice on the engine that owns it (see
+    // getTTSDownloader / #roleAwareWarmer), so multi-role narration no longer
+    // has to turn the download UI off. The book that never touched roles keeps
+    // the exact single-voice path. Export has a tighter gate because a pack
+    // mixing encodings cannot be joined (see getExportEngineSet).
     return this.#downloadClient().canDownload();
+  }
+
+  // L179: the engines actually spoken in these sections, read from the SAME
+  // role resolution caching/playback use — not from the configuration. A voice
+  // merely sitting in the pool is never spoken and must not block export.
+  async getExportEngineSet(sections: number[]): Promise<Set<string>> {
+    const downloader = this.getTTSDownloader();
+    return downloader?.enginesForSections(sections) ?? new Set();
   }
 
   // LOCAL CUSTOMIZATION (not upstream): which engine a chapter download would
@@ -1487,6 +1493,88 @@ export class TTSController extends EventTarget {
   // partly spoken by another voice is seen as incomplete and re-synthesized.
   async rekeySectionsForVoice(sections: number[]): Promise<void> {
     await this.getTTSDownloader()?.rekeySections(sections);
+  }
+
+  // LOCAL CUSTOMIZATION (L179): the single voice-resolution point shared by
+  // playback, chapter caching and export. `#preprocessSSML` already ran the
+  // role resolver and stamped each mark's voice; the paragraph's resolved
+  // engines live in #roleVoiceCache under that same SSML. Read both back so
+  // a downloaded/exported sentence uses the exact key playback would use —
+  // recomputing roles here would drift (D12) and silently re-synthesize.
+  #downloadVoiceFor(
+    ssml: string,
+    name: string,
+    markVoice: string | undefined,
+    fallbackEngine: string,
+  ): { voice?: string; engine: string } {
+    const entry = this.#roleVoiceCache.get(ssml);
+    const voice = markVoice ?? entry?.voices.get(name);
+    const engine = entry?.markEngines?.get(name) ?? entry?.engine ?? fallbackEngine;
+    return { ...(voice ? { voice } : {}), engine };
+  }
+
+  // L179: a CacheWarmer that routes each sentence to the client owning its
+  // engine. The cache store itself is per-book and shared by every client,
+  // so manifest/compaction calls are engine-agnostic; only synthesis must run
+  // on the provider whose id is baked into the cache key.
+  #roleAwareWarmer(fallback: BufferedTTSClient): import('./TTSDownloader').CacheWarmer {
+    const controller = this;
+    const clientFor = (engine?: string): BufferedTTSClient => {
+      if (!engine) return fallback;
+      const found = controller.#availableClients.find((candidate) => candidate.name === engine);
+      return found instanceof BufferedTTSClient && found.canDownload() ? found : fallback;
+    };
+    return {
+      registerSectionManifest: (section, marks) =>
+        fallback.registerSectionManifest?.(section, marks),
+      warmSentence: (section, ordinal, lang, text, signal, voice, engine) =>
+        clientFor(engine).warmSentence(section, ordinal, lang, text, signal, voice),
+      prefetchSentences: async (sentences, signal) => {
+        // A windowed prefetch must not mix engines: one provider request owns
+        // exactly one provider id. Group by engine and let each client prefetch
+        // its own sentences; a section may span several clients.
+        const groups = new Map<string, { lang: string; text: string; voice?: string }[]>();
+        for (const { lang, text, voice, engine } of sentences) {
+          const key = engine ?? '';
+          const list = groups.get(key) ?? [];
+          list.push({ lang, text, ...(voice ? { voice } : {}) });
+          groups.set(key, list);
+        }
+        let handled = false;
+        for (const [engine, list] of groups) {
+          if (await clientFor(engine).prefetchSentences(list, signal)) handled = true;
+        }
+        return handled;
+      },
+      cachedSentences: async (section, sentences) => {
+        const result = new Set<number>();
+        const groups = new Map<string, typeof sentences>();
+        for (const sentence of sentences) {
+          const key = sentence.engine ?? '';
+          const list = groups.get(key) ?? [];
+          list.push(sentence);
+          groups.set(key, list);
+        }
+        for (const [engine, list] of groups) {
+          const hits = await clientFor(engine).cachedSentences(section, list);
+          for (const ordinal of hits) result.add(ordinal);
+        }
+        return result;
+      },
+      rekeySectionSentences: async (section, sentences) => {
+        const groups = new Map<string, typeof sentences>();
+        for (const sentence of sentences) {
+          const key = sentence.engine ?? '';
+          const list = groups.get(key) ?? [];
+          list.push(sentence);
+          groups.set(key, list);
+        }
+        for (const [engine, list] of groups) {
+          await clientFor(engine).rekeySectionSentences(section, list);
+        }
+      },
+      compactCache: () => fallback.compactCache(),
+    };
   }
 
   getTTSDownloader(): TTSDownloader | null {
@@ -1529,11 +1617,23 @@ export class TTSController extends EventTarget {
           // highlighter: this throwaway instance only generates SSML and must
           // never draw on the live view.
           const tts = new TTS(doc, textWalker, nodeFilter, () => {}, granularity);
-          const marks: { language: string; text: string }[] = [];
+          const marks: { language: string; text: string; voice?: string; engine: string }[] = [];
           let raw = tts.start();
           while (raw) {
             const ssml = await this.#preprocessSSML(raw);
-            if (ssml) marks.push(...parseSSMLMarks(ssml, this.ttsLang || 'en').marks);
+            if (ssml) {
+              // L179: read the role resolution playback settled on in this
+              // very paragraph, so the download key equals the playback key.
+              for (const mark of parseSSMLMarks(ssml, this.ttsLang || 'en').marks) {
+                const resolved = this.#downloadVoiceFor(ssml, mark.name, mark.voice, client.name);
+                marks.push({
+                  language: mark.language,
+                  text: mark.text,
+                  ...(resolved.voice ? { voice: resolved.voice } : {}),
+                  engine: resolved.engine,
+                });
+              }
+            }
             raw = tts.next();
           }
           // Pair speakable segments with marks in reading order; contiguous
@@ -1541,11 +1641,14 @@ export class TTSController extends EventTarget {
           const n = Math.min(speakableSegs.length, marks.length);
           const out: DownloadableSentence[] = [];
           for (let i = 0; i < n; i++) {
+            const mark = marks[i]!;
             out.push({
               ordinal: i,
               label: `${speakableSegs[i]!.blockIndex}:${speakableSegs[i]!.markName}`,
-              lang: marks[i]!.language,
-              text: marks[i]!.text,
+              lang: mark.language,
+              text: mark.text,
+              ...(mark.voice ? { voice: mark.voice } : {}),
+              engine: mark.engine,
             });
           }
           return out;
@@ -1555,7 +1658,7 @@ export class TTSController extends EventTarget {
         }
       },
     };
-    return new TTSDownloader(enumerator, client);
+    return new TTSDownloader(enumerator, this.#roleAwareWarmer(client));
   }
 
   // Per-section download status keyed by section index, for the podcast UI.

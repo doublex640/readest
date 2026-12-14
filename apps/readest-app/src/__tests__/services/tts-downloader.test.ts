@@ -234,6 +234,54 @@ describe('TTSDownloader', () => {
     expect(warmer.compacts).toBe(0);
   });
 
+  test('L179: passes each sentence voice and engine through to the warmer', async () => {
+    const roleSentences: DownloadableSentence[] = [
+      { ...sentence(0, 'narration'), voice: 'edge-zh', engine: 'edge-tts' },
+      { ...sentence(1, 'dialogue'), voice: 'xunfei-female', engine: 'xunfei-tts' },
+    ];
+    enumerated[0] = roleSentences;
+    const warm = vi.mocked(warmer.warmSentence);
+    await new TTSDownloader(enumerator, warmer).download([0]);
+
+    expect(warm).toHaveBeenNthCalledWith(
+      1,
+      0,
+      0,
+      'en',
+      'narration',
+      undefined,
+      'edge-zh',
+      'edge-tts',
+    );
+    expect(warm).toHaveBeenNthCalledWith(
+      2,
+      0,
+      1,
+      'en',
+      'dialogue',
+      undefined,
+      'xunfei-female',
+      'xunfei-tts',
+    );
+  });
+
+  test('L179: enginesForSections reports only engines actually spoken', async () => {
+    enumerated[0] = [
+      { ...sentence(0, 'a'), voice: 'v1', engine: 'edge-tts' },
+      { ...sentence(1, 'b'), voice: 'v2', engine: 'edge-tts' },
+    ];
+    enumerated[1] = [{ ...sentence(0, 'c'), voice: 'v3', engine: 'xunfei-tts' }];
+    const downloader = new TTSDownloader(enumerator, warmer);
+    expect(await downloader.enginesForSections([0])).toEqual(new Set(['edge-tts']));
+    // Two voices on one engine still export: encoding is per engine, not voice.
+    expect(await downloader.enginesForSections([0, 1])).toEqual(
+      new Set(['edge-tts', 'xunfei-tts']),
+    );
+    // No engine recorded (a book that never touched roles) blocks nothing.
+    enumerated[2] = [sentence(0, 'plain')];
+    expect(await downloader.enginesForSections([2])).toEqual(new Set());
+  });
+
   test('a fatal synthesis failure (quota) ends the whole download', async () => {
     const { SpeechSynthesisFatalError } = await import('@/services/tts/providers/types');
     enumerated[0] = [sentence(0, 'A.'), sentence(1, 'B.')];

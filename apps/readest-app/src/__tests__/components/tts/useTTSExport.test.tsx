@@ -13,6 +13,7 @@ vi.mock('@/context/EnvContext', () => ({
 import { useTTSExport } from '@/app/reader/hooks/useTTSExport';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 import type { DownloadChapter } from '@/services/tts/downloadChapters';
+import type { TTSController } from '@/services/tts/TTSController';
 
 const chapters: DownloadChapter[] = [
   { key: 'a', label: 'One', depth: 0, startSection: 0, endSection: 1 },
@@ -151,5 +152,47 @@ describe('useTTSExport selection', () => {
     expect(result.current.selectedCount).toBe(4);
     rerender({ isOpen: false });
     expect(result.current.selectedCount).toBe(0);
+  });
+});
+
+describe('useTTSExport engine gate (L179)', () => {
+  const setupWithController = (engines: Set<string>) => {
+    const controller = {
+      getExportEngineSet: vi.fn(async () => engines),
+      detectExportFormat: vi.fn(),
+    };
+    const hook = renderHook(() =>
+      useTTSExport({
+        bookTitle: 'Book',
+        bookHash: 'hash',
+        downloads: makeDownloads(['a']),
+        getController: () => controller as unknown as TTSController,
+        isOpen: true,
+      }),
+    );
+    return { ...hook, controller };
+  };
+
+  test('refuses export when the spoken sentences span two engines', async () => {
+    const { result, controller } = setupWithController(new Set(['edge-tts', 'xunfei-tts']));
+    act(() => result.current.toggleChapter(0, false));
+    await act(async () => {
+      await result.current.startExport('merge');
+    });
+    expect(controller.getExportEngineSet).toHaveBeenCalledWith([0]);
+    expect(result.current.error).toContain('one engine');
+    expect(result.current.exporting).toBe(false);
+  });
+
+  test('multiple voices on one engine are allowed through the gate', async () => {
+    const { result, controller } = setupWithController(new Set(['edge-tts']));
+    act(() => result.current.toggleChapter(0, false));
+    await act(async () => {
+      await result.current.startExport('merge').catch(() => {});
+    });
+    expect(controller.getExportEngineSet).toHaveBeenCalledWith([0]);
+    // The gate passed: the error is not the mixed-engine message. Dynamic
+    // dialog import may fail in this environment, but it is past the gate.
+    expect(result.current.error ?? '').not.toContain('one engine');
   });
 });

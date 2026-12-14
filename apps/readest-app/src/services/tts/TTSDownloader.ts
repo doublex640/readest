@@ -21,6 +21,13 @@ export interface DownloadableSentence {
   // The preprocessed sentence text: exactly what live playback synthesizes,
   // so the computed cache key is identical.
   text: string;
+  // LOCAL CUSTOMIZATION (L179): the role voice and its owning engine resolved
+  // for THIS sentence by the same pass playback uses. A narrator with no
+  // assigned voice leaves `voice` empty; its engine is then the language's
+  // default. Both are optional so a book that never touched roles keeps the
+  // original "current engine + language default voice" download unchanged.
+  voice?: string;
+  engine?: string;
 }
 
 export interface SectionEnumerator {
@@ -34,12 +41,17 @@ export interface CacheWarmer {
   // Synthesize this sentence into the cache (a hit is a no-op) and record its
   // key against the section manifest at the ordinal. Returns whether audio is
   // now cached for it (false = offline miss / permanent failure).
+  // L179: `voice` overrides the language default; `engine` selects which
+  // client/provider synthesizes it. Both optional for the legacy single-voice
+  // path, so existing callers and fakes stay source-compatible.
   warmSentence(
     section: number,
     ordinal: number,
     lang: string,
     text: string,
     signal?: AbortSignal,
+    voice?: string,
+    engine?: string,
   ): Promise<boolean>;
   // Force any newly-completed sections to compact into packs now (and push,
   // if pack sync is on) rather than waiting for the debounced timer.
@@ -48,14 +60,18 @@ export interface CacheWarmer {
   // a few large requests; warmSentence then picks each sentence up as it
   // arrives. Resolves whether the section was handed off. A fatal failure
   // (e.g. quota) thrown by warmSentence ends the download.
+  // L179: carries the resolved voice/engine per sentence so a windowed engine
+  // can synthesize each with its own voice when the section mixes speakers.
   prefetchSentences?(
-    sentences: { lang: string; text: string }[],
+    sentences: { lang: string; text: string; voice?: string; engine?: string }[],
     signal?: AbortSignal,
   ): Promise<boolean>;
   // The ordinals of this section's sentences already in the cache, with
   // their marks recorded (in a few queries for the whole section).
   cachedSentences?(section: number, sentences: DownloadableSentence[]): Promise<Set<number>>;
-  // Re-point every ordinal's manifest key at the current voice (no synthesis).
+  // Re-point every ordinal's manifest key at the voice in use (no synthesis).
+  // L179: when the sentence carries a resolved role voice, re-key it to that
+  // voice instead — a multi-role section has no single "current voice".
   rekeySectionSentences?(section: number, sentences: DownloadableSentence[]): Promise<void>;
 }
 
@@ -100,6 +116,21 @@ export class TTSDownloader {
     }
   }
 
+  // L179: the engines actually spoken in these sections. Enumeration resolves
+  // every sentence through the same role pass caching/playback use, so the set
+  // reflects what the audio really is — an unused pool voice is not in it.
+  async enginesForSections(sectionIndexes: number[]): Promise<Set<string>> {
+    const engines = new Set<string>();
+    for (const sectionIndex of sectionIndexes) {
+      const sentences = await this.#enumerator.enumerateSection(sectionIndex);
+      if (!sentences) continue;
+      for (const sentence of sentences) {
+        if (sentence.engine) engines.add(sentence.engine);
+      }
+    }
+    return engines;
+  }
+
   async download(
     sectionIndexes: number[],
     onProgress?: (progress: SectionDownloadProgress) => void,
@@ -137,7 +168,15 @@ export class TTSDownloader {
         onProgress?.({ sectionIndex, total: sentences.length, done, synthesized });
       if (done > 0) report();
       const warm = async (s: DownloadableSentence) => {
-        const ok = await this.#warmer.warmSentence(sectionIndex, s.ordinal, s.lang, s.text, signal);
+        const ok = await this.#warmer.warmSentence(
+          sectionIndex,
+          s.ordinal,
+          s.lang,
+          s.text,
+          signal,
+          s.voice,
+          s.engine,
+        );
         if (ok) {
           done++;
           synthesized++;
@@ -147,7 +186,7 @@ export class TTSDownloader {
       };
 
       const windowed = await this.#warmer.prefetchSentences?.(
-        missing.map(({ lang, text }) => ({ lang, text })),
+        missing.map(({ lang, text, voice, engine }) => ({ lang, text, voice, engine })),
         signal,
       );
 
