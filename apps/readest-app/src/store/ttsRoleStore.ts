@@ -48,6 +48,7 @@ import {
   type RoleVoiceSource,
 } from '@/services/tts/roleStore';
 import { sanitizeAliases } from '@/services/tts/roleAliases';
+import { isSameCharacterName } from '@/services/tts/roleNames';
 import { speakerParagraphKey, setManualSpeakerAnswer } from '@/services/tts/speakerMap';
 import {
   applyRoleImport,
@@ -356,6 +357,15 @@ interface TTSRoleState {
     name: string,
   ) => TTSRoleCharacter | null;
   addCharacters: (envConfig: EnvConfigType | null, tableId: string, names: string[]) => number;
+  // LOCAL CUSTOMIZATION (L186): file an extraction's found cast into one table
+  // in a single write. A name already on the table (by name or alias) merges
+  // into that character — only a missing gender / unseen alias is filled in —
+  // and everything else becomes a new card with the AI's gender and aliases.
+  addFoundCharacters: (
+    envConfig: EnvConfigType | null,
+    tableId: string,
+    found: readonly { name: string; gender?: TTSRoleGender; aliases?: string[] }[],
+  ) => { added: number; merged: number };
   updateCharacter: (
     envConfig: EnvConfigType | null,
     tableId: string,
@@ -907,6 +917,62 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       return { ...table, characters: [...table.characters, ...fresh], updatedAt: Date.now() };
     });
     return added;
+  },
+
+  addFoundCharacters: (envConfig, tableId, found) => {
+    let added = 0;
+    let merged = 0;
+    mutateTable(envConfig, get(), set, tableId, (table) => {
+      const characters = [...table.characters];
+      const matches = (character: TTSRoleCharacter, name: string) =>
+        [character.name, ...(character.aliases ?? [])].some((item) =>
+          isSameCharacterName(item, name),
+        );
+      let changed = false;
+      for (const item of found) {
+        const name = String(item.name || '').trim();
+        if (!name) continue;
+        const index = characters.findIndex((character) => matches(character, name));
+        if (index >= 0) {
+          const existing = characters[index]!;
+          let next = existing;
+          if (!existing.gender && item.gender) next = { ...next, gender: item.gender };
+          const freshAliases = (item.aliases ?? []).filter(
+            (alias) => !(next.aliases ?? []).includes(alias),
+          );
+          if (freshAliases.length) {
+            const merged = sanitizeAliases(
+              [...(next.aliases ?? []), ...freshAliases],
+              next,
+              characters.filter((character) => character.id !== existing.id),
+            );
+            const unchanged =
+              merged.length === (next.aliases ?? []).length &&
+              merged.every((alias, index) => alias === next.aliases[index]);
+            if (!unchanged) next = { ...next, aliases: merged };
+          }
+          if (next !== existing) {
+            characters[index] = next;
+            changed = true;
+          }
+          merged += 1;
+          continue;
+        }
+        // A fresh card: the AI's gender/aliases ride on it, aliases through the
+        // same check hand editing uses (it may not wrap a sibling's name).
+        const created = createRoleCharacter(name, {
+          ...(item.gender ? { gender: item.gender } : {}),
+        });
+        const aliases = sanitizeAliases(item.aliases ?? [], created, characters);
+        if (aliases.length) created.aliases = aliases;
+        characters.push(created);
+        added += 1;
+        changed = true;
+      }
+      if (!changed) return null;
+      return { ...table, characters, updatedAt: Date.now() };
+    });
+    return { added, merged };
   },
 
   updateCharacter: (envConfig, tableId, id, patch) =>

@@ -45,7 +45,6 @@ import {
 } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
 import { bookSectionCount, collectBookParagraphs } from '@/services/tts/roleBookScope';
-import { isSameCharacterName } from '@/services/tts/roleNames';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { VOICE_AGE_LABEL, VOICE_AGES } from '@/services/tts/voiceAge';
 import {
@@ -60,7 +59,6 @@ import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import {
   BoxedList,
-  SectionTitle,
   SettingsInput,
   SettingsRow,
   SettingsSelect,
@@ -168,7 +166,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
     attachTableToBook,
     ensureBookTable,
     addCharacter,
-    addCharacters,
+    addFoundCharacters,
     updateCharacter,
     removeCharacter,
     setCharacterVoice,
@@ -224,11 +222,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
   const [addName, setAddName] = useState('');
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
-  const [ruleSuggestions, setRuleSuggestions] = useState<SuggestionChip[] | null>(null);
-  // Which table the last 「Extract Characters」 ran for. The button now lives
-  // in the book-wide toolbar, so its chips are rendered there too; the id still
-  // matters so a chip lands on the table that was actually scanned.
-  const [ruleTargetId, setRuleTargetId] = useState<string | null>(null);
   // The five single steps now live inside each participating character card
   // and act on THAT card — including a global table. This id records which
   // card launched the step so every runner writes to the same table the plan
@@ -335,46 +328,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
       .filter((text) => text.length > 0);
   };
 
-  // Suggestions land on the card that ran the extraction; with no card picked
-  // they fall back to the book's newest table (created on demand). A chip that
-  // carries gender/aliases writes them onto the fresh character.
-  const addSuggestion = (chip: SuggestionChip, tableId?: string) => {
-    const table = tableId
-      ? (useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === tableId) ??
-        ensureBookTable(envConfig))
-      : ensureBookTable(envConfig);
-    if (!table || !bookKey) return;
-    const created = addCharacter(envConfig, table.id, chip.name);
-    if (created) {
-      if (chip.gender || chip.aliases?.length) {
-        updateCharacter(envConfig, table.id, created.id, {
-          ...(chip.gender ? { gender: chip.gender } : {}),
-          ...(chip.aliases?.length ? { aliases: chip.aliases } : {}),
-        });
-      }
-    } else {
-      addCharacters(envConfig, table.id, [chip.name]);
-    }
-  };
-
-  const consumeSuggestion = (
-    chips: SuggestionChip[] | null,
-    setter: (next: SuggestionChip[] | null) => void,
-    chip: SuggestionChip,
-    tableId?: string,
-  ) => {
-    addSuggestion(chip, tableId);
-    setter((chips ?? []).filter((item) => item.name !== chip.name));
-  };
-
-  // The toolbar's 「提取角色」 is book-scoped: it scans this chapter and files
-  // the confirmed chips into this book's table (never a global one).
+  // The toolbar's 「提取角色」 is book-scoped: it reads the whole book and files
+  // the found names into the card that launched it (never a global one).
   //
-  // LOCAL CUSTOMIZATION: on a fresh book with no table attached, create the
-  // table and file the found names straight in — the user asked for extraction
-  // to produce a usable cast in one click, not another set of chips to confirm.
-  // Once a table already takes part in this book, keep the old flow (chips the
-  // user confirms one by one), so an existing cast is never silently changed.
+  // LOCAL CUSTOMIZATION (L186): every extraction files its found cast straight
+  // into the target card, merged with what is already there — the chip list
+  // asked for as many clicks as the book has characters (see `addFoundCharacters`).
   const handleExtract = async () => {
     if (!bookKey || roleTaskRunning()) return;
     setStepBusy('extract');
@@ -431,59 +390,33 @@ const RolesPage: React.FC<RolesPageProps> = ({
         names = ruleNames();
       }
       setSinglePhase('');
-      const hash = bookHashOf(bookKey);
-      const hasTable = (store.globalConfig.tables ?? []).some(
-        (item) =>
-          item.enabled !== false && (bookHashOf(item.bookKey) === hash || item.scope === 'global'),
-      );
-      if (!hasTable) {
-        const table = ensureBookTable(envConfig);
-        if (table && names.length) {
-          const added = addCharacters(
-            envConfig,
-            table.id,
-            names.map((item) => item.name),
-          );
-          setRuleTargetId(null);
-          setRuleSuggestions(null);
-          toast(
-            'success',
-            _('Created a character table with {{count}} characters', { count: added }),
-          );
-          return;
-        }
-      }
-      // File the found names on the card that launched the extraction (which
-      // may be a global table), not unconditionally on this book's own table.
+      // LOCAL CUSTOMIZATION (L186): the found cast is filed straight into the
+      // card that launched the extraction (which may be a global table) and
+      // merged with what is already on it. The chip list that followed asked
+      // the user to click every name one by one — for a book with dozens of
+      // characters that was the whole cost of the feature.
+      //
+      // A name already on the card (by its name or one of its aliases) is merged
+      // into that character: only what it still lacks — an empty gender, an
+      // alias it did not have — is written, so a field the user set is never
+      // overwritten. Everything else becomes a new card carrying the AI's gender
+      // and aliases, exactly as a confirmed chip used to.
       const table = stepTable();
-      setRuleTargetId(table?.id ?? null);
-      // Names already on the target card (by name or alias) are merged in —
-      // there is nothing to add, so they must not come back as chips. The chip
-      // panel's own "all found names are already in a table" line assumed this
-      // filter; without it every extract re-listed the whole existing cast.
-      const known = (name: string) =>
-        (table?.characters ?? []).some((character) =>
-          [character.name, ...character.aliases].some((item) => isSameCharacterName(item, name)),
-        );
-      const fresh = names.filter((item) => !known(item.name));
-      // Keep AI's gender / aliases on the chip: addSuggestion writes them onto
-      // the new card, and dropping them here made the AI pass lose its answers.
-      setRuleSuggestions(
-        fresh.map((item) => ({
-          name: item.name,
-          count: item.count,
-          ...(item.gender ? { gender: item.gender } : {}),
-          ...(item.aliases?.length ? { aliases: item.aliases } : {}),
-        })),
-      );
-      if (fresh.length) {
-        toast(
-          'success',
-          _('Found {{count}} candidate characters — click a name on the card to add it', {
-            count: fresh.length,
+      if (!table) {
+        toast('warning', _('Add characters to this book first'));
+        return;
+      }
+      const { added, merged } = addFoundCharacters(envConfig, table.id, names);
+      if (added) {
+        const parts = [
+          _('Added {{count}} characters to "{{title}}"', {
+            count: added,
+            title: table.title || _('Untitled Table'),
           }),
-        );
-      } else if (names.length) {
+        ];
+        if (merged) parts.push(_('{{count}} already in the table, merged', { count: merged }));
+        toast('success', parts.join(' · '));
+      } else if (merged) {
         // Every name was already on the card — merged in, nothing to add.
         toast('success', _('All found names are already in a table.'));
       } else {
@@ -899,8 +832,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
         // local rule scanner runs. The plan states the scope and request count
         // the same way the full AI recognition dialog does — no time estimate.
         detail = ready
-          ? _('Find speaker names across the book with AI, following the create prompt.')
-          : _('Find speaker names across the book with the local rule scanner.');
+          ? `${_('Find speaker names across the book with AI, following the create prompt.')} ${_('Found names are added to this card and merged with what is already there.')}`
+          : `${_('Find speaker names across the book with the local rule scanner.')} ${_('Found names are added to this card and merged with what is already there.')}`;
         requests = ready ? Math.max(1, sections) : 0;
         break;
       case 'gender':
@@ -1111,43 +1044,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
     setRenamingId(null);
   };
 
-  const suggestionBlock = (
-    chips: SuggestionChip[] | null,
-    setter: (next: SuggestionChip[] | null) => void,
-    title: string,
-    tableId?: string,
-  ) =>
-    chips && (
-      <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
-        <div className='mb-2 flex items-center justify-between'>
-          <SectionTitle className='ps-0'>{title}</SectionTitle>
-          <button className='btn btn-ghost btn-xs' onClick={() => setter(null)}>
-            {_('Close')}
-          </button>
-        </div>
-        {chips.length === 0 ? (
-          <p className='text-base-content/60 text-xs'>
-            {_('All found names are already in a table.')}
-          </p>
-        ) : (
-          <div className='flex flex-wrap gap-1.5'>
-            {chips.map((item) => (
-              <button
-                key={item.name}
-                className='btn btn-ghost btn-xs h-7 gap-1 border border-base-300'
-                onClick={() => consumeSuggestion(chips, setter, item, tableId)}
-              >
-                <MdAdd className='h-3.5 w-3.5' />
-                {item.name}
-                {item.count > 1 && <span className='text-base-content/50'>{item.count}</span>}
-                {item.gender && <GenderMark gender={item.gender} label={_} />}
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-    );
-
   // The five single steps now live on each participating character card, right
   // under the add-character / scope row, and act on THAT card. No heading or
   // explanatory line — the card is their context. Phones show two columns with
@@ -1226,14 +1122,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
       {stepTargetId === table.id && singlePhase && (
         <p className='text-base-content/55 px-3 text-xs'>{singlePhase}</p>
       )}
-      {ruleTargetId === table.id &&
-        ruleSuggestions &&
-        suggestionBlock(
-          ruleSuggestions,
-          setRuleSuggestions,
-          _('Names found in this chapter'),
-          ruleTargetId ?? undefined,
-        )}
     </>
   );
 
