@@ -280,7 +280,16 @@ const trimmedRangesFor = async (
     readPackSidecar(appService, bookHash, packName),
   ]);
   if (!bytes || !spans) return null;
-  const frames = parseMp3Frames(new Uint8Array(bytes));
+  // An ID3-tagged pack (Doubao puts one on every sentence) cannot be trimmed
+  // safely: the sidecar spans include the tag bytes, so speech detection and
+  // reservoir walking drift against the frames — a late sentence lost 90KB of
+  // its 103KB audio (missing final words) and tag bytes leaked into kept ranges
+  // as clicks. Leave these packs whole; Rust strips the tags while joining, so
+  // every spoken byte survives with the engine's own pauses. Edge packs have no
+  // tag and keep the original per-sentence silence trim untouched.
+  const raw = new Uint8Array(bytes);
+  if (raw[0] === 0x49 && raw[1] === 0x44 && raw[2] === 0x33) return null;
+  const frames = parseMp3Frames(raw);
   if (!frames) return null;
   const decoded = await decodePackAudio(bytes);
   if (!decoded) return null;

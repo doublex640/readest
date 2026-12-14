@@ -59,6 +59,24 @@ fn id3v2_length(bytes: &[u8]) -> usize {
     if 10 + size <= bytes.len() { 10 + size } else { 0 }
 }
 
+/// Remove every leading ID3v2 tag from a byte stream, keeping the MPEG frames.
+/// Used when an ID3-tagged pack is joined whole (no per-sentence trim ranges):
+/// leaving the tags mid-stream decodes as clicks.
+fn strip_id3_tags(bytes: &[u8]) -> Vec<u8> {
+    let mut out = Vec::with_capacity(bytes.len());
+    let mut pos = 0;
+    while pos < bytes.len() {
+        let len = id3v2_length(&bytes[pos..]);
+        if len > 0 {
+            pos += len;
+        } else {
+            out.push(bytes[pos]);
+            pos += 1;
+        }
+    }
+    out
+}
+
 /// Detect a pack's encoding from its first bytes. A WAV pack starts with a
 /// RIFF/WAVE container; an MP3 pack starts with an MPEG frame sync (0xffe
 /// for MPEG-1, 0xfff for MPEG-2/2.5), optionally behind an ID3v2 tag.
@@ -294,8 +312,14 @@ fn copy_mp3_part<W: Write>(
 ) -> Result<u64, String> {
     let Some(ranges) = part.ranges.as_ref() else {
         // `head` was consumed by format detection; re-read from the start.
+        // An ID3-tagged pack (Doubao) is joined whole; strip the per-sentence
+        // tags here, otherwise they land mid-stream and decode as clicks.
         source.seek(SeekFrom::Start(0)).map_err(|e| e.to_string())?;
-        return io::copy(source, writer).map_err(|e| e.to_string());
+        let mut bytes = Vec::new();
+        source.read_to_end(&mut bytes).map_err(|e| e.to_string())?;
+        let clean = strip_id3_tags(&bytes);
+        writer.write_all(&clean).map_err(|e| e.to_string())?;
+        return Ok(clean.len() as u64);
     };
 
     let mut written: u64 = 0;
@@ -415,6 +439,32 @@ mod tests {
 
     fn whole(path: impl Into<String>) -> AudioPart {
         AudioPart { path: path.into(), ranges: None }
+    }
+
+    #[test]
+    fn whole_join_strips_id3_tags_so_no_clicks_land_mid_stream() {
+        let dir = scratch_dir("id3-whole");
+        let pack = dir.join("tagged.mp3");
+        // Two sentences, each an ID3v2 tag (35-byte payload => 45 bytes) plus
+        // one MPEG frame — the shape Doubao writes. This pack is exported whole
+        // (no trim ranges), so the join must remove both tags.
+        let mut tagged = Vec::new();
+        for _ in 0..2 {
+            let mut tag = vec![0u8; 45];
+            tag[..3].copy_from_slice(b"ID3");
+            tag[3] = 0x04;
+            tag[9] = 0x23;
+            tagged.extend_from_slice(&tag);
+            tagged.extend_from_slice(&[0xff, 0xf3, 0x64, 0xc4, 1, 2, 3, 4, 5, 6, 7, 8]);
+        }
+        std::fs::write(&pack, &tagged).unwrap();
+        let mut out = Cursor::new(Vec::new());
+        let written = concat_parts(&[whole(pack.to_string_lossy().to_string())], &mut out, |_, _| {})
+            .unwrap();
+        let result = out.into_inner();
+        assert!(!result.windows(3).any(|w| w == b"ID3"), "ID3 tag left in joined audio");
+        assert_eq!(result.len(), 24, "both MPEG frames must survive");
+        assert_eq!(written as usize, result.len());
     }
 
     #[test]
