@@ -456,8 +456,26 @@ const RolesPage: React.FC<RolesPageProps> = ({
       // may be a global table), not unconditionally on this book's own table.
       const table = stepTable();
       setRuleTargetId(table?.id ?? null);
-      setRuleSuggestions(names.map((item) => ({ name: item.name, count: item.count })));
-      if (!names.length) toast('warning', _('No speaker names found in this book'));
+      // Keep AI's gender / aliases on the chip: addSuggestion writes them onto
+      // the new card, and dropping them here made the AI pass lose its answers.
+      setRuleSuggestions(
+        names.map((item) => ({
+          name: item.name,
+          count: item.count,
+          ...(item.gender ? { gender: item.gender } : {}),
+          ...(item.aliases?.length ? { aliases: item.aliases } : {}),
+        })),
+      );
+      if (names.length) {
+        toast(
+          'success',
+          _('Found {{count}} candidate characters — click a name on the card to add it', {
+            count: names.length,
+          }),
+        );
+      } else {
+        toast('warning', _('No speaker names found in this book'));
+      }
     } catch (err) {
       toast(
         'error',
