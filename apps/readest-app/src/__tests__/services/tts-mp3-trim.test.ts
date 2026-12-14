@@ -64,6 +64,26 @@ describe('parseMp3Frames', () => {
     expect(frames[1]!.mainDataBegin).toBe(137);
   });
 
+  it('skips ID3v2 tags and keeps raw-file frame offsets (Doubao packs)', () => {
+    // A 35-byte synchsafe payload => 10 + 35 = 45-byte tag before every frame.
+    const tag = new Uint8Array(45);
+    tag.set([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x23], 0);
+    const one = buildPack(1);
+    // Two sentences, each with its own tag, as Doubao writes a pack.
+    const pack = new Uint8Array(tag.length + one.length + tag.length + one.length);
+    pack.set(tag, 0);
+    pack.set(one, tag.length);
+    pack.set(tag, tag.length + one.length);
+    pack.set(one, tag.length + one.length + tag.length);
+
+    const frames = parseMp3Frames(pack)!;
+    expect(frames).not.toBeNull();
+    expect(frames).toHaveLength(2);
+    // Offsets stay in raw-file coordinates so sidecar spans still line up.
+    expect(frames[0]!.offset).toBe(45);
+    expect(frames[1]!.offset).toBe(45 + FRAME_LENGTH + 45);
+  });
+
   it('refuses anything that is not a frame stream', () => {
     const wav = new Uint8Array(32);
     wav.set([0x52, 0x49, 0x46, 0x46], 0); // RIFF

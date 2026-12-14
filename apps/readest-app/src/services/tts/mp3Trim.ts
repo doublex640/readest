@@ -63,14 +63,39 @@ const MPEG1_RATES = [44100, 48000, 32000];
 const MPEG2_RATES = [22050, 24000, 16000];
 const MPEG25_RATES = [11025, 12000, 8000];
 
-// Walks the frame headers of a bare MPEG stream. Returns null on anything that
-// is not a clean run of Layer III frames (a VBR/Xing header, an ID3 tag, the
-// first bytes of a WAV file): callers then leave that pack untouched rather
-// than guess at offsets.
+// Byte length of an ID3v2 tag at `pos`, or 0 when there is none. Size bytes are
+// synchsafe (7 bits each); the 10-byte header is included in the result. Some
+// engines (e.g. Doubao) prepend a tag to EVERY synthesized sentence, so a pack
+// has one at the front of each utterance, not just at byte 0.
+const id3v2LengthAt = (bytes: Uint8Array, pos: number): number => {
+  if (pos + 10 > bytes.length) return 0;
+  if (bytes[pos] !== 0x49 || bytes[pos + 1] !== 0x44 || bytes[pos + 2] !== 0x33) return 0;
+  // A revision we do not understand may have a different header layout.
+  if (bytes[pos + 3]! > 0x04 || bytes[pos + 4]! > 0x01) return 0;
+  const size =
+    ((bytes[pos + 6]! & 0x7f) << 21) |
+    ((bytes[pos + 7]! & 0x7f) << 14) |
+    ((bytes[pos + 8]! & 0x7f) << 7) |
+    (bytes[pos + 9]! & 0x7f);
+  return pos + 10 + size <= bytes.length ? 10 + size : 0;
+};
+
+// Walks the frame headers of an MPEG stream. ID3v2 tags are transparent: the
+// parser skips them without shifting the offsets it reports, so a pack whose
+// sentences each carry a tag still yields frame offsets in raw-file coordinates
+// (which is what the sidecar spans and the Rust join expect). Returns null on
+// anything that is not a clean run of Layer III frames (a VBR/Xing header, the
+// first bytes of a WAV file): callers then leave the pack untouched rather than
+// guess at offsets.
 export const parseMp3Frames = (bytes: Uint8Array): Mp3Frame[] | null => {
   const frames: Mp3Frame[] = [];
   let pos = 0;
   while (pos + 4 <= bytes.length) {
+    const tag = id3v2LengthAt(bytes, pos);
+    if (tag) {
+      pos += tag;
+      if (pos + 4 > bytes.length) break;
+    }
     if (bytes[pos] !== 0xff || (bytes[pos + 1]! & 0xe0) !== 0xe0) return null;
     const versionBits = (bytes[pos + 1]! >> 3) & 0x3;
     const layerBits = (bytes[pos + 1]! >> 1) & 0x3;

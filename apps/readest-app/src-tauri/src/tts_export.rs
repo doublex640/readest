@@ -45,14 +45,29 @@ enum AudioFormat {
     Wav,
 }
 
+/// Number of bytes an ID3v2 tag at the start of `bytes` occupies, or 0. Some
+/// engines (e.g. Doubao) prepend a tag to the pack; the size field is synchsafe
+/// (7 bits per byte) and the 10-byte header is included in the result.
+fn id3v2_length(bytes: &[u8]) -> usize {
+    if bytes.len() < 10 || &bytes[..3] != b"ID3" || bytes[3] > 0x04 || bytes[4] > 0x01 {
+        return 0;
+    }
+    let size = ((bytes[6] as usize) & 0x7f) << 21
+        | ((bytes[7] as usize) & 0x7f) << 14
+        | ((bytes[8] as usize) & 0x7f) << 7
+        | ((bytes[9] as usize) & 0x7f);
+    if 10 + size <= bytes.len() { 10 + size } else { 0 }
+}
+
 /// Detect a pack's encoding from its first bytes. A WAV pack starts with a
 /// RIFF/WAVE container; an MP3 pack starts with an MPEG frame sync (0xffe
-/// for MPEG-1, 0xfff for MPEG-2/2.5).
+/// for MPEG-1, 0xfff for MPEG-2/2.5), optionally behind an ID3v2 tag.
 fn detect_format(bytes: &[u8]) -> Result<AudioFormat, String> {
     if bytes.len() >= 12 && &bytes[..4] == b"RIFF" && &bytes[8..12] == b"WAVE" {
         return Ok(AudioFormat::Wav);
     }
-    if bytes.len() >= 2 && bytes[0] == 0xff && (bytes[1] & 0xe0) == 0xe0 {
+    let at = id3v2_length(bytes);
+    if at < bytes.len() && bytes[at] == 0xff && (bytes[at + 1] & 0xe0) == 0xe0 {
         return Ok(AudioFormat::Mp3);
     }
     Err("unrecognized audio format (neither RIFF/WAVE nor MPEG frames)".to_string())
@@ -209,21 +224,23 @@ fn concat_parts<W: Write>(
     // Detect from the first part; every subsequent part must agree. The
     // caller re-synthesizes off-format sections before export, so a mismatch
     // here is a real bug we should surface, never a silent mixed file.
-    let mut head = [0u8; 12];
+    // Read enough to see past an ID3v2 tag (45 bytes for the engines that add
+    // one) and reach the first MPEG frame sync.
+    let mut head = [0u8; 64];
     let first = File::open(&parts[0].path).map_err(|e| format!("open {}: {e}", parts[0].path))?;
     let mut first = first;
-    first.read_exact(&mut head).map_err(|e| format!("read {}: {e}", parts[0].path))?;
+    let head_len = first.read(&mut head).map_err(|e| format!("read {}: {e}", parts[0].path))?;
     drop(first);
-    let format = detect_format(&head)?;
+    let format = detect_format(&head[..head_len])?;
 
     let mut written: u64 = 0;
     match format {
         AudioFormat::Mp3 => {
             for (index, part) in parts.iter().enumerate() {
                 let mut source = File::open(&part.path).map_err(|e| format!("open {}: {e}", part.path))?;
-                let mut head = [0u8; 2];
-                source.read_exact(&mut head).map_err(|e| format!("read {}: {e}", part.path))?;
-                if detect_format(&head)? != AudioFormat::Mp3 {
+                let mut head = [0u8; 64];
+                let head_len = source.read(&mut head).map_err(|e| format!("read {}: {e}", part.path))?;
+                if detect_format(&head[..head_len])? != AudioFormat::Mp3 {
                     return Err(format!("{}: mixed MP3/WAV packs cannot be joined", part.path));
                 }
                 written += copy_mp3_part(&mut source, part, writer)?;
@@ -398,6 +415,23 @@ mod tests {
 
     fn whole(path: impl Into<String>) -> AudioPart {
         AudioPart { path: path.into(), ranges: None }
+    }
+
+    #[test]
+    fn detect_format_skips_id3v2_tag() {
+        // Doubao prepends a 45-byte ID3v2 tag (10-byte header + 35-byte
+        // synchsafe size) to each sentence; the MPEG sync sits at byte 45.
+        let mut pack = vec![0u8; 45];
+        pack[..3].copy_from_slice(b"ID3");
+        pack[3] = 0x04;
+        pack[6] = 0x00;
+        pack[7] = 0x00;
+        pack[8] = 0x00;
+        pack[9] = 0x23; // 35
+        pack.extend_from_slice(&[0xff, 0xf3, 0x64, 0xc4, 0, 0, 0, 0, 0, 0, 0, 0]);
+        assert_eq!(detect_format(&pack).unwrap(), AudioFormat::Mp3);
+        // A truncated tag with no frame behind it is still unrecognized.
+        assert!(detect_format(&pack[..40]).is_err());
     }
 
     #[test]

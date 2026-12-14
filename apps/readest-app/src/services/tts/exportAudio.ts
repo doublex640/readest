@@ -173,7 +173,18 @@ const packFormat = async (controller: TTSController, name: string): Promise<Pack
     }
     return pos === data.length ? 'wav' : 'unknown';
   }
-  if (data[0] === 0xff && (data[1]! & 0xe0) === 0xe0) {
+  // Some engines (e.g. Doubao) prepend an ID3v2 tag to the pack. Skip its
+  // synchsafe-sized header before looking for the MPEG sync word.
+  let at = 0;
+  if (data[0] === 0x49 && data[1] === 0x44 && data[2] === 0x33 && data[3]! < 0x05) {
+    const size =
+      ((data[6]! & 0x7f) << 21) |
+      ((data[7]! & 0x7f) << 14) |
+      ((data[8]! & 0x7f) << 7) |
+      (data[9]! & 0x7f);
+    at = 10 + size;
+  }
+  if (data[at] === 0xff && (data[at + 1]! & 0xe0) === 0xe0) {
     // Every MPEG frame starts with a sync word; a WAV sentence in the middle
     // of an MP3 pack breaks that sequence and is detected by the Rust join.
     return 'mp3';
