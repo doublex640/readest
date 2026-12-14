@@ -45,6 +45,7 @@ import {
 } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
 import { bookSectionCount, collectBookParagraphs } from '@/services/tts/roleBookScope';
+import { isSameCharacterName } from '@/services/tts/roleNames';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { VOICE_AGE_LABEL, VOICE_AGES } from '@/services/tts/voiceAge';
 import {
@@ -456,23 +457,35 @@ const RolesPage: React.FC<RolesPageProps> = ({
       // may be a global table), not unconditionally on this book's own table.
       const table = stepTable();
       setRuleTargetId(table?.id ?? null);
+      // Names already on the target card (by name or alias) are merged in —
+      // there is nothing to add, so they must not come back as chips. The chip
+      // panel's own "all found names are already in a table" line assumed this
+      // filter; without it every extract re-listed the whole existing cast.
+      const known = (name: string) =>
+        (table?.characters ?? []).some((character) =>
+          [character.name, ...character.aliases].some((item) => isSameCharacterName(item, name)),
+        );
+      const fresh = names.filter((item) => !known(item.name));
       // Keep AI's gender / aliases on the chip: addSuggestion writes them onto
       // the new card, and dropping them here made the AI pass lose its answers.
       setRuleSuggestions(
-        names.map((item) => ({
+        fresh.map((item) => ({
           name: item.name,
           count: item.count,
           ...(item.gender ? { gender: item.gender } : {}),
           ...(item.aliases?.length ? { aliases: item.aliases } : {}),
         })),
       );
-      if (names.length) {
+      if (fresh.length) {
         toast(
           'success',
           _('Found {{count}} candidate characters — click a name on the card to add it', {
-            count: names.length,
+            count: fresh.length,
           }),
         );
+      } else if (names.length) {
+        // Every name was already on the card — merged in, nothing to add.
+        toast('success', _('All found names are already in a table.'));
       } else {
         toast('warning', _('No speaker names found in this book'));
       }
