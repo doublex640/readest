@@ -189,6 +189,15 @@ export type TTSLoopState = 'off' | 'a' | 'ab';
 // TTS_CACHE_METERED_ENGINES in utils/access).
 export type TTSDownloadEngine = 'readest-voice' | 'edge-tts' | 'custom' | 'plugin';
 
+// LOCAL CUSTOMIZATION (L185): a mark that carries speech, not just punctuation
+// or symbols. The section manifest counts exactly these, so a separator line
+// (`* * *`) neither blocks the chapter from ever completing nor adds an ordinal
+// with no audio.
+const isSpeakableMark = (text: string): boolean => {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && !/^[\p{P}\p{S}]+$/u.test(trimmed);
+};
+
 const HIGHLIGHT_KEY = 'tts-highlight';
 // Scrubber-drag preview overlay. A separate key from the playback highlight:
 // while a drag previews a location, playback keeps repainting the spoken
@@ -1369,10 +1378,22 @@ export class TTSController extends EventTarget {
     // Tell the cache which sentences make up this section (ordinal-keyed);
     // once every ordinal has a recorded synthesis key, the section can be
     // compacted into one pack file.
-    this.ttsClient.registerSectionManifest?.(
-      sectionIndex,
-      sentences.map((s) => `${s.blockIndex}:${s.markName}`),
-    );
+    //
+    // LOCAL CUSTOMIZATION (L185): the labels are the MARK list, not the
+    // segmenter's sentences. The attribution split makes one sentence several
+    // marks, and a download queues exactly one entry per mark, so a
+    // sentence-level label list would never match what the pack holds — the
+    // pack would look stale forever and every export would re-synthesize it.
+    // Recorded narration keeps its own clip labels: it has no marks.
+    const markLabels = this.narrationActive ? null : await this.#sectionMarkLabels(doc);
+    // The section can turn inside that await; filing the old document's labels
+    // under it would poison the new section's manifest.
+    if (this.#ttsSectionIndex === sectionIndex && this.#ttsDoc === doc) {
+      this.ttsClient.registerSectionManifest?.(
+        sectionIndex,
+        markLabels ?? sentences.map((s) => `${s.blockIndex}:${s.markName}`),
+      );
+    }
     // Off the critical path: pull cached per-sentence durations (downloaded
     // or previously played audio) into the duration store, so a fully cached
     // chapter reports a fully measured timeline — without this the buffered
@@ -1577,6 +1598,51 @@ export class TTSController extends EventTarget {
     };
   }
 
+  // LOCAL CUSTOMIZATION (L185): granularity shared by the download enumerator
+  // and the manifest labels — a client that supports only one granularity must
+  // be enumerated at that same one in both places, or the labels the timeline
+  // registers never match what a download produces and every pack reads stale.
+  #enumerationGranularity(client: BufferedTTSClient): TTSGranularity {
+    const preferred: TTSGranularity = this.view.language.isCJK ? 'sentence' : 'word';
+    const supported = client.getGranularities();
+    return supported.includes(preferred) ? preferred : (supported[0] ?? preferred);
+  }
+
+  // LOCAL CUSTOMIZATION (L185): the ordered labels of one section's
+  // downloadable sentences at MARK granularity — the same list
+  // enumerateSection produces. The section manifest is registered from this, so
+  // its fingerprint describes what is actually synthesized (one entry per
+  // utterance) instead of the segmenter's sentence count, which the attribution
+  // split invalidates.
+  //
+  // Only the mark-shaped half of the preprocess runs here: user replace rules,
+  // the audible pauses and the role pass never rename a mark, and the role pass
+  // carries per-paragraph state that must advance in playback order only.
+  async #sectionMarkLabels(doc: Document): Promise<string[] | null> {
+    try {
+      const { TTS } = await import('foliate-js/tts.js');
+      const { textWalker } = await import('foliate-js/text-walker.js');
+      const nodeFilter = this.#createNodeFilter();
+      const granularity = this.#enumerationGranularity(this.#downloadClient());
+      const tts = new TTS(doc, textWalker, nodeFilter, () => {}, granularity);
+      const labels: string[] = [];
+      let raw = tts.start();
+      let block = 0;
+      while (raw) {
+        const struct = await this.#markStructSSML(raw);
+        for (const mark of parseSSMLMarks(struct, this.ttsLang || 'en').marks) {
+          if (isSpeakableMark(mark.text)) labels.push(`${block}:${mark.name}`);
+        }
+        raw = tts.next();
+        block++;
+      }
+      return labels;
+    } catch (err) {
+      console.warn('[TTS] could not label the section for its manifest', err);
+      return null;
+    }
+  }
+
   getTTSDownloader(): TTSDownloader | null {
     const client = this.#downloadClient();
     if (!client.canDownload()) return null;
@@ -1589,67 +1655,59 @@ export class TTSController extends EventTarget {
           // Same transformed document as live playback, or the synthesized
           // text (and its cache keys) would diverge from what gets spoken.
           const doc = await this.#createSectionDoc(section);
-          const { TTS, getSentences } = await import('foliate-js/tts.js');
+          const { TTS } = await import('foliate-js/tts.js');
           const { textWalker } = await import('foliate-js/text-walker.js');
           const nodeFilter = this.#createNodeFilter();
-          let granularity: TTSGranularity = this.view.language.isCJK ? 'sentence' : 'word';
-          const supported = client.getGranularities();
-          if (!supported.includes(granularity)) granularity = supported[0]!;
+          const granularity = this.#enumerationGranularity(client);
 
-          // getSentences enumerates EVERY segment; parseSSMLMarks drops the
-          // ones that carry no speech (punctuation- or symbol-only lines like
-          // "* * *", empty separators). The manifest must count only the
-          // recordable sentences, or a section with any such separator can
-          // never complete. Filter getSentences by the same rule so the
-          // meaningful segments line up 1:1 with the marks.
-          const isSpeakable = (text: string) => {
-            const trimmed = text.trim();
-            return trimmed.length > 0 && !/^[\p{P}\p{S}]+$/u.test(trimmed);
-          };
-          const speakableSegs: { blockIndex: number; markName: string }[] = [];
-          for (const entry of getSentences(doc, textWalker, nodeFilter, granularity)) {
-            if (isSpeakable(entry.range.toString())) {
-              speakableSegs.push({ blockIndex: entry.blockIndex, markName: entry.markName });
-            }
-          }
-          // Per-sentence language + preprocessed text: identical to what
-          // playback synthesizes, so the computed cache keys match. A no-op
-          // highlighter: this throwaway instance only generates SSML and must
-          // never draw on the live view.
+          // LOCAL CUSTOMIZATION (L185): one entry per MARK, and the label is
+          // `${blockIndex}:${markName}` — the same list ensureTimeline registers
+          // as the section manifest. The attribution split turns one segmenter
+          // sentence into several marks (a quoted line, its narration tag, the
+          // next quoted line), and each mark is exactly what playback
+          // synthesizes as one utterance with one voice.
+          //
+          // This used to pair `getSentences` segments with marks by INDEX and
+          // stop at `Math.min(...)`: once a paragraph was split, marks outnumbered
+          // segments, so every mark past that count — the whole tail of the
+          // section — never reached the cache, and the exported file simply ended
+          // mid-chapter. Marks are the source of truth now, so there is nothing
+          // left to truncate.
+          //
+          // Per-mark language + preprocessed text: identical to what playback
+          // synthesizes, so the computed cache keys match. A no-op highlighter:
+          // this throwaway instance only generates SSML and must never draw on
+          // the live view.
           const tts = new TTS(doc, textWalker, nodeFilter, () => {}, granularity);
-          const marks: { language: string; text: string; voice?: string; engine: string }[] = [];
+          const out: DownloadableSentence[] = [];
           let raw = tts.start();
+          let block = 0;
           while (raw) {
-            const ssml = await this.#preprocessSSML(raw);
-            if (ssml) {
+            // The mark-shaped copy decides the sentence list; the spoken copy
+            // supplies the text and voices. The steps between them never rename
+            // a mark, so the two are indexed by the same names.
+            const struct = await this.#markStructSSML(raw);
+            const ssml = this.#finishPreprocess(struct);
+            const spoken = new Map(
+              parseSSMLMarks(ssml, this.ttsLang || 'en').marks.map((mark) => [mark.name, mark]),
+            );
+            for (const mark of parseSSMLMarks(struct, this.ttsLang || 'en').marks) {
+              if (!isSpeakableMark(mark.text)) continue;
+              const said = spoken.get(mark.name) ?? mark;
               // L179: read the role resolution playback settled on in this
               // very paragraph, so the download key equals the playback key.
-              for (const mark of parseSSMLMarks(ssml, this.ttsLang || 'en').marks) {
-                const resolved = this.#downloadVoiceFor(ssml, mark.name, mark.voice, client.name);
-                marks.push({
-                  language: mark.language,
-                  text: mark.text,
-                  ...(resolved.voice ? { voice: resolved.voice } : {}),
-                  engine: resolved.engine,
-                });
-              }
+              const resolved = this.#downloadVoiceFor(ssml, said.name, said.voice, client.name);
+              out.push({
+                ordinal: out.length,
+                label: `${block}:${mark.name}`,
+                lang: said.language,
+                text: said.text,
+                ...(resolved.voice ? { voice: resolved.voice } : {}),
+                engine: resolved.engine,
+              });
             }
             raw = tts.next();
-          }
-          // Pair speakable segments with marks in reading order; contiguous
-          // ordinals so the manifest is exactly what gets recorded.
-          const n = Math.min(speakableSegs.length, marks.length);
-          const out: DownloadableSentence[] = [];
-          for (let i = 0; i < n; i++) {
-            const mark = marks[i]!;
-            out.push({
-              ordinal: i,
-              label: `${speakableSegs[i]!.blockIndex}:${speakableSegs[i]!.markName}`,
-              lang: mark.language,
-              text: mark.text,
-              ...(mark.voice ? { voice: mark.voice } : {}),
-              engine: mark.engine,
-            });
+            block++;
           }
           return out;
         } catch (err) {
@@ -2420,8 +2478,15 @@ export class TTSController extends EventTarget {
     }
   }
 
-  async #preprocessSSML(ssml?: string) {
-    if (!ssml) return;
+  // LOCAL CUSTOMIZATION (L185): the mark-shaped half of the TTS preprocess,
+  // split out so the download enumerator and the live timeline can agree on a
+  // section's sentence labels WITHOUT running the role pass a second time.
+  //
+  // Everything up to the attribution split decides how many marks a block has;
+  // the steps after it (#finishPreprocess) only rewrite text and add voice
+  // attributes, never mark names. Playback still calls #preprocessSSML, which
+  // is exactly these two halves in order — behaviour is unchanged.
+  async #markStructSSML(ssml: string): Promise<string> {
     // LOCAL CUSTOMIZATION (L167/L169/L171): do NOT rewrite …… here. `authored`
     // (the AI-answer key source) is captured from this output, and #applySpokenPauses
     // — which turns …… into an audible comma — runs AFTER `authored` is taken.
@@ -2453,15 +2518,14 @@ export class TTSController extends EventTarget {
     // into one sentence, so the wedged narration tag would be read with the
     // dialogue voice. Split it into its own mark before role detection; child
     // marks keep an `origin` so highlighting still points at the book's range.
-    ssml = splitQuotedAttributionMarks(ssml);
+    return splitQuotedAttributionMarks(ssml);
+  }
 
-    // LOCAL CUSTOMIZATION (L96): role detection reads the BOOK's own words, so
-    // the authored text is captured before the user's replace rules rewrite it
-    // for the engine. Those rules exist to make the engine pronounce something
-    // (「9¾」→「九又四分之三」 is the canonical case), but the AI answers are
-    // keyed by the words on the page: matching the rewritten text finds neither
-    // the paragraph key nor the block, and every line holding such a phrase fell
-    // back to the generic dialogue voice while the rest of the chapter was right.
+  // The spoken-copy half: user rules, then the audible pauses, then the voices.
+  // `authored` is the paragraph as the book wrote it (mark-shaped, before the
+  // user's replace rules rewrite it), which is what the AI answers were keyed
+  // by — see the long note in the old #preprocessSSML history (L96).
+  #finishPreprocess(ssml: string): string {
     const authored = ssml;
 
     // User "replace rules" run after the built-in normalization and after the
@@ -2489,9 +2553,12 @@ export class TTSController extends EventTarget {
 
     // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
     // engine speaks, while the sentences are matched on `authored`.
-    ssml = this.#applyRoleVoices(ssml, authored);
+    return this.#applyRoleVoices(ssml, authored);
+  }
 
-    return ssml;
+  async #preprocessSSML(ssml?: string) {
+    if (!ssml) return;
+    return this.#finishPreprocess(await this.#markStructSSML(ssml));
   }
 
   /**
