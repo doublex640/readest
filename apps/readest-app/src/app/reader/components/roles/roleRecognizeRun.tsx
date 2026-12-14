@@ -25,6 +25,7 @@ import {
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { withForegroundAi } from '@/services/tts/roleAiLock';
+import { nameGenderHint } from '@/services/tts/roleDetect';
 import { activeRoleTables, bookHashOf, bookScopeRival } from '@/services/tts/roleStore';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
 import { isSameCharacterName } from '@/services/tts/roleNames';
@@ -816,8 +817,24 @@ export const fillGendersForBook = async (args: {
     state.ensureBookTable(envConfig);
   if (!table) throw new Error(_('No character table for this book'));
   const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-  if (!aiSettings)
-    throw new Error(_('AI is not configured. Set it up in Settings → AI Assistant first.'));
+  if (!aiCreateReady(aiSettings)) {
+    // L178: no AI — fall back to the name's last character (the same rule the
+    // playback layer uses). Only gender is inferable locally; age needs the
+    // model, so it stays empty and a later AI pass can still fill it.
+    let filled = 0;
+    for (const character of table.characters) {
+      if (character.gender) continue;
+      const hint =
+        nameGenderHint(character.name) ||
+        character.aliases.map((alias) => nameGenderHint(alias)).find((value) => !!value);
+      if (!hint) continue;
+      useTTSRoleStore
+        .getState()
+        .updateCharacter(envConfig, table.id, character.id, { gender: hint });
+      filled += 1;
+    }
+    return { gender: filled, age: 0 };
+  }
   const unjudged = table.characters
     .filter((character) => !character.gender || !character.age)
     .map((character) => ({

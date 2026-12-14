@@ -34,12 +34,14 @@ import type { TTSVoicesGroup } from '@/services/tts/types';
 import { suggestCharacterNames } from '@/services/tts/roleDetect';
 import {
   aiCleanupCharacters,
+  aiCreateCharacters,
   aiCreateReady,
   aiMergeCharacters,
   roleBatchOf,
   roleMaxCharactersOf,
   roleTimeoutOf,
   type AiMergeGroup,
+  type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
 import { bookSectionCount, collectBookParagraphs } from '@/services/tts/roleBookScope';
@@ -377,10 +379,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
     setStepBusy('extract');
     setSinglePhase(_('Reading the whole book to find characters…'));
     try {
-      // Rule extraction over the WHOLE book, not the open section. Counting all
-      // paragraphs at once gives a book-wide frequency, so the cap keeps the
-      // protagonists and drops walk-ons. No AI request: this is the local rule
-      // scanner, just fed every section.
+      // Read the WHOLE book, not the open section. With AI configured the
+      // create-prompt drives the pass (same call as the full flow, fed every
+      // section); without AI — or if the call fails — the local rule scanner
+      // is the fallback. Both paths produce chips the user confirms.
       const sections = await collectBookParagraphs({
         bookKey,
         onProgress: (done, total) =>
@@ -394,9 +396,40 @@ const RolesPage: React.FC<RolesPageProps> = ({
       }
       const ai = useSettingsStore.getState().settings?.aiSettings;
       const limit = roleMaxCharactersOf(ai);
-      const names = suggestCharacterNames(allParagraphs)
-        .sort((a, b) => b.count - a.count)
-        .slice(0, limit);
+      const ruleNames = (): SuggestionChip[] =>
+        suggestCharacterNames(allParagraphs)
+          .sort((a, b) => b.count - a.count)
+          .slice(0, limit);
+      let names: SuggestionChip[] = [];
+      if (aiCreateReady(ai)) {
+        try {
+          const suggested: AiCharacterSuggestion[] = await aiCreateCharacters({
+            paragraphs: allParagraphs,
+            aiSettings: ai!,
+            bookPrompt: store.userPromptOf('create'),
+            onProgress: (done, total) =>
+              setSinglePhase(`${_('Recognising characters…')} ${done}/${total}`),
+          });
+          const flat = allParagraphs.join('').replace(/\s+/g, '');
+          names = suggested
+            .filter((item) => flat.includes(String(item.name || '').replace(/\s+/g, '')))
+            .slice(0, limit)
+            .map((item) => ({
+              name: item.name,
+              count: 0,
+              ...(item.gender ? { gender: item.gender } : {}),
+              ...(item.aliases?.length ? { aliases: item.aliases } : {}),
+            }));
+          if (!names.length) names = ruleNames();
+        } catch {
+          // AI failed mid-pass: the local rule scanner still gives a usable
+          // cast, so a failed request never leaves the button doing nothing.
+          names = ruleNames();
+        }
+      } else {
+        names = ruleNames();
+      }
+      setSinglePhase('');
       const hash = bookHashOf(bookKey);
       const hasTable = (store.globalConfig.tables ?? []).some(
         (item) =>
@@ -652,10 +685,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('warning', _('Add characters to this book first'));
       return;
     }
-    if (!aiCreateReady(useSettingsStore.getState().settings?.aiSettings)) {
-      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
-      return;
-    }
+    // No AI pre-check: fillGendersForBook falls back to the name rule locally.
     setStepBusy('gender');
     setSinglePhase(_('Judging genders…'));
     try {
@@ -818,7 +848,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
     const table = target ?? ensureBookTable(envConfig);
     const characters = table?.characters.length ?? 0;
     const tableTitle = table?.title || _('Untitled Table');
-    const needsAi = step !== 'assign' && step !== 'extract';
+    // L178: only 「识别说话人」 has no local fallback — its AI answers are what
+    // get stored in speakerMap, and playback's live rule pass already reads any
+    // dialogue without a named speaker. The other four steps all run locally
+    // when AI is absent (extract/gender use rules, assign/clean have always had
+    // rule paths), so they are never blocked by a missing AI config.
+    const needsAi = step === 'speaker';
     const warning =
       needsAi && !ready ? _('AI is not configured — this step cannot run') : undefined;
     let title = '';
@@ -829,16 +864,25 @@ const RolesPage: React.FC<RolesPageProps> = ({
       case 'extract':
         title = _('Extract Characters');
         scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
-        detail = _('Find speaker names across the book with the local rule scanner.');
-        requests = 0;
+        // With AI configured the create prompt drives the pass; without it the
+        // local rule scanner runs. The plan states the scope and request count
+        // the same way the full AI recognition dialog does — no time estimate.
+        detail = ready
+          ? _('Find speaker names across the book with AI, following the create prompt.')
+          : _('Find speaker names across the book with the local rule scanner.');
+        requests = ready ? Math.max(1, sections) : 0;
         break;
       case 'gender':
         title = _('Fill Genders');
         scope = _('Scope: every character in this book’s table ({{count}} characters).', {
           count: characters,
         });
-        detail = _('Infer gender and age for characters that lack them.');
-        requests = 1;
+        // L178: locally only the name's last character gives a gender; age
+        // still needs the model, so a rule run fills gender and leaves age as-is.
+        detail = ready
+          ? _('Infer gender and age for characters that lack them.')
+          : _('Infer gender from character names locally; age is left unchanged.');
+        requests = ready ? 1 : 0;
         break;
       case 'speaker':
         title = _('Detect Speakers');
@@ -857,12 +901,15 @@ const RolesPage: React.FC<RolesPageProps> = ({
       case 'clean':
         title = _('Clean Characters');
         scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
-        detail = _(
-          'Remove characters that never appear anywhere in this book, and merge cards that are the same person.',
-        );
-        // One pass always looks for same-person cards (when there are ≥2);
-        // the removal pass only runs if the book evidence leaves a suspect.
-        requests = characters >= 2 ? 1 : 0;
+        // L178: with AI the model also finds same-person cards to merge; without
+        // it the local rule pass still drops name fragments / zero-hit cards and
+        // cleans bad aliases. No model request in the local case.
+        detail = ready
+          ? _(
+              'Remove characters that never appear anywhere in this book, and merge cards that are the same person.',
+            )
+          : _('Remove name fragments and absent characters locally, and clean bad aliases.');
+        requests = ready && characters >= 2 ? 1 : 0;
         break;
     }
     setStepPlan({
