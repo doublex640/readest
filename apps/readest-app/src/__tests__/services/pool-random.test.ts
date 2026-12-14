@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { TTSRolePoolItem } from '@/types/book';
-import { randomFillPool } from '@/services/tts/poolRandom';
+import { fillMissingBuckets, randomFillPool } from '@/services/tts/poolRandom';
 import { voiceAgeOf } from '@/services/tts/voiceAge';
 
 const voice = (
@@ -104,5 +104,72 @@ describe('randomFillPool', () => {
   it('says so when nothing can be drawn', () => {
     const result = randomFillPool({ lang: 'zh-CN', target: 1, pool: [], voices: [] });
     expect(result.reason).toBe('no-candidates');
+  });
+});
+
+describe('fillMissingBuckets', () => {
+  const voices = [
+    voice('baidu-tts', 'f-child-1', 'female', 'child'),
+    voice('baidu-tts', 'f-child-2', 'female', 'child'),
+    voice('baidu-tts', 'f-youth', 'female', 'youth'),
+    voice('baidu-tts', 'm-youth', 'male', 'youth'),
+  ];
+
+  it('fills only the short band, exactly the shortfall, leaving other bands alone', () => {
+    const result = fillMissingBuckets({
+      lang: 'zh-CN',
+      needs: { 'female|child': 2 },
+      pool: [],
+      voices,
+    });
+    expect(result.added.map((item) => item.voiceUri).sort()).toEqual(['f-child-1', 'f-child-2']);
+    expect(result.added.every((item) => item.gender === 'female' && item.age === 'child')).toBe(
+      true,
+    );
+    expect(result.short).toHaveLength(0);
+  });
+
+  it('does not re-add a voice already in the pool', () => {
+    const result = fillMissingBuckets({
+      lang: 'zh-CN',
+      needs: { 'female|child': 2 },
+      pool: [poolItem({ voiceUri: 'f-child-1', gender: 'female', age: 'child' })],
+      voices,
+    });
+    expect(result.added.map((item) => item.voiceUri)).toEqual(['f-child-2']);
+  });
+
+  it('reports a band the engines cannot cover as short', () => {
+    const result = fillMissingBuckets({
+      lang: 'zh-CN',
+      needs: { 'male|elder': 2 },
+      pool: [],
+      voices,
+    });
+    expect(result.added).toHaveLength(0);
+    expect(result.reason).toBe('no-candidates');
+    expect(result.short[0]).toMatch(/\(0\/2\)/);
+  });
+
+  it('reports an unknown-gender bucket as short instead of drawing a wrong voice', () => {
+    const result = fillMissingBuckets({
+      lang: 'zh-CN',
+      needs: { 'unknown|child': 1 },
+      pool: [],
+      voices,
+    });
+    expect(result.added).toHaveLength(0);
+    expect(result.short[0]).toContain('未知');
+  });
+
+  it('refuses a language the age catalog does not cover', () => {
+    const result = fillMissingBuckets({
+      lang: 'en',
+      needs: { 'female|child': 1 },
+      pool: [],
+      voices,
+    });
+    expect(result.reason).toBe('unsupported-lang');
+    expect(result.added).toHaveLength(0);
   });
 });

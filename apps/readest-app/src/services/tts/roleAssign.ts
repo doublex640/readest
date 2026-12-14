@@ -12,6 +12,7 @@
 
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRolePoolItem, TTSRoleTable, TTSRoleVoice } from '@/types/book';
+import { normalizeVoiceAge } from './voiceAge';
 import { aiAssignVoices, aiCreateReady } from './roleAi';
 import {
   assignRoleVoices,
@@ -38,6 +39,13 @@ export interface VoiceAssignPlan {
   unassigned: number;
   /** The same shortfall split by gender, so the dialog can say what is missing. */
   missing: { female: number; male: number; unknown: number };
+  /**
+   * Shortfall by gender × age band, keyed `female|child`, `male|youth`, …;
+   * age may be empty for a character whose age was never judged. The
+   * assignment dialog uses this to top up exactly the bands that are short
+   * ("缺什么补什么") instead of filling every band in the pool.
+   */
+  missingByAge: Record<string, number>;
   /** Characters a hand-picked voice kept out of the pass. */
   kept: number;
   usedAi: boolean;
@@ -215,6 +223,7 @@ export const planVoiceAssignments = async (
   let unassigned = 0;
   let kept = 0;
   const missing = { female: 0, male: 0, unknown: 0 };
+  const missingByAge: Record<string, number> = {};
   for (const table of working) {
     const result = assignRoleVoices(table, pool, {
       lang,
@@ -231,9 +240,20 @@ export const planVoiceAssignments = async (
         // with two candidates per gender and seven characters, running out is
         // the expected outcome, not a silent failure.
         unassigned += 1;
-        if (character.gender === 'female') missing.female += 1;
-        else if (character.gender === 'male') missing.male += 1;
+        const gender =
+          character.gender === 'female' || character.gender === 'male'
+            ? character.gender
+            : 'unknown';
+        if (gender === 'female') missing.female += 1;
+        else if (gender === 'male') missing.male += 1;
         else missing.unknown += 1;
+        // Unknown gender or age is still a shortfall, but random fill only
+        // draws known gender × age voices — an `unknown` bucket can never be
+        // topped up. Keep the key so the breakdown is truthful; the fill step
+        // ignores buckets it cannot source.
+        const age = normalizeVoiceAge(character.age);
+        const key = `${gender}|${age}`;
+        missingByAge[key] = (missingByAge[key] ?? 0) + 1;
         continue;
       }
       const before = table.characters.find((item) => item.id === character.id);
@@ -248,5 +268,15 @@ export const planVoiceAssignments = async (
     }
   }
 
-  return { entries, aiApplied, ruleApplied, unassigned, missing, kept, usedAi, reason };
+  return {
+    entries,
+    aiApplied,
+    ruleApplied,
+    unassigned,
+    missing,
+    missingByAge,
+    kept,
+    usedAi,
+    reason,
+  };
 };

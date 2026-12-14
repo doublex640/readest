@@ -121,3 +121,89 @@ export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => 
 
   return added.length ? { added, short } : { added, short, reason: 'no-candidates' };
 };
+
+export interface MissingBucketsOptions {
+  /** Page language; only `zh` can be filled (the age catalog is Chinese). */
+  lang: string;
+  /**
+   * Exact shortfall per `gender|age` bucket, e.g. `{ 'female|child': 2 }`.
+   * Only these buckets are filled — other ages/genders are left untouched.
+   */
+  needs: Record<string, number>;
+  pool: readonly TTSRolePoolItem[];
+  /** Voices the enabled engines offer for this page. */
+  voices: readonly PoolRandomVoice[];
+  groupEnabled?: Record<string, boolean>;
+}
+
+/**
+ * Fill exactly the short bands of an assignment pass ("缺什么补什么"): a cast
+ * missing two child voices gets two child voices, and no youth / middle / elder
+ * entry is added. Unlike `randomFillPool` (which tops every band up to a target
+ * for the pool page), this adds only what the cast actually lacks, so the pool
+ * is not cluttered with candidates nobody needs.
+ *
+ * Known limits, returned in `short` rather than silently skipped:
+ *  - `unknown|…` / `…|''` buckets cannot be sourced (the catalog has no such
+ *    band) and are reported as short.
+ *  - a band the enabled engines do not offer enough voices for is reported
+ *    with how many could be filled.
+ */
+export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomResult => {
+  const { lang, needs, pool, voices, groupEnabled } = options;
+  const code = langCodeOf(lang);
+  if (code !== 'zh') return { added: [], short: [], reason: 'unsupported-lang' };
+
+  const present = new Set(pool.map((item) => `${item.engineId}\u0000${item.voiceUri}`));
+  const added: TTSRolePoolItem[] = [];
+  const short: string[] = [];
+
+  for (const [key, rawNeed] of Object.entries(needs)) {
+    const need = Math.max(0, Math.min(8, Math.round(Number(rawNeed) || 0)));
+    if (!need) continue;
+    const [gender, age = ''] = key.split('|');
+    const label = `${gender === 'female' ? '女' : gender === 'male' ? '男' : '未知'}·${
+      age ? (AGE_LABEL[age] ?? age) : '未知'
+    }`;
+    if (gender !== 'female' && gender !== 'male') {
+      short.push(`${label}(0/${need})`);
+      continue;
+    }
+    if (!VOICE_AGES.includes(age as (typeof VOICE_AGES)[number])) {
+      short.push(`${label}(0/${need})`);
+      continue;
+    }
+    const category = gender;
+    if (groupEnabled?.[`${code}|${category}`] === false) {
+      short.push(`${label}(0/${need})`);
+      continue;
+    }
+    // A candidate already in the pool of this band counts towards the need:
+    // the plan was short because that voice was already taken by a character,
+    // so adding a second copy of it would not help. Draw from voices NOT in
+    // the pool only.
+    const available = voices.filter(
+      (voice) =>
+        voice.gender === gender &&
+        voice.age === age &&
+        !present.has(`${voice.engineId}\u0000${voice.voiceUri}`),
+    );
+    const picked = shuffle(available).slice(0, need);
+    for (const voice of picked) {
+      added.push({
+        engineId: voice.engineId,
+        voiceUri: voice.voiceUri,
+        name: voice.name,
+        gender,
+        age: age as TTSRolePoolItem['age'],
+        lang: code,
+        category,
+        enabled: true,
+      });
+      present.add(`${voice.engineId}\u0000${voice.voiceUri}`);
+    }
+    if (picked.length < need) short.push(`${label}(${picked.length}/${need})`);
+  }
+
+  return added.length ? { added, short } : { added, short, reason: 'no-candidates' };
+};
