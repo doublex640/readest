@@ -664,8 +664,16 @@ export const alignSpeakerAnswers = (
 // to whoever spoke last. Nothing the model says can override what the page
 // literally states, so the tag wins, and only the narration outside the quotes
 // is searched for it (a 你说 inside a quote is the character talking, not a tag).
+// LOCAL CUSTOMIZATION (L184): 嘟哝 belongs in this list. 对话测试-哈利波特 has
+// 「“臭小子。”德思礼先生嘟哝了一句」 — a tag as plain as they come — but the
+// verb was missing while 嘟囔/咕哝/嘀咕 were listed, so `taggedBlocksOf` saw no
+// tag at all. The model happened to answer 德思礼先生 (the cast's alias for
+// 弗农姨父), which hid the gap; on a run where the same batch left that
+// paragraph unanswered the line stored nothing and the review list showed
+// 「未识别」 while the page plainly names the speaker. The reading layer had the
+// same hole (`roleDetect.SPEAK`), so both lists grow together.
 const SPEECH_TAG_VERB =
-  '说|道|问|答|喊|叫|嚷|吼|回答|追问|反问|嘟囔|嘀咕|咆哮|咕哝|低语|怒吼|插话|插嘴|接着说|打断|提醒|抱怨|骂道|喝道|叹道|笑道|哭道';
+  '说|道|问|答|喊|叫|嚷|吼|回答|追问|反问|嘟囔|嘟哝|嘀咕|咆哮|咕哝|低语|怒吼|插话|插嘴|接着说|打断|提醒|抱怨|骂道|喝道|叹道|笑道|哭道';
 const NAME_BEFORE_VERB = new RegExp(`([\\u4e00-\\u9fa5·]{2,8}?)(?:${SPEECH_TAG_VERB})`, 'g');
 
 const narrationOf = (paragraph: string): string =>

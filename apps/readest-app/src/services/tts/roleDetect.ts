@@ -24,8 +24,12 @@ const QUOTE_RE = /[“”「」『』"]/;
 // Speech verbs, shared by the forward (`哈利说道：`) and backward (`……”哈利说`)
 // forms. `哼` alone is not one: `“哼。”哈利认为…` would stop the forward match on
 // an interjection and lose the name after it, so only `哼道` is listed.
+// LOCAL CUSTOMIZATION (L184): 嘟哝 sits beside 嘟囔/咕哝/嘀咕 — it was the one
+// common form missing, so 「“臭小子。”德思礼先生嘟哝了一句」 carried no tag here
+// either and the line fell to the generic dialogue voice when the AI answer was
+// empty. Keep this list in step with `SPEECH_TAG_VERB` in roleAi.ts.
 const SPEAK =
-  '说|道|问|答|喊|叫|嚷|吼|回应|回答|追问|反|嘟囔|嘀咕|低声|轻声|笑道|叹道|冷笑|大声|咆哮|咆哮着|咯咯地笑|咯咯笑|笑|哼道|抱怨|插嘴|接着说|建议|提醒|打断|咕哝|低语|怒吼|嚷道';
+  '说|道|问|答|喊|叫|嚷|吼|回应|回答|追问|反|嘟囔|嘟哝|嘀咕|低声|轻声|笑道|叹道|冷笑|大声|咆哮|咆哮着|咯咯地笑|咯咯笑|笑|哼道|抱怨|插嘴|接着说|建议|提醒|打断|咕哝|低语|怒吼|嚷道';
 const FORWARD_RE = new RegExp(`(.{0,24}?)(?:${SPEAK})`);
 const BACKWARD_RE = new RegExp(`^[”」』"']\\s*(.{1,16}?)(?:${SPEAK})`);
 const TAG_RE = new RegExp(`^(.{1,16}?)(?:${SPEAK})`);

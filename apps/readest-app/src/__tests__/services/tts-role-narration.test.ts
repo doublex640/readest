@@ -47,6 +47,32 @@ describe('detectRolesInParagraph', () => {
     expect(out[1]!.dialogue).toBe(false);
   });
 
+  // LOCAL CUSTOMIZATION (L184): the tag sits in the NEXT sentence — playback
+  // hands `detectRolesInParagraph` one sentence per mark, so 「“臭小子。”」 is a
+  // sentence of its own with no tag inside it. 嘟哝 was missing from `SPEAK`,
+  // so this quote fell to the generic dialogue voice whenever the AI answer for
+  // the paragraph was empty.
+  it('takes the speaker from a 嘟哝 tag in the next sentence', () => {
+    const t = table(['哈利', '弗农姨父']);
+    t.characters[1]!.aliases = ['德思礼先生'];
+    const out = detectRolesInParagraph(
+      [
+        {
+          name: '0',
+          text: '八点半，德思礼先生拿起公文包，在德思礼太太面颊上亲了一下，正要亲达力，跟这个小家伙道别，可是没有亲成，小家伙正在发脾气，把麦片往墙上摔。',
+        },
+        { name: '1', text: '“臭小子。”' },
+        { name: '2', text: '德思礼先生嘟哝了一句，咯咯笑着走出家门，坐进汽车，倒出4号车道。' },
+      ],
+      [t],
+      createRoleDetectCarry(),
+    );
+    expect(out[1]).toMatchObject({
+      dialogue: true,
+      roleId: byName(t, '弗农姨父').id,
+    });
+  });
+
   it('reads a quoted word inside a parenthesis as narration', () => {
     const out = detectRolesInParagraph(
       [

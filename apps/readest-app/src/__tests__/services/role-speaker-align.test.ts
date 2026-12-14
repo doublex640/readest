@@ -123,6 +123,46 @@ describe('tagSpeakerOf', () => {
   });
 });
 
+// LOCAL CUSTOMIZATION (L184): 对话测试-哈利波特 第二部分 opens with a quote whose
+// tag is 「德思礼先生嘟哝了一句」. 嘟哝 was missing from SPEECH_TAG_VERB while
+// 嘟囔/咕哝/嘀咕 were listed, so the tag was invisible: on a batch where the
+// model left this paragraph empty the line stored nothing and the review list
+// showed 「未识别」 although the page names the speaker; when the model did answer
+// it stored the alias 「德思礼先生」 instead of the card that owns it.
+describe('嘟哝 is a speech tag (L184)', () => {
+  const table: TTSRoleTable = {
+    id: 't4',
+    title: '对话测试-哈利波特',
+    scope: 'book',
+    updatedAt: 0,
+    characters: [
+      { id: 'c1', name: '哈利', aliases: [], gender: 'male', voiceByLang: {} },
+      {
+        id: 'c2',
+        name: '弗农姨父',
+        aliases: ['德思礼先生'],
+        gender: 'male',
+        voiceByLang: {},
+      },
+    ],
+  };
+  const PARAGRAPH =
+    '八点半，德思礼先生拿起公文包，在德思礼太太面颊上亲了一下，正要亲达力，跟这个小家伙道别，可是没有亲成，' +
+    '小家伙正在发脾气，把麦片往墙上摔。“臭小子。”德思礼先生嘟哝了一句，咯咯笑着走出家门，坐进汽车，倒出4号车道。';
+
+  test('the tag beside the quote names the character, not the alias', () => {
+    expect(taggedBlocksOf(PARAGRAPH, [table], 'zh').get(0)).toBe('弗农姨父');
+  });
+
+  test('the tag fills the line when the model answered nothing', () => {
+    expect(speakerAnswersOf(PARAGRAPH, [null], [table], 'zh')).toEqual(['弗农姨父']);
+  });
+
+  test('a model answer written with the alias is stored as the card name', () => {
+    expect(speakerAnswersOf(PARAGRAPH, ['德思礼先生'], [table], 'zh')).toEqual(['弗农姨父']);
+  });
+});
+
 describe('parseRoles', () => {
   // 对话测试-射鵰英雄传, cast pass: the reply carried 张十五/叶三姐 plus two
   // entries the text only ever used as pronouns. Cards were created for both,
