@@ -139,8 +139,8 @@ export const parseMp3Frames = (bytes: Uint8Array): Mp3Frame[] | null => {
   return frames.length ? frames : null;
 };
 
-// Frame index whose byte offset is `offset`, or the index of the last frame
-// starting at or before it (spans always begin on a frame boundary).
+// Last frame starting at or before `offset` — used for a span's END, where the
+// boundary byte belongs to the sentence's final frame.
 const frameIndexAt = (frames: Mp3Frame[], offset: number): number => {
   let low = 0;
   let high = frames.length - 1;
@@ -155,6 +155,24 @@ const frameIndexAt = (frames: Mp3Frame[], offset: number): number => {
     }
   }
   return found;
+};
+
+// First frame starting at or after `offset` — used for a span's START. A bare
+// MPEG pack (Edge) begins its span exactly on a frame, so this equals the old
+// `frameIndexAt`. A pack whose sentences carry an ID3v2 tag (Doubao) begins the
+// span on the TAG, not the frame: using the old "last frame <= offset" there
+// picked up the PREVIOUS sentence's final frame, which shifted every sentence's
+// speech window one frame earlier — the previous sentence leaked in (heard as
+// a repeated word) and the real tail fell outside its window (heard as a cut).
+const firstFrameAtOrAfter = (frames: Mp3Frame[], offset: number): number => {
+  let low = 0;
+  let high = frames.length - 1;
+  while (low <= high) {
+    const mid = (low + high) >> 1;
+    if (frames[mid]!.offset < offset) low = mid + 1;
+    else high = mid - 1;
+  }
+  return Math.min(low, frames.length - 1);
 };
 
 export interface PlannedRange {
@@ -176,9 +194,17 @@ const MAX_RESERVOIR_WALK_FRAMES = 18;
 // `firstSpeech`. Walks back until every byte the kept frames borrow from the
 // reservoir lands inside that range's own main data: a frame's payload can only
 // be reassembled from bytes at or after the range's first `payloadStart`.
-const reservoirRoot = (frames: Mp3Frame[], firstSpeech: number, lastKept: number): number => {
+// `floor` is this sentence's first frame: an engine that resets its bit
+// reservoir per sentence (Doubao, mdb=0 on the first frame) must never walk
+// back into the previous sentence — that repeated the previous words.
+const reservoirRoot = (
+  frames: Mp3Frame[],
+  firstSpeech: number,
+  lastKept: number,
+  floor: number,
+): number => {
   let start = firstSpeech;
-  for (let step = 0; step < MAX_RESERVOIR_WALK_FRAMES && start > 0; step++) {
+  for (let step = 0; step < MAX_RESERVOIR_WALK_FRAMES && start > floor; step++) {
     let earliest = Number.POSITIVE_INFINITY;
     for (let index = start; index <= lastKept; index++) {
       const frame = frames[index]!;
@@ -239,7 +265,10 @@ export const planSpeechRanges = (
   const plans: SentencePlan[] = [];
   const bounds: [number, number][] = [];
   for (const span of spans) {
-    const first = frameIndexAt(frames, span.offset);
+    // START skips an ID3 tag at the span head; END is the last frame the span
+    // actually covers. Without this split a tagged pack shifts every sentence
+    // one frame back into its neighbour (repeats + cut tails).
+    const first = firstFrameAtOrAfter(frames, span.offset);
     const afterLast = frameIndexAt(frames, span.offset + span.length - 1);
     bounds.push([first, afterLast]);
 
@@ -267,6 +296,7 @@ export const planSpeechRanges = (
       frames,
       firstSpeech,
       Math.min(afterLast, lastSpeech + maxTailFrames),
+      first,
     );
     plans.push({ firstSpeech, lastSpeech, startFrame, headFrames: firstSpeech - startFrame });
   }

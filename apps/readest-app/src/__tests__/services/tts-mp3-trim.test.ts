@@ -127,6 +127,41 @@ describe('planSpeechRanges', () => {
     }
   });
 
+  it('an ID3 tag at each sentence head does not pull the previous sentence in (Doubao)', () => {
+    // Two sentences, each prefixed by a 45-byte ID3v2 tag, each 5 frames long,
+    // with speech in the middle frame. The sidecar span starts ON the tag, so
+    // the sentence's first MPEG frame is 45 bytes later.
+    const tag = new Uint8Array(45);
+    tag.set([0x49, 0x44, 0x33, 0x04, 0x00, 0x00, 0x00, 0x00, 0x00, 0x23], 0);
+    const five = buildPack(5);
+    const sentLen = tag.length + five.length;
+    const pack = new Uint8Array(sentLen * 2);
+    pack.set(tag, 0);
+    pack.set(five, tag.length);
+    pack.set(tag, sentLen);
+    pack.set(five, sentLen + tag.length);
+
+    const frames = parseMp3Frames(pack)!;
+    expect(frames).toHaveLength(10);
+    // PCM: 10 frames, speech only at frames 2 (sentence 1) and 7 (sentence 2).
+    const pcm = pcmWithSpeechAt(10, [2, 7]);
+    const spans = [
+      { offset: 0, length: sentLen },
+      { offset: sentLen, length: sentLen },
+    ];
+    const ranges = planSpeechRanges(frames, spans, pcm, SAMPLE_RATE, options);
+
+    // Each range stays inside its own sentence: sentence 1 cannot start on the
+    // previous frame (there is none), and sentence 2 must not reach back to
+    // sentence 1's frames even though its span begins at an ID3 tag.
+    expect(ranges[0]!.start).toBeGreaterThanOrEqual(0);
+    expect(ranges[0]!.end).toBeLessThanOrEqual(sentLen);
+    expect(ranges[1]!.start).toBeGreaterThanOrEqual(sentLen);
+    expect(ranges[1]!.end).toBeLessThanOrEqual(sentLen * 2);
+    // No frame is copied twice across the boundary.
+    expect(ranges[1]!.start).toBeGreaterThanOrEqual(ranges[0]!.end);
+  });
+
   it('keeps a sentence whole when nothing rises above the threshold', () => {
     const frames = parseMp3Frames(buildPack(4))!;
     const spans = [{ offset: 0, length: FRAME_LENGTH * 4 }];
