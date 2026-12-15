@@ -778,10 +778,11 @@ const FoliateViewer: React.FC<{
       applyEinkModeAttribute(detail.doc, viewSettings.isEink || false);
       if (viewRef.current) applyOrientationMedia(detail.doc, isLandscapeBox(viewRef.current));
       if (!bookData?.isFixedLayout) ignoreTableCellPercentInsets(detail.doc);
-      // LOCAL CUSTOMIZATION (L193): the helper detects vertical writing from
-      // the section document itself and only touches books with an authored
-      // percentage band, so no caller-side vertical flag is needed here.
-      if (!viewSettings.scrolled && !bookData?.isFixedLayout) {
+      // LOCAL CUSTOMIZATION (L193): anchor page-level absolute boxes to the
+      // content area so they follow the reader margin. Run in scrolled mode
+      // too -- paginator sets --page-margin-top in both flows, and gating on
+      // !scrolled left marginal notes pinned to the top in scrolled books.
+      if (!bookData?.isFixedLayout) {
         anchorBandAbsoluteTop(detail.doc);
       }
       applyScrollbarStyle(
@@ -978,6 +979,12 @@ const FoliateViewer: React.FC<{
     const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
     for (const { doc } of contents) {
       if (doc) {
+        // LOCAL CUSTOMIZATION (L193): re-anchor after layout settles, when
+        // the authored stylesheet is applied and getComputedStyle reports
+        // position:absolute (at doc-load it may still be pending). Also runs
+        // in scrolled mode; paginator exposes --page-margin-top in both flows.
+        // Idempotent: skips insets already referencing --page-margin-top.
+        if (!isFixedLayout) anchorBandAbsoluteTop(doc);
         const hasPending = doc.querySelectorAll('.warichu-pending').length > 0;
         const hasExisting = doc.querySelectorAll('.warichu-head').length > 0;
         if (hasPending) {
