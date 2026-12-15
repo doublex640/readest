@@ -1869,6 +1869,21 @@ export const transformStylesheet = (
     if (!length) return token;
     const axis = length[2]!.toLowerCase();
     const unit = (axis === 'vw' ? vw : vh) / 100;
+    // LOCAL CUSTOMIZATION (L192): on a vertical book an authored percentage
+    // padding (e.g. body { padding-top: 20% }) resolves against the inline size,
+    // i.e. the page height *after* the reader's top/bottom margins — foliate-js
+    // exposes exactly that as `--available-height` on the document root. `vh`
+    // used to resolve against view.clientHeight, margins included, so raising
+    // the top margin shrank the 20% band but not a 17vh marginal note and the
+    // two overlapped. Anchor vh to the same variable so the authored ratio
+    // holds at every margin. Horizontal books are untouched: there the two
+    // units live on different axes and there is no ratio to preserve. The
+    // fallback is the full reader height, for the frames before the paginator
+    // has published the variable; at-rule conditions cannot read variables and
+    // keep their resolved px value.
+    if (axis === 'vh' && vertical && !inCondition) {
+      return `calc(${length[1]}*var(--available-height,${vh})*0.01px)`;
+    }
     return inCondition
       ? `${Number(length[1]) * unit}px`
       : `calc(${length[1]}*var(--readest-${axis},${unit}px))`;
