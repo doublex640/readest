@@ -1016,36 +1016,25 @@ describe('anchorBandAbsoluteTop (L193)', () => {
     expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe('');
   });
 
-  it('leaves absolute page decorations with a full-page height alone', () => {
+  it('preserves a non-zero authored top inset', () => {
+    reset();
+    document.body.style.paddingTop = '20%';
+    document.body.innerHTML = '<div class="note" style="position:absolute;top:1px"></div>';
+    anchorBandAbsoluteTop(document);
+    expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe(
+      'calc(1px + var(--page-margin-top, 0px))',
+    );
+  });
+
+  it('does not anchor a top inset that already references the page margin', () => {
     reset();
     document.body.style.paddingTop = '20%';
     document.body.innerHTML =
-      '<div class="note" style="position:absolute;top:0;height:17vh"></div>' +
-      '<div class="bleed" style="position:absolute;top:0;height:100vh"></div>';
-    const view = document.defaultView!;
-    vi.spyOn(view, 'innerHeight', 'get').mockReturnValue(100);
-    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
-      this: HTMLElement,
-    ) {
-      const height = this.classList.contains('bleed') ? 100 : 17;
-      return {
-        height,
-        width: 10,
-        top: 0,
-        left: 0,
-        right: 10,
-        bottom: height,
-        x: 0,
-        y: 0,
-        toJSON: () => ({}),
-      } as DOMRect;
-    });
+      '<div class="note" style="position:absolute;top:calc(0px + var(--page-margin-top, 0px))"></div>';
     anchorBandAbsoluteTop(document);
     expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe(
       'calc(0px + var(--page-margin-top, 0px))',
     );
-    expect(document.querySelector<HTMLElement>('.bleed')!.style.top).toBe('0px');
-    vi.restoreAllMocks();
   });
 });
 

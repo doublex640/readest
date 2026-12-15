@@ -2138,16 +2138,16 @@ export const ignoreTableCellPercentInsets = (document: Document) => {
   for (const { el, side } of insets) el.style.setProperty(side, 'auto', 'important');
 };
 
-// LOCAL CUSTOMIZATION (L193): a vertical book can reserve a band with an
-// authored percentage `padding-top` on body and place notes there with
-// `position:absolute; top:0; height:<vh|%>`. Foliate forces html/body static,
-// so such a note's containing block is the page box and `top:0` sticks to the
-// page top instead of following the reader's top margin. Anchor only the notes
-// that demonstrably belong to an authored band: the book must declare a
-// percentage top padding on body, and the element must be a page-level
-// absolute box with a zero top inset and a viewport/percentage height. Boxes
-// inside a positioned (or containing-block-creating) ancestor, fixed boxes,
-// full-page decorations and authors' own page headers are left untouched.
+// LOCAL CUSTOMIZATION (L193): foliate forces html/body static, so a page-level
+// `position:absolute` box resolves its `top` against the page box rather than
+// the content area. Raising the reader's top margin moves the content down but
+// leaves such a box at the page edge. The fix is to keep the authored top
+// inset and add the page margin to it, which works for `top:1px` as well as
+// `top:0`. Only books that author a percentage `padding-top` on body are
+// touched: that is the signal that the book uses a reserved band at the top,
+// so its page-level absolute boxes belong in the content area. Boxes inside a
+// positioned (or otherwise containing-block-creating) ancestor already have
+// their own frame and are left alone, as are books without such a band.
 const isBandContainingBlock = (style: CSSStyleDeclaration) => {
   const position = style.position || 'static';
   const transform = style.transform || 'none';
@@ -2171,17 +2171,19 @@ export const anchorBandAbsoluteTop = (document: Document) => {
 
   const percent = (value?: string) => !!value && /%/.test(value);
   const leadingPercent = (value?: string) => /^\s*[+-]?(?:\d*\.)?\d+%/.test(value || '');
-  const bandHeight = (value?: string) => /%|vh|available-height/i.test(value || '');
+  const anchored = (value?: string) => /page-margin-top/i.test(value || '');
 
   const bandSelectors: string[] = [];
-  const heightSelectors: string[] = [];
+  const anchoredSelectors: string[] = [];
   const visit = (rules: CSSRuleList) => {
     for (const rule of Array.from(rules)) {
       const { selectorText, style, cssRules } = rule as CSSStyleRule;
       if (selectorText) {
         if (percent(style.paddingTop) || leadingPercent(style.padding))
           bandSelectors.push(selectorText);
-        if (bandHeight(style.height)) heightSelectors.push(selectorText);
+        // A top inset already referencing the margin is anchored by the user
+        // stylesheet or by a previous pass; don't add the margin a second time.
+        if (anchored(style.top)) anchoredSelectors.push(selectorText);
       }
       if (cssRules) visit(cssRules);
     }
@@ -2211,13 +2213,16 @@ export const anchorBandAbsoluteTop = (document: Document) => {
     return;
 
   // Read all candidates before writing: a write invalidates computed style.
-  const targets: HTMLElement[] = [];
+  const targets: { el: HTMLElement; top: string }[] = [];
   for (const el of document.querySelectorAll<HTMLElement>('*')) {
     if (el === body || el === document.documentElement) continue;
     const style = view.getComputedStyle(el);
     if ((style.position || 'static') !== 'absolute') continue;
-    if ((style.top || 'auto').trim() !== '0px') continue;
-    if (!bandHeight(el.style.height) && !matches(el, heightSelectors)) continue;
+    const top = (style.top || '').trim();
+    // `auto` has no authored inset to preserve; `page-margin-top` was already
+    // anchored by a previous pass or by the user's own stylesheet.
+    if (!top || top === 'auto') continue;
+    if (anchored(el.style.top) || matches(el, anchoredSelectors)) continue;
 
     let ancestor = el.parentElement;
     let nested = false;
@@ -2229,13 +2234,10 @@ export const anchorBandAbsoluteTop = (document: Document) => {
       ancestor = ancestor.parentElement;
     }
     if (nested) continue;
-    // A full-page overlay is a decoration, not a note sitting in the band.
-    const height = el.getBoundingClientRect().height;
-    if (height > 0 && height >= view.innerHeight * 0.9) continue;
-    targets.push(el);
+    targets.push({ el, top });
   }
-  for (const el of targets) {
-    el.style.setProperty('top', 'calc(0px + var(--page-margin-top, 0px))', 'important');
+  for (const { el, top } of targets) {
+    el.style.setProperty('top', `calc(${top} + var(--page-margin-top, 0px))`, 'important');
   }
 };
 
