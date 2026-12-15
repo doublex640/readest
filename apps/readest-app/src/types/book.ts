@@ -792,6 +792,21 @@ export interface TTSRoleVoicesConfig {
   // scan. Kept on the BOOK config, not on the table: a table can be global and
   // serve several books, and the ledger must never leak between them.
   roleScan?: Record<string, TTSRoleScanEntry>;
+  // LOCAL CUSTOMIZATION (L188): per-book ledger of the last completed
+  // full-book character extraction, keyed by target table id. A table can be
+  // global and serve several books, so this lives on the book config like
+  // `roleScan`; `sig` fingerprints the paragraphs that were extracted, so a
+  // changed book text asks for a fresh extraction. Standalone 「识别说话人」
+  // reads it to decide whether a non-empty card is already complete.
+  castScan?: Record<string, TTSRoleCastScanEntry>;
+}
+
+/** One table's last completed whole-book character extraction for this book. */
+export interface TTSRoleCastScanEntry {
+  at: number;
+  /** Fingerprint of the whole-book paragraphs the extraction read. */
+  sig: string;
+  paras: number;
 }
 
 /** One section the whole-book scan already read. */

@@ -306,6 +306,16 @@ interface TTSRoleState {
     entries: Record<string, TTSRoleScanEntry>,
   ) => void;
   clearRoleScan: (envConfig: EnvConfigType | null) => void;
+  // LOCAL CUSTOMIZATION (L188): record that the whole book's cast was extracted
+  // into `tableId` at this text fingerprint. Standalone 「识别说话人」 reads it
+  // to decide whether a non-empty card is already complete (skip extraction) or
+  // still needs completing (extract first, then attribute).
+  markBookCastScanned: (
+    envConfig: EnvConfigType | null,
+    tableId: string,
+    sig: string,
+    paras: number,
+  ) => void;
   // Transient (never persisted): what the progress bar reads.
   scan: RoleScanProgress | null;
   setScan: (scan: RoleScanProgress | null) => void;
@@ -565,6 +575,20 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     if (!state.bookConfig.roleScan) return;
     const bookConfig: TTSRoleVoicesConfig = { ...state.bookConfig };
     delete bookConfig.roleScan;
+    persistBook(envConfig, state.bookKey, bookConfig);
+    set({ bookConfig });
+  },
+
+  markBookCastScanned: (envConfig, tableId, sig, paras) => {
+    const state = get();
+    if (!tableId || !sig) return;
+    const bookConfig: TTSRoleVoicesConfig = {
+      ...state.bookConfig,
+      castScan: {
+        ...(state.bookConfig.castScan ?? {}),
+        [tableId]: { at: Date.now(), sig, paras: Math.max(0, paras) },
+      },
+    };
     persistBook(envConfig, state.bookKey, bookConfig);
     set({ bookConfig });
   },

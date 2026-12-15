@@ -1,6 +1,7 @@
 import type {
   TTSBookPromptProfile,
   TTSPoolScheme,
+  TTSRoleCastScanEntry,
   TTSRoleCharacter,
   TTSRoleGender,
   TTSRolePoolCategory,
@@ -548,6 +549,9 @@ export const normalizeRoleConfig = (
     ...(raw?.roleScan && typeof raw.roleScan === 'object'
       ? { roleScan: normalizeRoleScan(raw.roleScan) }
       : {}),
+    ...(raw?.castScan && typeof raw.castScan === 'object'
+      ? { castScan: normalizeRoleCastScan(raw.castScan) }
+      : {}),
   };
 };
 
@@ -720,6 +724,24 @@ const normalizeRoleScan = (raw: unknown): Record<string, TTSRoleScanEntry> => {
       sig,
       paras: Math.max(0, Number(entry?.paras) || 0),
       answered: Math.max(0, Number(entry?.answered) || 0),
+    };
+  }
+  return out;
+};
+
+// LOCAL CUSTOMIZATION (L188): the per-book cast-extraction ledger. Same rule as
+// `normalizeRoleScan`: an entry without a signature could mark a stale or
+// unextracted table as complete forever, so malformed entries are dropped.
+const normalizeRoleCastScan = (raw: unknown): Record<string, TTSRoleCastScanEntry> => {
+  const out: Record<string, TTSRoleCastScanEntry> = {};
+  for (const [key, value] of Object.entries((raw ?? {}) as Record<string, unknown>)) {
+    const entry = value as Partial<TTSRoleCastScanEntry> | null;
+    const sig = String(entry?.sig ?? '');
+    if (!key || !sig) continue;
+    out[key] = {
+      at: Number(entry?.at) || 0,
+      sig,
+      paras: Math.max(0, Number(entry?.paras) || 0),
     };
   }
   return out;

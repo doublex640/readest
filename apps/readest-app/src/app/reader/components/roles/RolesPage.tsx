@@ -44,7 +44,12 @@ import {
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
-import { bookSectionCount, collectBookParagraphs } from '@/services/tts/roleBookScope';
+import {
+  bookSectionCount,
+  collectBookParagraphs,
+  type BookParagraph,
+} from '@/services/tts/roleBookScope';
+import { castScanSigOf, isCastCompleteForBook } from '@/services/tts/roleCastScan';
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { VOICE_AGE_LABEL, VOICE_AGES } from '@/services/tts/voiceAge';
 import {
@@ -331,20 +336,21 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // LOCAL CUSTOMIZATION (L187): one extraction pass — read the whole book, ask
   // the create prompt (or the local rule scanner when AI is not configured) and
   // file the result into the target card, merged with what is already there
-  // (L186). Shared by 「提取角色」 and by 「识别说话人」 on an empty card: the
+  // (L186). Shared by 「提取角色」 and by 「识别说话人」's completeness step: the
   // speaker pass resolves the text's own tags (`德思礼先生嘟哝了一句`) against
   // the card's names and aliases, so an empty card cannot even fill a line the
   // model left unanswered (stored null → 逐句核对「未识别」), and the speaker
   // prompt's 德思礼先生 / 弗农姨父 land as two cards that never share the alias
   // the create pass already knows. `null` means the book had no text to read.
-  const extractCast = async (
+  //
+  // L188: the extraction body takes already-collected sections so the
+  // completeness step of 「识别说话人」 reads the book once, and records the
+  // whole-book fingerprint in the book's cast ledger only when the AI pass
+  // actually answered (rule fallback is not "complete" — AI is still due).
+  const runCastExtraction = async (
     table: TTSRoleTable,
-  ): Promise<{ added: number; merged: number; found: number } | null> => {
-    const sections = await collectBookParagraphs({
-      bookKey: bookKey!,
-      onProgress: (done, total) =>
-        setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
-    });
+    sections: BookParagraph[],
+  ): Promise<{ added: number; merged: number; found: number; complete: boolean } | null> => {
     const allParagraphs = sections.flatMap((section) => section.paragraphs);
     if (!allParagraphs.length) return null;
     const ai = useSettingsStore.getState().settings?.aiSettings;
@@ -354,6 +360,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
         .sort((a, b) => b.count - a.count)
         .slice(0, limit);
     let names: SuggestionChip[] = [];
+    let aiComplete = false;
     if (aiCreateReady(ai)) {
       try {
         const suggested: AiCharacterSuggestion[] = await aiCreateCharacters({
@@ -373,7 +380,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
             ...(item.gender ? { gender: item.gender } : {}),
             ...(item.aliases?.length ? { aliases: item.aliases } : {}),
           }));
-        if (!names.length) names = ruleNames();
+        if (names.length) aiComplete = true;
+        else names = ruleNames();
       } catch {
         // AI failed mid-pass: the local rule scanner still gives a usable cast,
         // so a failed request never leaves the button doing nothing.
@@ -394,7 +402,62 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // overwritten. Everything else becomes a new card carrying the AI's gender
     // and aliases, exactly as a confirmed chip used to.
     const { added, merged } = addFoundCharacters(envConfig, table.id, names);
-    return { added, merged, found: names.length };
+    if (aiComplete) {
+      const total = bookSectionCount(bookKey) || sections.length;
+      // A section that failed to open is not in `sections`: never mark the
+      // whole book complete from a partial read.
+      if (sections.length >= total) {
+        useTTSRoleStore
+          .getState()
+          .markBookCastScanned(
+            envConfig,
+            table.id,
+            castScanSigOf(allParagraphs),
+            allParagraphs.length,
+          );
+      }
+    }
+    return { added, merged, found: names.length, complete: aiComplete };
+  };
+
+  const extractCast = async (
+    table: TTSRoleTable,
+  ): Promise<{ added: number; merged: number; found: number; complete: boolean } | null> => {
+    const sections = await collectBookParagraphs({
+      bookKey: bookKey!,
+      onProgress: (done, total) =>
+        setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
+    });
+    return runCastExtraction(table, sections);
+  };
+
+  // LOCAL CUSTOMIZATION (L188): 「识别说话人」 completes an incomplete card first.
+  // Complete means: non-empty AND a successful whole-book extraction ledger for
+  // the SAME book text and this target table. Empty, manually built/imported
+  // tables, a different card, changed text or a card extracted with no AI all
+  // miss it — then run the SAME extraction as 「提取角色」 (same prompt, same
+  // merge, same aliases) before scanning, so both buttons build the same cast
+  // and alias answers resolve to the owning card instead of a duplicate card.
+  // Returns whether an extraction ran.
+  const completeCastIfNeeded = async (table: TTSRoleTable): Promise<boolean> => {
+    const sections = await collectBookParagraphs({
+      bookKey: bookKey!,
+      onProgress: (done, total) =>
+        setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
+    });
+    const allParagraphs = sections.flatMap((section) => section.paragraphs);
+    if (!allParagraphs.length) return false;
+    const sig = castScanSigOf(allParagraphs);
+    if (isCastCompleteForBook(table, useTTSRoleStore.getState().bookConfig, sig)) {
+      return false;
+    }
+    if (!table.characters.length) {
+      setSinglePhase(_('Extracting characters first…'));
+    } else {
+      setSinglePhase(_('Completing the character list first…'));
+    }
+    await runCastExtraction(table, sections);
+    return true;
   };
 
   // The toolbar's 「提取角色」 is book-scoped: it reads the whole book and files
@@ -712,19 +775,17 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // `stepBusy('speaker')` holds every button grey until the scan finishes.
     let unsubscribe: (() => void) | null = null;
     try {
-      // LOCAL CUSTOMIZATION (L187): an empty card runs the create pass first.
-      // The scan resolves each text tag (`德思礼先生嘟哝了一句`) against the
-      // card's names and aliases (`speakerAnswersOf`), so on an empty card a
-      // paragraph the model leaves unanswered stays 未识别, and the speaker
-      // prompt's 德思礼先生 / 弗农姨父 arrive as two cards with no alias
-      // between them. The full 「AI 识别」 flow already extracts before it
-      // attributes; the single step skipped that half. Best effort: a failed
-      // extraction must not stop the scan itself (it reports its own error).
-      if (!table.characters.length) {
-        setSinglePhase(_('Extracting characters first…'));
-        await extractCast(table).catch(() => null);
-        setSinglePhase(_('Scanning the whole book for speakers…'));
-      }
+      // LOCAL CUSTOMIZATION (L187/L188): complete the card before attributing.
+      // An empty card — or one that never completed a whole-book extraction for
+      // THIS text (manual/imported/partial card, changed text, another card) —
+      // runs the same create-prompt extraction as 「提取角色」 first, with
+      // aliases merged, so text tags (`德思礼先生嘟哝了一句`) and alias answers
+      // resolve to the owning card and both buttons build the same cast. A
+      // complete card skips extraction and goes straight to the dialogue scan.
+      // Best effort: a failed extraction must not stop the scan itself (it
+      // reports its own error).
+      await completeCastIfNeeded(table).catch(() => null);
+      setSinglePhase(_('Scanning the whole book for speakers…'));
       unsubscribe = useTTSRoleStore.subscribe((state, prev) => {
         if (state.scan === prev.scan || !state.scan || state.scan.bookKey !== bookKey) return;
         if (state.scan.total > 0) {
@@ -841,6 +902,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
     const sections = bookSectionCount(bookKey);
     const table = target ?? ensureBookTable(envConfig);
     const characters = table?.characters.length ?? 0;
+    // L188: a non-empty card counts as extracted only when the book's cast
+    // ledger holds an entry for this table (the runtime also verifies the
+    // whole-book text fingerprint before skipping extraction).
+    const castEntry = table
+      ? useTTSRoleStore.getState().bookConfig.castScan?.[table.id]
+      : undefined;
     const tableTitle = table?.title || _('Untitled Table');
     // L178: only 「识别说话人」 has no local fallback — its AI answers are what
     // get stored in speakerMap, and playback's live rule pass already reads any
@@ -881,10 +948,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
       case 'speaker':
         title = _('Detect Speakers');
         scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
-        detail = characters
-          ? _('Attribute dialogue across the book to its speakers.')
-          : `${_('Attribute dialogue across the book to its speakers.')} ${_('This card is empty: characters are extracted first, then dialogue is attributed.')}`;
-        requests = Math.max(1, sections) + (characters ? 0 : 1);
+        detail = !characters
+          ? `${_('Attribute dialogue across the book to its speakers.')} ${_('This card is empty: characters are extracted first, then dialogue is attributed.')}`
+          : !castEntry
+            ? `${_('Attribute dialogue across the book to its speakers.')} ${_('This card has not been fully extracted yet: characters are completed first, then dialogue is attributed.')}`
+            : _('Attribute dialogue across the book to its speakers.');
+        requests = Math.max(1, sections) + (!characters || !castEntry ? 1 : 0);
         break;
       case 'assign':
         title = _('Assign Voices');

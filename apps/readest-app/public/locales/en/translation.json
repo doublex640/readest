@@ -404,6 +404,8 @@
   "{{count}} more sections keep scanning in the background": "{{count}} more sections keep scanning in the background",
   "Created a character table with {{count}} characters": "Created a character table with {{count}} characters",
   "Found names are added to this card and merged with what is already there.": "Found names are added to this card and merged with what is already there.",
+  "Completing the character list first…": "Completing the character list first…",
+  "This card has not been fully extracted yet: characters are completed first, then dialogue is attributed.": "This card has not been fully extracted yet: characters are completed first, then dialogue is attributed.",
   "Extracting characters first…": "Extracting characters first…",
   "This card is empty: characters are extracted first, then dialogue is attributed.": "This card is empty: characters are extracted first, then dialogue is attributed.",
   "Added {{count}} characters to \"{{title}}\"": "Added {{count}} characters to \"{{title}}\"",

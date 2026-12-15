@@ -48,12 +48,14 @@ export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你�
 
 规则：
 1. 名字用人名或称呼，不要用"他""她"这类代词，也不要把"说话人""那人""这人""此人""众人""大家"这类泛称或指示词当成角色名——它们指代谁要看上下文，本身不是一个人
-2. 别名必须在提供的原文中逐字出现，且与主名指向同一人；不要推测、翻译或编造
+2. 别名必须在提供的原文中逐字出现，且与主名指向同一人；不要推测、翻译或编造。对白里呼叫、称呼对方的名字（如"吉姆，…""噢，泰德"）是被称呼的听话人的名字，不能写成说话人的别名——特别是形式为「"噢，泰德，"某某说」时，"泰德"是听话人，"某某"才是说话人
 3. 别名去重，每个角色最多 10 个
 4. sex 字段：0 表示女，1 表示男，无法判断填 null
 5. age 字段：只能填「孩子」「青年」「中年」「老年」之一。只有称谓或正文线索明确时才填（如"老头""老妇""老者"→老年，"少年""姑娘""年轻人"→青年，"孩童""小孩"→孩子）；主角年龄靠猜、没有明确线索时一律填 null，不要按常识推断
 6. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名金兵"中的具名者）也算出场
 7. 「郭啸天的妻子李氏」这类带「的」的领属说法指的是另一个人，不能当成郭啸天的别名；「郭啸天夫妇」「郭啸天一家」指多人，同样不是别名
+
+8. 先逐段找出每处双引号对白是谁说的，再把说话人都列进 roles：说话人没有真名、正文只用特征、衣着、身份、职业或群体来称呼时，name 就用正文里的这个称呼（去掉"那群""几个"等数量词，如"披斗篷的人""披紫罗兰色斗篷的人""新闻播音员""气象播音员"）；一群人一起说的对白也要用正文对这群人的称呼单独列出来。输出前自检：每处双引号对白（包括紧跟在"……："后面的引号）的说话人是否都已在 roles 里，漏了要补上
 
 只返回 JSON，不要其他文字。格式：
 {"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1, "age": "老年"}]}`;
@@ -337,9 +339,11 @@ export const roleTimeoutOf = (aiSettings: AISettings | undefined): number => {
 // out in one call, few enough that a slow local model still finishes before the
 // timeout. Making it a setting lets a small model take 20 and a cloud model take
 // 150; the default stays 60 so nothing changes for anyone who never opens it.
+// L188: the ceiling is 300 — large-context local models can take a whole book
+// or several chapters in one request.
 export const ROLE_BATCH_DEFAULT = 60;
 export const ROLE_BATCH_MIN = 10;
-export const ROLE_BATCH_MAX = 200;
+export const ROLE_BATCH_MAX = 300;
 
 export const roleBatchOf = (aiSettings: AISettings | undefined): number => {
   const size = Math.round(Number(aiSettings?.roleBatchSize) || 0);
@@ -551,6 +555,25 @@ const cleanSpeaker = (value: unknown): string | null => {
   // line to the rule-based pass.
   if (isGenericAddress(name)) return null;
   return name;
+};
+
+// LOCAL CUSTOMIZATION (L188): an alias answer belongs to the card that owns it.
+// The model often answers with the text's own form (「德思礼先生」) while the
+// card is 「弗农姨父」 whose aliases carry 德思礼先生 after the cast pass has
+// run. Resolving through `findCharacterByName` here stores the primary name so
+// the review list shows the owning card, no duplicate card is created from an
+// alias answer, and playback speaks the right voice — the same resolution tags
+// and playback already use. Names the table does not know stay as answered.
+export const attributeAnswersToCast = (
+  answers: SpeakerAnswers,
+  tables: readonly TTSRoleTable[] | undefined,
+  lang: string | undefined,
+): SpeakerAnswers => {
+  if (!tables?.length) return answers;
+  return answers.map((name) => {
+    if (!name) return name;
+    return findCharacterByName(name, tables, lang)?.character.name ?? name;
+  });
 };
 
 // Two shapes arrive here: the current array (one name per quoted block) and the
@@ -1242,7 +1265,14 @@ export async function aiDetectSpeakers(
       // for the rest. Measured on the real chapter, qwen4-35b-a3b answers all
       // seven quotes correctly; it was this broadcast that turned six of them
       // into the one name the narration happened to contain.
-      const answers = speakerAnswersOf(text, names, tables, lang);
+      // L188: alias answers are attributed to the owning card (see
+      // `attributeAnswersToCast`), so storage/blocks/duplicate checks all see
+      // the primary name.
+      const answers = attributeAnswersToCast(
+        speakerAnswersOf(text, names, tables, lang),
+        tables,
+        lang,
+      );
       entries[speakerParagraphKey(text)] = answers;
       blocks.push(...speakerBlocksFor(text, answers));
       // A name this paragraph introduced about itself, and the cast has never

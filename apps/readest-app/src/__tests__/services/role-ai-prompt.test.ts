@@ -1,9 +1,24 @@
 import { describe, expect, test } from 'vitest';
 import {
+  AI_CREATE_SYSTEM_PROMPT,
   AI_SPEAKER_SYSTEM_PROMPT,
   speakerPromptOf,
   speakerSystemPrompt,
 } from '@/services/tts/roleAi';
+
+describe('create prompt (extract characters)', () => {
+  test('keeps generic-pronoun exclusion but requires descriptive speakers with quotes', () => {
+    // L188: "avoid 泛称" must not drop 披斗篷的人 / 新闻播音员 / 气象播音员 — a
+    // speaker without a real name is a character once it speaks.
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('说话人');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('每处双引号对白');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('披斗篷的人');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('新闻播音员');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('气象播音员');
+    // Alias guard: a name called out in dialogue belongs to the listener.
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('不能写成说话人的别名');
+  });
+});
 
 describe('speakerPromptOf', () => {
   test('nothing stored means the built-in prompt', () => {
