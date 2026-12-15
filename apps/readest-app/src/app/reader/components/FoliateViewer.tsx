@@ -49,6 +49,7 @@ import { grimmoryProgressProvider } from '../hooks/grimmoryProgressProvider';
 import { useKOSync } from '../hooks/useKOSync';
 import { useFileSync } from '../hooks/useFileSync';
 import {
+  anchorBandAbsoluteTop,
   applyEinkModeAttribute,
   applyOrientationMedia,
   applyViewportUnits,
@@ -777,6 +778,11 @@ const FoliateViewer: React.FC<{
       applyEinkModeAttribute(detail.doc, viewSettings.isEink || false);
       if (viewRef.current) applyOrientationMedia(detail.doc, isLandscapeBox(viewRef.current));
       if (!bookData?.isFixedLayout) ignoreTableCellPercentInsets(detail.doc);
+      // LOCAL CUSTOMIZATION (L193): only paginated vertical books with an
+      // authored percentage band need page-level absolute notes re-anchored.
+      if (viewSettings.vertical && !viewSettings.scrolled && !bookData?.isFixedLayout) {
+        anchorBandAbsoluteTop(detail.doc);
+      }
       applyScrollbarStyle(
         document,
         viewSettings.hideScrollbar || false,

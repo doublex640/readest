@@ -2138,6 +2138,107 @@ export const ignoreTableCellPercentInsets = (document: Document) => {
   for (const { el, side } of insets) el.style.setProperty(side, 'auto', 'important');
 };
 
+// LOCAL CUSTOMIZATION (L193): a vertical book can reserve a band with an
+// authored percentage `padding-top` on body and place notes there with
+// `position:absolute; top:0; height:<vh|%>`. Foliate forces html/body static,
+// so such a note's containing block is the page box and `top:0` sticks to the
+// page top instead of following the reader's top margin. Anchor only the notes
+// that demonstrably belong to an authored band: the book must declare a
+// percentage top padding on body, and the element must be a page-level
+// absolute box with a zero top inset and a viewport/percentage height. Boxes
+// inside a positioned (or containing-block-creating) ancestor, fixed boxes,
+// full-page decorations and authors' own page headers are left untouched.
+const isBandContainingBlock = (style: CSSStyleDeclaration) => {
+  const position = style.position || 'static';
+  const transform = style.transform || 'none';
+  const filter = style.filter || 'none';
+  const perspective = style.perspective || 'none';
+  const contain = style.contain || 'none';
+  const willChange = style.willChange || 'auto';
+  return (
+    position !== 'static' ||
+    transform !== 'none' ||
+    filter !== 'none' ||
+    perspective !== 'none' ||
+    /paint|layout|strict|content/.test(contain) ||
+    /transform|perspective|filter/.test(willChange)
+  );
+};
+
+export const anchorBandAbsoluteTop = (document: Document) => {
+  const { body, defaultView: view } = document;
+  if (!body || !view) return;
+
+  const percent = (value?: string) => !!value && /%/.test(value);
+  const leadingPercent = (value?: string) => /^\s*[+-]?(?:\d*\.)?\d+%/.test(value || '');
+  const bandHeight = (value?: string) => /%|vh|available-height/i.test(value || '');
+
+  const bandSelectors: string[] = [];
+  const heightSelectors: string[] = [];
+  const visit = (rules: CSSRuleList) => {
+    for (const rule of Array.from(rules)) {
+      const { selectorText, style, cssRules } = rule as CSSStyleRule;
+      if (selectorText) {
+        if (percent(style.paddingTop) || leadingPercent(style.padding))
+          bandSelectors.push(selectorText);
+        if (bandHeight(style.height)) heightSelectors.push(selectorText);
+      }
+      if (cssRules) visit(cssRules);
+    }
+  };
+  for (const sheet of Array.from(document.styleSheets)) {
+    try {
+      visit(sheet.cssRules);
+    } catch {
+      // A cross-origin sheet's rules can't be read.
+    }
+  }
+  const matches = (el: Element, selectors: string[]) =>
+    selectors.some((selector) => {
+      try {
+        return el.matches(selector);
+      } catch {
+        return false;
+      }
+    });
+
+  // The band must be authored on body itself, not merely on some descendant.
+  if (
+    !percent(body.style.paddingTop) &&
+    !leadingPercent(body.style.padding) &&
+    !matches(body, bandSelectors)
+  )
+    return;
+
+  // Read all candidates before writing: a write invalidates computed style.
+  const targets: HTMLElement[] = [];
+  for (const el of document.querySelectorAll<HTMLElement>('*')) {
+    if (el === body || el === document.documentElement) continue;
+    const style = view.getComputedStyle(el);
+    if ((style.position || 'static') !== 'absolute') continue;
+    if ((style.top || 'auto').trim() !== '0px') continue;
+    if (!bandHeight(el.style.height) && !matches(el, heightSelectors)) continue;
+
+    let ancestor = el.parentElement;
+    let nested = false;
+    while (ancestor && ancestor !== body) {
+      if (isBandContainingBlock(view.getComputedStyle(ancestor))) {
+        nested = true;
+        break;
+      }
+      ancestor = ancestor.parentElement;
+    }
+    if (nested) continue;
+    // A full-page overlay is a decoration, not a note sitting in the band.
+    const height = el.getBoundingClientRect().height;
+    if (height > 0 && height >= view.innerHeight * 0.9) continue;
+    targets.push(el);
+  }
+  for (const el of targets) {
+    el.style.setProperty('top', 'calc(0px + var(--page-margin-top, 0px))', 'important');
+  }
+};
+
 type MediaNode = { media?: MediaList; styleSheet?: CSSStyleSheet | null; cssRules?: CSSRuleList };
 const authoredMedia = new WeakMap<MediaList, string>();
 

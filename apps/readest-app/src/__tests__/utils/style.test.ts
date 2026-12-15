@@ -10,6 +10,7 @@ vi.mock('@/utils/misc', async (importOriginal) => {
 });
 
 import {
+  anchorBandAbsoluteTop,
   applyViewportUnits,
   transformStylesheet,
   transformInlineFonts,
@@ -968,6 +969,83 @@ describe('transformStylesheet', () => {
       expect(result).toContain('content: "@media screen"');
       expect(result).toContain('@media (min-width: 0px) {');
     });
+  });
+});
+
+describe('anchorBandAbsoluteTop (L193)', () => {
+  const reset = () => {
+    document.body.innerHTML = '';
+    document.body.removeAttribute('style');
+    document.head.querySelectorAll('style[data-test-band]').forEach((el) => el.remove());
+  };
+
+  it('anchors a page-level absolute note when body authors a percentage top band', () => {
+    reset();
+    const style = document.createElement('style');
+    style.setAttribute('data-test-band', 'true');
+    style.textContent =
+      'body { padding-top: 20%; } .note { position: absolute; top: 0; height: 17vh; }';
+    document.head.appendChild(style);
+    document.body.innerHTML = '<div class="note">note</div>';
+    anchorBandAbsoluteTop(document);
+    const note = document.querySelector<HTMLElement>('.note')!;
+    expect(note.style.top).toBe('calc(0px + var(--page-margin-top, 0px))');
+    expect(note.style.getPropertyPriority('top')).toBe('important');
+  });
+
+  it('leaves notes inside a positioned ancestor alone', () => {
+    reset();
+    const style = document.createElement('style');
+    style.setAttribute('data-test-band', 'true');
+    style.textContent =
+      'body { padding-top: 20%; } .wrap { position: relative; } .note { position: absolute; top: 0; height: 17vh; }';
+    document.head.appendChild(style);
+    document.body.innerHTML = '<div class="wrap"><span class="note">note</span></div>';
+    anchorBandAbsoluteTop(document);
+    expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe('');
+  });
+
+  it('leaves books without an authored percentage band alone', () => {
+    reset();
+    const style = document.createElement('style');
+    style.setAttribute('data-test-band', 'true');
+    style.textContent = '.note { position: absolute; top: 0; height: 17vh; }';
+    document.head.appendChild(style);
+    document.body.innerHTML = '<div class="note">note</div>';
+    anchorBandAbsoluteTop(document);
+    expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe('');
+  });
+
+  it('leaves absolute page decorations with a full-page height alone', () => {
+    reset();
+    document.body.style.paddingTop = '20%';
+    document.body.innerHTML =
+      '<div class="note" style="position:absolute;top:0;height:17vh"></div>' +
+      '<div class="bleed" style="position:absolute;top:0;height:100vh"></div>';
+    const view = document.defaultView!;
+    vi.spyOn(view, 'innerHeight', 'get').mockReturnValue(100);
+    vi.spyOn(HTMLElement.prototype, 'getBoundingClientRect').mockImplementation(function (
+      this: HTMLElement,
+    ) {
+      const height = this.classList.contains('bleed') ? 100 : 17;
+      return {
+        height,
+        width: 10,
+        top: 0,
+        left: 0,
+        right: 10,
+        bottom: height,
+        x: 0,
+        y: 0,
+        toJSON: () => ({}),
+      } as DOMRect;
+    });
+    anchorBandAbsoluteTop(document);
+    expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe(
+      'calc(0px + var(--page-margin-top, 0px))',
+    );
+    expect(document.querySelector<HTMLElement>('.bleed')!.style.top).toBe('0px');
+    vi.restoreAllMocks();
   });
 });
 
