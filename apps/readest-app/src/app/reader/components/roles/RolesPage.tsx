@@ -328,6 +328,75 @@ const RolesPage: React.FC<RolesPageProps> = ({
       .filter((text) => text.length > 0);
   };
 
+  // LOCAL CUSTOMIZATION (L187): one extraction pass — read the whole book, ask
+  // the create prompt (or the local rule scanner when AI is not configured) and
+  // file the result into the target card, merged with what is already there
+  // (L186). Shared by 「提取角色」 and by 「识别说话人」 on an empty card: the
+  // speaker pass resolves the text's own tags (`德思礼先生嘟哝了一句`) against
+  // the card's names and aliases, so an empty card cannot even fill a line the
+  // model left unanswered (stored null → 逐句核对「未识别」), and the speaker
+  // prompt's 德思礼先生 / 弗农姨父 land as two cards that never share the alias
+  // the create pass already knows. `null` means the book had no text to read.
+  const extractCast = async (
+    table: TTSRoleTable,
+  ): Promise<{ added: number; merged: number; found: number } | null> => {
+    const sections = await collectBookParagraphs({
+      bookKey: bookKey!,
+      onProgress: (done, total) =>
+        setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
+    });
+    const allParagraphs = sections.flatMap((section) => section.paragraphs);
+    if (!allParagraphs.length) return null;
+    const ai = useSettingsStore.getState().settings?.aiSettings;
+    const limit = roleMaxCharactersOf(ai);
+    const ruleNames = (): SuggestionChip[] =>
+      suggestCharacterNames(allParagraphs)
+        .sort((a, b) => b.count - a.count)
+        .slice(0, limit);
+    let names: SuggestionChip[] = [];
+    if (aiCreateReady(ai)) {
+      try {
+        const suggested: AiCharacterSuggestion[] = await aiCreateCharacters({
+          paragraphs: allParagraphs,
+          aiSettings: ai!,
+          bookPrompt: store.userPromptOf('create'),
+          onProgress: (done, total) =>
+            setSinglePhase(`${_('Recognising characters…')} ${done}/${total}`),
+        });
+        const flat = allParagraphs.join('').replace(/\s+/g, '');
+        names = suggested
+          .filter((item) => flat.includes(String(item.name || '').replace(/\s+/g, '')))
+          .slice(0, limit)
+          .map((item) => ({
+            name: item.name,
+            count: 0,
+            ...(item.gender ? { gender: item.gender } : {}),
+            ...(item.aliases?.length ? { aliases: item.aliases } : {}),
+          }));
+        if (!names.length) names = ruleNames();
+      } catch {
+        // AI failed mid-pass: the local rule scanner still gives a usable cast,
+        // so a failed request never leaves the button doing nothing.
+        names = ruleNames();
+      }
+    } else {
+      names = ruleNames();
+    }
+    // LOCAL CUSTOMIZATION (L186): the found cast is filed straight into the
+    // card that launched the extraction (which may be a global table) and
+    // merged with what is already on it. The chip list that followed asked
+    // the user to click every name one by one — for a book with dozens of
+    // characters that was the whole cost of the feature.
+    //
+    // A name already on the card (by its name or one of its aliases) is merged
+    // into that character: only what it still lacks — an empty gender, an
+    // alias it did not have — is written, so a field the user set is never
+    // overwritten. Everything else becomes a new card carrying the AI's gender
+    // and aliases, exactly as a confirmed chip used to.
+    const { added, merged } = addFoundCharacters(envConfig, table.id, names);
+    return { added, merged, found: names.length };
+  };
+
   // The toolbar's 「提取角色」 is book-scoped: it reads the whole book and files
   // the found names into the card that launched it (never a global one).
   //
@@ -342,71 +411,19 @@ const RolesPage: React.FC<RolesPageProps> = ({
       // Read the WHOLE book, not the open section. With AI configured the
       // create-prompt drives the pass (same call as the full flow, fed every
       // section); without AI — or if the call fails — the local rule scanner
-      // is the fallback. Both paths produce chips the user confirms.
-      const sections = await collectBookParagraphs({
-        bookKey,
-        onProgress: (done, total) =>
-          setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
-      });
-      setSinglePhase('');
-      const allParagraphs = sections.flatMap((section) => section.paragraphs);
-      if (!allParagraphs.length) {
-        toast('warning', _('Open a chapter with text first'));
-        return;
-      }
-      const ai = useSettingsStore.getState().settings?.aiSettings;
-      const limit = roleMaxCharactersOf(ai);
-      const ruleNames = (): SuggestionChip[] =>
-        suggestCharacterNames(allParagraphs)
-          .sort((a, b) => b.count - a.count)
-          .slice(0, limit);
-      let names: SuggestionChip[] = [];
-      if (aiCreateReady(ai)) {
-        try {
-          const suggested: AiCharacterSuggestion[] = await aiCreateCharacters({
-            paragraphs: allParagraphs,
-            aiSettings: ai!,
-            bookPrompt: store.userPromptOf('create'),
-            onProgress: (done, total) =>
-              setSinglePhase(`${_('Recognising characters…')} ${done}/${total}`),
-          });
-          const flat = allParagraphs.join('').replace(/\s+/g, '');
-          names = suggested
-            .filter((item) => flat.includes(String(item.name || '').replace(/\s+/g, '')))
-            .slice(0, limit)
-            .map((item) => ({
-              name: item.name,
-              count: 0,
-              ...(item.gender ? { gender: item.gender } : {}),
-              ...(item.aliases?.length ? { aliases: item.aliases } : {}),
-            }));
-          if (!names.length) names = ruleNames();
-        } catch {
-          // AI failed mid-pass: the local rule scanner still gives a usable
-          // cast, so a failed request never leaves the button doing nothing.
-          names = ruleNames();
-        }
-      } else {
-        names = ruleNames();
-      }
-      setSinglePhase('');
-      // LOCAL CUSTOMIZATION (L186): the found cast is filed straight into the
-      // card that launched the extraction (which may be a global table) and
-      // merged with what is already on it. The chip list that followed asked
-      // the user to click every name one by one — for a book with dozens of
-      // characters that was the whole cost of the feature.
-      //
-      // A name already on the card (by its name or one of its aliases) is merged
-      // into that character: only what it still lacks — an empty gender, an
-      // alias it did not have — is written, so a field the user set is never
-      // overwritten. Everything else becomes a new card carrying the AI's gender
-      // and aliases, exactly as a confirmed chip used to.
+      // is the fallback.
       const table = stepTable();
       if (!table) {
         toast('warning', _('Add characters to this book first'));
         return;
       }
-      const { added, merged } = addFoundCharacters(envConfig, table.id, names);
+      const result = await extractCast(table);
+      if (!result) {
+        toast('warning', _('Open a chapter with text first'));
+        return;
+      }
+      setSinglePhase('');
+      const { added, merged } = result;
       if (added) {
         const parts = [
           _('Added {{count}} characters to "{{title}}"', {
@@ -695,6 +712,19 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // `stepBusy('speaker')` holds every button grey until the scan finishes.
     let unsubscribe: (() => void) | null = null;
     try {
+      // LOCAL CUSTOMIZATION (L187): an empty card runs the create pass first.
+      // The scan resolves each text tag (`德思礼先生嘟哝了一句`) against the
+      // card's names and aliases (`speakerAnswersOf`), so on an empty card a
+      // paragraph the model leaves unanswered stays 未识别, and the speaker
+      // prompt's 德思礼先生 / 弗农姨父 arrive as two cards with no alias
+      // between them. The full 「AI 识别」 flow already extracts before it
+      // attributes; the single step skipped that half. Best effort: a failed
+      // extraction must not stop the scan itself (it reports its own error).
+      if (!table.characters.length) {
+        setSinglePhase(_('Extracting characters first…'));
+        await extractCast(table).catch(() => null);
+        setSinglePhase(_('Scanning the whole book for speakers…'));
+      }
       unsubscribe = useTTSRoleStore.subscribe((state, prev) => {
         if (state.scan === prev.scan || !state.scan || state.scan.bookKey !== bookKey) return;
         if (state.scan.total > 0) {
@@ -851,8 +881,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
       case 'speaker':
         title = _('Detect Speakers');
         scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
-        detail = _('Attribute dialogue across the book to its speakers.');
-        requests = Math.max(1, sections);
+        detail = characters
+          ? _('Attribute dialogue across the book to its speakers.')
+          : `${_('Attribute dialogue across the book to its speakers.')} ${_('This card is empty: characters are extracted first, then dialogue is attributed.')}`;
+        requests = Math.max(1, sections) + (characters ? 0 : 1);
         break;
       case 'assign':
         title = _('Assign Voices');
