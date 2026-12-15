@@ -5,7 +5,7 @@
   <h1>Readest</h1>
   <br>
 
-[Readest][link-website] is an open-source ebook reader designed for immersive and deep reading experiences. Built as a modern rewrite of [Foliate](https://github.com/johnfactotum/foliate), it leverages [Next.js 16](https://github.com/vercel/next.js) and [Tauri v2](https://github.com/tauri-apps/tauri) to deliver a smooth, cross-platform experience across macOS, Windows, Linux, Android, iOS, and the Web.
+本仓库是 [Readest 官方版](https://github.com/readest/readest) 的改造分支，在官方版本基础上增加了若干面向中文阅读习惯的功能增强，详见[本分支改造](#本分支改造)。Readest 是一款开源电子书阅读器，基于 [Next.js 16](https://github.com/vercel/next.js) 与 [Tauri v2](https://github.com/tauri-apps/tauri) 构建，支持 macOS、Windows、Linux、Android、iOS 与 Web 平台。
 
 [![Website][badge-website]][link-website]
 [![Web App][badge-web-app]][link-web-readest]
@@ -25,6 +25,7 @@
 </div>
 
 <p align="center">
+  <a href="#本分支改造">本分支改造</a> •
   <a href="#features">Features</a> •
   <a href="#planned-features">Planned Features</a> •
   <a href="#screenshots">Screenshots</a> •
@@ -41,6 +42,17 @@
     <img src="./data/screenshots/landing_all_platforms.png" alt="Readest Banner" width="100%" />
   </a>
 </div>
+
+## 本分支改造
+
+> 基于 [Readest 官方版](https://github.com/readest/readest) 改造，以下为本分支新增或重新设计的功能。官方版本既有特性见下方 Features。
+
+| 改造 | 说明 |
+| --- | --- |
+| **重新设计的笔记卡片** | 重做笔记与标注卡片：标题单行显示、间距收紧，列表排版更清爽。 |
+| **多角色朗读与音频导出** | 自动识别书中说话人并按角色分配不同音色；支持将整本书导出为音频（MP3 / WAV）。 |
+| **竖排模式下使用横排页眉页脚** | 阅读竖排书籍时可选用横排方向的页眉页脚，排版更自由。 |
+| **安卓导航栏常显支持** | 在安卓设备上可选择始终显示系统导航栏。 |
 
 ## Features
 
