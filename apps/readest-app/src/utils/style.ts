@@ -2168,11 +2168,11 @@ const isBandContainingBlock = (style: CSSStyleDeclaration) => {
 export const anchorBandAbsoluteTop = (document: Document) => {
   const { body, defaultView: view } = document;
   if (!body || !view) return;
-  // Judge verticality from the document itself: the persisted viewSettings
-  // flag can lag behind the section actually on screen, which made this
-  // helper skip the very books it was meant to fix.
-  const writingMode = view.getComputedStyle(body).writingMode;
-  if (writingMode !== 'vertical-rl' && writingMode !== 'vertical-lr') return;
+  // Do not gate on writing-mode or a persisted vertical flag: at section-load
+  // time the authored stylesheet may not be applied yet, so the computed
+  // writing-mode still reads the initial horizontal-tb and the helper silently
+  // skips the very books it should fix. The authored percentage band on body
+  // below is the only gate; it comes from the section's own stylesheet rules.
 
   const percent = (value?: string) => !!value && /%/.test(value);
   const leadingPercent = (value?: string) => /^\s*[+-]?(?:\d*\.)?\d+%/.test(value || '');

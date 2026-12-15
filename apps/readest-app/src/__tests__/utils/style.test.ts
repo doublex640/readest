@@ -973,10 +973,9 @@ describe('transformStylesheet', () => {
 });
 
 describe('anchorBandAbsoluteTop (L193)', () => {
-  const reset = (vertical = true) => {
+  const reset = () => {
     document.body.innerHTML = '';
     document.body.removeAttribute('style');
-    document.body.style.writingMode = vertical ? 'vertical-rl' : 'horizontal-tb';
     document.head.querySelectorAll('style[data-test-band]').forEach((el) => el.remove());
   };
 
@@ -1036,14 +1035,6 @@ describe('anchorBandAbsoluteTop (L193)', () => {
     expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe(
       'calc(0px + var(--page-margin-top, 0px))',
     );
-  });
-
-  it('leaves horizontal books alone even with a percentage band', () => {
-    reset(false);
-    document.body.style.paddingTop = '20%';
-    document.body.innerHTML = '<div class="note" style="position:absolute;top:0"></div>';
-    anchorBandAbsoluteTop(document);
-    expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe('0px');
   });
 });
 
