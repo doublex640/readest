@@ -2133,10 +2133,6 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
             style={{
               paddingRight: `${insets.right}px`,
               paddingLeft: `${insets.left}px`,
-              // The Android navigation bar is permanently visible on this page.
-              // The shelf scrolls under it, so reserve its height at the end of
-              // the list instead of letting the last row hide behind the keys.
-              paddingBottom: 'env(safe-area-inset-bottom, 0px)',
             }}
             role='banner'
             tabIndex={-1}
@@ -2247,6 +2243,10 @@ const LibraryPageContent = ({ searchParams }: { searchParams: ReadonlyURLSearchP
                 style={{
                   paddingRight: `${shelfInset('right')}px`,
                   paddingLeft: `${shelfInset('left')}px`,
+                  // The Android navigation bar is permanently visible on this page.
+                  // The shelf scrolls under it, so reserve its height at the end of
+                  // the list instead of letting the last row hide behind the keys.
+                  paddingBottom: 'env(safe-area-inset-bottom, 0px)',
                 }}
               >
                 <DropIndicator />
