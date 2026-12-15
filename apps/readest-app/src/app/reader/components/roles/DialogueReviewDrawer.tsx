@@ -7,6 +7,7 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
   dialogueBlockIndexOf,
+  findCharacterByName,
   speakerBlockTexts,
   speakerOfParagraphBlock,
 } from '@/services/tts/speakerMap';
@@ -69,6 +70,13 @@ export const useChapterDialogue = (
               break;
             }
           }
+        }
+        // L190: the row must show a character the table actually has. Stored
+        // answers are resolved the same way playback resolves them (alias →
+        // owning card, unknown → unresolved); the old raw value let 逐句核对
+        // display 披紫罗兰色斗篷的人 while the character list had no such card.
+        if (speaker) {
+          speaker = findCharacterByName(speaker, config.tables)?.character.name ?? null;
         }
         rows.push({ paragraph, paragraphNumber: paragraphNumber + 1, index, core, speaker });
       });

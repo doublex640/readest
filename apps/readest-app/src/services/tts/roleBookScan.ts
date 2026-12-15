@@ -33,6 +33,7 @@ import { replaceChapterSpeakerAnswers } from './speakerMap';
 import { paragraphsOfBody, hasQuotedDialogue, sectionSignature } from './chapterText';
 import { transformTTSSectionDocument } from './transformDoc';
 import { isSameCharacterName } from './roleNames';
+import { isCharacterNameInText } from './roleNameGrounding';
 
 export type { RoleScanProgress };
 
@@ -132,7 +133,7 @@ const adoptRoles = (
         .map((name) => name.trim())
         .filter(Boolean),
     ),
-  ].filter((name) => !known(name) && inText(name));
+  ].filter((name) => !known(name) && isCharacterNameInText(name, flatten));
 
   unique.sort((a, b) => {
     const weight = (name: string) => flatten.split(name.replace(/\s+/g, '')).length - 1;

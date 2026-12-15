@@ -15,6 +15,7 @@ import {
   type AiCharacterSuggestion,
 } from './roleAi';
 import { suggestCharacterNames } from './roleDetect';
+import { isCharacterNameInText } from './roleNameGrounding';
 import { bookSectionCount, collectBookParagraphs, type BookParagraph } from './roleBookScope';
 import { castScanSigOf } from './roleCastScan';
 
@@ -80,7 +81,7 @@ export const extractBookCast = async (
       });
       const flat = allParagraphs.join('').replace(/\s+/g, '');
       names = suggested
-        .filter((item) => flat.includes(String(item.name || '').replace(/\s+/g, '')))
+        .filter((item) => isCharacterNameInText(String(item.name || ''), flat))
         .slice(0, limit)
         .map((item) => ({
           name: item.name,

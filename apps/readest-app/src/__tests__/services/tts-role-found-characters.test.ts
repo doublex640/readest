@@ -146,3 +146,35 @@ describe('addFoundCharacters', () => {
     expect(tableNow().characters).toHaveLength(1);
   });
 });
+
+// LOCAL CUSTOMIZATION (L190): stored speaker answers must point at a real card.
+describe('speaker map stays on real cards (L190)', () => {
+  it('resolves aliases on save and clears answers with no card', () => {
+    setup([mkCharacter('弗农姨父', { aliases: ['德思礼先生'] })]);
+    useTTSRoleStore.getState().setSpeakerMap({} as never, 't1', {
+      savedAt: 5,
+      entries: { a: ['德思礼先生', '披紫罗兰色斗篷的人'], b: [null] },
+      blocks: [
+        { core: '对不起。', speaker: '德思礼先生' },
+        { core: '您不用道歉。', speaker: '披紫罗兰色斗篷的人' },
+      ],
+    });
+    const map = tableNow().speakerMap!;
+    expect(map.entries).toEqual({ a: ['弗农姨父', null], b: [null] });
+    expect(map.blocks).toEqual([{ core: '对不起。', speaker: '弗农姨父' }]);
+  });
+
+  it('keeps an answer while its card exists and clears it when the card is deleted', () => {
+    setup([mkCharacter('披紫罗兰色斗篷的人')]);
+    useTTSRoleStore.getState().setSpeakerMap({} as never, 't1', {
+      savedAt: 5,
+      entries: { a: ['披紫罗兰色斗篷的人'] },
+      blocks: [{ core: '您不用道歉。', speaker: '披紫罗兰色斗篷的人' }],
+    });
+    expect(tableNow().speakerMap!.entries['a']).toEqual(['披紫罗兰色斗篷的人']);
+    useTTSRoleStore.getState().removeCharacter({} as never, 't1', tableNow().characters[0]!.id);
+    expect(tableNow().characters).toEqual([]);
+    expect(tableNow().speakerMap!.entries['a']).toEqual([null]);
+    expect(tableNow().speakerMap!.blocks).toEqual([]);
+  });
+});

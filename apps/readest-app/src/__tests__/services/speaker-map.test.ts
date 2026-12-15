@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import type { TTSRoleTable } from '@/types/book';
 import type { DetectedRole } from '@/services/tts/roleDetect';
 import {
+  alignSpeakerMapToCast,
   applySpeakerAnswers,
   applySpeakerBlocks,
   findCharacterByName,
@@ -485,5 +486,48 @@ describe('answer vs block priority', () => {
     expect(detected[0]!.roleId).toBe('c-dudley');
     applySpeakerAnswers(detected, ['弗农姨父'], tables);
     expect(detected[0]!.roleId).toBe('c-vernon');
+  });
+});
+
+describe('alignSpeakerMapToCast (L190)', () => {
+  const castTable = (characters: TTSRoleTable['characters']): TTSRoleTable =>
+    ({ ...table, characters }) as TTSRoleTable;
+
+  test('resolves alias answers and clears names the table does not have', () => {
+    const map = {
+      savedAt: 5,
+      entries: {
+        a: ['弗农', '披紫罗兰色斗篷的人'],
+        b: [null],
+      },
+      blocks: [
+        { core: '对不起。', speaker: '弗农' },
+        { core: '您不用道歉。', speaker: '披紫罗兰色斗篷的人' },
+      ],
+    };
+    const aligned = alignSpeakerMapToCast(map, [castTable(table.characters)])!;
+    expect(aligned.entries).toEqual({ a: ['弗农姨父', null], b: [null] });
+    expect(aligned.blocks).toEqual([{ core: '对不起。', speaker: '弗农姨父' }]);
+    expect(aligned.savedAt).toBe(5);
+  });
+
+  test('keeps the answer once the descriptive card exists', () => {
+    const violet = {
+      id: 'c-violet',
+      name: '披紫罗兰色斗篷的人',
+      aliases: [],
+      gender: '',
+      voiceByLang: {},
+    } as TTSRoleTable['characters'][number];
+    const aligned = alignSpeakerMapToCast(
+      {
+        savedAt: 5,
+        entries: { a: ['披紫罗兰色斗篷的人'] },
+        blocks: [{ core: '您不用道歉。', speaker: '披紫罗兰色斗篷的人' }],
+      },
+      [castTable([...table.characters, violet])],
+    )!;
+    expect(aligned.entries['a']).toEqual(['披紫罗兰色斗篷的人']);
+    expect(aligned.blocks).toEqual([{ core: '您不用道歉。', speaker: '披紫罗兰色斗篷的人' }]);
   });
 });

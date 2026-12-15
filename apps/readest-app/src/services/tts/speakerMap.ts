@@ -625,3 +625,47 @@ export const applySpeakerAnswers = (
   });
   return applied;
 };
+
+// LOCAL CUSTOMIZATION (L190): keep the stored speaker map pointing at real
+// cards. An AI answer (or a deleted card's name) that resolves to nobody used
+// to stay in `entries` / `blocks`: 逐句核对 displayed that raw name with a
+// dropdown listing only the table's characters, and playback skipped the
+// paragraph as if it had no answer. Resolving through the same
+// `findCharacterByName` playback uses turns alias answers into the owning
+// card's name and drops unknown ones to null (letting the rule pass decide).
+export const alignSpeakerMapToCast = (
+  map: TTSRoleSpeakerMap | undefined,
+  tables: readonly TTSRoleTable[],
+  lang?: string,
+): TTSRoleSpeakerMap | undefined => {
+  if (!map || !tables.length) return map;
+  const resolve = (value: string | null | undefined): string | null => {
+    const name = String(value ?? '').trim();
+    if (!name) return null;
+    return findCharacterByName(name, tables, lang)?.character.name ?? null;
+  };
+  const entries: Record<string, (string | null)[]> = {};
+  for (const [key, list] of Object.entries(map.entries ?? {})) {
+    entries[key] = (list ?? []).map((item) => resolve(item));
+  }
+  const blocks = (map.blocks ?? [])
+    .map((block) => ({ core: block.core, speaker: resolve(block.speaker) }))
+    .filter((block): block is { core: string; speaker: string } => !!block.speaker);
+  const manual: Record<string, Record<number, string>> = {};
+  for (const [key, fixes] of Object.entries(map.manual ?? {})) {
+    const cleaned: Record<number, string> = {};
+    for (const [index, value] of Object.entries(fixes)) {
+      const at = Number(index);
+      const name = resolve(value);
+      if (Number.isInteger(at) && at >= 0 && name) cleaned[at] = name;
+    }
+    if (Object.keys(cleaned).length) manual[key] = cleaned;
+  }
+  return {
+    savedAt: map.savedAt,
+    entries,
+    blocks,
+    ...(Object.keys(manual).length ? { manual } : {}),
+    ...(map.model ? { model: map.model } : {}),
+  };
+};

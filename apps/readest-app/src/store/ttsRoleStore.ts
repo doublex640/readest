@@ -49,7 +49,11 @@ import {
 } from '@/services/tts/roleStore';
 import { sanitizeAliases } from '@/services/tts/roleAliases';
 import { isSameCharacterName } from '@/services/tts/roleNames';
-import { speakerParagraphKey, setManualSpeakerAnswer } from '@/services/tts/speakerMap';
+import {
+  alignSpeakerMapToCast,
+  speakerParagraphKey,
+  setManualSpeakerAnswer,
+} from '@/services/tts/speakerMap';
 import {
   applyRoleImport,
   type RoleExportPayload,
@@ -768,13 +772,23 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     return state.bookConfig.bookPrompt ?? '';
   },
 
-  setSpeakerMap: (envConfig, tableId, map) =>
-    mutateTable(envConfig, get(), set, tableId, (table) => ({
-      ...table,
-      speakerMap: map,
-      // Bump the stamp: the controller keys its per-paragraph verdicts on it.
-      updatedAt: Date.now(),
-    })),
+  setSpeakerMap: (envConfig, tableId, map) => {
+    const state = get();
+    mutateTable(envConfig, state, set, tableId, (table) => {
+      // L190: answers must name a character in the active cast — alias answers
+      // resolve to the owning card, names with no card are cleared so 逐句核对
+      // can never show a speaker the table does not contain.
+      const others = activeRoleTables(state.globalConfig.tables, state.bookKey).filter(
+        (item) => item.id !== table.id,
+      );
+      return {
+        ...table,
+        speakerMap: alignSpeakerMapToCast(map, [...others, table]),
+        // Bump the stamp: the controller keys its per-paragraph verdicts on it.
+        updatedAt: Date.now(),
+      };
+    });
+  },
 
   reassignDialogueSpeaker: (envConfig, paragraph, blockIndex, speaker) => {
     const state = get();
@@ -1020,12 +1034,28 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       updatedAt: Date.now(),
     })),
 
-  removeCharacter: (envConfig, tableId, id) =>
-    mutateTable(envConfig, get(), set, tableId, (table) => ({
-      ...table,
-      characters: table.characters.filter((character) => character.id !== id),
-      updatedAt: Date.now(),
-    })),
+  removeCharacter: (envConfig, tableId, id) => {
+    const state = get();
+    mutateTable(envConfig, state, set, tableId, (table) => {
+      const next: TTSRoleTable = {
+        ...table,
+        characters: table.characters.filter((character) => character.id !== id),
+      };
+      // L190: a deleted card's speaker answers become orphaned; resolve them
+      // against the surviving cast (a merged card's name is already an alias
+      // of its primary, see `commitCleanup`), clearing anything unresolved.
+      if (!next.speakerMap) return { ...next, updatedAt: Date.now() };
+      const others = activeRoleTables(state.globalConfig.tables, state.bookKey).filter(
+        (item) => item.id !== table.id,
+      );
+      const aligned = alignSpeakerMapToCast(next.speakerMap, [...others, next]);
+      return {
+        ...next,
+        ...(aligned ? { speakerMap: aligned } : {}),
+        updatedAt: Date.now(),
+      };
+    });
+  },
 
   setCharacterVoice: (envConfig, tableId, id, lang, voice) =>
     mutateTable(envConfig, get(), set, tableId, (table) => ({

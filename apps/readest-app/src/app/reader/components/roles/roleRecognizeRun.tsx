@@ -30,6 +30,7 @@ import { activeRoleTables, bookHashOf, bookScopeRival } from '@/services/tts/rol
 import { extractBookCast } from '@/services/tts/roleCastExtract';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
 import { isSameCharacterName } from '@/services/tts/roleNames';
+import { isCharacterNameInText } from '@/services/tts/roleNameGrounding';
 import { planFallbackFill, type FallbackFillPlan } from '@/services/tts/roleFallbackFill';
 import { roleScanRunning, startRoleScan, stopRoleScan } from '@/services/tts/roleBookScan';
 import { eventDispatcher } from '@/utils/event';
@@ -705,7 +706,7 @@ const recognizeSection = async (args: {
     );
     for (const role of ranked) {
       const name = role.name.trim();
-      if (!name || !inText(name)) {
+      if (!name || !isCharacterNameInText(name, flatten)) {
         notInText += 1;
         continue;
       }
@@ -811,7 +812,7 @@ const recognizeSection = async (args: {
   }
   const activeNow = () => activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey);
   for (const name of answerNames) {
-    if (!inText(name) || findKnown(name)) continue;
+    if (!isCharacterNameInText(name, flatten) || findKnown(name)) continue;
     if (findCharacterByName(name, activeNow(), lang)) continue;
     const made = addCharacter(name, {
       name,
@@ -1004,10 +1005,6 @@ export const detectSpeakersForBook = async (args: {
   );
   const model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
   const flatten = paragraphs.join('').replace(/\s+/g, '');
-  const inText = (value: string) => {
-    const name = String(value || '').replace(/\s+/g, '');
-    return name.length >= 2 && flatten.includes(name);
-  };
   const live = () =>
     useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ?? table;
   const findKnown = (name: string) =>
@@ -1027,7 +1024,7 @@ export const detectSpeakersForBook = async (args: {
   }
   let created = 0;
   for (const name of answerNames) {
-    if (!inText(name) || findKnown(name)) continue;
+    if (!isCharacterNameInText(name, flatten) || findKnown(name)) continue;
     if (
       findCharacterByName(
         name,
