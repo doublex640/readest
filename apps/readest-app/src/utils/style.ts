@@ -2174,22 +2174,15 @@ export const anchorBandAbsoluteTop = (document: Document) => {
   // skips the very books it should fix. The authored percentage band on body
   // below is the only gate; it comes from the section's own stylesheet rules.
 
-  const percent = (value?: string) => !!value && /%/.test(value);
-  const leadingPercent = (value?: string) => /^\s*[+-]?(?:\d*\.)?\d+%/.test(value || '');
   const anchored = (value?: string) => /page-margin-top/i.test(value || '');
 
-  const bandSelectors: string[] = [];
   const anchoredSelectors: string[] = [];
   const visit = (rules: CSSRuleList) => {
     for (const rule of Array.from(rules)) {
       const { selectorText, style, cssRules } = rule as CSSStyleRule;
-      if (selectorText) {
-        if (percent(style.paddingTop) || leadingPercent(style.padding))
-          bandSelectors.push(selectorText);
-        // A top inset already referencing the margin is anchored by the user
-        // stylesheet or by a previous pass; don't add the margin a second time.
-        if (anchored(style.top)) anchoredSelectors.push(selectorText);
-      }
+      // A top inset already referencing the margin is anchored by the user
+      // stylesheet or by a previous pass; don't add the margin a second time.
+      if (selectorText && anchored(style.top)) anchoredSelectors.push(selectorText);
       if (cssRules) visit(cssRules);
     }
   };
@@ -2209,13 +2202,10 @@ export const anchorBandAbsoluteTop = (document: Document) => {
       }
     });
 
-  // The band must be authored on body itself, not merely on some descendant.
-  if (
-    !percent(body.style.paddingTop) &&
-    !leadingPercent(body.style.padding) &&
-    !matches(body, bandSelectors)
-  )
-    return;
+  // No book-level gate: at section-load time the authored stylesheet may not
+  // be in document.styleSheets yet, and any check of it silently skipped the
+  // books this helper exists for. The absolute/containing-block tests below
+  // are the whole condition, as they depend only on the live element tree.
 
   // Read all candidates before writing: a write invalidates computed style.
   const targets: { el: HTMLElement; top: string }[] = [];

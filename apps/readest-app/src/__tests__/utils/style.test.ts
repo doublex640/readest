@@ -1005,7 +1005,7 @@ describe('anchorBandAbsoluteTop (L193)', () => {
     expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe('');
   });
 
-  it('leaves books without an authored percentage band alone', () => {
+  it('anchors page-level absolute notes without needing a book-level band', () => {
     reset();
     const style = document.createElement('style');
     style.setAttribute('data-test-band', 'true');
@@ -1013,7 +1013,9 @@ describe('anchorBandAbsoluteTop (L193)', () => {
     document.head.appendChild(style);
     document.body.innerHTML = '<div class="note">note</div>';
     anchorBandAbsoluteTop(document);
-    expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe('');
+    expect(document.querySelector<HTMLElement>('.note')!.style.top).toBe(
+      'calc(0px + var(--page-margin-top, 0px))',
+    );
   });
 
   it('preserves a non-zero authored top inset', () => {
