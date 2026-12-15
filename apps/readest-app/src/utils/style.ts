@@ -2168,6 +2168,11 @@ const isBandContainingBlock = (style: CSSStyleDeclaration) => {
 export const anchorBandAbsoluteTop = (document: Document) => {
   const { body, defaultView: view } = document;
   if (!body || !view) return;
+  // Judge verticality from the document itself: the persisted viewSettings
+  // flag can lag behind the section actually on screen, which made this
+  // helper skip the very books it was meant to fix.
+  const writingMode = view.getComputedStyle(body).writingMode;
+  if (writingMode !== 'vertical-rl' && writingMode !== 'vertical-lr') return;
 
   const percent = (value?: string) => !!value && /%/.test(value);
   const leadingPercent = (value?: string) => /^\s*[+-]?(?:\d*\.)?\d+%/.test(value || '');

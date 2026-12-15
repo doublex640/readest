@@ -778,9 +778,10 @@ const FoliateViewer: React.FC<{
       applyEinkModeAttribute(detail.doc, viewSettings.isEink || false);
       if (viewRef.current) applyOrientationMedia(detail.doc, isLandscapeBox(viewRef.current));
       if (!bookData?.isFixedLayout) ignoreTableCellPercentInsets(detail.doc);
-      // LOCAL CUSTOMIZATION (L193): only paginated vertical books with an
-      // authored percentage band need page-level absolute notes re-anchored.
-      if (viewSettings.vertical && !viewSettings.scrolled && !bookData?.isFixedLayout) {
+      // LOCAL CUSTOMIZATION (L193): the helper detects vertical writing from
+      // the section document itself and only touches books with an authored
+      // percentage band, so no caller-side vertical flag is needed here.
+      if (!viewSettings.scrolled && !bookData?.isFixedLayout) {
         anchorBandAbsoluteTop(detail.doc);
       }
       applyScrollbarStyle(
