@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-concat-original-segments"
+description = "Enables the concat_original_segments command without any pre-configured scope."
+commands.allow = ["concat_original_segments"]
+
+[[permission]]
+identifier = "deny-concat-original-segments"
+description = "Denies the concat_original_segments command without any pre-configured scope."
+commands.deny = ["concat_original_segments"]

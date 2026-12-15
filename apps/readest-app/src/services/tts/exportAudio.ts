@@ -285,7 +285,8 @@ export const probeExportFormats = async (
   let spansBySection: Map<number, ExportSliceSpan[]>;
   try {
     spansBySection = await controller.getSectionAudioSpans(sections);
-  } catch {
+  } catch (error) {
+    console.warn('TTS export span probe failed', error);
     return empty;
   }
   if (!spansBySection || spansBySection.size === 0) return empty;
@@ -322,7 +323,8 @@ export const probeExportFormats = async (
       totalBytes: entry.totalBytes ?? 0,
       durationMs: entry.durationMs ?? 0,
     }));
-  } catch {
+  } catch (error) {
+    console.warn('TTS export format probe failed', error);
     return empty;
   }
 
@@ -425,7 +427,8 @@ const probeSegmentGroup = async (segments: ExportSegment[]): Promise<ChapterForm
       totalBytes: entry.totalBytes ?? 0,
       durationMs: entry.durationMs ?? 0,
     };
-  } catch {
+  } catch (error) {
+    console.warn('TTS export segment probe failed', error);
     return null;
   }
 };

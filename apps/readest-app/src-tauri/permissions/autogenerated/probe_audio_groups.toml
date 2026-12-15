@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-probe-audio-groups"
+description = "Enables the probe_audio_groups command without any pre-configured scope."
+commands.allow = ["probe_audio_groups"]
+
+[[permission]]
+identifier = "deny-probe-audio-groups"
+description = "Denies the probe_audio_groups command without any pre-configured scope."
+commands.deny = ["probe_audio_groups"]

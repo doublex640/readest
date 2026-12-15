@@ -1,0 +1,11 @@
+# Automatically generated - DO NOT EDIT!
+
+[[permission]]
+identifier = "allow-transcode-audio"
+description = "Enables the transcode_audio command without any pre-configured scope."
+commands.allow = ["transcode_audio"]
+
+[[permission]]
+identifier = "deny-transcode-audio"
+description = "Denies the transcode_audio command without any pre-configured scope."
+commands.deny = ["transcode_audio"]
