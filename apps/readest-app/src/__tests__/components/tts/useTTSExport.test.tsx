@@ -155,10 +155,12 @@ describe('useTTSExport selection', () => {
   });
 });
 
-describe('useTTSExport engine gate (L179)', () => {
+describe('useTTSExport engine gate (L179 -> L191 cross-engine)', () => {
   const setupWithController = (engines: Set<string>) => {
     const controller = {
       getExportEngineSet: vi.fn(async () => engines),
+      getSectionAudioSpans: vi.fn(async () => new Map()),
+      getPackNames: vi.fn(async () => new Map()),
       detectExportFormat: vi.fn(),
     };
     const hook = renderHook(() =>
@@ -173,26 +175,34 @@ describe('useTTSExport engine gate (L179)', () => {
     return { ...hook, controller };
   };
 
-  test('refuses export when the spoken sentences span two engines', async () => {
+  test('allows export when spoken sentences span two engines (L191)', async () => {
     const { result, controller } = setupWithController(new Set(['edge-tts', 'xunfei-tts']));
     act(() => result.current.toggleChapter(0, false));
+    expect(result.current.format).toBe('original');
     await act(async () => {
-      await result.current.startExport('merge');
+      await result.current.startExport('merge').catch(() => {});
     });
     expect(controller.getExportEngineSet).toHaveBeenCalledWith([0]);
-    expect(result.current.error).toContain('one engine');
-    expect(result.current.exporting).toBe(false);
+    expect(result.current.error ?? '').not.toContain('one engine');
   });
 
-  test('multiple voices on one engine are allowed through the gate', async () => {
+  test('multiple voices on one engine are allowed through', async () => {
     const { result, controller } = setupWithController(new Set(['edge-tts']));
     act(() => result.current.toggleChapter(0, false));
     await act(async () => {
       await result.current.startExport('merge').catch(() => {});
     });
     expect(controller.getExportEngineSet).toHaveBeenCalledWith([0]);
-    // The gate passed: the error is not the mixed-engine message. Dynamic
-    // dialog import may fail in this environment, but it is past the gate.
     expect(result.current.error ?? '').not.toContain('one engine');
+  });
+
+  test('defaults to Original with 96 kbps CBR and exposes option setters', () => {
+    const { result } = setup();
+    expect(result.current.format).toBe('original');
+    expect(result.current.bitrate).toBe(96);
+    act(() => result.current.setFormat('wav'));
+    expect(result.current.format).toBe('wav');
+    act(() => result.current.setBitrate(64));
+    expect(result.current.bitrate).toBe(64);
   });
 });

@@ -154,6 +154,10 @@ mobi = "0.8"
 # mmap-backed source, so importing does not allocate or transfer the complete
 # PDF. Page-one cover rendering stays in Android's native PdfRenderer.
 pdf = { version = "0.10", default-features = false }
+# Pure-Rust MP3 decoder + encoder for cross-engine offline-audio export
+# (tts_transcode.rs): decodes cached MP3 sentences to PCM and re-encodes one
+# CBR MP3 stream (64/96/128 kbps, 24 kHz mono). No C toolchain dependency.
+rusty_mp3 = "1.2.5"
 memmap2 = "0.9"
 flate2 = "1"
 

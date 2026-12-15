@@ -55,6 +55,14 @@ const makeExporter = (over: Partial<UseTTSExportResult> = {}): UseTTSExportResul
     progress: null,
     outcome: null,
     error: null,
+    format: 'original',
+    setFormat: vi.fn(),
+    bitrate: 96,
+    setBitrate: vi.fn(),
+    chapterFormats: {},
+    originalKind: null,
+    originalBlocked: false,
+    autoFallback: false,
     toggleChapter: vi.fn(),
     toggleAll: vi.fn(),
     startExport: vi.fn().mockResolvedValue(undefined),
@@ -182,5 +190,55 @@ describe('TTSExportView', () => {
     );
     expect(screen.getByText('Exported 1 file(s)')).toBeTruthy();
     expect(screen.getByText('Chapter Two — synthesis failed')).toBeTruthy();
+  });
+
+  test('offers Original / MP3 / WAV with bitrate disabled unless MP3 (L191)', () => {
+    const exporter = makeExporter({ selected: new Set(['a']) });
+    renderView(exporter);
+    expect(screen.getByText('Export format')).toBeTruthy();
+    expect(screen.getByText('Original')).toBeTruthy();
+    const bitrate64 = screen.getByText('64 kbps') as HTMLButtonElement;
+    expect(bitrate64.disabled).toBe(true);
+    fireEvent.click(screen.getByText('MP3'));
+    expect(exporter.setFormat).toHaveBeenCalledWith('mp3');
+    fireEvent.click(screen.getByText('WAV'));
+    expect(exporter.setFormat).toHaveBeenCalledWith('wav');
+  });
+
+  test('MP3 selected enables bitrate choices and selects 96 kbps', () => {
+    const exporter = makeExporter({ selected: new Set(['a']), format: 'mp3' });
+    renderView(exporter);
+    const bitrate96 = screen.getByText('96 kbps') as HTMLButtonElement;
+    expect(bitrate96.disabled).toBe(false);
+    fireEvent.click(screen.getByText('128 kbps'));
+    expect(exporter.setBitrate).toHaveBeenCalledWith(128);
+  });
+
+  test('WAV selected disables bitrate choices', () => {
+    renderView(makeExporter({ selected: new Set(['a']), format: 'wav' }));
+    expect((screen.getByText('64 kbps') as HTMLButtonElement).disabled).toBe(true);
+  });
+
+  test('mixed encodings block Original and show the auto-fallback reason', () => {
+    const exporter = makeExporter({
+      selected: new Set(['a']),
+      format: 'mp3',
+      originalBlocked: true,
+      autoFallback: true,
+      chapterFormats: {
+        a: { kind: 'mixed', descriptor: null, totalBytes: 1, durationMs: 1 },
+      },
+    });
+    renderView(exporter);
+    expect((screen.getByText('Original') as HTMLButtonElement).disabled).toBe(true);
+    expect(screen.getByText('MP3+WAV')).toBeTruthy();
+    expect(
+      screen.getByText(
+        'Selected chapters mix encodings; cannot original-join. Switched to MP3 · 96 kbps.',
+        {
+          exact: false,
+        },
+      ),
+    ).toBeTruthy();
   });
 });

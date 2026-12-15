@@ -24,6 +24,13 @@ export interface TTSCacheEntry {
   durationMs?: number;
 }
 
+// One sentence's slice inside a section pack (L191 cross-engine export).
+export interface SectionAudioSpan {
+  packName: string;
+  offset: number;
+  length: number;
+}
+
 export interface TTSCacheStore {
   // Open the backing store ahead of the first lookup (no-op if it cannot yet).
   open?(): Promise<void>;
@@ -64,6 +71,10 @@ export interface TTSCacheStore {
   // Bytes of a named pack file, for exports that cannot pass a file path
   // (browser builds, where the pack lives in OPFS).
   readPackBytes?(name: string): Promise<ArrayBuffer | null>;
+  // L191: per-sentence byte spans of the section's current pack, in reading
+  // order (one entry per manifest ordinal; repeated keys reuse their first
+  // span). Null when a sentence is not packed yet.
+  sectionAudioSpans?(section: number): Promise<SectionAudioSpan[] | null>;
   // Per-section download status + total size, for the podcast UI.
   getSectionStatuses?(): Promise<
     Map<
@@ -434,6 +445,16 @@ export class CachingProvider implements SpeechProvider {
   // cannot be handed to the export command as a path.
   async readPackBytes(name: string): Promise<ArrayBuffer | null> {
     return (await this.#store.readPackBytes?.(name)) ?? null;
+  }
+
+  // L191: per-sentence slices of a section's current pack, in reading order.
+  async sectionAudioSpans(section: number): Promise<SectionAudioSpan[] | null> {
+    try {
+      return (await this.#store.sectionAudioSpans?.(section)) ?? null;
+    } catch (err) {
+      console.warn('TTS pack span lookup failed', section, err);
+      return null;
+    }
   }
 
   async getSectionDurations(section: number, voice: string): Promise<Map<number, number>> {

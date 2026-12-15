@@ -1078,6 +1078,13 @@ export class BufferedTTSClient implements TTSClient {
     return this.provider.readPackBytes(name);
   }
 
+  // L191: per-sentence byte slices of a section's current pack, in reading
+  // order (cross-engine export transcodes or raw-joins sentence by sentence).
+  async getSectionAudioSpans(section: number) {
+    if (!(this.provider instanceof CachingProvider)) return null;
+    return this.provider.sectionAudioSpans(section);
+  }
+
   async getAllVoices(): Promise<TTSVoice[]> {
     // Initialized, each voice keeps the provider's own flag (a voice the plan
     // lacks stays disabled); otherwise none is usable.

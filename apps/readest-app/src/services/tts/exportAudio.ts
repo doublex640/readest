@@ -21,6 +21,32 @@ import { useTTSDownloadStore } from '@/store/ttsDownloadStore';
 
 export type ExportMode = 'separate' | 'merge';
 
+// L191: user-selectable output encoding. `original` raw-joins cached slices
+// without re-encoding (only possible when every selected slice shares one
+// raw-joinable encoding); `mp3`/`wav` transcode to 24 kHz mono at the chosen
+// MP3 CBR bitrate (WAV is fixed 384 kbps PCM).
+export type ExportFormatChoice = 'original' | 'mp3' | 'wav';
+export type ExportBitrate = 64 | 96 | 128;
+export const EXPORT_BITRATES: ExportBitrate[] = [64, 96, 128];
+export const DEFAULT_EXPORT_BITRATE: ExportBitrate = 96;
+
+export interface ChapterFormatInfo {
+  kind: 'mp3' | 'wav' | 'mixed' | 'unknown' | 'empty';
+  descriptor: string | null;
+  totalBytes: number;
+  durationMs: number;
+}
+
+export interface ExportFormatProbe {
+  // True only when at least one selected chapter has cached audio to inspect.
+  available: boolean;
+  chapters: Record<string, ChapterFormatInfo>;
+  rawCompatible: boolean;
+  originalKind: 'mp3' | 'wav' | null;
+  totalBytes: number;
+  durationMs: number;
+}
+
 export interface ExportPlan {
   key: string;
   label: string;
@@ -45,6 +71,9 @@ export interface ExportOutcome {
   cancelled: boolean;
   files: string[];
   failed: { label: string; error: string }[];
+  // L191: set when "Original" turned out to mix encodings after synthesis and
+  // the export fell back to MP3 (the destination already had a .mp3 name).
+  mixedFallback?: boolean;
 }
 
 export class ExportCancelledError extends Error {
@@ -199,6 +228,207 @@ export interface ExportPart {
   path: string;
   ranges?: [number, number][];
 }
+
+// L191: one sentence slice handed to the Rust cross-engine commands.
+export interface ExportSegment {
+  path: string;
+  offset: number;
+  length: number;
+}
+
+export interface ExportSliceSpan {
+  packName: string;
+  offset: number;
+  length: number;
+}
+
+const sectionsOfPlan = (plan: ExportPlan): number[] => sectionsOf(plan.chapter);
+
+const packPathResolver = (
+  appService: AppService,
+  bookHash: string,
+): ((packName: string) => Promise<string>) => {
+  const cache = new Map<string, string>();
+  return async (packName: string) => {
+    const hit = cache.get(packName);
+    if (hit) return hit;
+    const path = await appService.resolveFilePath(
+      `tts-cache/${bookHash}/packs/${packName}`,
+      'Cache',
+    );
+    cache.set(packName, path);
+    return path;
+  };
+};
+
+// L191: inspect the cached slices of the selected chapters. Returns per-chapter
+// source kinds for the UI badges and whether the whole selection is one
+// raw-joinable encoding (the condition for offering/manual "Original").
+export const probeExportFormats = async (
+  appService: AppService,
+  controller: TTSController,
+  bookHash: string,
+  plans: ExportPlan[],
+): Promise<ExportFormatProbe> => {
+  const empty: ExportFormatProbe = {
+    available: false,
+    chapters: {},
+    rawCompatible: false,
+    originalKind: null,
+    totalBytes: 0,
+    durationMs: 0,
+  };
+  if (!plans.length || !isTauriAppPlatform()) return empty;
+  if (typeof controller.getSectionAudioSpans !== 'function') return empty;
+
+  const sections = plans.flatMap(sectionsOfPlan);
+  let spansBySection: Map<number, ExportSliceSpan[]>;
+  try {
+    spansBySection = await controller.getSectionAudioSpans(sections);
+  } catch {
+    return empty;
+  }
+  if (!spansBySection || spansBySection.size === 0) return empty;
+
+  const resolvePack = packPathResolver(appService, bookHash);
+  const groups: ExportSegment[][] = [];
+  let anySpan = false;
+  for (const plan of plans) {
+    const group: ExportSegment[] = [];
+    for (const section of sectionsOfPlan(plan)) {
+      const spans = spansBySection.get(section) ?? [];
+      for (const span of spans) {
+        const path = await resolvePack(span.packName);
+        group.push({ path, offset: span.offset, length: span.length });
+      }
+    }
+    if (group.length > 0) anySpan = true;
+    groups.push(group);
+  }
+  if (!anySpan) return empty;
+
+  let probes: ChapterFormatInfo[];
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const raw = (await invoke('probe_audio_groups', { groups })) as {
+      kind?: string;
+      descriptor?: string | null;
+      totalBytes?: number;
+      durationMs?: number;
+    }[];
+    probes = raw.map((entry) => ({
+      kind: (entry.kind ?? 'unknown') as ChapterFormatInfo['kind'],
+      descriptor: entry.descriptor ?? null,
+      totalBytes: entry.totalBytes ?? 0,
+      durationMs: entry.durationMs ?? 0,
+    }));
+  } catch {
+    return empty;
+  }
+
+  const result: ExportFormatProbe = {
+    available: true,
+    chapters: {},
+    rawCompatible: false,
+    originalKind: null,
+    totalBytes: 0,
+    durationMs: 0,
+  };
+  const descriptors: string[] = [];
+  let seen = 0;
+  plans.forEach((plan, index) => {
+    const probe = probes[index] ?? {
+      kind: 'unknown' as const,
+      descriptor: null,
+      totalBytes: 0,
+      durationMs: 0,
+    };
+    result.chapters[plan.key] = probe;
+    result.totalBytes += probe.totalBytes;
+    result.durationMs += probe.durationMs;
+    if (probe.kind === 'empty') return;
+    seen++;
+    if (probe.descriptor) descriptors.push(probe.descriptor);
+  });
+  result.rawCompatible =
+    seen > 0 &&
+    descriptors.length === seen &&
+    descriptors.every((descriptor) => descriptor === descriptors[0]);
+  if (result.rawCompatible) {
+    const first = descriptors[0] ?? '';
+    result.originalKind = first.startsWith('mp3:')
+      ? 'mp3'
+      : first.startsWith('wav:')
+        ? 'wav'
+        : null;
+    if (!result.originalKind) result.rawCompatible = false;
+  }
+  return result;
+};
+
+// Ordered sentence slices for one chapter's sections. Throws when a selected
+// section has no complete packed audio yet; export calls this after
+// ensureChapterReady has filled every gap.
+const segmentPartsFor = async (
+  controller: TTSController,
+  sectionIndexes: number[],
+  resolvePack: (packName: string) => Promise<string>,
+): Promise<ExportSegment[]> => {
+  const spansBySection = await controller.getSectionAudioSpans(sectionIndexes);
+  const segments: ExportSegment[] = [];
+  for (const section of sectionIndexes) {
+    const spans = spansBySection?.get(section);
+    if (!spans || !spans.length) {
+      throw new Error(`missing pack for section ${section}`);
+    }
+    for (const span of spans) {
+      segments.push({
+        path: await resolvePack(span.packName),
+        offset: span.offset,
+        length: span.length,
+      });
+    }
+  }
+  return segments;
+};
+
+const invokeAudioCommand = async (
+  command: 'concat_original_segments' | 'transcode_audio',
+  args: Record<string, unknown>,
+  onBytes: (written: number) => void,
+): Promise<void> => {
+  if (!isTauriAppPlatform()) {
+    throw new Error('audio export requires the desktop or mobile app');
+  }
+  const { Channel, invoke } = await import('@tauri-apps/api/core');
+  const channel = new Channel<{ written: number; partsDone: number; partsTotal: number }>();
+  channel.onmessage = (message) => onBytes(message.written);
+  await invoke(command, { ...args, onProgress: channel });
+};
+
+// One probe call over a whole ordered segment list (post-synthesis check for
+// "Original", and to confirm the selected bytes still agree before joining).
+const probeSegmentGroup = async (segments: ExportSegment[]): Promise<ChapterFormatInfo | null> => {
+  try {
+    const { invoke } = await import('@tauri-apps/api/core');
+    const raw = (await invoke('probe_audio_groups', { groups: [segments] })) as {
+      kind?: string;
+      descriptor?: string | null;
+      totalBytes?: number;
+      durationMs?: number;
+    }[];
+    const entry = raw[0];
+    if (!entry) return null;
+    return {
+      kind: (entry.kind ?? 'unknown') as ChapterFormatInfo['kind'],
+      descriptor: entry.descriptor ?? null,
+      totalBytes: entry.totalBytes ?? 0,
+      durationMs: entry.durationMs ?? 0,
+    };
+  } catch {
+    return null;
+  }
+};
 
 // Export should sound like playback. Live playback trims each utterance to its
 // speech bounds (pcm.ts keeps 0.02s head / 0.05s tail) and schedules the 0.15s
@@ -364,6 +594,14 @@ export interface ExportOptions {
   ext: 'mp3' | 'wav';
   signal: AbortSignal;
   onProgress: (progress: ExportProgress) => void;
+  // L191: chosen output encoding. Omitted means legacy `original`.
+  format?: ExportFormatChoice;
+  bitrateKbps?: ExportBitrate;
+  // L191: how original is realised — `legacy` keeps the existing whole-pack
+  // byte join (single engine), `segments` raw-joins per-sentence slices
+  // (multi-engine but still one raw-compatible encoding).
+  originalStrategy?: 'legacy' | 'segments';
+  fallbackToMp3?: boolean;
 }
 
 // Walk the selection in reading order, bringing each chapter up to a complete
@@ -432,8 +670,161 @@ const rekeySelectedSections = async (
   }
 };
 
+const writeProgressFor = (
+  options: ExportOptions,
+  chapterIndex: number,
+  label: string,
+): ((bytes: number) => void) => {
+  return (bytes) =>
+    options.onProgress({
+      phase: 'write',
+      chapterIndex,
+      chapterTotal: options.plans.length,
+      label,
+      bytes,
+    });
+};
+
+// L191: per-sentence export for cross-engine selections. `original` joins raw
+// slices when they all share one encoding (falling back to MP3 only when the
+// caller allowed it); `mp3`/`wav` transcode through Rust to one 24 kHz mono
+// stream at the selected bitrate.
+const exportBySegments = async (
+  options: ExportOptions,
+  format: ExportFormatChoice,
+  bitrateKbps: ExportBitrate,
+  outcome: ExportOutcome,
+  written: string[],
+): Promise<void> => {
+  const { appService, controller, bookHash, plans, mode, destination, ext, signal, onProgress } =
+    options;
+  const resolvePack = packPathResolver(appService, bookHash);
+
+  const prepareSegments = async (plan: ExportPlan, index: number) => {
+    if (signal.aborted) throw new ExportCancelledError();
+    const report = (progress: Partial<ExportProgress>) =>
+      onProgress({
+        phase: 'prepare',
+        chapterIndex: index + 1,
+        chapterTotal: plans.length,
+        label: plan.label,
+        bytes: 0,
+        ...progress,
+      });
+    report({ phase: 'synthesize' });
+    await ensureChapterReady(controller, bookHash, plan.chapter, signal, (done, total) =>
+      report({ phase: 'synthesize', sentenceDone: done, sentenceTotal: total }),
+    );
+    return segmentPartsFor(controller, sectionsOf(plan.chapter), resolvePack);
+  };
+
+  // Decide what a segment list marked `original` can actually become. Mixed
+  // or unknown encodings need transcoding; when the caller allowed fallback we
+  // switch to MP3 and record it on the outcome.
+  const resolveTarget = async (segments: ExportSegment[]): Promise<'original' | 'mp3' | 'wav'> => {
+    if (format !== 'original') return format;
+    const probe = await probeSegmentGroup(segments);
+    const compatible = probe && (probe.kind === 'mp3' || probe.kind === 'wav') && probe.descriptor;
+    if (compatible) return 'original';
+    if (options.fallbackToMp3) {
+      outcome.mixedFallback = true;
+      return 'mp3';
+    }
+    throw new Error(
+      'selected chapters mix audio encodings and cannot be joined without transcoding',
+    );
+  };
+
+  const runCommand = async (
+    segments: ExportSegment[],
+    target: 'original' | 'mp3' | 'wav',
+    dest: string,
+    chapterIndex: number,
+    label: string,
+  ) => {
+    if (target === 'original') {
+      await invokeAudioCommand(
+        'concat_original_segments',
+        { dest, segments },
+        writeProgressFor(options, chapterIndex, label),
+      );
+    } else {
+      await invokeAudioCommand(
+        'transcode_audio',
+        { dest, segments, target, bitrateKbps },
+        writeProgressFor(options, chapterIndex, label),
+      );
+    }
+  };
+
+  if (mode === 'merge') {
+    const collected: ExportSegment[] = [];
+    for (let index = 0; index < plans.length; index++) {
+      const plan = plans[index]!;
+      try {
+        const segments = await prepareSegments(plan, index);
+        collected.push(...segments);
+        onProgress({
+          phase: 'synthesize',
+          chapterIndex: index + 1,
+          chapterTotal: plans.length,
+          label: plan.label,
+          bytes: 0,
+        });
+      } catch (error) {
+        if (error instanceof ExportCancelledError) throw error;
+        outcome.failed.push({
+          label: plan.label,
+          error: error instanceof Error ? error.message : String(error),
+        });
+      }
+    }
+    if (signal.aborted) throw new ExportCancelledError();
+    const failure = outcome.failed[0];
+    if (failure) throw new Error(`${failure.label}: ${failure.error}`);
+    if (!collected.length) throw new Error('nothing to export');
+    const target = await resolveTarget(collected);
+    written.push(destination);
+    await runCommand(collected, target, destination, plans.length, plans[plans.length - 1]!.label);
+    outcome.files.push(destination);
+    return;
+  }
+
+  for (let index = 0; index < plans.length; index++) {
+    const plan = plans[index]!;
+    if (signal.aborted) throw new ExportCancelledError();
+    const targetPath = `${destination}/${plan.fileName.replace(/\.mp3$/, `.${ext}`)}`;
+    let writtenPath = targetPath;
+    try {
+      const segments = await prepareSegments(plan, index);
+      if (!segments.length) throw new Error('nothing to export');
+      const target = await resolveTarget(segments);
+      const effectiveExt = target === 'wav' ? 'wav' : target === 'mp3' ? 'mp3' : ext;
+      const path =
+        effectiveExt === ext
+          ? targetPath
+          : `${destination}/${plan.fileName.replace(/\.mp3$/, `.${effectiveExt}`)}`;
+      writtenPath = path;
+      written.push(path);
+      await runCommand(segments, target, path, index + 1, plan.label);
+      outcome.files.push(path);
+    } catch (error) {
+      if (error instanceof ExportCancelledError) throw error;
+      await removeFile(writtenPath);
+      outcome.failed.push({
+        label: plan.label,
+        error: error instanceof Error ? error.message : String(error),
+      });
+    }
+  }
+};
+
 export const exportChapters = async (options: ExportOptions): Promise<ExportOutcome> => {
   const { plans, mode, destination, ext, signal, onProgress } = options;
+  const format = options.format ?? 'original';
+  const bitrateKbps = options.bitrateKbps ?? DEFAULT_EXPORT_BITRATE;
+  const strategy = options.originalStrategy ?? 'legacy';
+  const legacyOriginal = format === 'original' && strategy === 'legacy';
   const outcome: ExportOutcome = { cancelled: false, files: [], failed: [] };
   if (!plans.length) return outcome;
 
@@ -448,6 +839,11 @@ export const exportChapters = async (options: ExportOptions): Promise<ExportOutc
     // any pack: a chapter last heard under another voice is re-synthesized
     // through the normal queue, so the merged file is one voice start to end.
     await rekeySelectedSections(options, onProgress);
+
+    if (!legacyOriginal) {
+      await exportBySegments(options, format, bitrateKbps, outcome, written);
+      return outcome;
+    }
 
     // `packPartsFor` re-reads pack names from the controller, so a chapter
     // re-synthesized above contributes its fresh pack.

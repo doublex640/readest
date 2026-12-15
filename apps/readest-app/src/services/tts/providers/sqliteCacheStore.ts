@@ -25,7 +25,7 @@
 import { md5 } from 'js-md5';
 import type { DatabaseService, DatabaseRow } from '@/types/database';
 import type { TTSWordBoundary } from '@/libs/edgeTTS';
-import type { TTSCacheEntry, TTSCacheStore } from './cache';
+import type { SectionAudioSpan, TTSCacheEntry, TTSCacheStore } from './cache';
 
 // Pack file IO, rooted at the book's packs directory. Injected because the
 // backends differ (tauri plugin-fs natively, OPFS on the web later) and so
@@ -1213,6 +1213,44 @@ export class SqliteTTSCacheStore implements TTSCacheStore {
     } catch {
       return null;
     }
+  }
+
+  // L191: the current pack's per-sentence slices in reading order. Sidecar
+  // entries deduplicate repeated keys (only the first offset/length is stored)
+  // while the pack still carries each occurrence in place; walking the manifest
+  // ordinals against entries returns one slice per spoken sentence. Returns
+  // null when any ordinal is not packed (section not complete), and [] for an
+  // image-only section that has no marks at all.
+  async sectionAudioSpans(section: number): Promise<SectionAudioSpan[] | null> {
+    await this.#ensureSchema();
+    const rows = await this.#db.select<
+      DatabaseRow & {
+        pack_path: string | null;
+        pack_offset: number | null;
+        pack_length: number | null;
+      }
+    >(
+      `SELECT p.path AS pack_path, e.pack_offset AS pack_offset, e.pack_length AS pack_length
+         FROM manifest_marks mm
+         JOIN entries e ON e.key = mm.key
+         LEFT JOIN packs p ON p.id = e.pack_id
+        WHERE mm.section = ?
+        ORDER BY mm.ordinal ASC`,
+      [section],
+    );
+    if (!rows.length) return [];
+    if (
+      rows.some(
+        (row) => row.pack_path == null || row.pack_offset == null || row.pack_length == null,
+      )
+    ) {
+      return null;
+    }
+    return rows.map((row) => ({
+      packName: row.pack_path!,
+      offset: row.pack_offset!,
+      length: row.pack_length!,
+    }));
   }
 
   async buildPackSidecar(name: string): Promise<TTSPackSidecar | null> {

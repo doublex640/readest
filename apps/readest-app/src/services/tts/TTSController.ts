@@ -1539,10 +1539,9 @@ export class TTSController extends EventTarget {
   // so manifest/compaction calls are engine-agnostic; only synthesis must run
   // on the provider whose id is baked into the cache key.
   #roleAwareWarmer(fallback: BufferedTTSClient): import('./TTSDownloader').CacheWarmer {
-    const controller = this;
     const clientFor = (engine?: string): BufferedTTSClient => {
       if (!engine) return fallback;
-      const found = controller.#availableClients.find((candidate) => candidate.name === engine);
+      const found = this.#availableClients.find((candidate) => candidate.name === engine);
       return found instanceof BufferedTTSClient && found.canDownload() ? found : fallback;
     };
     return {
@@ -1736,6 +1735,20 @@ export class TTSController extends EventTarget {
 
   async readPackBytes(name: string): Promise<ArrayBuffer | null> {
     return this.#downloadClient().readPackBytes(name);
+  }
+
+  // L191: per-sentence slices of the selected sections' current packs, in
+  // reading order. Export uses these to probe source encodings and to feed
+  // the cross-engine transcoder/raw joiner; sections without a complete pack
+  // are absent from the map.
+  async getSectionAudioSpans(sections: number[]) {
+    const client = this.#downloadClient();
+    const out = new Map<number, { packName: string; offset: number; length: number }[]>();
+    for (const section of sections) {
+      const spans = await client.getSectionAudioSpans(section);
+      if (spans && spans.length > 0) out.set(section, spans);
+    }
+    return out;
   }
 
   async beginDownloadSections(sections: number[]) {

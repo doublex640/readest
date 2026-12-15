@@ -496,5 +496,13 @@
   "No characters match this search.": "No characters match this search.",
   "{{count}} characters": "{{count}} characters",
   "Choose a voice": "Choose a voice",
-  "Current": "Current"
+  "Current": "Current",
+  "Export format": "Export format",
+  "Original": "Original",
+  "Bitrate": "Bitrate",
+  "No re-encoding: keeps the source format and bitrate": "No re-encoding: keeps the source format and bitrate",
+  "CBR · 24 kHz mono": "CBR · 24 kHz mono",
+  "WAV has no bitrate: PCM 24 kHz · 16-bit mono (about 384 kbps)": "WAV has no bitrate: PCM 24 kHz · 16-bit mono (about 384 kbps)",
+  "Selected chapters mix encodings; cannot original-join. Switched to MP3 · {{bitrate}} kbps.": "Selected chapters mix encodings; cannot original-join. Switched to MP3 · {{bitrate}} kbps.",
+  "Mixed encodings were detected; exported as MP3.": "Mixed encodings were detected; exported as MP3."
 }

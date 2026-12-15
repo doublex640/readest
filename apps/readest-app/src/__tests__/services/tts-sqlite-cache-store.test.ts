@@ -128,6 +128,45 @@ describe('SqliteTTSCacheStore', () => {
     expect(await store.get('b')).not.toBeNull();
   });
 
+  test('lists per-sentence pack slices in reading order including repeated keys (L191)', async () => {
+    const store = makeStore(1024 * 1024);
+    await store.getSectionStatuses(); // ensure schema
+    await db.execute(
+      `INSERT INTO packs (id, section, fingerprint, keys_fingerprint, path, size, created_at, accessed_at)
+       VALUES (1, 0, 'fp', 'kf', '0-abc12345.mp3', 150, 1, 1)`,
+    );
+    for (const [key, offset, length] of [
+      ['k1', 0, 100],
+      ['k2', 100, 50],
+    ] as const) {
+      await db.execute(
+        `INSERT INTO entries (key, provider, voice, audio, pack_id, pack_offset, pack_length, boundaries, size, created_at, accessed_at)
+         VALUES (?, 'doubao', 'v1', NULL, 1, ?, ?, '[]', ?, 1, 1)`,
+        [key, offset, length, length],
+      );
+    }
+    await store.registerSectionMarks(0, ['0:a', '0:b', '0:a']);
+    await store.recordMarkKeys(0, [
+      { ordinal: 0, key: 'k1' },
+      { ordinal: 1, key: 'k2' },
+      { ordinal: 2, key: 'k1' },
+    ]);
+    expect(await store.sectionAudioSpans(0)).toEqual([
+      { packName: '0-abc12345.mp3', offset: 0, length: 100 },
+      { packName: '0-abc12345.mp3', offset: 100, length: 50 },
+      { packName: '0-abc12345.mp3', offset: 0, length: 100 },
+    ]);
+    // An unpacked key (audio NULL, no pack) makes the section unavailable.
+    await db.execute('DELETE FROM entries WHERE key = ?', ['k2']);
+    await db.execute(
+      `INSERT INTO entries (key, provider, voice, audio, pack_id, boundaries, size, created_at, accessed_at)
+       VALUES ('k2', 'xunfei', 'v2', X'00', NULL, '[]', 1, 1, 1)`,
+    );
+    expect(await store.sectionAudioSpans(0)).toBeNull();
+    // Empty marks list (image-only section) is an empty list, not an error.
+    expect(await store.sectionAudioSpans(9)).toEqual([]);
+  });
+
   test('a second store over the same database sees persisted entries', async () => {
     const store = makeStore(1024 * 1024);
     await store.put('key1', entry(32));

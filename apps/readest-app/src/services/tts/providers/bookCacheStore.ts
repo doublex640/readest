@@ -15,7 +15,7 @@ import type { BookDataListings } from '@/services/sync/bookData/engine';
 import type { BookDataDestination } from '@/services/sync/bookData/types';
 import type { DatabaseService } from '@/types/database';
 import type { AppService } from '@/types/system';
-import type { TTSCacheEntry, TTSCacheStore } from './cache';
+import type { SectionAudioSpan, TTSCacheEntry, TTSCacheStore } from './cache';
 import { sweepTTSCaches, touchTTSCacheMeta } from './cacheSweep';
 import { createOpfsPackFs } from './opfsPackFs';
 import { SqliteTTSCacheStore, TTSPackFs } from './sqliteCacheStore';
@@ -377,6 +377,13 @@ export class BookTTSCacheStore implements TTSCacheStore {
   async readPackBytes(name: string): Promise<ArrayBuffer | null> {
     const opened = await this.#open();
     return opened ? opened.store.readPackBytes(name) : null;
+  }
+
+  // L191: export needs per-sentence spans so a pack mixing engines/encodings
+  // can be split and transcoded sentence by sentence.
+  async sectionAudioSpans(section: number): Promise<SectionAudioSpan[] | null> {
+    const opened = await this.#open();
+    return opened ? opened.store.sectionAudioSpans(section) : null;
   }
 
   async getSectionDurations(section: number, voice: string): Promise<Map<number, number>> {

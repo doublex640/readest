@@ -6,11 +6,17 @@ import type { TTSController } from '@/services/tts/TTSController';
 import {
   androidExportDir,
   buildExportPlans,
+  DEFAULT_EXPORT_BITRATE,
   detectExportFormat,
   ExportCancelledError,
   exportChapters,
+  probeExportFormats,
   sanitizeFileSegment,
   shareExportedAudio,
+  type ChapterFormatInfo,
+  type ExportBitrate,
+  type ExportFormatChoice,
+  type ExportFormatProbe,
   type ExportMode,
   type ExportOutcome,
   type ExportProgress,
@@ -38,6 +44,19 @@ export interface UseTTSExportResult {
   progress: ExportProgress | null;
   outcome: ExportOutcome | null;
   error: string | null;
+  // L191: output encoding options + source-format probe for the selection.
+  format: ExportFormatChoice;
+  setFormat: (format: ExportFormatChoice) => void;
+  bitrate: ExportBitrate;
+  setBitrate: (bitrate: ExportBitrate) => void;
+  chapterFormats: Record<string, ChapterFormatInfo>;
+  originalKind: 'mp3' | 'wav' | null;
+  // True when cached selected slices mix encodings (or are not raw-joinable),
+  // so "Original" is disabled and explained.
+  originalBlocked: boolean;
+  // True when the hook switched from Original to MP3 on its own because the
+  // selection turned out to mix encodings (shows the reason line).
+  autoFallback: boolean;
   toggleChapter: (index: number, shiftKey: boolean) => void;
   toggleAll: () => void;
   startExport: (mode: ExportMode) => Promise<void>;
@@ -62,6 +81,17 @@ export const useTTSExport = ({
   const [progress, setProgress] = useState<ExportProgress | null>(null);
   const [outcome, setOutcome] = useState<ExportOutcome | null>(null);
   const [error, setError] = useState<string | null>(null);
+  // L191: output options. `original` is the default: cached audio is joined
+  // without re-encoding unless the user picks MP3/WAV or the selection mixes
+  // encodings (then the hook auto-switches to MP3 · 96 kbps with a notice).
+  const [format, setFormatState] = useState<ExportFormatChoice>('original');
+  const [bitrate, setBitrateState] = useState<ExportBitrate>(DEFAULT_EXPORT_BITRATE);
+  const [formatProbe, setFormatProbe] = useState<ExportFormatProbe | null>(null);
+  const [autoFallback, setAutoFallback] = useState(false);
+  const formatRef = useRef<ExportFormatChoice>(format);
+  formatRef.current = format;
+  const getControllerRef = useRef(getController);
+  getControllerRef.current = getController;
   // Anchor for Shift-click range selection. Invisible by design: Windows
   // pickers do not mark it either, and a marker here read as a second,
   // unexplained selection state.
@@ -84,6 +114,10 @@ export const useTTSExport = ({
       setOutcome(null);
       setError(null);
       setExporting(false);
+      setFormatState('original');
+      setBitrateState(DEFAULT_EXPORT_BITRATE);
+      setFormatProbe(null);
+      setAutoFallback(false);
     }
   }, [isOpen]);
 
@@ -144,10 +178,69 @@ export const useTTSExport = ({
 
   const chosen = buildExportPlans(chapters, selected);
   const pendingCount = chosen.filter((plan) => statusOf(plan.chapter) !== 'complete').length;
+
+  // L191: inspect the selected chapters' cached encodings (debounced, keyed by
+  // the selection). A mixed selection turns "Original" off and switches the
+  // format to MP3 · 96 kbps with the reason line, so the user never starts a
+  // raw join that cannot exist.
+  useEffect(() => {
+    if (!isOpen || !appService || selected.size === 0) {
+      setFormatProbe(null);
+      return;
+    }
+    let cancelled = false;
+    const timer = setTimeout(() => {
+      const controller = getControllerRef.current();
+      if (!controller) return;
+      void probeExportFormats(appService, controller, bookHash, chosen).then((result) => {
+        if (cancelled) return;
+        setFormatProbe(result);
+        if (result.available && !result.rawCompatible) {
+          if (formatRef.current === 'original') {
+            setFormatState('mp3');
+            setAutoFallback(true);
+          }
+        } else if (result.rawCompatible) {
+          setAutoFallback(false);
+        }
+      });
+    }, 180);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+    };
+  }, [appService, bookHash, chapters, isOpen, selected]);
+
+  const originalBlocked = !!formatProbe?.available && !formatProbe.rawCompatible;
+
+  const setFormat = useCallback(
+    (next: ExportFormatChoice) => {
+      if (next === 'original' && originalBlocked) return;
+      setFormatState(next);
+      setAutoFallback(false);
+    },
+    [originalBlocked],
+  );
+
+  const setBitrate = useCallback((next: ExportBitrate) => {
+    setBitrateState(next);
+  }, []);
+
   // Rough by construction: chapters never synthesized have no measured size,
-  // so the per-chapter average stands in for them.
-  const estimatedBytes =
+  // so the per-chapter average stands in for them. Once the probe knows the
+  // selection's duration, MP3/WAV estimates follow the chosen bitrate.
+  const fallbackEstimate =
     chapters.length > 0 ? Math.round((downloads.cacheBytes / chapters.length) * chosen.length) : 0;
+  let estimatedBytes = fallbackEstimate;
+  if (formatProbe?.available) {
+    if (format === 'original') {
+      estimatedBytes = formatProbe.totalBytes || fallbackEstimate;
+    } else if (formatProbe.durationMs > 0) {
+      const seconds = formatProbe.durationMs / 1000;
+      const bytesPerSecond = format === 'wav' ? 48000 : (bitrate * 1000) / 8;
+      estimatedBytes = Math.ceil(seconds * bytesPerSecond);
+    }
+  }
 
   const startExport = useCallback(
     async (mode: ExportMode) => {
@@ -161,10 +254,11 @@ export const useTTSExport = ({
       setError(null);
       setOutcome(null);
 
-      // L179: export joins packs as raw bytes, so every spoken sentence must
-      // share one encoding — i.e. one engine. Read the engines the selected
-      // sections actually resolve through playback's own role pass. A voice
-      // merely configured in the pool is not spoken and is not in this set.
+      // L179: the engines the selected sections actually resolve through
+      // playback's own role pass (unused pool voices are not in this set).
+      // L191: multiple engines are now allowed — "original" raw-joins
+      // per-sentence slices when they share one encoding, otherwise the export
+      // transcodes to the chosen MP3/WAV target.
       const sections = plans.flatMap((plan) =>
         Array.from(
           { length: Math.max(0, plan.chapter.endSection - plan.chapter.startSection) },
@@ -172,20 +266,34 @@ export const useTTSExport = ({
         ),
       );
       const engines = await controller.getExportEngineSet(sections);
-      if (engines.size > 1) {
-        setError(
-          _('Export needs one engine, but these chapters use {{count}} engines.', {
-            count: engines.size,
-          }),
-        );
-        return;
+      const freshProbe = appService
+        ? await probeExportFormats(appService, controller, bookHash, plans)
+        : null;
+      setFormatProbe(freshProbe);
+
+      let chosenFormat: ExportFormatChoice = format;
+      if (chosenFormat === 'original' && freshProbe?.available && !freshProbe.rawCompatible) {
+        // Selection turned out to mix encodings (e.g. chapters were synthesized
+        // after the UI probe ran). Fall back to the default MP3 bitrate and
+        // keep going, with the same reason line the UI shows.
+        chosenFormat = 'mp3';
+        setFormatState('mp3');
+        setAutoFallback(true);
       }
 
-      // The encoder is fixed by the engine (xunfei = WAV, edge = MP3). Ask
-      // for the matching extension so the saved file opens with a player that
-      // reads its actual bytes, not a .mp3 name over a WAV payload.
-      const format = await detectExportFormat(controller, plans);
-      const ext = format === 'wav' ? 'wav' : 'mp3';
+      // The extension follows the chosen output: explicit MP3/WAV, or the
+      // source format in original mode (fallback to the old pack sniff when
+      // the selection has no cached slices to probe yet).
+      const detected =
+        chosenFormat === 'original'
+          ? (freshProbe?.originalKind ?? (await detectExportFormat(controller, plans)))
+          : chosenFormat === 'wav'
+            ? 'wav'
+            : 'mp3';
+      const ext: 'mp3' | 'wav' =
+        chosenFormat === 'wav' ? 'wav' : chosenFormat === 'mp3' ? 'mp3' : detected;
+      const originalStrategy: 'legacy' | 'segments' =
+        chosenFormat === 'original' && engines.size > 1 ? 'segments' : 'legacy';
       const isAndroid = !!appService?.isAndroidApp;
       let destination = '';
       if (isAndroid && appService) {
@@ -224,9 +332,17 @@ export const useTTSExport = ({
           mode,
           destination,
           ext,
+          format: chosenFormat,
+          bitrateKbps: bitrate,
+          originalStrategy,
+          fallbackToMp3: chosenFormat === 'original',
           signal: abort.signal,
           onProgress: setProgress,
         });
+        if (result.mixedFallback) {
+          setAutoFallback(true);
+          setFormatState('mp3');
+        }
         if (isAndroid && result.files.length && !result.cancelled) {
           await shareExportedAudio(result.files, destination);
         }
@@ -241,7 +357,18 @@ export const useTTSExport = ({
       }
       // eslint-disable-next-line react-hooks/exhaustive-deps
     },
-    [appService, bookHash, bookTitle, chapters, exporting, getController, selected, _],
+    [
+      appService,
+      bitrate,
+      bookHash,
+      bookTitle,
+      chapters,
+      exporting,
+      format,
+      getController,
+      selected,
+      _,
+    ],
   );
 
   return {
@@ -254,6 +381,14 @@ export const useTTSExport = ({
     progress,
     outcome,
     error,
+    format,
+    setFormat,
+    bitrate,
+    setBitrate,
+    chapterFormats: formatProbe?.chapters ?? {},
+    originalKind: formatProbe?.originalKind ?? null,
+    originalBlocked,
+    autoFallback,
     toggleChapter,
     toggleAll,
     startExport,

@@ -3,6 +3,8 @@ import clsx from 'clsx';
 import { MdCheck } from 'react-icons/md';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatBytes } from '@/utils/book';
+import { EXPORT_BITRATES } from '@/services/tts/exportAudio';
+import type { ExportFormatChoice } from '@/services/tts/exportAudio';
 import type { UseTTSDownloadsResult } from '@/app/reader/hooks/useTTSDownloads';
 import type { UseTTSExportResult } from '@/app/reader/hooks/useTTSExport';
 
@@ -50,6 +52,14 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
     progress,
     outcome,
     error,
+    format,
+    setFormat,
+    bitrate,
+    setBitrate,
+    chapterFormats,
+    originalKind,
+    originalBlocked,
+    autoFallback,
     toggleChapter,
     toggleAll,
     startExport,
@@ -85,6 +95,23 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
   );
 
   const queued = items.some((item) => item.status === 'in_progress');
+
+  // L191: one concise line under the format/bitrate rows. Mixed selections
+  // that were auto-switched to MP3 show the reason in the warning colour.
+  const mixedNotice = autoFallback && originalBlocked;
+  const formatHint =
+    format === 'original'
+      ? _('No re-encoding: keeps the source format and bitrate')
+      : format === 'mp3'
+        ? mixedNotice
+          ? _(
+              'Selected chapters mix encodings; cannot original-join. Switched to MP3 · {{bitrate}} kbps.',
+              {
+                bitrate,
+              },
+            )
+          : _('CBR · 24 kHz mono')
+        : _('WAV has no bitrate: PCM 24 kHz · 16-bit mono (about 384 kbps)');
 
   if (exporting) {
     const phase = progress?.phase ?? 'synthesize';
@@ -164,6 +191,23 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
               <span className='line-clamp-1 min-w-0 flex-1 text-base sm:text-sm'>
                 {chapter.label}
               </span>
+              {chapterFormats[chapter.key] &&
+                ['mp3', 'wav', 'mixed'].includes(chapterFormats[chapter.key]!.kind) && (
+                  <span
+                    className={clsx(
+                      'shrink-0 rounded-[5px] border px-1 text-[9.5px] leading-4',
+                      chapterFormats[chapter.key]!.kind === 'mp3'
+                        ? 'border-primary/40 text-primary'
+                        : chapterFormats[chapter.key]!.kind === 'wav'
+                          ? 'border-success/40 text-success'
+                          : 'border-warning/40 text-warning',
+                    )}
+                  >
+                    {chapterFormats[chapter.key]!.kind === 'mixed'
+                      ? 'MP3+WAV'
+                      : chapterFormats[chapter.key]!.kind.toUpperCase()}
+                  </span>
+                )}
               <span
                 className={clsx(
                   'shrink-0 text-xs',
@@ -202,6 +246,11 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
               ))}
             </div>
           )}
+          {outcome.mixedFallback && (
+            <span className='text-warning text-xs'>
+              {_('Mixed encodings were detected; exported as MP3.')}
+            </span>
+          )}
           <button
             type='button'
             onClick={clearOutcome}
@@ -215,6 +264,72 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
       {error && <p className='mt-2 px-2 text-xs text-red-500'>{error}</p>}
 
       <div className='border-base-content/10 mt-2 flex flex-col gap-2 border-t pt-3'>
+        <div className='flex flex-col gap-2 px-1'>
+          <div className='flex items-center gap-2'>
+            <span className='text-base-content/60 w-12 shrink-0 text-xs'>{_('Export format')}</span>
+            <div className='flex flex-1 gap-1.5'>
+              {(['original', 'mp3', 'wav'] as ExportFormatChoice[]).map((option) => {
+                const blocked = option === 'original' && originalBlocked;
+                const active = format === option;
+                return (
+                  <button
+                    key={option}
+                    type='button'
+                    disabled={blocked}
+                    onClick={() => setFormat(option)}
+                    className={clsx(
+                      'flex-1 rounded-lg border py-1.5 text-xs transition-colors',
+                      active
+                        ? 'border-primary bg-primary/15 text-base-content font-semibold'
+                        : 'border-base-content/15 text-base-content/80',
+                      blocked && 'opacity-40',
+                    )}
+                  >
+                    {option === 'original' ? _('Original') : option === 'mp3' ? 'MP3' : 'WAV'}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
+          <div className='flex items-center gap-2'>
+            <span
+              className={clsx(
+                'text-base-content/60 w-12 shrink-0 text-xs',
+                format !== 'mp3' && 'opacity-50',
+              )}
+            >
+              {_('Bitrate')}
+            </span>
+            <div className={clsx('flex flex-1 gap-1.5', format !== 'mp3' && 'opacity-40')}>
+              {EXPORT_BITRATES.map((option) => (
+                <button
+                  key={option}
+                  type='button'
+                  disabled={format !== 'mp3'}
+                  onClick={() => setBitrate(option)}
+                  className={clsx(
+                    'flex-1 rounded-lg border py-1.5 text-xs transition-colors',
+                    format === 'mp3' && bitrate === option
+                      ? 'border-primary bg-primary/15 text-base-content font-semibold'
+                      : 'border-base-content/15 text-base-content/80',
+                  )}
+                >
+                  {option} kbps
+                </button>
+              ))}
+            </div>
+          </div>
+          <span
+            className={clsx(
+              'px-0.5 text-[11px] leading-snug',
+              mixedNotice ? 'text-warning' : 'text-base-content/60',
+            )}
+          >
+            {format === 'original' && originalKind
+              ? `${_('No re-encoding: keeps the source format and bitrate')} (${originalKind.toUpperCase()})`
+              : formatHint}
+          </span>
+        </div>
         <span className='text-base-content/60 px-1 text-xs tabular-nums'>
           {selectedCount === 0
             ? _('No chapters selected')

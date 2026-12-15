@@ -68,6 +68,7 @@ mod spawn_fresh_browser;
 mod transfer_file;
 mod tts_export;
 mod tts_pack;
+mod tts_transcode;
 mod web_browser;
 #[cfg(desktop)]
 mod window_state;
@@ -698,6 +699,9 @@ pub fn run() {
             backup_zip::extract_backup_zip,
             tts_export::concat_audio_files,
             tts_export::zip_audio_files,
+            tts_transcode::probe_audio_groups,
+            tts_transcode::concat_original_segments,
+            tts_transcode::transcode_audio,
             epub_parser::parse_epub_metadata,
             epub_parser::extract_epub_cover_full,
             epub_parser::parse_epub_full,
