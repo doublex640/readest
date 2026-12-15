@@ -15,8 +15,12 @@ describe('create prompt (extract characters)', () => {
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('披斗篷的人');
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('新闻播音员');
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('气象播音员');
-    // Alias guard: a name called out in dialogue belongs to the listener.
-    expect(AI_CREATE_SYSTEM_PROMPT).toContain('不能写成说话人的别名');
+    // L189: different people never share aliases; the example names of the
+    // Harry Potter test book must not be printed in the prompt — they primed
+    // the model to file 泰德 under 吉姆·麦古.
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('绝不能互写别名');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('泰德');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('吉姆');
   });
 });
 

@@ -27,6 +27,7 @@ import {
 import { withForegroundAi } from '@/services/tts/roleAiLock';
 import { nameGenderHint } from '@/services/tts/roleDetect';
 import { activeRoleTables, bookHashOf, bookScopeRival } from '@/services/tts/roleStore';
+import { extractBookCast } from '@/services/tts/roleCastExtract';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
 import { isSameCharacterName } from '@/services/tts/roleNames';
 import { planFallbackFill, type FallbackFillPlan } from '@/services/tts/roleFallbackFill';
@@ -163,10 +164,12 @@ export const useRoleRecognize = (options: {
   groups: TTSVoicesGroup[] | null;
   /** Runs the voice pass, including its own shortage dialog. */
   assignVoices: (table: TTSRoleTable) => Promise<void>;
+  /** Runs the cleaning analysis (alias verify + delete/merge proposal) last. */
+  cleanup?: (table: TTSRoleTable) => Promise<void> | void;
 }): RecognizeRun => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const { bookKey, lang, groups, assignVoices } = options;
+  const { bookKey, lang, groups, assignVoices, cleanup } = options;
   const [plan, setPlan] = React.useState<RecognizePlan | null>(null);
   const scan = useTTSRoleStore((state) => state.scan);
   const run = useTTSRoleStore((state) => state.recognize);
@@ -304,6 +307,15 @@ export const useRoleRecognize = (options: {
       // by chapter, and a chapter written while the switch is off would play
       // with the engine default until this page was opened again.
       if (wasEnabled === false) store.setEnabled(envConfig, true);
+      const runCleanup = async (target: TTSRoleTable | null) => {
+        if (!target || !cleanup || sectionStopRequested) return;
+        say(_('Cleaning characters…'));
+        try {
+          await cleanup(target);
+        } catch (err) {
+          console.warn('[roles] cleanup after recognition failed', err);
+        }
+      };
       try {
         // ② fallbacks first, so the recognised section is audible on its own
         say(_('Filling fallback voices…'));
@@ -318,6 +330,50 @@ export const useRoleRecognize = (options: {
           ? ` · ${_('Filled {{count}} fallback voices', { count: fill.items.length })}`
           : '';
 
+        // L189: one-stop 「AI 识别」 runs the five single flows in order. The
+        // first flow — whole-book character extraction (same prompt / merge /
+        // cast ledger as 「提取角色」) — runs once for the whole book; the open
+        // section then only fills genders and attributes dialogue (its own
+        // create pass is skipped via castDone).
+        const wholeBookFlow = scope === 'book' || totalSections <= 1;
+        if (sectionStopRequested) {
+          toast(
+            'warning',
+            `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
+          );
+          return;
+        }
+        let castDone = false;
+        if (wholeBookFlow) {
+          const castTable =
+            bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey) ??
+            useTTSRoleStore.getState().ensureBookTable(envConfig);
+          if (castTable) {
+            say(_('Recognising characters…'));
+            await withForegroundAi(async () => {
+              await extractBookCast({
+                envConfig,
+                bookKey,
+                table: castTable,
+                onProgress: (kind, done, total) =>
+                  say(
+                    kind === 'read'
+                      ? _('Reading the whole book… {{done}}/{{total}}', { done, total })
+                      : `${_('Recognising characters…')} ${done}/${total}`,
+                  ),
+              });
+            });
+            castDone = true;
+          }
+          if (sectionStopRequested) {
+            toast(
+              'warning',
+              `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
+            );
+            return;
+          }
+        }
+
         const text = await withForegroundAi(async () => {
           say(_('Recognising characters…'));
           const { text: summary } = await recognizeSection({
@@ -327,6 +383,7 @@ export const useRoleRecognize = (options: {
             phase: say,
             _,
             shouldStop: sectionStopped,
+            castDone,
           });
           return summary;
         });
@@ -383,8 +440,10 @@ export const useRoleRecognize = (options: {
             rescan: wantsRescan,
             skipCurrent: true,
             _,
+            afterScan: () => runCleanup(table),
           });
         } else {
+          await runCleanup(table);
           toast('success', `${_('AI recognition finished')}：${text}${fallbackNote}`);
         }
       } catch (err) {
@@ -401,7 +460,7 @@ export const useRoleRecognize = (options: {
         }
       }
     },
-    [bookKey, envConfig, groups, lang, assignVoices, rescan, plan, _],
+    [bookKey, envConfig, groups, lang, assignVoices, cleanup, rescan, plan, _],
   );
 
   const attachAndStart = React.useCallback(
@@ -448,8 +507,21 @@ export const useRoleRecognize = (options: {
       phase: '',
       startedAt: Date.now(),
     });
-    await runScan({ envConfig, bookKey, lang, table, _ });
-  }, [bookKey, envConfig, lang, _]);
+    await runScan({
+      envConfig,
+      bookKey,
+      lang,
+      table,
+      _,
+      afterScan: cleanup
+        ? async () => {
+            const liveTable =
+              bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey) ?? table;
+            await cleanup(liveTable);
+          }
+        : undefined,
+    });
+  }, [bookKey, envConfig, lang, _, cleanup]);
 
   return {
     busy,
@@ -479,8 +551,13 @@ const runScan = async (args: {
   /** The reader's own section was read in the foreground; leave it out. */
   skipCurrent?: boolean;
   _: (key: string, vars?: Record<string, string | number>) => string;
+  /**
+   * L189: the one-stop flow's final cleaning step runs after the whole-book
+   * scan completes, so the proposal sees the finished cast and attribution.
+   */
+  afterScan?: () => Promise<void>;
 }) => {
-  const { envConfig, bookKey, lang, table, rescan, skipCurrent, _ } = args;
+  const { envConfig, bookKey, lang, table, rescan, skipCurrent, _, afterScan } = args;
   // Set when this call owns the run state; a scan started elsewhere must not be
   // cleared by us, or its own progress display would vanish.
   let owned = true;
@@ -507,6 +584,13 @@ const runScan = async (args: {
     if (summary.stopped) {
       toast('warning', _('Whole-book scan stopped — everything already recognised is kept'));
       return;
+    }
+    if (afterScan) {
+      try {
+        await afterScan();
+      } catch (err) {
+        console.warn('[roles] cleanup after scan failed', err);
+      }
     }
     toast(
       'success',
@@ -551,6 +635,11 @@ const recognizeSection = async (args: {
   _: (key: string, vars?: Record<string, string | number>) => string;
   /** Cooperative stop, checked between the model passes. */
   shouldStop?: () => boolean;
+  /**
+   * L189: the whole-book cast pass already ran before this section, so the
+   * create prompt is not sent a second time for the open section.
+   */
+  castDone?: boolean;
 }): Promise<{ text: string; added: number; recognised: number }> => {
   const { envConfig, bookKey, lang, phase, _, shouldStop } = args;
   const stopped = () => (shouldStop ? shouldStop() : sectionStopped());
@@ -566,12 +655,15 @@ const recognizeSection = async (args: {
   // not start 「提取角色」 at all.
   if (stopped()) return { text: _('Stopped after the current step'), added: 0, recognised: 0 };
 
-  const characters: AiCharacterSuggestion[] = await aiCreateCharacters({
-    paragraphs,
-    aiSettings,
-    bookPrompt,
-    onProgress: (done, total) => phase(`${_('Recognising characters…')} ${done}/${total}`),
-  });
+  let characters: AiCharacterSuggestion[] = [];
+  if (!args.castDone) {
+    characters = await aiCreateCharacters({
+      paragraphs,
+      aiSettings,
+      bookPrompt,
+      onProgress: (done, total) => phase(`${_('Recognising characters…')} ${done}/${total}`),
+    });
+  }
   const table = store.ensureBookTable(envConfig);
   if (!table) return { text: _('No character table for this book'), added: 0, recognised: 0 };
 
@@ -601,45 +693,54 @@ const recognizeSection = async (args: {
     return created ? { created, role } : null;
   };
 
-  // Rank by how often the name is mentioned: the cap must hit walk-ons, not the
-  // protagonist whose name happens to arrive late in the model's reply.
-  const ranked = [...characters].sort(
-    (a, b) => flatten.split(b.name).length - flatten.split(a.name).length,
-  );
-  for (const role of ranked) {
-    const name = role.name.trim();
-    if (!name || !inText(name)) {
-      notInText += 1;
-      continue;
-    }
-    const target = findKnown(name);
-    if (target) recognised += 1;
-    const assignable = (alias: string) =>
-      !!alias.trim() && inText(alias) && !target?.aliases.includes(alias) && alias !== target?.name;
-    const freshAliases = role.aliases.filter(assignable);
-    if (target) {
-      const merged = [
-        ...new Set([...target.aliases, name === target.name ? '' : name, ...freshAliases]),
-      ]
-        .filter(Boolean)
-        .slice(0, 10);
-      if (merged.length !== target.aliases.length) {
-        useTTSRoleStore
-          .getState()
-          .updateCharacter(envConfig, table.id, target.id, { aliases: merged });
+  if (args.castDone) {
+    // The whole-book cast pass already filed these cards; count the table for
+    // the summary and skip merging the same model reply twice.
+    recognised = live().characters.length;
+  } else {
+    // Rank by how often the name is mentioned: the cap must hit walk-ons, not
+    // the protagonist whose name happens to arrive late in the model's reply.
+    const ranked = [...characters].sort(
+      (a, b) => flatten.split(b.name).length - flatten.split(a.name).length,
+    );
+    for (const role of ranked) {
+      const name = role.name.trim();
+      if (!name || !inText(name)) {
+        notInText += 1;
+        continue;
       }
-      continue;
+      const target = findKnown(name);
+      if (target) recognised += 1;
+      const assignable = (alias: string) =>
+        !!alias.trim() &&
+        inText(alias) &&
+        !target?.aliases.includes(alias) &&
+        alias !== target?.name;
+      const freshAliases = role.aliases.filter(assignable);
+      if (target) {
+        const merged = [
+          ...new Set([...target.aliases, name === target.name ? '' : name, ...freshAliases]),
+        ]
+          .filter(Boolean)
+          .slice(0, 10);
+        if (merged.length !== target.aliases.length) {
+          useTTSRoleStore
+            .getState()
+            .updateCharacter(envConfig, table.id, target.id, { aliases: merged });
+        }
+        continue;
+      }
+      const made = addCharacter(name, role);
+      if (!made) continue;
+      recognised += 1;
+      added += 1;
+      const aliases = freshAliases.filter((alias) => alias !== name).slice(0, 10);
+      useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, {
+        ...(aliases.length ? { aliases } : {}),
+        ...(role.gender ? { gender: role.gender } : {}),
+        ...(role.age ? { age: role.age } : {}),
+      });
     }
-    const made = addCharacter(name, role);
-    if (!made) continue;
-    recognised += 1;
-    added += 1;
-    const aliases = freshAliases.filter((alias) => alias !== name).slice(0, 10);
-    useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, {
-      ...(aliases.length ? { aliases } : {}),
-      ...(role.gender ? { gender: role.gender } : {}),
-      ...(role.age ? { age: role.age } : {}),
-    });
   }
 
   // Step 1b: sexes and ages the cast pass could not tell. Both go out in one
@@ -1010,6 +1111,11 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
                 {_('This book has multi-role narration switched off. Recognition turns it on.')}
               </li>
             )}
+            <li>
+              {_(
+                'Runs the five steps in order: extract characters, fill genders, detect speakers, assign voices, then clean characters (including verifying aliases).',
+              )}
+            </li>
             <li>
               {_(
                 'This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.',

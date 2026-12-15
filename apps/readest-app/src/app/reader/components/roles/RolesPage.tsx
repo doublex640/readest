@@ -24,24 +24,21 @@ import { useReaderStore } from '@/store/readerStore';
 import type {
   TTSRoleAge,
   TTSRoleCharacter,
-  TTSRoleGender,
   TTSRoleStep,
   TTSRoleTable,
   TTSRoleTableScope,
   TTSRoleVoice,
 } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import { suggestCharacterNames } from '@/services/tts/roleDetect';
+import { extractBookCast } from '@/services/tts/roleCastExtract';
 import {
+  aiCheckAliases,
   aiCleanupCharacters,
-  aiCreateCharacters,
-  aiCreateReady,
   aiMergeCharacters,
+  aiCreateReady,
   roleBatchOf,
-  roleMaxCharactersOf,
   roleTimeoutOf,
   type AiMergeGroup,
-  type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { planCleanupCandidates } from '@/services/tts/roleCleanup';
 import {
@@ -112,13 +109,6 @@ interface RolesPageProps {
   onOpenAiSettings?: () => void;
 }
 
-interface SuggestionChip {
-  name: string;
-  count: number;
-  gender?: TTSRoleGender;
-  aliases?: string[];
-}
-
 const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = [
   { value: 'book', labelKey: 'This Book' },
   { value: 'global', labelKey: 'Global' },
@@ -171,7 +161,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
     attachTableToBook,
     ensureBookTable,
     addCharacter,
-    addFoundCharacters,
     updateCharacter,
     removeCharacter,
     setCharacterVoice,
@@ -262,6 +251,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // Same-person cards to fold into a primary's aliases. Kept separate from
     // `names` (deletions) so the dialog can show both and the user confirms each.
     merges: AiMergeGroup[];
+    // L189: aliases the model identified as belonging to someone else, per card.
+    aliasRemovals: { name: string; aliases: string[] }[];
   } | null>(null);
   const [aiBusy, setAiBusy] = useState(false);
   // Which card is running its own 「分配音色」 pass; the buttons share one busy
@@ -350,75 +341,19 @@ const RolesPage: React.FC<RolesPageProps> = ({
   const runCastExtraction = async (
     table: TTSRoleTable,
     sections: BookParagraph[],
-  ): Promise<{ added: number; merged: number; found: number; complete: boolean } | null> => {
-    const allParagraphs = sections.flatMap((section) => section.paragraphs);
-    if (!allParagraphs.length) return null;
-    const ai = useSettingsStore.getState().settings?.aiSettings;
-    const limit = roleMaxCharactersOf(ai);
-    const ruleNames = (): SuggestionChip[] =>
-      suggestCharacterNames(allParagraphs)
-        .sort((a, b) => b.count - a.count)
-        .slice(0, limit);
-    let names: SuggestionChip[] = [];
-    let aiComplete = false;
-    if (aiCreateReady(ai)) {
-      try {
-        const suggested: AiCharacterSuggestion[] = await aiCreateCharacters({
-          paragraphs: allParagraphs,
-          aiSettings: ai!,
-          bookPrompt: store.userPromptOf('create'),
-          onProgress: (done, total) =>
-            setSinglePhase(`${_('Recognising characters…')} ${done}/${total}`),
-        });
-        const flat = allParagraphs.join('').replace(/\s+/g, '');
-        names = suggested
-          .filter((item) => flat.includes(String(item.name || '').replace(/\s+/g, '')))
-          .slice(0, limit)
-          .map((item) => ({
-            name: item.name,
-            count: 0,
-            ...(item.gender ? { gender: item.gender } : {}),
-            ...(item.aliases?.length ? { aliases: item.aliases } : {}),
-          }));
-        if (names.length) aiComplete = true;
-        else names = ruleNames();
-      } catch {
-        // AI failed mid-pass: the local rule scanner still gives a usable cast,
-        // so a failed request never leaves the button doing nothing.
-        names = ruleNames();
-      }
-    } else {
-      names = ruleNames();
-    }
-    // LOCAL CUSTOMIZATION (L186): the found cast is filed straight into the
-    // card that launched the extraction (which may be a global table) and
-    // merged with what is already on it. The chip list that followed asked
-    // the user to click every name one by one — for a book with dozens of
-    // characters that was the whole cost of the feature.
-    //
-    // A name already on the card (by its name or one of its aliases) is merged
-    // into that character: only what it still lacks — an empty gender, an
-    // alias it did not have — is written, so a field the user set is never
-    // overwritten. Everything else becomes a new card carrying the AI's gender
-    // and aliases, exactly as a confirmed chip used to.
-    const { added, merged } = addFoundCharacters(envConfig, table.id, names);
-    if (aiComplete) {
-      const total = bookSectionCount(bookKey) || sections.length;
-      // A section that failed to open is not in `sections`: never mark the
-      // whole book complete from a partial read.
-      if (sections.length >= total) {
-        useTTSRoleStore
-          .getState()
-          .markBookCastScanned(
-            envConfig,
-            table.id,
-            castScanSigOf(allParagraphs),
-            allParagraphs.length,
-          );
-      }
-    }
-    return { added, merged, found: names.length, complete: aiComplete };
-  };
+  ): Promise<{ added: number; merged: number; found: number; complete: boolean } | null> =>
+    extractBookCast({
+      envConfig,
+      bookKey: bookKey!,
+      table,
+      sections,
+      onProgress: (kind, done, total) =>
+        setSinglePhase(
+          kind === 'read'
+            ? _('Reading the whole book… {{done}}/{{total}}', { done, total })
+            : `${_('Recognising characters…')} ${done}/${total}`,
+        ),
+    });
 
   const extractCast = async (
     table: TTSRoleTable,
@@ -659,7 +594,35 @@ const RolesPage: React.FC<RolesPageProps> = ({
     }
 
     const names = [...new Set([...nonNames, ...zeroHit, ...aiNames])];
-    if (!names.length && !merges.length) {
+
+    // ---- ⑤ wrong aliases, on the WHOLE cast --------------------------------
+    // ① only drops structural mistakes (relation phrases, generic terms,
+    // another card's full name). A wrong alias that is another person's ordinary
+    // name cannot be told by shape, so the model checks every card that carries
+    // aliases and only proposes aliases that point at someone else. Its failure
+    // never blocks the delete/merge plan; the user confirms in the same dialog.
+    let aliasRemovals: { name: string; aliases: string[] }[] = [];
+    if (aiReady) {
+      const removing = new Set([...names, ...merges.flatMap((group) => group.names)]);
+      const checked = live.characters
+        .filter((item) => !removing.has(item.name) && (item.aliases ?? []).length > 0)
+        .map((item) => ({ name: item.name, aliases: item.aliases, gender: item.gender }));
+      if (checked.length) {
+        setAiBusy(true);
+        try {
+          const result = await aiCheckAliases({ characters: checked, aiSettings, bookPrompt });
+          aliasRemovals = result.removals.filter(
+            (item) => !removing.has(item.name) && item.aliases.length > 0,
+          );
+        } catch (err) {
+          console.warn('[roles] alias check failed', err);
+        } finally {
+          setAiBusy(false);
+        }
+      }
+    }
+
+    if (!names.length && !merges.length && !aliasRemovals.length) {
       toast(
         'warning',
         aiReady ? _('Nothing to remove') : _('AI is not configured, so only the alias check ran'),
@@ -673,6 +636,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       nonNames,
       pruned: pruned.removed,
       merges,
+      aliasRemovals,
     });
   };
 
@@ -706,10 +670,31 @@ const RolesPage: React.FC<RolesPageProps> = ({
         merged += 1;
       }
     }
+    // L189: drop aliases the user confirmed as belonging to someone else. Read
+    // the live table per card so merges written just above (which add folded
+    // names as aliases) are preserved and only the listed wrong ones are left
+    // out. Runs after merges for the same reason.
+    let aliasesCleaned = 0;
+    for (const item of cleanupProposal.aliasRemovals ?? []) {
+      const fresh = useTTSRoleStore
+        .getState()
+        .globalConfig.tables?.find((entry) => entry.id === cleanupProposal.tableId);
+      const character = fresh?.characters.find((entry) => entry.name === item.name);
+      if (!character) continue;
+      const drop = new Set(item.aliases);
+      const before = character.aliases ?? [];
+      const kept = before.filter((alias) => !drop.has(alias));
+      if (kept.length === before.length) continue;
+      updateCharacter(envConfig, cleanupProposal.tableId, character.id, { aliases: kept });
+      aliasesCleaned += before.length - kept.length;
+    }
     setCleanupProposal(null);
     const parts = [];
     if (removed) parts.push(_('Removed {{count}} false characters', { count: removed }));
     if (merged) parts.push(_('Merged {{count}} duplicate characters', { count: merged }));
+    if (aliasesCleaned) {
+      parts.push(_('Removed {{count}} wrongly attached aliases', { count: aliasesCleaned }));
+    }
     toast('success', parts.join('；') || _('Nothing changed'));
   };
 
@@ -879,6 +864,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
     lang,
     groups,
     assignVoices: handleAssignVoices,
+    cleanup: handleCleanup,
   });
   // One task at a time: any running role task greys out every role button,
   // including the full-flow button. Store-backed flags survive tab switches.
@@ -970,9 +956,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
         // it the local rule pass still drops name fragments / zero-hit cards and
         // cleans bad aliases. No model request in the local case.
         detail = ready
-          ? _(
-              'Remove characters that never appear anywhere in this book, and merge cards that are the same person.',
-            )
+          ? `${_('Remove characters that never appear anywhere in this book, and merge cards that are the same person.')} ${_('Also verifies aliases and removes ones that belong to another character.')}`
           : _('Remove name fragments and absent characters locally, and clean bad aliases.');
         requests = ready && characters >= 2 ? 1 : 0;
         break;
@@ -1979,6 +1963,22 @@ const RolesPage: React.FC<RolesPageProps> = ({
                           {item.names.map((name) => (
                             <span key={name} className='badge badge-ghost eink-bordered mr-1'>
                               {name}
+                            </span>
+                          ))}
+                        </p>
+                      </div>
+                    ))}
+                    {(cleanupProposal.aliasRemovals ?? []).map((item) => (
+                      <div key={`alias-${item.name}`} className='mt-2'>
+                        <p className='text-base-content/60 text-[0.75em]'>
+                          {_('Wrongly attached aliases — remove from this character')}
+                        </p>
+                        <p className='mt-1 text-xs'>
+                          <span className='badge badge-ghost eink-bordered'>{item.name}</span>
+                          <span className='text-base-content/50 mx-1'>←</span>
+                          {item.aliases.map((alias) => (
+                            <span key={alias} className='badge badge-ghost eink-bordered mr-1'>
+                              {alias}
                             </span>
                           ))}
                         </p>

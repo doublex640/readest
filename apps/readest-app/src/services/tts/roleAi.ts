@@ -47,15 +47,15 @@ type AiPromptSource = Pick<
 export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你小说正文的若干段，列出其中实际出场的人物。
 
 规则：
-1. 名字用人名或称呼，不要用"他""她"这类代词，也不要把"说话人""那人""这人""此人""众人""大家"这类泛称或指示词当成角色名——它们指代谁要看上下文，本身不是一个人
-2. 别名必须在提供的原文中逐字出现，且与主名指向同一人；不要推测、翻译或编造。对白里呼叫、称呼对方的名字（如"吉姆，…""噢，泰德"）是被称呼的听话人的名字，不能写成说话人的别名——特别是形式为「"噢，泰德，"某某说」时，"泰德"是听话人，"某某"才是说话人
+1. 名字用人名或称呼，主名优先用正式姓名或姓氏+称谓；亲属称呼、绰号放 aliases。不要用"他""她"这类代词，也不要把"说话人""那人""这人""此人""众人""大家"这类泛称或指示词当成角色名——它们指代谁要看上下文，本身不是一个人
+2. 别名必须在提供的原文中逐字出现，且与主名指向同一人；不要推测、翻译或编造。只有同一人的全名、简称、姓氏称呼等明确指向同一人的说法才算别名；两个不同人物之间绝不能互写别名（对白里呼叫对方的名字属于听话人，不是说话人的别名，叙述里「某某说/道」的某某才是说话人）
 3. 别名去重，每个角色最多 10 个
 4. sex 字段：0 表示女，1 表示男，无法判断填 null
 5. age 字段：只能填「孩子」「青年」「中年」「老年」之一。只有称谓或正文线索明确时才填（如"老头""老妇""老者"→老年，"少年""姑娘""年轻人"→青年，"孩童""小孩"→孩子）；主角年龄靠猜、没有明确线索时一律填 null，不要按常识推断
 6. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名金兵"中的具名者）也算出场
 7. 「郭啸天的妻子李氏」这类带「的」的领属说法指的是另一个人，不能当成郭啸天的别名；「郭啸天夫妇」「郭啸天一家」指多人，同样不是别名
 
-8. 先逐段找出每处双引号对白是谁说的，再把说话人都列进 roles：说话人没有真名、正文只用特征、衣着、身份、职业或群体来称呼时，name 就用正文里的这个称呼（去掉"那群""几个"等数量词，如"披斗篷的人""披紫罗兰色斗篷的人""新闻播音员""气象播音员"）；一群人一起说的对白也要用正文对这群人的称呼单独列出来。输出前自检：每处双引号对白（包括紧跟在"……："后面的引号）的说话人是否都已在 roles 里，漏了要补上
+8. 先逐段找出每处双引号对白是谁说的，再把说话人都列进 roles：说话人没有真名、正文只用特征、衣着、身份、职业或群体来称呼时，name 就用正文里的这个称呼（去掉"那群""几个"等数量词，如"披斗篷的人""穿黑衣的人""新闻播音员""气象播音员"）；一群人的对白要用正文里对这群人的称呼列为一个角色（如「那群披斗篷的人」→ name "披斗篷的人"），不要拆成个人或漏掉；一群人的群体称呼和某个单独出场的个人特征称呼是两个不同角色（如「披斗篷的人」与「披紫罗兰色斗篷的人」），不要合并或漏掉。输出前自检：每处双引号对白（包括紧跟在"……："后面的引号）的说话人是否都已在 roles 里，漏了要补上
 
 只返回 JSON，不要其他文字。格式：
 {"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1, "age": "老年"}]}`;
@@ -123,6 +123,26 @@ export const AI_MERGE_PROMPT = `你是小说角色归并助手。下面是从一
 
 只返回 JSON，不要其他文字：
 {"merge":[{"primary":"主名","names":["被归并的角色主名1","角色主名2"]}]}`;
+
+// LOCAL CUSTOMIZATION (L189): alias verification pass for 「清洗角色」. The
+// shape check in roleAliases only catches structural mistakes (kinship/
+// relation phrases, generic terms, another card's full name). A model can file
+// another person's ordinary name as an alias — e.g. the listener's name in a
+// dialogue as the speaker's alias — and no string rule can tell that 泰德 and
+// 吉姆·麦古 are two people. This pass shows the model every card with aliases
+// and asks which aliases do not belong to that card; the user confirms before
+// anything is removed, same as the merge pass.
+export const AI_ALIAS_CHECK_PROMPT = `你是小说角色别名核验助手。下面给出听书里已经保存的角色卡片，每行是「主名 | 别名 | 性别」。逐条检查每张卡片的别名是否真的与主名指向同一个人。
+
+规则：
+1. 只检查给出的别名，不新增角色，也不删除角色卡片本身
+2. 同一人的以下称呼是正常别名，必须保留：全名与简称/姓氏称呼/名字（如"诸葛亮"的别名"孔明"）、正文明确指同一人的小名、绰号、另一个称呼
+3. 两个不同人物不能互为别名：对白里一方呼叫另一方的名字时，被称呼者的名字属于被称呼者，不是说话人的别名；这种错挂的别名要列出来
+4. 只在有明确把握不是同一人时才列出；拿不准的保留，不要因为名字陌生或只出现一次就删
+5. 输出的 name 必须与给出的主名完全一致；aliases 只写该卡片上确实列出的别名
+
+只返回 JSON，不要其他文字：
+{"badAliases": [{"name": "主名", "aliases": ["要删除的别名"]}]}`;
 
 // LOCAL CUSTOMIZATION (not upstream): two layers, same split as the browser
 // reading plugin's AI page —
@@ -1644,4 +1664,75 @@ export const aiMergeCharacters = async (options: AiMergeOptions): Promise<AiMerg
     .join('\n')}\n\n按 JSON 返回需要合并的组，没有则 merge 为空数组。`;
   const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
   return { merges: parseMergeAnswer(json, characters) };
+};
+
+// LOCAL CUSTOMIZATION (L189): per-card alias verification. See AI_ALIAS_CHECK_PROMPT.
+export interface AiAliasCheckOptions extends AiRoleTaskOptions {
+  characters: { name: string; aliases?: string[]; gender?: TTSRoleGender }[];
+}
+
+export interface AiAliasRemoval {
+  /** Card that keeps its name; only the listed aliases are dropped from it. */
+  name: string;
+  aliases: string[];
+}
+
+export interface AiAliasCheckResult {
+  removals: AiAliasRemoval[];
+}
+
+/**
+ * Validate the model's answer against the cards that were actually sent: only
+ * aliases currently on that card may be dropped, never a primary name, never a
+ * card outside the list. Exported for unit tests.
+ */
+export const parseAliasAnswer = (
+  raw: Record<string, unknown>,
+  characters: readonly { name: string; aliases?: string[] }[],
+): AiAliasRemoval[] => {
+  const byName = new Map<string, Set<string>>();
+  for (const character of characters) {
+    const name = String(character?.name || '').trim();
+    if (!name) continue;
+    const aliases = (character.aliases ?? [])
+      .map((alias) => String(alias ?? '').trim())
+      .filter(Boolean);
+    if (aliases.length && !byName.has(name)) byName.set(name, new Set(aliases));
+  }
+  const rawBad = raw['badAliases'];
+  if (!Array.isArray(rawBad)) return [];
+  const picked = new Map<string, Set<string>>();
+  for (const entry of rawBad) {
+    const name = String((entry as { name?: unknown })?.name ?? '').trim();
+    const known = byName.get(name);
+    if (!known) continue;
+    const rawAliases = (entry as { aliases?: unknown })?.aliases;
+    if (!Array.isArray(rawAliases)) continue;
+    const selected = picked.get(name) ?? new Set<string>();
+    for (const value of rawAliases) {
+      const alias = String(value ?? '').trim();
+      if (alias && known.has(alias)) selected.add(alias);
+    }
+    if (selected.size) picked.set(name, selected);
+  }
+  return [...picked.entries()].map(([name, aliases]) => ({ name, aliases: [...aliases] }));
+};
+
+export const aiCheckAliases = async (options: AiAliasCheckOptions): Promise<AiAliasCheckResult> => {
+  const { aiSettings, characters, bookPrompt, timeoutMs, signal } = options;
+  const withAliases = characters.filter((item) =>
+    (item.aliases ?? []).some((alias) => String(alias ?? '').trim()),
+  );
+  if (!withAliases.length) return { removals: [] };
+  const system = `${AI_ALIAS_CHECK_PROMPT}${bookCluesSuffix(bookPrompt)}`;
+  const prompt = `角色卡片（主名 | 别名 | 性别）：\n${withAliases
+    .map(
+      (item) =>
+        `${item.name} | ${(item.aliases ?? []).map((alias) => String(alias).trim()).join('、')} | ${
+          item.gender || '未知'
+        }`,
+    )
+    .join('\n')}\n\n按 JSON 返回需要删除的错挂别名，没有则 badAliases 为空数组。`;
+  const json = parseJsonObject(await askRoleAi(aiSettings, system, prompt, timeoutMs, signal));
+  return { removals: parseAliasAnswer(json, withAliases) };
 };
