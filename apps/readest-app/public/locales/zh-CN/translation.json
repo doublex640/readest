@@ -3505,7 +3505,7 @@
   "User prompt schemes": "用户提示词方案",
   "Scheme name": "方案名称",
   "User prompt": "提示词内容",
-  "This step only": "仅当前环节",
+  "This step only": "仅作用于本书",
   "Pick a saved entry for this book, or write a new one. Entries never cross steps.": "为本书选一条已保存的条目，或写一条新的。条目不会跨环节混用。",
   "Clues for this step, e.g. the protagonist, or how untagged dialogue alternates.": "本环节的线索，例如主角是谁、无标注对白如何交替。",
   "New prompt": "新建条目",

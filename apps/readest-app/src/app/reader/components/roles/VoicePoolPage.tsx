@@ -73,17 +73,6 @@ const namesOf = (items: TTSRolePoolItem[]): string => {
   return items.length > 3 ? `${names.join('、')} ${items.length - 3}+` : names.join('、');
 };
 
-const savedAtLabel = (value: number): string => {
-  if (!value) return '';
-  const date = new Date(value);
-  return date.toLocaleString(undefined, {
-    month: 'numeric',
-    day: 'numeric',
-    hour: '2-digit',
-    minute: '2-digit',
-  });
-};
-
 const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, onLangChange }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -430,12 +419,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
 
   return (
     <div className='flex flex-col gap-4'>
-      <p className='text-base-content/70 text-sm leading-relaxed'>
-        {_(
-          'The voices multi-role narration may draw from, shared by every book. Group by group, the first enabled entry is the one playback uses.',
-        )}
-      </p>
-
       {/* LOCAL CUSTOMIZATION (not upstream): 「声音方案」 — a named snapshot of
           THIS language's pool. Switching replaces the pool of one language and
           leaves every character's assigned voice alone. Editing the pool stays
@@ -519,7 +502,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           <span>
             {_(ROLE_POOL_CATEGORIES[5]!.label)} {counts.dialogue}
           </span>
-          {activeScheme && <span>{savedAtLabel(activeScheme.savedAt)}</span>}
         </div>
 
         {schemeDirty && activeScheme && (
@@ -797,11 +779,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
       {/* The add surface is always open: it is how a voice gets into the pool,
           and hiding it behind a toggle made the page read as "two rows and a
           button". The panel scrolls with the page like every other section. */}
-      <div className='text-base-content/60 flex items-center gap-1.5 px-1 pt-1 text-xs'>
-        <MdAdd className='h-4 w-4' />
-        {_('Add Voices')}
-        <span className='text-base-content/45'>· {_('Filter by engine, search and preview')}</span>
-      </div>
+      <div className='text-base-content/60 px-1 pt-1 text-xs'>{_('Add Voices')}</div>
       <>
         <BoxedList title={_('Available Voices')}>
           <SettingsRow label={_('Engine')}>

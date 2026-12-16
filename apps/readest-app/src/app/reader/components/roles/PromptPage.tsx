@@ -293,10 +293,6 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
 
   return (
     <div className='flex flex-col gap-4'>
-      <p className='text-base-content/70 text-sm leading-relaxed'>
-        {_('Every AI action uses its own prompt. Leave a box empty to use the built-in rules.')}
-      </p>
-
       <div className='flex flex-wrap gap-1.5'>
         {TABS.map((tab) => (
           <button
@@ -348,9 +344,6 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
           </span>
           <span className='text-base-content/55 text-xs'>{_('This step only')}</span>
         </div>
-        <p className='text-base-content/60 mb-2 text-[0.72em]'>
-          {_('Pick a saved entry for this book, or write a new one. Entries never cross steps.')}
-        </p>
 
         {stepPrompts.length > 0 && (
           <div className='mb-3 flex flex-wrap gap-1.5'>
@@ -398,7 +391,7 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
 
         <input
           aria-label={_('Scheme name')}
-          className='input mb-2 w-full text-sm'
+          className='input mb-2 w-full text-xs'
           placeholder={_('Scheme name')}
           value={schemeName}
           onChange={(event) => setSchemeName(event.target.value)}

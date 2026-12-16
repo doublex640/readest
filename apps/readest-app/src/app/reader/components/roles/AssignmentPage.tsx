@@ -256,10 +256,6 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
 
   return (
     <div className='flex flex-col gap-4'>
-      <p className='text-base-content/70 text-sm leading-relaxed'>
-        {_('Assign voices for this book')}
-      </p>
-
       {!table || table.characters.length === 0 ? (
         <>
           <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
