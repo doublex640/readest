@@ -86,4 +86,9 @@ describe('voice pool page copy', () => {
     expect(label.querySelector('svg')).toBeNull();
     expect(container.textContent).not.toContain('全库共用');
   });
+
+  it('drops the 可选音色 heading above the add surface', () => {
+    renderPage();
+    expect(screen.queryByText('Available Voices')).toBeNull();
+  });
 });

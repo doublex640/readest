@@ -781,7 +781,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           button". The panel scrolls with the page like every other section. */}
       <div className='text-base-content/60 px-1 pt-1 text-xs'>{_('Add Voices')}</div>
       <>
-        <BoxedList title={_('Available Voices')}>
+        <BoxedList>
           <SettingsRow label={_('Engine')}>
             <SettingsSelect
               value={engine}

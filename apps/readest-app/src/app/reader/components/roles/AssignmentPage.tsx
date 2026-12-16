@@ -267,12 +267,6 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
         </>
       ) : (
         <>
-          {/* LOCAL CUSTOMIZATION: the book's table name gets its own line
-              above the bulk actions; trailing it on the button row made it
-              compete with 「逐句核对」 on narrow screens. */}
-          <div className='text-base-content/60 -mb-1 truncate text-xs'>
-            {table.title || _('Untitled Table')}
-          </div>
           <div className='flex flex-wrap items-center gap-2'>
             <button
               className={clsx(
