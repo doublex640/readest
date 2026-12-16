@@ -1,12 +1,14 @@
 import { describe, expect, test } from 'vitest';
 import type { TTSRolePoolItem } from '@/types/book';
-import { voicesForCharacter } from '@/services/tts/roleStore';
+import { voiceMatchesGender, voicesForCharacter } from '@/services/tts/roleStore';
 
-// LOCAL CUSTOMIZATION (not upstream): the assignment dropdown is narrower than
-// `pickPoolMatch`. It is a *filter*: a role with a gender sees only that gender's
-// voices; one with gender + age sees only voices tagged with both. A role with
-// neither keeps the entire list. `pickPoolMatch` stays a fallback-ranked chooser
-// for the automatic pass and must not be altered by these rules.
+// LOCAL CUSTOMIZATION (not upstream): both role pickers — the character table
+// and the assignment table — share ONE gender-only rule. A role with a known
+// gender sees only voices of that gender; a role with no gender sees every
+// voice. Age is deliberately NOT a filter: the pool rarely tags child/elder
+// voices, which used to leave a child role (哈利) with a single voice in the
+// assignment table while the character table showed many. `pickPoolMatch`
+// still ranks sex+age for the automatic pass and must not be altered here.
 
 const voice = (over: Partial<TTSRolePoolItem>): TTSRolePoolItem => ({
   engineId: 'doubao',
@@ -30,41 +32,58 @@ const pool: TTSRolePoolItem[] = [
 
 const ids = (items: TTSRolePoolItem[]) => items.map((item) => item.voiceUri);
 
-describe('voicesForCharacter — assignment dropdown filter', () => {
-  test('gender + age shows only voices matching both', () => {
-    expect(ids(voicesForCharacter(pool, 'male', 'youth'))).toEqual(['m1']);
-    expect(ids(voicesForCharacter(pool, 'female', 'elder'))).toEqual(['f2']);
+describe('voicesForCharacter — gender-only assignment dropdown', () => {
+  test('a male role sees every male voice regardless of age', () => {
+    // 哈利 is 男·孩子: he must see all male voices, not just child-tagged ones.
+    expect(ids(voicesForCharacter(pool, 'male'))).toEqual(['m1', 'm2', 'u1']);
   });
 
-  test('the age accepts a Chinese word from the model as well as a code', () => {
-    expect(ids(voicesForCharacter(pool, 'male', '老年'))).toEqual(['m2']);
+  test('a female role sees every female voice', () => {
+    expect(ids(voicesForCharacter(pool, 'female'))).toEqual(['f1', 'f2']);
   });
 
-  test('gender without age shows every voice of that gender', () => {
-    expect(ids(voicesForCharacter(pool, 'male', ''))).toEqual(['m1', 'm2', 'u1']);
-    expect(ids(voicesForCharacter(pool, 'female', ''))).toEqual(['f1', 'f2']);
+  test('age is ignored — an elder male voice still shows for a child role', () => {
+    expect(ids(voicesForCharacter(pool, 'male'))).toContain('m2');
+    expect(ids(voicesForCharacter(pool, 'male'))).toContain('u1');
   });
 
-  test('a voice with no catalog age is excluded from an age-restricted picker', () => {
-    // u1 is male but untagged: showing it to a 青年 role is what the filter
-    // exists to prevent, so it must not slip through as a wildcard.
-    expect(ids(voicesForCharacter(pool, 'male', 'youth'))).not.toContain('u1');
+  test('a role with no gender keeps the whole list, unchanged and in order', () => {
+    expect(ids(voicesForCharacter(pool, ''))).toEqual(ids(pool));
   });
 
-  test('neither gender nor age keeps the whole list, unchanged and in order', () => {
-    expect(ids(voicesForCharacter(pool, '', ''))).toEqual(ids(pool));
-  });
-
-  test('age-only (gender unknown) narrows by age across genders', () => {
-    expect(ids(voicesForCharacter(pool, '', 'youth'))).toEqual(['m1', 'f1']);
+  test('voices with no gender are excluded for a known-gender role', () => {
+    expect(ids(voicesForCharacter(pool, 'male'))).not.toContain('n1');
   });
 
   test('no candidates still returns an empty array, never undefined', () => {
-    expect(voicesForCharacter([], 'male', 'youth')).toEqual([]);
+    expect(voicesForCharacter([], 'male')).toEqual([]);
   });
 
   test('the returned list is a copy — callers cannot mutate the shared pool', () => {
-    const out = voicesForCharacter(pool, '', '');
+    const out = voicesForCharacter(pool, '');
     expect(out).not.toBe(pool);
+  });
+});
+
+describe('voiceMatchesGender — shared character-table / assignment rule', () => {
+  test('a known-gender role matches only that gender', () => {
+    expect(voiceMatchesGender('male', 'male')).toBe(true);
+    expect(voiceMatchesGender('female', 'male')).toBe(false);
+    expect(voiceMatchesGender('', 'male')).toBe(false);
+  });
+
+  test('a role with no gender matches every voice', () => {
+    expect(voiceMatchesGender('male', '')).toBe(true);
+    expect(voiceMatchesGender('female', '')).toBe(true);
+    expect(voiceMatchesGender('', '')).toBe(true);
+  });
+
+  test('the same rule drives both pickers (catalogue gender vs pool gender)', () => {
+    // Character table uses the catalogue's voice.gender; assignment uses the
+    // pool item's gender. Both call the same predicate with a role's gender.
+    const catalogueGender = 'male';
+    expect(voiceMatchesGender(catalogueGender, 'male')).toBe(
+      voicesForCharacter(pool, 'male').length > 0,
+    );
   });
 });

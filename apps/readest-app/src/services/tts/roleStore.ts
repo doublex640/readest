@@ -15,7 +15,7 @@ import type {
   TTSUserPromptEntry,
   TTSUserPromptKind,
 } from '@/types/book';
-import { normalizeRoleAge, normalizeVoiceAge, voiceAgeOf } from './voiceAge';
+import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
 import { sanitizeAliases } from './roleAliases';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration.
@@ -822,31 +822,24 @@ export const pickPoolMatch = (
   return candidates[0];
 };
 
-// LOCAL CUSTOMIZATION: narrow the assignment dropdown to voices that match a
-// character. The picker is a *filter*, stricter than `pickPoolMatch` (which
-// always falls back so an automatic pass still fills every row): a character
-// with a known gender offers only that gender; one that also has an age offers
-// only voices of that gender AND age; one with neither keeps the whole list.
-// A voice with no catalog age is treated as unknown and excluded from an
-// age-restricted picker rather than slipping through as a wildcard — showing
-// a child voice to an elder role is exactly what the filter exists to stop.
+// LOCAL CUSTOMIZATION: the ONE gender rule shared by both role pickers — the
+// character table and the assignment table. A character with a known gender
+// offers only voices of that gender; a character with no gender keeps every
+// voice. Age is deliberately NOT part of this rule: the pool rarely tags
+// child/elder voices, so filtering by age left an "孩子" role like 哈利 with a
+// single choice while the character table (which never filtered) showed many.
+// Both pickers now agree on gender alone. This is a *filter* for the dropdown
+// only — `pickPoolMatch` below still ranks sex+age for the automatic pass and
+// keeps its fallbacks so no row is left empty.
+export const voiceMatchesGender = (voiceGender: string, characterGender: string): boolean => {
+  const g = normalizeGender(characterGender);
+  return !g || normalizeGender(voiceGender) === g;
+};
+
 export const voicesForCharacter = (
   candidates: readonly TTSRolePoolItem[],
   gender: string,
-  age: string,
-): TTSRolePoolItem[] => {
-  const g = normalizeGender(gender);
-  const a = normalizeRoleAge(age) || normalizeVoiceAge(age);
-  if (!g && !a) return [...candidates];
-  return candidates.filter((item) => {
-    if (g && normalizeGender(item.gender) !== g) return false;
-    if (a) {
-      const itemAge = normalizeVoiceAge(item.age) || voiceAgeOf(item.engineId, item.voiceUri);
-      if (itemAge !== a) return false;
-    }
-    return true;
-  });
-};
+): TTSRolePoolItem[] => candidates.filter((item) => voiceMatchesGender(item.gender, gender));
 
 // One-off assignment from the pool into the characters, written back.
 // `avoidRepeat` keeps one pool entry from landing on two characters; sex+age

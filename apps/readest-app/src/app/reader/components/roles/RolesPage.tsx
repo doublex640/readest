@@ -56,6 +56,7 @@ import {
   pruneTableAliases,
   scopeBookKeyOf,
   voiceForLang,
+  voiceMatchesGender,
 } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
@@ -1439,6 +1440,26 @@ const RolesPage: React.FC<RolesPageProps> = ({
                         (item) =>
                           item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
                       )?.name;
+                      // LOCAL CUSTOMIZATION: the character-table picker uses the
+                      // SAME gender-only rule as the assignment table. Keep the
+                      // empty option and any currently assigned voice (even if it
+                      // no longer matches) so the select never shows a blank or
+                      // unselectable value. `voiceChoices` itself stays full for
+                      // the preview buttons.
+                      const allowedVoiceKeys = new Set(
+                        voiceChoices
+                          .filter((item) =>
+                            voiceMatchesGender(item.voice.gender ?? '', character.gender ?? ''),
+                          )
+                          .map((item) => `${item.engineId}\u0000${item.voice.id}`),
+                      );
+                      const currentVoiceKey = voiceOptionValue(voice);
+                      const voiceOptionsForRow = voiceChoiceOptions.filter(
+                        (opt) =>
+                          opt.value === '' ||
+                          allowedVoiceKeys.has(opt.value) ||
+                          opt.value === currentVoiceKey,
+                      );
                       const isEditing = editingId === character.id;
                       return (
                         <div key={character.id} className='px-3 py-2'>
@@ -1649,7 +1670,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                         : null,
                                     );
                                   }}
-                                  options={voiceChoiceOptions}
+                                  options={voiceOptionsForRow}
                                 />
                               </SettingsRow>
                               <div className='flex gap-2'>

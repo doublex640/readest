@@ -389,15 +389,11 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               // than through the pool candidates.
               const outsidePool = !!voice?.voiceUri && !inPool;
               // LOCAL CUSTOMIZATION: the picker only offers voices matching the
-              // character's gender and (when both are known) age. The currently
-              // assigned voice stays in the list even when it no longer matches,
-              // so an existing assignment never renders as a blank/unselectable
-              // value — same protection as `outsidePool` above.
-              const eligible = voicesForCharacter(
-                candidates,
-                character.gender ?? '',
-                character.age ?? '',
-              );
+              // character's gender — the same rule the character table uses.
+              // The currently assigned voice stays in the list even when it no
+              // longer matches, so an existing assignment never renders as a
+              // blank/unselectable value — same protection as `outsidePool`.
+              const eligible = voicesForCharacter(candidates, character.gender ?? '');
               const eligibleKeys = new Set(
                 eligible.map((item) => `${item.engineId}\u0000${item.voiceUri}`),
               );
