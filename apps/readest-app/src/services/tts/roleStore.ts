@@ -836,10 +836,24 @@ export const voiceMatchesGender = (voiceGender: string, characterGender: string)
   return !g || normalizeGender(voiceGender) === g;
 };
 
+// A pool entry's gender field is often empty even though its BUCKET carries the
+// sex: a voice added to 「默认男声」/「男声候选」 is a male voice by definition.
+// Fall back to the category so such entries (e.g. 阳光男生, tagged male only by
+// its bucket) are not dropped from a male role's picker. `narrator`/`dialogue`
+// stay genderless and match any role, as before.
+export const poolItemGender = (item: Pick<TTSRolePoolItem, 'gender' | 'category'>): string => {
+  const g = normalizeGender(item.gender);
+  if (g) return g;
+  if (item.category === 'male' || item.category === 'mismatch-male') return 'male';
+  if (item.category === 'female' || item.category === 'mismatch-female') return 'female';
+  return '';
+};
+
 export const voicesForCharacter = (
   candidates: readonly TTSRolePoolItem[],
   gender: string,
-): TTSRolePoolItem[] => candidates.filter((item) => voiceMatchesGender(item.gender, gender));
+): TTSRolePoolItem[] =>
+  candidates.filter((item) => voiceMatchesGender(poolItemGender(item), gender));
 
 // One-off assignment from the pool into the characters, written back.
 // `avoidRepeat` keeps one pool entry from landing on two characters; sex+age

@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'vitest';
 import type { TTSRolePoolItem } from '@/types/book';
-import { voiceMatchesGender, voicesForCharacter } from '@/services/tts/roleStore';
+import { poolItemGender, voiceMatchesGender, voicesForCharacter } from '@/services/tts/roleStore';
 
 // LOCAL CUSTOMIZATION (not upstream): both role pickers — the character table
 // and the assignment table — share ONE gender-only rule. A role with a known
@@ -51,8 +51,20 @@ describe('voicesForCharacter — gender-only assignment dropdown', () => {
     expect(ids(voicesForCharacter(pool, ''))).toEqual(ids(pool));
   });
 
-  test('voices with no gender are excluded for a known-gender role', () => {
+  test('neutral narrator voices (empty gender, neutral bucket) stay excluded for a known-gender role', () => {
+    // Unchanged from before this fix: only the sexed buckets gain a fallback.
     expect(ids(voicesForCharacter(pool, 'male'))).not.toContain('n1');
+  });
+
+  test('a default-male voice with an empty gender still shows for a male role', () => {
+    // 阳光男生 sits in 「默认男声」 but its gender field is empty (the bucket
+    // itself says male). It used to vanish from 哈利's picker — the reported bug.
+    const pv = [
+      voice({ voiceUri: 'dm1', name: '阳光男生', gender: '', category: 'mismatch-male' }),
+      voice({ voiceUri: 'df1', name: '默认女声', gender: '', category: 'mismatch-female' }),
+    ];
+    expect(ids(voicesForCharacter(pv, 'male'))).toEqual(['dm1']);
+    expect(ids(voicesForCharacter(pv, 'female'))).toEqual(['df1']);
   });
 
   test('no candidates still returns an empty array, never undefined', () => {
@@ -62,6 +74,24 @@ describe('voicesForCharacter — gender-only assignment dropdown', () => {
   test('the returned list is a copy — callers cannot mutate the shared pool', () => {
     const out = voicesForCharacter(pool, '');
     expect(out).not.toBe(pool);
+  });
+});
+
+describe('poolItemGender — bucket fallback when the gender field is empty', () => {
+  test('explicit gender wins over category', () => {
+    expect(poolItemGender({ gender: 'female', category: 'male' })).toBe('female');
+  });
+
+  test('sexed buckets supply the gender when the field is empty', () => {
+    expect(poolItemGender({ gender: '', category: 'mismatch-male' })).toBe('male');
+    expect(poolItemGender({ gender: '', category: 'male' })).toBe('male');
+    expect(poolItemGender({ gender: '', category: 'mismatch-female' })).toBe('female');
+    expect(poolItemGender({ gender: '', category: 'female' })).toBe('female');
+  });
+
+  test('neutral buckets stay genderless', () => {
+    expect(poolItemGender({ gender: '', category: 'narrator' })).toBe('');
+    expect(poolItemGender({ gender: '', category: 'dialogue' })).toBe('');
   });
 });
 
