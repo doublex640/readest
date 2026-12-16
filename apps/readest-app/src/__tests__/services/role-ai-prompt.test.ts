@@ -2,25 +2,32 @@ import { describe, expect, test } from 'vitest';
 import {
   AI_CREATE_SYSTEM_PROMPT,
   AI_SPEAKER_SYSTEM_PROMPT,
+  parseRoles,
+  promotePersonalRoleName,
   speakerPromptOf,
   speakerSystemPrompt,
 } from '@/services/tts/roleAi';
 
 describe('create prompt (extract characters)', () => {
   test('keeps generic-pronoun exclusion but requires descriptive speakers with quotes', () => {
-    // L188: "avoid 泛称" must not drop 披斗篷的人 / 新闻播音员 / 气象播音员 — a
-    // speaker without a real name is a character once it speaks.
+    // L188: "avoid 泛称" must not drop speakers who only have a descriptive
+    // label; the rule stays principle-based (no concrete names from the test
+    // book — those primed the model to misfile 泰德 under 吉姆·麦古).
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('说话人');
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('每处双引号对白');
-    expect(AI_CREATE_SYSTEM_PROMPT).toContain('披斗篷的人');
-    expect(AI_CREATE_SYSTEM_PROMPT).toContain('新闻播音员');
-    expect(AI_CREATE_SYSTEM_PROMPT).toContain('气象播音员');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('披斗篷的人');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('新闻播音员');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('气象播音员');
     // L189: different people never share aliases; the example names of the
     // Harry Potter test book must not be printed in the prompt — they primed
     // the model to file 泰德 under 吉姆·麦古.
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('绝不能互写别名');
     expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('泰德');
     expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('吉姆');
+    // Occupation titles are not person names or aliases; only an unnamed
+    // speaker keeps the title as the card name.
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('职业、职务、身份类通称');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('不要另建以该通称为名的角色');
   });
 });
 
@@ -75,8 +82,56 @@ describe('speakerSystemPrompt', () => {
     // lines he was answering. It only says "judge each block separately and do
     // not carry the previous answer over", which is a narrower claim than the
     // vocative rule that caused the earlier swap.
-    expect(rules).toHaveLength(11);
+    expect(rules).toHaveLength(12);
     expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('敬语');
     expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('不要因为上一处判了某人');
+    // Rule 12: a speaker described by an occupation/identity label is answered
+    // by their personal name when the context reveals it.
+    expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('说话人要用具体姓名回答');
+    expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('不写职业/身份通称');
+  });
+});
+
+describe('promotePersonalRoleName', () => {
+  test('promotes the personal name and drops an occupation title alias', () => {
+    expect(promotePersonalRoleName('新闻播音员', ['泰德'])).toEqual({
+      name: '泰德',
+      aliases: [],
+    });
+    expect(promotePersonalRoleName('气象播音员', ['吉姆·麦古'])).toEqual({
+      name: '吉姆·麦古',
+      aliases: [],
+    });
+    expect(promotePersonalRoleName('泰德', ['新闻播音员'])).toEqual({
+      name: '泰德',
+      aliases: [],
+    });
+  });
+
+  test('keeps a title-only speaker and ordinary names unchanged', () => {
+    expect(promotePersonalRoleName('气象播音员', [])).toEqual({
+      name: '气象播音员',
+      aliases: [],
+    });
+    expect(promotePersonalRoleName('麦格教授', ['米勒娃'])).toEqual({
+      name: '麦格教授',
+      aliases: ['米勒娃'],
+    });
+  });
+
+  test('parseRoles applies the promotion to model replies', () => {
+    const roles = parseRoles(
+      JSON.stringify({
+        roles: [
+          { name: '新闻播音员', aliases: ['泰德'], sex: 1 },
+          { name: '气象播音员', aliases: ['吉姆·麦古'], sex: 1 },
+          { name: '哈利', aliases: [], sex: 1 },
+        ],
+      }),
+    );
+    expect(roles.find((role) => role.name === '泰德')?.aliases).toEqual([]);
+    expect(roles.find((role) => role.name === '吉姆·麦古')?.aliases).toEqual([]);
+    expect(roles.find((role) => role.name === '新闻播音员')).toBeUndefined();
+    expect(roles.find((role) => role.name === '气象播音员')).toBeUndefined();
   });
 });

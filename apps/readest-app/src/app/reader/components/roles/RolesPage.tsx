@@ -40,7 +40,7 @@ import {
   roleTimeoutOf,
   type AiMergeGroup,
 } from '@/services/tts/roleAi';
-import { planCleanupCandidates } from '@/services/tts/roleCleanup';
+import { planCleanupCandidates, speakerEvidenceOf } from '@/services/tts/roleCleanup';
 import {
   bookSectionCount,
   collectBookParagraphs,
@@ -50,6 +50,7 @@ import { castScanSigOf, isCastCompleteForBook } from '@/services/tts/roleCastSca
 import { createVoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
 import { VOICE_AGE_LABEL, VOICE_AGES } from '@/services/tts/voiceAge';
 import {
+  activeRoleTables,
   bookHashOf,
   bookScopeRival,
   listRoleTables,
@@ -69,6 +70,7 @@ import {
 import {
   AgeBadge,
   GenderMark,
+  computeChapterRoleHits,
   uniqueVoiceLabels,
   useChapterRoleHits,
   useRoleVoiceMeta,
@@ -527,10 +529,22 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // name anywhere in the book (or already heard speaking) is never a suspect,
     // and one character always survives. `bookBody` is now the whole book, so
     // `zeroHit` really means "absent from the entire book".
+    // Read the live table and speaker evidence at call time: during the
+    // one-stop run this handler was captured before the speaker pass wrote its
+    // answers, and the render-time `hits` map would still be empty here.
+    const storeNow = useTTSRoleStore.getState();
+    const liveTableNow = storeNow.globalConfig.tables?.find((item) => item.id === table.id) ?? live;
+    const activeNow = activeRoleTables(storeNow.globalConfig.tables, storeNow.bookKey);
+    const freshHits = computeChapterRoleHits(
+      bookKey,
+      activeNow.length ? activeNow : [liveTableNow],
+      lang,
+    );
+    const speaking = speakerEvidenceOf(liveTableNow, lang);
     const plan = planCleanupCandidates(live.characters, {
       chapterBody,
       bookBody,
-      locatedOf: (id) => hits.byRole.get(id) || 0,
+      locatedOf: (id) => Math.max(freshHits.byRole.get(id) || 0, speaking.get(id) || 0),
     });
     const { candidates, zeroHit, nonNames } = plan;
 
@@ -647,8 +661,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
       .getState()
       .globalConfig.tables?.find((item) => item.id === cleanupProposal.tableId);
     let removed = 0;
+    // A card that owns attributed dialogue is never deleted by cleanup: losing
+    // it would turn those lines back to 未识别 until the speaker pass ran again.
+    const speaking = speakerEvidenceOf(table ?? null, lang);
     for (const character of table?.characters ?? []) {
       if (!cleanupProposal.names.includes(character.name)) continue;
+      if ((speaking.get(character.id) ?? 0) > 0) continue;
       removeCharacter(envConfig, cleanupProposal.tableId, character.id);
       removed += 1;
     }

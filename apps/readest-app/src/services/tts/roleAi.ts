@@ -55,6 +55,7 @@ export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你�
 6. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名士兵"中的具名者）也算出场
 7. 带「的」的领属说法（如「某人的妻子」「某人的父亲」）指的是被领属的那个人，不能当成前面那个人的别名；「某某夫妇」「某某一家」这类合称指多人，也不是其中任何一个人的别名
 8. 先逐段找出每处双引号对白是谁说的，再把说话人都列进 roles：每处有台词的说话人都要出现，不能因为说话人没有真名、只用外貌、衣着、身份、职业或群体等描述性称呼指代就省略；name 用正文中对这个说话人的称呼（去掉数量词、指示词），不要另起名字。一群人的对白要把这群人按正文的统称列为 roles 里的一个独立角色，不要拆成个人；群体统称与其中某个单独出场的个人的描述性称呼是两个不同角色，不要合并或漏掉。输出前逐一核对每处双引号对白（包括紧跟在冒号后面的引号）的说话人是否都已在 roles 里，漏了要补上
+9. 职业、职务、身份类通称（如播音员、医生、老师、司机等）可能指很多不同的人：如果上下文能确定其中某个具名人物就是该通称所指的人，主名用其真实姓名，不要另建以该通称为名的角色，也不要把这类通称写成别名；正文用职业/身份通称指代人物时，要结合上下文把它对应到实际具名的同一个人，不要重复建卡。只有上下文始终没有给出该人姓名时，才用职业/身份通称作为主名
 
 只返回 JSON，不要其他文字。格式：
 {"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1, "age": "老年"}]}`;
@@ -274,6 +275,34 @@ const stripCodeFences = (raw: string): string =>
     .replace(/\s*```\s*$/, '')
     .trim();
 
+// LOCAL CUSTOMIZATION (not upstream): occupation / identity labels are not a
+// person's name and must not stick as an alias (「气象播音员」 may be 吉姆·麦古 in
+// one book and someone else in the next). When the model kept such a label as
+// the primary and filed the real name under aliases, promote the personal name
+// and drop the label. A label that never meets a personal name stays as-is.
+const ROLE_TITLE_NAME =
+  /^(?:(?:新闻|气象|体育|财经|娱乐|节目|电台|电视|广播|主持|值班|当班|现场|前方|特约|首席)?(?:播音员|主持人|主播|记者)|医生|大夫|老师|教师|司机|经理|老板|警察|护士|律师|服务员|售货员|店员|厨师|工人|农民|学生|士兵|军官|官员|职员|作家|画家|歌手|演员|运动员|快递员|外卖员|店主|小贩)$/u;
+
+export const promotePersonalRoleName = (
+  name: string,
+  aliases: readonly string[],
+): { name: string; aliases: string[] } => {
+  const clean = name.trim();
+  const cleaned = aliases.map((alias) => alias.trim()).filter(Boolean);
+  const personal = cleaned.filter((alias) => alias.length >= 2 && !ROLE_TITLE_NAME.test(alias));
+  if (ROLE_TITLE_NAME.test(clean) && personal.length) {
+    const primary = personal[0]!;
+    return {
+      name: primary,
+      aliases: cleaned.filter((alias) => alias !== primary && !ROLE_TITLE_NAME.test(alias)),
+    };
+  }
+  return {
+    name: clean,
+    aliases: cleaned.filter((alias) => alias !== clean && !ROLE_TITLE_NAME.test(alias)),
+  };
+};
+
 // Exported for the unit tests: the age field's parsing rules (Chinese word or
 // code, unknown → '') are what decides whether assignment can match at all.
 export const parseRoles = (raw: string): AiCharacterSuggestion[] => {
@@ -301,6 +330,13 @@ export const parseRoles = (raw: string): AiCharacterSuggestion[] => {
         ...new Set(((entry as { aliases?: unknown[] })?.aliases ?? []).map(cleanName)),
       ].filter((alias) => alias && alias !== name),
     });
+  }
+  // Occupation labels are never names/aliases: promote the personal name when
+  // the model filed it as an alias of a title card, then run the usual check.
+  for (const role of out) {
+    const normalized = promotePersonalRoleName(role.name, role.aliases);
+    role.name = normalized.name;
+    role.aliases = normalized.aliases;
   }
   // The batch is the table these names have to live in: an alias that wraps
   // another character's full name (`李萍的丈夫郭啸天`) names two people, and the
@@ -534,6 +570,7 @@ export const AI_SPEAKER_SYSTEM_PROMPT = `你是小说角色识别专家。给你
 9. roles 中每个角色必须带 sex 字段：0 表示女，1 表示男，无法判断填 null
 10. 对白里用"您""请"这类敬语，通常是晚辈、下属或求人者对长辈、上位者说话，被敬称的一方是听话人而不是说话人；对白里点名称呼某人（如"哦——弗农姨父？"）时，被点名的人同样是听话人。紧挨对白的那句叙述里，名字后面跟"认为""以为""知道""明白""发现""看出""听出""意识到""注意到"这类表示心理或感知的动词时（如"哈利认为这很可笑"），这个人是正在听、正在想的人，不是开口说话的人。紧挨上一段叙述里刚提到的人，不因此就成下一句对白的说话人
 11. 同一段里常常有多个人轮流说话：每一处对白都单独按上下文判，不要因为上一处判了某人，就把这一段剩下的对白全部沿用给他。判断依据按可靠程度排列——对白前后的"某某道/说道/笑道"标签最可靠；对白里自称（"俺姓郭，名叫郭啸天""在下…""我姓…"）说明说话人就是这个自称的人；对白里称呼对方（"张先生""这位…""您"）说明被称呼的人在听、不是开口的人
+12. 说话人要用具体姓名回答：正文用职业、身份或描述性称呼（如播音员、医生、老师、驾驶员等）指代说话人时，如果上下文（同段或相邻段的对白、称呼、介绍、转交等线索）已经能确定这个人的姓名，回答就写其姓名，不写职业/身份通称；对白里称呼对方的名字、把话筒/发言交给某人等线索，要用来把身份通称和姓名对应到同一个人。只有上下文始终没有出现这个人的姓名时，才用该身份/描述性称呼回答
 
 只返回 JSON，不要其他文字。格式：
 {"speakers": {"0": ["角色名", "角色名"], "1": []}, "roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1}]}`;

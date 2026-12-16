@@ -12,8 +12,10 @@
 //     with the model's own suggestions, never deleted on its own;
 //   • one character always survives, so a plan can never empty the table.
 
-import type { TTSRoleCharacter } from '@/types/book';
+import type { TTSRoleCharacter, TTSRoleTable } from '@/types/book';
 import { isNonNameFragment } from './roleDetect';
+import { isCharacterNameInText } from './roleNameGrounding';
+import { findCharacterByName } from './speakerMap';
 
 const namesOf = (character: TTSRoleCharacter): string[] =>
   [character.name, ...character.aliases]
@@ -29,6 +31,46 @@ const countOccurrences = (haystack: string, needle: string): number => {
     from += needle.length;
   }
   return count;
+};
+
+// LOCAL CUSTOMIZATION (L190 follow-up): creation accepts a descriptive name
+// whose descriptor occurs in the text (`…披了一件紫罗兰色斗篷` →
+// 「披紫罗兰色斗篷的人」). Cleanup must use the SAME grounding rule, otherwise
+// the card is created by extraction, owns dialogue, and is then proposed for
+// deletion simply because the full phrase is not a literal substring.
+const nameEvidenceCount = (haystack: string, needle: string): number => {
+  const literal = countOccurrences(haystack, needle);
+  if (literal > 0) return literal;
+  return isCharacterNameInText(needle, haystack) ? 1 : 0;
+};
+
+// Speaker answers stored on the table are direct evidence that a character is
+// real; they are kept per character id across every section, not only the open
+// chapter (the review page's `hits` covers just that chapter and is a render
+// snapshot that can be stale while a one-stop run is still in flight).
+export const speakerEvidenceOf = (
+  table: TTSRoleTable | null | undefined,
+  lang?: string,
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  const map = table?.speakerMap;
+  if (!table || !map) return counts;
+  const bump = (name: string | null | undefined) => {
+    const raw = String(name ?? '').trim();
+    if (!raw) return;
+    const found = findCharacterByName(raw, [table], lang);
+    const id = found?.character.id;
+    if (!id) return;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  };
+  for (const list of Object.values(map.entries ?? {})) {
+    for (const name of list ?? []) bump(name);
+  }
+  for (const block of map.blocks ?? []) bump(block.speaker);
+  for (const fixes of Object.values(map.manual ?? {})) {
+    for (const name of Object.values(fixes ?? {})) bump(name);
+  }
+  return counts;
 };
 
 export interface CleanupEvidence {
@@ -67,8 +109,8 @@ export const planCleanupCandidates = (
 
   for (const character of characters) {
     const names = namesOf(character);
-    const chapterHits = names.reduce((sum, name) => sum + countOccurrences(chapterBody, name), 0);
-    const bookCount = names.reduce((sum, name) => sum + countOccurrences(bookBody, name), 0);
+    const chapterHits = names.reduce((sum, name) => sum + nameEvidenceCount(chapterBody, name), 0);
+    const bookCount = names.reduce((sum, name) => sum + nameEvidenceCount(bookBody, name), 0);
     bookHits.set(character.id, bookCount);
     // A speech fragment is never a person, whatever the text says: 「什么」 and
     // 「一半一半」 occur in dialogue all the time, so an occurrence-based guard

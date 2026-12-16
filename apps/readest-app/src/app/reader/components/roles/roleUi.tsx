@@ -120,6 +120,22 @@ const EMPTY_HITS = (): ChapterRoleHits => ({
   ready: false,
 });
 
+// Fresh count for callers that cannot use a render-time snapshot (the one-stop
+// 「AI 识别」 run calls cleanup from a closure captured before the speaker pass
+// updated `speakerMap`). Reads the paragraphs and blocks at call time.
+export const computeChapterRoleHits = (
+  bookKey: string | null,
+  tables: TTSRoleTable[],
+  lang: string,
+): ChapterRoleHits => {
+  const paragraphs = readChapterParagraphs(bookKey);
+  const blocks = tables.flatMap((table) => table.speakerMap?.blocks ?? []);
+  return {
+    ...countChapterRoleHits(paragraphs, tables, lang, segmenterFor, blocks),
+    ready: true,
+  };
+};
+
 export const useChapterRoleHits = (
   bookKey: string | null,
   tables: TTSRoleTable[],

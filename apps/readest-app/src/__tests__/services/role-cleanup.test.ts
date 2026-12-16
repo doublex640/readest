@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
+import type { TTSRoleTable } from '@/types/book';
 import { createRoleCharacter } from '@/services/tts/roleStore';
-import { planCleanupCandidates } from '@/services/tts/roleCleanup';
+import { planCleanupCandidates, speakerEvidenceOf } from '@/services/tts/roleCleanup';
 
 // LOCAL CUSTOMIZATION: who the cleanup pass is allowed to propose. The evidence
 // is the chapter on screen plus whatever the renderer holds, and the rules exist
@@ -79,5 +80,47 @@ describe('planCleanupCandidates', () => {
     }
     // A real name mentioned in the chapter stays protected.
     expect(plan.candidates.map((character) => character.name)).not.toContain('哈利');
+  });
+
+  it('accepts a descriptive name whose descriptor occurs in the text', () => {
+    const characters = cast('哈利', '披紫罗兰色斗篷的人');
+    const body = '过了几秒钟，他才发现这人披了一件紫罗兰色斗篷。哈利没吭声。';
+    const plan = planCleanupCandidates(characters, { chapterBody: body, bookBody: body });
+    expect(plan.zeroHit).toEqual([]);
+    expect(plan.candidates.map((character) => character.name)).not.toContain('披紫罗兰色斗篷的人');
+  });
+
+  it('still flags the descriptive name when its descriptor never occurs', () => {
+    const characters = cast('哈利', '披紫罗兰色斗篷的人');
+    const plan = planCleanupCandidates(characters, {
+      chapterBody: '哈利没吭声。',
+      bookBody: '哈利没吭声。',
+    });
+    expect(plan.zeroHit).toContain('披紫罗兰色斗篷的人');
+  });
+
+  it('treats stored speaker answers as evidence across paragraphs', () => {
+    const [harry, aunt] = cast('哈利', '德思礼太太');
+    const table = {
+      id: 't1',
+      title: 'T',
+      scope: 'book',
+      bookKey: 'b1',
+      characters: [harry!, aunt!],
+      speakerMap: {
+        savedAt: 1,
+        entries: { p1: ['哈利', null], p2: ['哈利'] },
+        blocks: [{ core: '某句对白', speaker: '德思礼太太' }],
+      },
+    } as unknown as TTSRoleTable;
+    const evidence = speakerEvidenceOf(table);
+    expect(evidence.get(harry!.id)).toBe(2);
+    expect(evidence.get(aunt!.id)).toBe(1);
+    const plan = planCleanupCandidates(table.characters, {
+      chapterBody: '空。',
+      locatedOf: (id) => evidence.get(id) || 0,
+    });
+    expect(plan.candidates).toEqual([]);
+    expect(plan.zeroHit).toEqual([]);
   });
 });
