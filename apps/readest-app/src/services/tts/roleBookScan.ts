@@ -376,6 +376,20 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
     }
   } finally {
     flush();
+    // Whole-book coverage is the gate for classifying no-dialogue roles: once
+    // every section has a ledger entry, the table's speaker map can be trusted
+    // to say who never speaks in this book.
+    const state = useTTSRoleStore.getState();
+    const ledger = state.bookConfig.roleScan ?? {};
+    if (
+      sections.length > 0 &&
+      sections.every((section, index) => !!ledger[String(section.id ?? index)])
+    ) {
+      const table = state.globalConfig.tables?.find((item) => item.id === tableId);
+      if (table?.speakerMap && table.speakerMap.complete !== true) {
+        state.setSpeakerMap(envConfig, tableId, { ...table.speakerMap, complete: true });
+      }
+    }
     progress.running = false;
     progress.stopped = summary.stopped || controller.signal.aborted;
     useTTSRoleStore.getState().setScan({ ...progress });

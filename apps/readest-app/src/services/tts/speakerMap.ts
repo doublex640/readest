@@ -414,6 +414,7 @@ export const replaceChapterSpeakerAnswers = (
     blocks: [...byCore.values()],
     ...(previous?.manual ? { manual: previous.manual } : {}),
     ...(model ? { model } : {}),
+    ...(previous?.complete ? { complete: true } : {}),
   };
 };
 
@@ -465,6 +466,7 @@ export const setManualSpeakerAnswer = (
     blocks,
     manual,
     ...(previous?.model ? { model: previous.model } : {}),
+    ...(previous?.complete ? { complete: true } : {}),
   };
 };
 
@@ -667,5 +669,6 @@ export const alignSpeakerMapToCast = (
     blocks,
     ...(Object.keys(manual).length ? { manual } : {}),
     ...(map.model ? { model: map.model } : {}),
+    ...(map.complete === true ? { complete: true } : {}),
   };
 };

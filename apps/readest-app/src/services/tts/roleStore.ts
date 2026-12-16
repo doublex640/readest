@@ -17,6 +17,7 @@ import type {
 } from '@/types/book';
 import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
 import { sanitizeAliases } from './roleAliases';
+import { zeroDialogueIdsOf } from './roleCleanup';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration.
 //
@@ -475,6 +476,7 @@ export const normalizeSpeakerMap = (raw: unknown): TTSRoleSpeakerMap | undefined
     blocks,
     ...(Object.keys(manual).length ? { manual } : {}),
     ...(source.model ? { model: String(source.model) } : {}),
+    ...(source.complete === true ? { complete: true } : {}),
   };
 };
 
@@ -503,6 +505,7 @@ export const mergeSpeakerMaps = (
     blocks: [...byCore.values()],
     ...(Object.keys(manual).length ? { manual } : {}),
     ...(incoming.model || base.model ? { model: incoming.model || base.model } : {}),
+    ...(base.complete === true && incoming.complete === true ? { complete: true } : {}),
   };
 };
 
@@ -921,6 +924,9 @@ export const assignRoleVoices = (
     .split('-')[0]!
     .toLowerCase();
   const codes = langCode ? [langCode] : [...byLang.keys()];
+  // A no-dialogue card reads nothing: keep whatever voice it already has, but
+  // do not assign one, occupy a pool candidate, or count it in the shortfall.
+  const zero = zeroDialogueIdsOf(table, lang);
   let characters = table.characters.map((character) => ({ ...character }));
   let assigned = 0;
 
@@ -937,6 +943,7 @@ export const assignRoleVoices = (
         // candidates run out.
         avoidRepeat && !overwrite
           ? characters
+              .filter((character) => !zero.has(character.id))
               .map((character) => voiceForLang(character, code)?.voiceUri)
               .filter((uri): uri is string => !!uri)
           : [],
@@ -945,6 +952,7 @@ export const assignRoleVoices = (
     }
     const usedSet = used;
     characters = characters.map((character) => {
+      if (zero.has(character.id)) return character;
       const existing = voiceForLang(character, code);
       // A hand-picked voice stays where the user put it, unless the caller
       // explicitly asked to overwrite. An automatic pick is fair game: that is

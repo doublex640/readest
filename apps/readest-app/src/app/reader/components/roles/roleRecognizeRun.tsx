@@ -29,6 +29,7 @@ import { nameGenderHint } from '@/services/tts/roleDetect';
 import { activeRoleTables, bookHashOf, bookScopeRival } from '@/services/tts/roleStore';
 import { extractBookCast } from '@/services/tts/roleCastExtract';
 import { findCharacterByName, replaceChapterSpeakerAnswers } from '@/services/tts/speakerMap';
+import { sectionSignature } from '@/services/tts/chapterText';
 import { isSameCharacterName } from '@/services/tts/roleNames';
 import { isCharacterNameInText } from '@/services/tts/roleNameGrounding';
 import { planFallbackFill, type FallbackFillPlan } from '@/services/tts/roleFallbackFill';
@@ -111,6 +112,40 @@ const currentSectionIndex = (bookKey: string): number => {
   const contents = view?.renderer?.getContents?.() ?? [];
   const index = (contents[0] as { index?: number } | undefined)?.index;
   return Number.isInteger(index) ? Number(index) : 0;
+};
+
+// Persist one section's speaker answers and record it in the scan ledger. A
+// single-section book is complete here; a multi-section book becomes complete
+// only when the background scan has covered the remaining sections. Until then
+// no card is classified as no-dialogue.
+const commitSectionSpeakerAnswers = (
+  envConfig: EnvConfigType | null,
+  bookKey: string,
+  tableId: string,
+  paragraphs: readonly string[],
+  answers: {
+    entries: Record<string, (string | null)[]>;
+    blocks: readonly { core: string; speaker: string }[];
+  },
+  model: string,
+  previous: Parameters<typeof replaceChapterSpeakerAnswers>[0],
+  answered: number,
+): void => {
+  const view = useReaderStore.getState().getView(bookKey);
+  const sections = view?.book?.sections ?? [];
+  const index = currentSectionIndex(bookKey);
+  const key = String(sections[index]?.id ?? index);
+  const next = replaceChapterSpeakerAnswers(previous, paragraphs, answers, model);
+  const stored = sections.length <= 1 ? { ...next, complete: true } : next;
+  useTTSRoleStore.getState().setSpeakerMap(envConfig, tableId, stored);
+  useTTSRoleStore.getState().setRoleScanEntries(envConfig, {
+    [key]: {
+      at: Date.now(),
+      sig: sectionSignature(paragraphs),
+      paras: paragraphs.length,
+      answered,
+    },
+  });
 };
 
 const bookTableOf = (
@@ -874,13 +909,16 @@ const recognizeSection = async (args: {
       else unresolved += 1;
     }
   }
-  useTTSRoleStore
-    .getState()
-    .setSpeakerMap(
-      envConfig,
-      live().id,
-      replaceChapterSpeakerAnswers(live().speakerMap, paragraphs, detected, model),
-    );
+  commitSectionSpeakerAnswers(
+    envConfig,
+    bookKey,
+    live().id,
+    paragraphs,
+    detected,
+    model,
+    live().speakerMap,
+    named,
+  );
 
   const summary =
     added > 0
@@ -1075,13 +1113,16 @@ export const detectSpeakersForBook = async (args: {
   for (const answers of Object.values(detected.entries)) {
     for (const answer of answers) if (answer) attributed += 1;
   }
-  useTTSRoleStore
-    .getState()
-    .setSpeakerMap(
-      envConfig,
-      live().id,
-      replaceChapterSpeakerAnswers(live().speakerMap, paragraphs, detected, model),
-    );
+  commitSectionSpeakerAnswers(
+    envConfig,
+    bookKey,
+    live().id,
+    paragraphs,
+    detected,
+    model,
+    live().speakerMap,
+    attributed,
+  );
   return { attributed, created };
 };
 

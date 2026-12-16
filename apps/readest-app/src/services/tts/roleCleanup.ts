@@ -73,6 +73,51 @@ export const speakerEvidenceOf = (
   return counts;
 };
 
+// LOCAL CUSTOMIZATION (zero-dialogue roles): once the whole book's speaker pass
+// has written answers for this table, a card with no attributed line is "no
+// dialogue": it stays in the cast (gender/age resolution, aliases, future
+// relationship graph) but is ordered last, labelled in the character table,
+// hidden from the assignment table and skipped by voice assignment / pool
+// occupancy / reading counts. Before the book is fully scanned every card is
+// treated as unknown so a hand-built table or an unscanned chapter is never
+// hidden.
+export const speakerMapHasEvidence = (table: TTSRoleTable | null | undefined): boolean => {
+  const map = table?.speakerMap;
+  return !!table && map?.complete === true;
+};
+
+export const zeroDialogueIdsOf = (
+  table: TTSRoleTable | null | undefined,
+  lang?: string,
+): Set<string> => {
+  if (!table || !speakerMapHasEvidence(table)) return new Set();
+  const counts = speakerEvidenceOf(table, lang);
+  return new Set(
+    table.characters
+      .filter((character) => (counts.get(character.id) ?? 0) <= 0)
+      .map((character) => character.id),
+  );
+};
+
+export const readingCharactersOf = (
+  table: TTSRoleTable | null | undefined,
+  lang?: string,
+): TTSRoleCharacter[] => {
+  if (!table) return [];
+  const zero = zeroDialogueIdsOf(table, lang);
+  if (!zero.size) return table.characters;
+  return table.characters.filter((character) => !zero.has(character.id));
+};
+
+/** Presentation order: cards with dialogue keep their order, no-dialogue last. */
+export const charactersWithDialogueFirst = (
+  characters: readonly TTSRoleCharacter[],
+  zeroIds: ReadonlySet<string>,
+): TTSRoleCharacter[] => {
+  if (!zeroIds.size) return [...characters];
+  return [...characters].sort((a, b) => Number(zeroIds.has(a.id)) - Number(zeroIds.has(b.id)));
+};
+
 export interface CleanupEvidence {
   /** The chapter on screen, whitespace stripped. */
   chapterBody: string;

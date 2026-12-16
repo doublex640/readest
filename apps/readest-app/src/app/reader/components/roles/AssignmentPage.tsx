@@ -12,6 +12,7 @@ import {
   voiceLang,
   voicesForCharacter,
 } from '@/services/tts/roleStore';
+import { zeroDialogueIdsOf } from '@/services/tts/roleCleanup';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
@@ -95,6 +96,15 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
     [ownTables],
   );
   const tables = useMemo(() => (table ? [table] : []), [table]);
+  // No-dialogue cards stay in the character table but never appear here: they
+  // take no voice and do not count as reading characters.
+  const readingCharacters = useMemo(() => {
+    if (!table) return [];
+    const zero = zeroDialogueIdsOf(table, lang);
+    return zero.size
+      ? table.characters.filter((character) => !zero.has(character.id))
+      : table.characters;
+  }, [table, lang]);
   const hits = useChapterRoleHits(currentBookKey, tables, lang);
   const voices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
   // Same precomputation as the pool page: one Set for the page instead of a
@@ -116,7 +126,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   const [query, setQuery] = useState('');
   const normalizedQuery = query.trim().toLocaleLowerCase();
   const matched = useMemo(() => {
-    const rows = table?.characters ?? [];
+    const rows = readingCharacters;
     if (!normalizedQuery) return rows;
     return rows.filter((character) => {
       const voice = voiceForLang(character, lang);
@@ -132,12 +142,12 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
         voiceLabel.toLocaleLowerCase().includes(normalizedQuery)
       );
     });
-  }, [table, normalizedQuery, lang, globalConfig.pool, voiceMeta, _]);
+  }, [readingCharacters, normalizedQuery, lang, globalConfig.pool, voiceMeta, _]);
   // A search term that only matched voices (no name / alias) gets a hint line
   // so the user knows why a row with an unrelated name is on screen.
   const voiceOnlyMatch = useMemo(() => {
     if (!normalizedQuery || !table) return false;
-    return (table.characters ?? []).some((character) => {
+    return readingCharacters.some((character) => {
       const voice = voiceForLang(character, lang);
       const voiceName = (globalConfig.pool ?? []).find(
         (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
@@ -151,7 +161,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
         !character.aliases.some((alias) => alias.toLocaleLowerCase().includes(normalizedQuery))
       );
     });
-  }, [table, normalizedQuery, lang, globalConfig.pool, voiceMeta, _]);
+  }, [readingCharacters, normalizedQuery, lang, globalConfig.pool, voiceMeta, _]);
 
   // Same bucket rule as the pool page: an entry without a stored language
   // falls back to the language its voice id resolves to, so older entries do
@@ -256,7 +266,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
 
   return (
     <div className='flex flex-col gap-4'>
-      {!table || table.characters.length === 0 ? (
+      {!table || readingCharacters.length === 0 ? (
         <>
           <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-6 text-center'>
             <p className='text-base-content/70 text-sm'>
@@ -335,7 +345,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             <div className='text-base-content/60 px-1 text-xs'>
               {_('{{count}} of {{total}} characters shown', {
                 count: matched.length,
-                total: table?.characters.length ?? 0,
+                total: readingCharacters.length,
               })}
               {voiceOnlyMatch ? ' · ' + _('matched by voice') : ''}
               {' · ' + _('bulk actions still apply to the whole table')}

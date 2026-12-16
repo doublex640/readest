@@ -659,6 +659,11 @@ export interface TTSRoleSpeakerMap {
   manual?: Record<string, Record<number, string>>;
   // The model that produced the answers, shown in the UI.
   model?: string;
+  // LOCAL CUSTOMIZATION (zero-dialogue roles): set once every section of the
+  // book has speaker answers (or the book is a single section). Only then can a
+  // card with no attributed line be called "no dialogue" without mistaking an
+  // unscanned chapter for silence.
+  complete?: boolean;
 }
 
 export interface TTSRoleTable {

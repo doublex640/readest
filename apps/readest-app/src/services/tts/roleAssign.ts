@@ -14,6 +14,7 @@ import type { AISettings } from '@/services/ai/types';
 import type { TTSRolePoolItem, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import { normalizeVoiceAge } from './voiceAge';
 import { aiAssignVoices, aiCreateReady } from './roleAi';
+import { zeroDialogueIdsOf } from './roleCleanup';
 import {
   assignRoleVoices,
   isPoolGroupEnabled,
@@ -125,7 +126,11 @@ export const planVoiceAssignments = async (
   if (avoidRepeat && !overwrite) {
     const occupied = new Set<string>();
     for (const table of tables) {
+      // A no-dialogue card reads nothing, so a stale voice on it must not
+      // consume a pool candidate for the speaking cast.
+      const zero = zeroDialogueIdsOf(table, code);
       for (const character of table.characters) {
+        if (zero.has(character.id)) continue;
         const existing = voiceForLang(character, code);
         if (!existing?.voiceUri) continue;
         occupied.add(existing.voiceUri);
@@ -153,7 +158,9 @@ export const planVoiceAssignments = async (
       candidates.map((item) => [`${item.engineId}|${item.voiceUri}`, item]),
     );
     for (const table of working) {
+      const zero = zeroDialogueIdsOf(table, code);
       const targets = table.characters.filter((character) => {
+        if (zero.has(character.id)) return false;
         const existing = voiceForLang(character, code);
         if (!existing?.voiceUri) return true;
         if (overwrite) return true;
@@ -233,7 +240,9 @@ export const planVoiceAssignments = async (
       overwrite,
     });
     ruleApplied += result.assigned;
+    const zero = zeroDialogueIdsOf(result.table, code);
     for (const character of result.table.characters) {
+      if (zero.has(character.id)) continue;
       const voice = voiceForLang(character, code);
       if (!voice?.voiceUri) {
         // Reported so the caller can say why a row still reads 「未分配音色」:

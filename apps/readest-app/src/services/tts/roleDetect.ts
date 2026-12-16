@@ -647,9 +647,17 @@ export const detectRolesInParagraph = (
     // speaker instead of speaking, so it is narration even though the block is
     // open. The quote stays open — the lines after it still belong to the block.
     const inQuoteGesture = hadOpen && isInQuoteGesture(text);
+    // A fragment that is only quote marks (an opening quote stranded at a
+    // paragraph edge) carries no spoken words and must not open a dialogue
+    // block or inherit a bystander's name.
+    const quoteOnly = !/[^“「『"”」』\s]/.test(text);
     const isDialogue =
       !inQuoteGesture &&
-      (hadOpen || marks.opens > 0 || LEADING_CLOSE.test(text) || tailOfQuote || stray);
+      (hadOpen ||
+        (marks.opens > 0 && !quoteOnly) ||
+        LEADING_CLOSE.test(text) ||
+        tailOfQuote ||
+        stray);
 
     // Block identity: an unterminated quote keeps its block; a sentence that
     // begins with a closing quote is the tail of the previous block (the
@@ -942,6 +950,42 @@ export const detectRolesInParagraph = (
   return out;
 };
 
+// Same sentence boundary as foliate's `getSentences` (#8217): UAX #29 keeps an
+// opening quote/bracket that directly follows 。！？ in the PREVIOUS sentence
+// (`摔。“ | 臭小子。”`). Moving the trailing Ps/Pi run to the next sentence makes
+// the chapter-level scan see exactly the sentences playback speaks; otherwise
+// `摔。“` is counted as a quoted line of its own and credited to a bystander.
+const TRAILING_OPENERS_RE = /[。！？][\p{Pe}\p{Pf}]*([\p{Ps}\p{Pi}]+)$/u;
+const ENDS_WITH_ABBREVIATION_RE =
+  /[\s.](?:Mrs?|Ms|Dr|Prof|Rev|St|Mt|Jr|Sr|No|Vol|Ch|Fig|pp?|[A-Z])\.\s*$/;
+
+const splitSentences = (
+  paragraph: string,
+  lang: string,
+  segmenterForLang: (lang: string) => Intl.Segmenter,
+): string[] => {
+  const parts = [...segmenterForLang(lang).segment(paragraph)].map((part) => ({
+    segment: part.segment,
+  }));
+  for (let i = 0; i < parts.length - 1; i += 1) {
+    const run = parts[i]!.segment.match(TRAILING_OPENERS_RE)?.[1];
+    if (!run) continue;
+    parts[i]!.segment = parts[i]!.segment.slice(0, -run.length);
+    parts[i + 1]!.segment = run + parts[i + 1]!.segment;
+  }
+  const merged: string[] = [];
+  let acc = '';
+  for (let i = 0; i < parts.length; i += 1) {
+    const part = parts[i]!;
+    acc += part.segment;
+    // An abbreviation/initial at the end of a segment stays with the next one.
+    if (i < parts.length - 1 && ENDS_WITH_ABBREVIATION_RE.test(` ${part.segment}`)) continue;
+    merged.push(acc);
+    acc = '';
+  }
+  return merged.map((sentence) => sentence.trim()).filter((sentence) => sentence.length > 0);
+};
+
 // A whole chapter, paragraph by paragraph. Only the character list's hit
 // counts use this (the speech pipeline detects per paragraph as it speaks);
 // the segmenter is injected so the caller can reuse the one foliate uses.
@@ -956,7 +1000,6 @@ const segmentChapter = (
   segmenterForLang: (lang: string) => Intl.Segmenter,
 ): { detected: DetectedRole[]; sentences: RoleSentence[] } => {
   if (!tables.length) return { detected: [], sentences: [] };
-  const segmenter = segmenterForLang(lang);
   const detected: DetectedRole[] = [];
   const sentences: RoleSentence[] = [];
   // One carry for the whole chapter, exactly like playback: a quote left open
@@ -965,9 +1008,12 @@ const segmentChapter = (
   // dialogue. A fresh carry per paragraph used to read those as narration.
   const carry = createRoleDetectCarry();
   for (const paragraph of paragraphs) {
-    const parts: RoleSentence[] = [...segmenter.segment(paragraph)]
-      .map((part, index) => ({ name: String(index), text: part.segment.trim() }))
-      .filter((sentence) => sentence.text.length > 0);
+    const parts: RoleSentence[] = splitSentences(paragraph, lang, segmenterForLang).map(
+      (text, index) => ({
+        name: String(index),
+        text,
+      }),
+    );
     if (!parts.length) continue;
     detected.push(...detectRolesInParagraph(parts, tables, carry));
     for (const part of parts) sentences.push(part);
@@ -995,14 +1041,16 @@ export const excludedSpeakersByParagraph = (
 ): Map<string, Set<string>> => {
   const out = new Map<string, Set<string>>();
   if (!tables.length) return out;
-  const segmenter = segmenterForLang(lang);
   // One carry for the chapter, exactly like playback: a quote left open at a
   // paragraph break keeps the next paragraph in dialogue.
   const carry = createRoleDetectCarry();
   for (const paragraph of paragraphs) {
-    const parts: RoleSentence[] = [...segmenter.segment(paragraph)]
-      .map((part, index) => ({ name: String(index), text: part.segment.trim() }))
-      .filter((sentence) => sentence.text.length > 0);
+    const parts: RoleSentence[] = splitSentences(paragraph, lang, segmenterForLang).map(
+      (text, index) => ({
+        name: String(index),
+        text,
+      }),
+    );
     if (!parts.length) continue;
     const ids = new Set<string>();
     for (const item of detectRolesInParagraph(parts, tables, carry)) {

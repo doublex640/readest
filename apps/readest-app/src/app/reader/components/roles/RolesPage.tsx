@@ -40,7 +40,13 @@ import {
   roleTimeoutOf,
   type AiMergeGroup,
 } from '@/services/tts/roleAi';
-import { planCleanupCandidates, speakerEvidenceOf } from '@/services/tts/roleCleanup';
+import {
+  charactersWithDialogueFirst,
+  planCleanupCandidates,
+  readingCharactersOf,
+  speakerEvidenceOf,
+  zeroDialogueIdsOf,
+} from '@/services/tts/roleCleanup';
 import {
   bookSectionCount,
   collectBookParagraphs,
@@ -181,6 +187,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
     );
   }, [tables, bookKey]);
   const hits = useChapterRoleHits(bookKey, activeTables, lang);
+  // No-dialogue cards (when the speaker pass has produced answers) are kept
+  // in the table but sorted last, labelled, and excluded from reading counts.
+  const zeroByTable = useMemo(() => {
+    const out = new Map<string, Set<string>>();
+    for (const table of tables) out.set(table.id, zeroDialogueIdsOf(table, lang));
+    return out;
+  }, [tables, lang]);
 
   // Cards render with this book's active table first; every other card keeps
   // its original relative order. Store actions still use `tables` directly —
@@ -991,7 +1004,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       case 'assign':
         title = _('Assign Voices');
         scope = _('Scope: every character in this book’s table ({{count}} characters).', {
-          count: characters,
+          count: readingCharactersOf(table ?? null, lang).length,
         });
         detail = _('Give every character in this book a voice from the pool.');
         requests = 0;
@@ -1336,6 +1349,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
           table.enabled !== false;
         const isGlobal = table.scope === 'global' && table.enabled !== false;
         const isOpen = !!expanded[table.id];
+        const zeroIds = zeroByTable.get(table.id) ?? new Set<string>();
+        const orderedCharacters = charactersWithDialogueFirst(table.characters, zeroIds);
+        const readingCount = table.characters.length - zeroIds.size;
         return (
           <div
             key={table.id}
@@ -1383,7 +1399,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
               <span aria-hidden='true' className='order-2 w-full shrink-0 sm:hidden' />
               <div className='order-3 flex min-w-0 items-center gap-1.5 sm:order-1'>
                 <span className='text-base-content/50 shrink-0 text-xs'>
-                  {_('{{count}} characters', { count: table.characters.length })}
+                  {_('{{count}} characters', { count: readingCount })}
                 </span>
                 {/* Speakers are part of the table, so a foreign card shows
                     whether attaching it will bring attribution data too. */}
@@ -1480,7 +1496,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     the header did not already say. */}
                 {table.characters.length > 0 && (
                   <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y -mx-3 border-t pt-0'>
-                    {table.characters.map((character) => {
+                    {orderedCharacters.map((character) => {
                       const voice = voiceForLang(character, lang);
                       const voiceName = store.globalConfig.pool?.find(
                         (item) =>
@@ -1525,6 +1541,14 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                       right after the name, not at the far end of
                                       the row; Edit/Delete are pushed to the tail. */}
                                   <AgeBadge age={character.age} label={_} />
+                                  {zeroIds.has(character.id) && (
+                                    <span
+                                      className='badge badge-ghost eink-bordered text-base-content/50 shrink-0 text-[10px] font-normal'
+                                      title={_('No dialogue')}
+                                    >
+                                      {_('No dialogue')}
+                                    </span>
+                                  )}
                                   {hits.byRole.get(character.id) ? (
                                     <span
                                       className='badge badge-sm badge-ghost eink-bordered shrink-0'
