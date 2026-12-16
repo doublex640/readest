@@ -5,7 +5,13 @@ import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import type { TTSRolePoolItem, TTSRoleVoice } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
-import { bookHashOf, poolFallbackVoice, voiceForLang, voiceLang } from '@/services/tts/roleStore';
+import {
+  bookHashOf,
+  poolFallbackVoice,
+  voiceForLang,
+  voiceLang,
+  voicesForCharacter,
+} from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
@@ -382,12 +388,27 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               // slot, which is why the resolution goes through `picks` rather
               // than through the pool candidates.
               const outsidePool = !!voice?.voiceUri && !inPool;
+              // LOCAL CUSTOMIZATION: the picker only offers voices matching the
+              // character's gender and (when both are known) age. The currently
+              // assigned voice stays in the list even when it no longer matches,
+              // so an existing assignment never renders as a blank/unselectable
+              // value — same protection as `outsidePool` above.
+              const eligible = voicesForCharacter(
+                candidates,
+                character.gender ?? '',
+                character.age ?? '',
+              );
+              const eligibleKeys = new Set(
+                eligible.map((item) => `${item.engineId}\u0000${item.voiceUri}`),
+              );
+              const currentKey = voiceOptionValue(voice);
+              const currentIneligible = !!currentKey && !eligibleKeys.has(currentKey);
               const entries: { value: string; voice: TTSRoleVoice | null; name?: string }[] = [
-                ...(outsidePool
+                ...(outsidePool || currentIneligible
                   ? [{ value: voiceOptionValue(voice), voice, name: voiceName }]
                   : []),
                 { value: '', voice: null },
-                ...candidates.map((item) => ({
+                ...eligible.map((item) => ({
                   value: `${item.engineId}\u0000${item.voiceUri}`,
                   voice: {
                     engineId: item.engineId,

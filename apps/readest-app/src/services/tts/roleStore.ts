@@ -15,7 +15,7 @@ import type {
   TTSUserPromptEntry,
   TTSUserPromptKind,
 } from '@/types/book';
-import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
+import { normalizeRoleAge, normalizeVoiceAge, voiceAgeOf } from './voiceAge';
 import { sanitizeAliases } from './roleAliases';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration.
@@ -820,6 +820,32 @@ export const pickPoolMatch = (
     if (sameAge) return sameAge;
   }
   return candidates[0];
+};
+
+// LOCAL CUSTOMIZATION: narrow the assignment dropdown to voices that match a
+// character. The picker is a *filter*, stricter than `pickPoolMatch` (which
+// always falls back so an automatic pass still fills every row): a character
+// with a known gender offers only that gender; one that also has an age offers
+// only voices of that gender AND age; one with neither keeps the whole list.
+// A voice with no catalog age is treated as unknown and excluded from an
+// age-restricted picker rather than slipping through as a wildcard — showing
+// a child voice to an elder role is exactly what the filter exists to stop.
+export const voicesForCharacter = (
+  candidates: readonly TTSRolePoolItem[],
+  gender: string,
+  age: string,
+): TTSRolePoolItem[] => {
+  const g = normalizeGender(gender);
+  const a = normalizeRoleAge(age) || normalizeVoiceAge(age);
+  if (!g && !a) return [...candidates];
+  return candidates.filter((item) => {
+    if (g && normalizeGender(item.gender) !== g) return false;
+    if (a) {
+      const itemAge = normalizeVoiceAge(item.age) || voiceAgeOf(item.engineId, item.voiceUri);
+      if (itemAge !== a) return false;
+    }
+    return true;
+  });
 };
 
 // One-off assignment from the pool into the characters, written back.

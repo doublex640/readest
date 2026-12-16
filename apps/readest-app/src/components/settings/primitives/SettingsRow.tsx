@@ -31,6 +31,9 @@ interface SettingsRowProps {
    *    wrapped content instead of floating between rows.
    */
   align?: 'center' | 'start';
+  /** Keep the primary label on one line (no line-clamp). For short labels that
+   *  would otherwise wrap their tail on a narrow phone. */
+  labelNowrap?: boolean;
   /** Greyed-out + non-interactive state. */
   disabled?: boolean;
   className?: string;
@@ -49,6 +52,7 @@ const SettingsRow: React.FC<SettingsRowProps> = ({
   children,
   asLabel = false,
   align = 'center',
+  labelNowrap = false,
   disabled = false,
   className,
   'data-setting-id': dataSettingId,
@@ -66,7 +70,7 @@ const SettingsRow: React.FC<SettingsRowProps> = ({
       )}
     >
       <div className='flex min-w-0 flex-col'>
-        <SettingLabel>{label}</SettingLabel>
+        <SettingLabel nowrap={labelNowrap}>{label}</SettingLabel>
         {description && (
           <span className='text-base-content/65 line-clamp-1 text-[0.8em] leading-snug'>
             {description}

@@ -1212,7 +1212,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
 
   return (
     <div className='flex flex-col gap-4'>
-      <BoxedList title={_('Multi-role Narration')}>
+      {/* LOCAL CUSTOMIZATION: drop the 「多角色朗读」 group title here — the
+          tabs above already name the feature, so the caption only repeated it.
+          The enable switch below stays. */}
+      <BoxedList>
         <SettingsRow label={_('Enable for this book')} className='pe-0'>
           <input
             type='checkbox'

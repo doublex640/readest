@@ -1361,16 +1361,14 @@ const AIPanel: React.FC = () => {
       </BoxedList>
 
       {/* LOCAL CUSTOMIZATION: the multi-role recognition block, right under
-          「测试连接」. Only 「AI 识别」 and the whole-book scan read these —
-          narration itself is unaffected, which is why they are not in the
-          multi-role panel next to the switch. */}
-      <BoxedList
-        title={_('Multi-role narration AI recognition')}
-        description={_(
-          'Applies to the 「AI Recognize」 button and the whole-book scan. Narration itself is not affected.',
-        )}
-      >
+          「测试连接」. These settings are read by every role AI step (the
+          「AI 识别」 flow, the whole-book scan and the five per-book buttons),
+          so they live here beside the connection rather than in the multi-role
+          panel next to the switch. The caption under the title was dropped:
+          it named only two of the entry points and was therefore misleading. */}
+      <BoxedList title={_('Multi-role narration AI recognition')}>
         <SettingsRow
+          labelNowrap
           label={_('Voice assignment temperature')}
           description={_(
             '0 = same voices every time; higher = a fresh mix on re-assignment. Other AI steps stay at 0.',
@@ -1401,6 +1399,7 @@ const AIPanel: React.FC = () => {
         </SettingsRow>
 
         <SettingsRow
+          labelNowrap
           label={_('Timeout per AI request (seconds)')}
           description={_('A local model can take longer; a timeout stops the run')}
         >
@@ -1423,28 +1422,7 @@ const AIPanel: React.FC = () => {
         </SettingsRow>
 
         <SettingsRow
-          label={_('Paragraphs per request')}
-          description={_('Fewer paragraphs per call means more calls')}
-        >
-          <input
-            type='number'
-            className='input input-sm role-setting-number w-16'
-            min={ROLE_BATCH_MIN}
-            max={ROLE_BATCH_MAX}
-            step={10}
-            value={roleBatch}
-            aria-label={_('Paragraphs per request')}
-            onChange={(event) => setRoleBatch(Number(event.target.value) || 0)}
-            onBlur={() =>
-              saveAiSetting(
-                'roleBatchSize',
-                Math.max(ROLE_BATCH_MIN, Math.min(ROLE_BATCH_MAX, roleBatch || ROLE_BATCH_DEFAULT)),
-              )
-            }
-          />
-        </SettingsRow>
-
-        <SettingsRow
+          labelNowrap
           label={_('Character limit per book')}
           description={_('Further names are not created; their lines read as generic dialogue')}
         >
@@ -1464,6 +1442,29 @@ const AIPanel: React.FC = () => {
                   ROLE_MAX_CHARACTERS_MIN,
                   Math.min(ROLE_MAX_CHARACTERS_MAX, roleMax || ROLE_MAX_CHARACTERS_DEFAULT),
                 ),
+              )
+            }
+          />
+        </SettingsRow>
+
+        <SettingsRow
+          labelNowrap
+          label={_('Paragraphs per request')}
+          description={_('Fewer paragraphs per call means more calls')}
+        >
+          <input
+            type='number'
+            className='input input-sm role-setting-number w-16'
+            min={ROLE_BATCH_MIN}
+            max={ROLE_BATCH_MAX}
+            step={10}
+            value={roleBatch}
+            aria-label={_('Paragraphs per request')}
+            onChange={(event) => setRoleBatch(Number(event.target.value) || 0)}
+            onBlur={() =>
+              saveAiSetting(
+                'roleBatchSize',
+                Math.max(ROLE_BATCH_MIN, Math.min(ROLE_BATCH_MAX, roleBatch || ROLE_BATCH_DEFAULT)),
               )
             }
           />

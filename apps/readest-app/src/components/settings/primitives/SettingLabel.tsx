@@ -7,7 +7,13 @@ type SettingLabelProps<T extends React.ElementType = 'span'> = {
   as?: T;
   children: React.ReactNode;
   className?: string;
-} & Omit<React.ComponentPropsWithoutRef<T>, 'as' | 'children' | 'className'>;
+  /**
+   * Keep the label on one line without the `line-clamp-2` ellipsis. For short
+   * setting labels that would otherwise wrap their last word onto a second
+   * line on a narrow phone. The caller must ensure the row has room.
+   */
+  nowrap?: boolean;
+} & Omit<React.ComponentPropsWithoutRef<T>, 'as' | 'children' | 'className' | 'nowrap'>;
 
 /**
  * Canonical primary label for a settings row / nav row / form field —
@@ -30,11 +36,19 @@ function SettingLabel<T extends React.ElementType = 'span'>({
   as,
   children,
   className,
+  nowrap = false,
   ...rest
 }: SettingLabelProps<T>) {
   const Tag = (as ?? 'span') as React.ElementType;
   return (
-    <Tag className={clsx('text-base-content line-clamp-2', className)} {...rest}>
+    <Tag
+      className={clsx(
+        'text-base-content',
+        nowrap ? 'whitespace-nowrap' : 'line-clamp-2',
+        className,
+      )}
+      {...rest}
+    >
       {children}
     </Tag>
   );
