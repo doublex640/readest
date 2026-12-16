@@ -3443,7 +3443,7 @@
   "Voice name or style": "音色名或风格",
   "Filter voices or styles": "筛选发音人或风格",
   "AI Recognize": "AI 识别",
-  "Runs the five steps in order: extract characters, fill genders, detect speakers, assign voices, then clean characters (including verifying aliases).": "按顺序走完五步：提取角色、补性别、识别说话人、分配音色，最后清洗角色（含别名核验）。",
+  "Runs the five steps in order: extract characters, fill genders, detect speakers, assign voices, then clean characters (including verifying aliases).": "按顺序走完五步：提取角色、清洗角色、补性别、识别说话人，最后分配音色。",
   "Also verifies aliases and removes ones that belong to another character.": "还会核验别名，并移除挂到别人名下的别名。",
   "AI added {{added}} characters, {{aliases}} aliases": "AI 识别完成：新增 {{added}} 个角色、{{aliases}} 个别名",
   "AI added {{added}} characters ({{skipped}} not found in the text)": "AI 识别完成：新增 {{added}} 个角色（{{skipped}} 个正文查无此名已跳过）",

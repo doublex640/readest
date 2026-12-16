@@ -244,7 +244,7 @@
   "Voice name or style": "Voice name or style",
   "Filter voices or styles": "Filter voices or styles",
   "AI Recognize": "AI Recognize",
-  "Runs the five steps in order: extract characters, fill genders, detect speakers, assign voices, then clean characters (including verifying aliases).": "Runs the five steps in order: extract characters, fill genders, detect speakers, assign voices, then clean characters (including verifying aliases).",
+  "Runs the five steps in order: extract characters, clean characters, fill genders, detect speakers, then assign voices.": "Runs the five steps in order: extract characters, clean characters, fill genders, detect speakers, then assign voices.",
   "Also verifies aliases and removes ones that belong to another character.": "Also verifies aliases and removes ones that belong to another character.",
   "AI added {{added}} characters, {{aliases}} aliases": "AI added {{added}} characters, {{aliases}} aliases",
   "AI added {{added}} characters ({{skipped}} not found in the text)": "AI added {{added}} characters ({{skipped}} not found in the text)",

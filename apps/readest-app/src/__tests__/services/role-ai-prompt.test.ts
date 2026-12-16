@@ -2,6 +2,7 @@ import { describe, expect, test } from 'vitest';
 import {
   AI_CREATE_SYSTEM_PROMPT,
   AI_SPEAKER_SYSTEM_PROMPT,
+  attributeAnswersToCast,
   parseRoles,
   promotePersonalRoleName,
   speakerPromptOf,
@@ -27,7 +28,8 @@ describe('create prompt (extract characters)', () => {
     // Occupation titles are not person names or aliases; only an unnamed
     // speaker keeps the title as the card name.
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('职业、职务、身份类通称');
-    expect(AI_CREATE_SYSTEM_PROMPT).toContain('不要另建以该通称为名的角色');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('不另列通称 role');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('不把通称写进 aliases');
   });
 });
 
@@ -133,5 +135,28 @@ describe('promotePersonalRoleName', () => {
     expect(roles.find((role) => role.name === '吉姆·麦古')?.aliases).toEqual([]);
     expect(roles.find((role) => role.name === '新闻播音员')).toBeUndefined();
     expect(roles.find((role) => role.name === '气象播音员')).toBeUndefined();
+    // The title is remembered out-of-band so a speaker answer using the title
+    // still reaches the named card, without ever becoming a visible alias.
+    expect(roles.find((role) => role.name === '泰德')?.titleLabels).toEqual(['新闻播音员']);
+    expect(roles.find((role) => role.name === '吉姆·麦古')?.titleLabels).toEqual(['气象播音员']);
+  });
+
+  test('speaker answers that use the title resolve to the named card', () => {
+    const table = {
+      id: 't1',
+      title: 'T',
+      updatedAt: 1,
+      characters: [
+        {
+          id: 'c1',
+          name: '泰德',
+          aliases: [],
+          titleLabels: ['新闻播音员'],
+          gender: 'male',
+          voiceByLang: {},
+        },
+      ],
+    } as never;
+    expect(attributeAnswersToCast(['新闻播音员', null], [table], 'zh-CN')).toEqual(['泰德', null]);
   });
 });

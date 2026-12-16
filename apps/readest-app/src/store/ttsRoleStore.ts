@@ -378,7 +378,12 @@ interface TTSRoleState {
   addFoundCharacters: (
     envConfig: EnvConfigType | null,
     tableId: string,
-    found: readonly { name: string; gender?: TTSRoleGender; aliases?: string[] }[],
+    found: readonly {
+      name: string;
+      gender?: TTSRoleGender;
+      aliases?: string[];
+      titleLabels?: string[];
+    }[],
   ) => { added: number; merged: number };
   updateCharacter: (
     envConfig: EnvConfigType | null,
@@ -989,6 +994,21 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
               merged.every((alias, index) => alias === next.aliases[index]);
             if (!unchanged) next = { ...next, aliases: merged };
           }
+          if (item.titleLabels?.length) {
+            const titles = [...new Set([...(next.titleLabels ?? []), ...item.titleLabels])]
+              .map((label) => String(label ?? '').trim())
+              .filter(
+                (label) =>
+                  label.length >= 2 && label !== next.name && !(next.aliases ?? []).includes(label),
+              )
+              .slice(0, 5);
+            if (
+              titles.length !== (next.titleLabels ?? []).length ||
+              titles.some((label, index) => label !== next.titleLabels?.[index])
+            ) {
+              next = { ...next, titleLabels: titles };
+            }
+          }
           if (next !== existing) {
             characters[index] = next;
             changed = true;
@@ -1003,6 +1023,13 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
         });
         const aliases = sanitizeAliases(item.aliases ?? [], created, characters);
         if (aliases.length) created.aliases = aliases;
+        const titleLabels = [...new Set(item.titleLabels ?? [])]
+          .map((label) => String(label ?? '').trim())
+          .filter(
+            (label) => label.length >= 2 && label !== created.name && !aliases.includes(label),
+          )
+          .slice(0, 5);
+        if (titleLabels.length) created.titleLabels = titleLabels;
         characters.push(created);
         added += 1;
         changed = true;

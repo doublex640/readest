@@ -97,4 +97,30 @@ describe("normalizeRoleConfig keeps a table's speakers", () => {
     } as never);
     expect(config.tables?.[0]?.speakerMap).toBeUndefined();
   });
+
+  test('hidden title labels survive reload and stay out of aliases', () => {
+    const config = normalizeRoleConfig({
+      scope: 'off',
+      tables: [
+        {
+          id: 't1',
+          title: '对话测试',
+          updatedAt: 5,
+          characters: [
+            {
+              id: 'c1',
+              name: '泰德',
+              aliases: [],
+              titleLabels: ['新闻播音员', '新闻播音员', '泰德'],
+              gender: 'male',
+              voiceByLang: {},
+            },
+          ],
+        },
+      ],
+    } as never);
+    const character = config.tables?.[0]?.characters[0];
+    expect(character?.titleLabels).toEqual(['新闻播音员']);
+    expect(character?.aliases).toEqual([]);
+  });
 });

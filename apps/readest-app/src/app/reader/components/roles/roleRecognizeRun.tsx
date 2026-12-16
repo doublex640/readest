@@ -166,7 +166,7 @@ export const useRoleRecognize = (options: {
   /** Runs the voice pass, including its own shortage dialog. */
   assignVoices: (table: TTSRoleTable) => Promise<void>;
   /** Runs the cleaning analysis (alias verify + delete/merge proposal) last. */
-  cleanup?: (table: TTSRoleTable) => Promise<void> | void;
+  cleanup?: (table: TTSRoleTable, options?: { silent?: boolean }) => Promise<void> | void;
 }): RecognizeRun => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
@@ -312,7 +312,9 @@ export const useRoleRecognize = (options: {
         if (!target || !cleanup || sectionStopRequested) return;
         say(_('Cleaning characters…'));
         try {
-          await cleanup(target);
+          // The one-stop flow cleans silently: only the standalone 「角色清洗」
+          // button asks the user to confirm a proposal.
+          await cleanup(target, { silent: true });
         } catch (err) {
           console.warn('[roles] cleanup after recognition failed', err);
         }
@@ -373,6 +375,17 @@ export const useRoleRecognize = (options: {
             );
             return;
           }
+          // Order: cast → cleanup → gender → speakers → voices. Cleanup runs
+          // right after the whole-book cast so wrong cards are gone before the
+          // later passes read the table.
+          await runCleanup(bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey));
+          if (sectionStopRequested) {
+            toast(
+              'warning',
+              `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
+            );
+            return;
+          }
         }
 
         const text = await withForegroundAi(async () => {
@@ -385,6 +398,9 @@ export const useRoleRecognize = (options: {
             _,
             shouldStop: sectionStopped,
             castDone,
+            afterCreate: async (target) => {
+              await runCleanup(target);
+            },
           });
           return summary;
         });
@@ -441,10 +457,8 @@ export const useRoleRecognize = (options: {
             rescan: wantsRescan,
             skipCurrent: true,
             _,
-            afterScan: () => runCleanup(table),
           });
         } else {
-          await runCleanup(table);
           toast('success', `${_('AI recognition finished')}：${text}${fallbackNote}`);
         }
       } catch (err) {
@@ -514,13 +528,6 @@ export const useRoleRecognize = (options: {
       lang,
       table,
       _,
-      afterScan: cleanup
-        ? async () => {
-            const liveTable =
-              bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey) ?? table;
-            await cleanup(liveTable);
-          }
-        : undefined,
     });
   }, [bookKey, envConfig, lang, _, cleanup]);
 
@@ -641,6 +648,8 @@ const recognizeSection = async (args: {
    * create prompt is not sent a second time for the open section.
    */
   castDone?: boolean;
+  /** Runs right after the create step, before gender/speaker (silent cleanup). */
+  afterCreate?: (table: TTSRoleTable) => Promise<void> | void;
 }): Promise<{ text: string; added: number; recognised: number }> => {
   const { envConfig, bookKey, lang, phase, _, shouldStop } = args;
   const stopped = () => (shouldStop ? shouldStop() : sectionStopped());
@@ -724,10 +733,14 @@ const recognizeSection = async (args: {
         ]
           .filter(Boolean)
           .slice(0, 10);
-        if (merged.length !== target.aliases.length) {
-          useTTSRoleStore
-            .getState()
-            .updateCharacter(envConfig, table.id, target.id, { aliases: merged });
+        const titles = [...new Set([...(target.titleLabels ?? []), ...(role.titleLabels ?? [])])]
+          .filter((label) => label && label !== target.name && !merged.includes(label))
+          .slice(0, 5);
+        const patch: { aliases?: string[]; titleLabels?: string[] } = {};
+        if (merged.length !== target.aliases.length) patch.aliases = merged;
+        if (titles.length !== (target.titleLabels ?? []).length) patch.titleLabels = titles;
+        if (Object.keys(patch).length) {
+          useTTSRoleStore.getState().updateCharacter(envConfig, table.id, target.id, patch);
         }
         continue;
       }
@@ -736,11 +749,22 @@ const recognizeSection = async (args: {
       recognised += 1;
       added += 1;
       const aliases = freshAliases.filter((alias) => alias !== name).slice(0, 10);
+      const titles = (role.titleLabels ?? [])
+        .filter((label) => label && label !== name && !aliases.includes(label))
+        .slice(0, 5);
       useTTSRoleStore.getState().updateCharacter(envConfig, table.id, made.created.id, {
         ...(aliases.length ? { aliases } : {}),
+        ...(titles.length ? { titleLabels: titles } : {}),
         ...(role.gender ? { gender: role.gender } : {}),
         ...(role.age ? { age: role.age } : {}),
       });
+    }
+  }
+
+  if (!args.castDone && args.afterCreate) {
+    await args.afterCreate(live());
+    if (stopped()) {
+      return { text: _('Stopped after the current step'), added, recognised };
     }
   }
 
@@ -1110,7 +1134,7 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
             )}
             <li>
               {_(
-                'Runs the five steps in order: extract characters, fill genders, detect speakers, assign voices, then clean characters (including verifying aliases).',
+                'Runs the five steps in order: extract characters, clean characters, fill genders, detect speakers, then assign voices.',
               )}
             </li>
             <li>

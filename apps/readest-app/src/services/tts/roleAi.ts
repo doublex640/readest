@@ -55,7 +55,7 @@ export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你�
 6. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名士兵"中的具名者）也算出场
 7. 带「的」的领属说法（如「某人的妻子」「某人的父亲」）指的是被领属的那个人，不能当成前面那个人的别名；「某某夫妇」「某某一家」这类合称指多人，也不是其中任何一个人的别名
 8. 先逐段找出每处双引号对白是谁说的，再把说话人都列进 roles：每处有台词的说话人都要出现，不能因为说话人没有真名、只用外貌、衣着、身份、职业或群体等描述性称呼指代就省略；name 用正文中对这个说话人的称呼（去掉数量词、指示词），不要另起名字。一群人的对白要把这群人按正文的统称列为 roles 里的一个独立角色，不要拆成个人；群体统称与其中某个单独出场的个人的描述性称呼是两个不同角色，不要合并或漏掉。输出前逐一核对每处双引号对白（包括紧跟在冒号后面的引号）的说话人是否都已在 roles 里，漏了要补上
-9. 职业、职务、身份类通称（如播音员、医生、老师、司机等）可能指很多不同的人：如果上下文能确定其中某个具名人物就是该通称所指的人，主名用其真实姓名，不要另建以该通称为名的角色，也不要把这类通称写成别名；正文用职业/身份通称指代人物时，要结合上下文把它对应到实际具名的同一个人，不要重复建卡。只有上下文始终没有给出该人姓名时，才用职业/身份通称作为主名
+9. 职业、职务、身份类通称（如播音员、医生、老师、司机等）可能指很多不同的人：结合上下文（谁在说、对白里在称呼谁、把发言交给谁）判断每个通称对应的姓名；同一个人只输出一条 role，name 用真实姓名，不另列通称 role，不把通称写进 aliases；对白里直呼的名字属于被称呼的另一人，不能写到说话人或第三人的别名里。只有全文始终没有给出姓名时，才用通称作主名
 
 只返回 JSON，不要其他文字。格式：
 {"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1, "age": "老年"}]}`;
@@ -230,6 +230,11 @@ export interface AiCharacterSuggestion {
   name: string;
   gender: TTSRoleGender;
   aliases: string[];
+  // LOCAL CUSTOMIZATION (not upstream): occupation / identity labels the model
+  // used for this person (「新闻播音员」 → 泰德). They are NOT aliases (a title can
+  // belong to many people), but remembering them lets speaker answers that use
+  // the title resolve to the named card instead of creating a duplicate card.
+  titleLabels?: string[];
   // LOCAL CUSTOMIZATION (not upstream): the model's age guess, same four bands
   // as a voice. '' means it had no clear clue — assignment then falls back to
   // the sex-only rule, which is the old behaviour.
@@ -333,10 +338,17 @@ export const parseRoles = (raw: string): AiCharacterSuggestion[] => {
   }
   // Occupation labels are never names/aliases: promote the personal name when
   // the model filed it as an alias of a title card, then run the usual check.
+  // Remember the dropped title on the suggestion (NOT as an alias) so a later
+  // speaker pass can resolve 「新闻播音员」 to the named card.
   for (const role of out) {
+    const labels = [role.name, ...role.aliases]
+      .map((label) => label.trim())
+      .filter((label) => label && ROLE_TITLE_NAME.test(label));
     const normalized = promotePersonalRoleName(role.name, role.aliases);
     role.name = normalized.name;
     role.aliases = normalized.aliases;
+    const kept = [...new Set(labels)].filter((label) => label !== role.name);
+    if (kept.length) role.titleLabels = kept;
   }
   // The batch is the table these names have to live in: an alias that wraps
   // another character's full name (`李萍的丈夫郭啸天`) names two people, and the
@@ -359,6 +371,11 @@ const mergeSuggestions = (batches: AiCharacterSuggestion[][]): AiCharacterSugges
       // later batch without the clue cannot erase it.
       if (!existing.age && suggestion.age) existing.age = suggestion.age;
       existing.aliases = [...new Set([...existing.aliases, ...suggestion.aliases])].slice(0, 10);
+      if (suggestion.titleLabels?.length) {
+        existing.titleLabels = [
+          ...new Set([...(existing.titleLabels ?? []), ...suggestion.titleLabels]),
+        ].slice(0, 5);
+      }
     }
   }
   return [...byName.values()];
@@ -628,8 +645,37 @@ export const attributeAnswersToCast = (
   if (!tables?.length) return answers;
   return answers.map((name) => {
     if (!name) return name;
-    return findCharacterByName(name, tables, lang)?.character.name ?? name;
+    const found = findCharacterByName(name, tables, lang);
+    if (found) return found.character.name;
+    const wanted = name.trim();
+    for (const table of tables) {
+      for (const character of table.characters) {
+        if ((character.titleLabels ?? []).some((label) => label.trim() === wanted)) {
+          return character.name;
+        }
+      }
+    }
+    return name;
   });
+};
+
+/** Cast sheet appended to the speaker pass so the model answers card names. */
+const speakerCastHint = (tables: readonly TTSRoleTable[] | undefined): string => {
+  const lines: string[] = [];
+  for (const table of tables ?? []) {
+    for (const character of table.characters) {
+      const name = String(character.name || '').trim();
+      if (!name) continue;
+      const labels = [...(character.aliases ?? []), ...(character.titleLabels ?? [])]
+        .map((label) => String(label || '').trim())
+        .filter((label, index, all) => label && label !== name && all.indexOf(label) === index);
+      lines.push(labels.length ? `- ${name}（也可称：${labels.join('、')}）` : `- ${name}`);
+      if (lines.length >= 80) break;
+    }
+    if (lines.length >= 80) break;
+  }
+  if (!lines.length) return '';
+  return `\n\n本书角色表已有角色（主名；括号内是正文可能用来指代同一人的称呼，回答时只写主名）：\n${lines.join('\n')}`;
 };
 
 // Two shapes arrive here: the current array (one name per quoted block) and the
@@ -1265,7 +1311,7 @@ export async function aiDetectSpeakers(
   // once, the same spread as thinking on — the only recurring miss (「第几站台？」)
   // happens with either setting and is left for per-line reassignment.
   const providerOptions = noThinkProviderOptions(aiSettings);
-  const system = speakerSystemPrompt(aiSettings, bookPrompt);
+  const system = `${speakerSystemPrompt(aiSettings, bookPrompt)}${speakerCastHint(tables)}`;
 
   const entries: Record<string, SpeakerAnswers> = {};
   const blocks: { core: string; speaker: string }[] = [];

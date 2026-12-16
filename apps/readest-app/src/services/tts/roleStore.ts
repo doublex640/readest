@@ -335,6 +335,22 @@ export const isPoolSchemeDirty = (
   return !poolSchemeItemsEqual(poolItemsForLang(config?.pool, lang), scheme.items);
 };
 
+// Hidden title labels (「新闻播音员」 for 泰德) are kept apart from aliases: a
+// title is not a nickname and must not show up as one, but keeping it lets a
+// speaker answer or narration tag using the title resolve to this card.
+const cleanTitleLabels = (labels: unknown, name: string, aliases: readonly string[]): string[] => {
+  if (!Array.isArray(labels)) return [];
+  const out: string[] = [];
+  for (const value of labels) {
+    const label = String(value ?? '').trim();
+    if (!label || label.length < 2 || label === name || aliases.includes(label)) continue;
+    if (out.includes(label)) continue;
+    out.push(label);
+    if (out.length >= 5) break;
+  }
+  return out;
+};
+
 export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleCharacter | null => {
   const name = String(raw.name || '')
     .trim()
@@ -347,13 +363,16 @@ export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleC
   }
   const gender = normalizeGender(raw.gender);
   const age = normalizeVoiceAge(raw.age);
+  const aliases = sanitizeAliases(raw.aliases, { name, gender });
+  const titleLabels = cleanTitleLabels(raw.titleLabels, name, aliases);
   return {
     id: String(raw.id || makeRoleId()),
     name,
     // 「郭啸天的妻子李氏」 describes somebody else; keeping it as his alias would
     // read his wife's lines in his voice. The rest of the table is not visible
     // here — `normalizeRoleTable` re-runs the check with every character in hand.
-    aliases: sanitizeAliases(raw.aliases, { name, gender }),
+    aliases,
+    ...(titleLabels.length ? { titleLabels } : {}),
     gender,
     ...(age ? { age } : {}),
     color: String(raw.color || ''),

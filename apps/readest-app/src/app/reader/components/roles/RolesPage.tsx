@@ -257,6 +257,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // L189: aliases the model identified as belonging to someone else, per card.
     aliasRemovals: { name: string; aliases: string[] }[];
   } | null>(null);
+  type CleanupProposal = NonNullable<typeof cleanupProposal>;
   const [aiBusy, setAiBusy] = useState(false);
   // Which card is running its own 「分配音色」 pass; the buttons share one busy
   // slot so two passes never write the same table at once.
@@ -480,7 +481,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
   //      heard speaking, is real. It is never proposed, whatever the model says.
   //   ③ model    — only the remaining suspects go to the model, and the user
   //      still confirms every deletion.
-  const handleCleanup = async (table: TTSRoleTable) => {
+  const handleCleanup = async (table: TTSRoleTable, options?: { silent?: boolean }) => {
+    const silent = options?.silent === true;
     if (!table.characters.length) {
       toast('warning', _('No characters to clean in this table'));
       return;
@@ -516,10 +518,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
         const fixed = pruned.table.characters.find((character) => character.id === item.id);
         if (fixed) updateCharacter(envConfig, table.id, item.id, { aliases: fixed.aliases });
       }
-      toast(
-        'success',
-        _('Pruned {{count}} wrongly matched aliases', { count: pruned.removed.length }),
-      );
+      if (!silent) {
+        toast(
+          'success',
+          _('Pruned {{count}} wrongly matched aliases', { count: pruned.removed.length }),
+        );
+      }
     }
     const live = pruned.table;
 
@@ -638,13 +642,15 @@ const RolesPage: React.FC<RolesPageProps> = ({
     }
 
     if (!names.length && !merges.length && !aliasRemovals.length) {
-      toast(
-        'warning',
-        aiReady ? _('Nothing to remove') : _('AI is not configured, so only the alias check ran'),
-      );
+      if (!silent) {
+        toast(
+          'warning',
+          aiReady ? _('Nothing to remove') : _('AI is not configured, so only the alias check ran'),
+        );
+      }
       return;
     }
-    setCleanupProposal({
+    const proposal: CleanupProposal = {
       tableId: table.id,
       names,
       aiNames: aiNames.filter((name) => !zeroHit.includes(name) && !nonNames.includes(name)),
@@ -652,22 +658,26 @@ const RolesPage: React.FC<RolesPageProps> = ({
       pruned: pruned.removed,
       merges,
       aliasRemovals,
-    });
+    };
+    if (silent) {
+      applyCleanupProposal(proposal);
+      return;
+    }
+    setCleanupProposal(proposal);
   };
 
-  const commitCleanup = () => {
-    if (!cleanupProposal) return;
+  const applyCleanupProposal = (proposal: CleanupProposal) => {
     const table = useTTSRoleStore
       .getState()
-      .globalConfig.tables?.find((item) => item.id === cleanupProposal.tableId);
+      .globalConfig.tables?.find((item) => item.id === proposal.tableId);
     let removed = 0;
     // A card that owns attributed dialogue is never deleted by cleanup: losing
     // it would turn those lines back to 未识别 until the speaker pass ran again.
     const speaking = speakerEvidenceOf(table ?? null, lang);
     for (const character of table?.characters ?? []) {
-      if (!cleanupProposal.names.includes(character.name)) continue;
+      if (!proposal.names.includes(character.name)) continue;
       if ((speaking.get(character.id) ?? 0) > 0) continue;
-      removeCharacter(envConfig, cleanupProposal.tableId, character.id);
+      removeCharacter(envConfig, proposal.tableId, character.id);
       removed += 1;
     }
 
@@ -676,16 +686,27 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // the surviving card by alias, so playback does not fall back to a generic
     // voice in the gap between the two writes.
     let merged = 0;
-    for (const group of cleanupProposal.merges ?? []) {
+    for (const group of proposal.merges ?? []) {
       const primary = table?.characters.find((item) => item.name === group.primary);
       if (!primary) continue;
       const folded = table?.characters.filter((item) => group.names.includes(item.name)) ?? [];
       const aliases = [
         ...new Set([...primary.aliases, ...group.names, ...folded.flatMap((item) => item.aliases)]),
       ].filter((name) => name !== primary.name);
-      updateCharacter(envConfig, cleanupProposal.tableId, primary.id, { aliases });
+      const titleLabels = [
+        ...new Set([
+          ...(primary.titleLabels ?? []),
+          ...folded.flatMap((item) => item.titleLabels ?? []),
+        ]),
+      ]
+        .filter((label) => label && label !== primary.name && !aliases.includes(label))
+        .slice(0, 5);
+      updateCharacter(envConfig, proposal.tableId, primary.id, {
+        aliases,
+        ...(titleLabels.length ? { titleLabels } : {}),
+      });
       for (const item of folded) {
-        removeCharacter(envConfig, cleanupProposal.tableId, item.id);
+        removeCharacter(envConfig, proposal.tableId, item.id);
         merged += 1;
       }
     }
@@ -694,17 +715,17 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // names as aliases) are preserved and only the listed wrong ones are left
     // out. Runs after merges for the same reason.
     let aliasesCleaned = 0;
-    for (const item of cleanupProposal.aliasRemovals ?? []) {
+    for (const item of proposal.aliasRemovals ?? []) {
       const fresh = useTTSRoleStore
         .getState()
-        .globalConfig.tables?.find((entry) => entry.id === cleanupProposal.tableId);
+        .globalConfig.tables?.find((entry) => entry.id === proposal.tableId);
       const character = fresh?.characters.find((entry) => entry.name === item.name);
       if (!character) continue;
       const drop = new Set(item.aliases);
       const before = character.aliases ?? [];
       const kept = before.filter((alias) => !drop.has(alias));
       if (kept.length === before.length) continue;
-      updateCharacter(envConfig, cleanupProposal.tableId, character.id, { aliases: kept });
+      updateCharacter(envConfig, proposal.tableId, character.id, { aliases: kept });
       aliasesCleaned += before.length - kept.length;
     }
     setCleanupProposal(null);
@@ -714,7 +735,14 @@ const RolesPage: React.FC<RolesPageProps> = ({
     if (aliasesCleaned) {
       parts.push(_('Removed {{count}} wrongly attached aliases', { count: aliasesCleaned }));
     }
-    toast('success', parts.join('；') || _('Nothing changed'));
+    if (removed || merged || aliasesCleaned) {
+      toast('success', parts.join('；'));
+    }
+  };
+
+  const commitCleanup = () => {
+    if (!cleanupProposal) return;
+    applyCleanupProposal(cleanupProposal);
   };
 
   // LOCAL CUSTOMIZATION (L124): the four remaining single steps. Each targets

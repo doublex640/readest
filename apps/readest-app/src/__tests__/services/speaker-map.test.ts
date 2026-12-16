@@ -81,6 +81,27 @@ describe('findCharacterByName', () => {
     expect(findCharacterByName(null, tables)).toBeNull();
   });
 
+  test('hidden title label resolves to the named card', () => {
+    // 「新闻播音员」 is not stored as an alias of 泰德 (a title can belong to
+    // anyone), but a speaker answer using the title must still reach 泰德.
+    const titled = [
+      {
+        ...table,
+        characters: [
+          {
+            id: 'c-ted',
+            name: '泰德',
+            aliases: [],
+            titleLabels: ['新闻播音员'],
+            gender: 'male',
+            voiceByLang: {},
+          },
+        ],
+      },
+    ] as unknown as TTSRoleTable[];
+    expect(findCharacterByName('新闻播音员', titled)?.character.id).toBe('c-ted');
+  });
+
   test('a duplicate name resolves to the entry that has a voice', () => {
     // Rebuilding a cast leaves the same person twice: one entry carries the
     // voice the user assigned, the other was added later and has none. Picking

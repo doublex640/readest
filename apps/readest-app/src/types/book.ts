@@ -617,6 +617,11 @@ export interface TTSRoleCharacter {
   id: string;
   name: string;
   aliases: string[];
+  // LOCAL CUSTOMIZATION (not upstream): occupation / identity labels that the
+  // cast pass saw this person called by (「新闻播音员」 for 泰德). Kept out of
+  // `aliases` on purpose — a title can belong to many people — but remembered
+  // so speaker answers and playback tags using the title still reach this card.
+  titleLabels?: string[];
   gender: TTSRoleGender;
   // LOCAL CUSTOMIZATION (not upstream): the age band the role reads as, using
   // the same four values as `TTSRoleVoice.age`, so assignment can pick a voice

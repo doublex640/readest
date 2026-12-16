@@ -488,7 +488,7 @@ export const dialogueBlockIndexOf = (paragraph: string, sentence: string): numbe
 };
 
 const namesOfCharacter = (character: TTSRoleCharacter): string[] =>
-  [character.name, ...(character.aliases ?? [])]
+  [character.name, ...(character.aliases ?? []), ...(character.titleLabels ?? [])]
     .map((name) => String(name || '').trim())
     .filter(Boolean);
 

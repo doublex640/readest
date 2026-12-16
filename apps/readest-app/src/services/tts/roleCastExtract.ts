@@ -24,6 +24,7 @@ interface CastChip {
   count: number;
   gender?: TTSRoleGender;
   aliases?: string[];
+  titleLabels?: string[];
 }
 
 export interface ExtractBookCastOptions {
@@ -88,6 +89,7 @@ export const extractBookCast = async (
           count: 0,
           ...(item.gender ? { gender: item.gender } : {}),
           ...(item.aliases?.length ? { aliases: item.aliases } : {}),
+          ...(item.titleLabels?.length ? { titleLabels: item.titleLabels } : {}),
         }));
       if (names.length) aiComplete = true;
       else names = ruleNames();
