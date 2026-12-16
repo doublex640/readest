@@ -36,7 +36,7 @@ import { getLocale } from '@/utils/misc';
 import { getPDFSpeechLang } from '@/utils/lang';
 import { estimateTTSTime } from '@/utils/ttsTime';
 import { TTS_VOICE_STYLE_CHANGED } from '@/services/tts/voiceStyleSettings';
-import { pageBreakFraction } from '@/utils/ttsPageFollow';
+import { pageAxisOffset, pageBreakFraction } from '@/utils/ttsPageFollow';
 import { getTextSubRange, rangeTextExcludingInert } from '@/services/tts/wordHighlight';
 import { releaseUnblockAudio, ttsMediaBridge, unblockAudio } from '@/services/tts/ttsMediaBridge';
 import { getCompiledReplaceRules } from '@/store/ttsReplaceStore';
@@ -489,6 +489,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       if (!view || view.renderer.scrolled) return;
 
       const axis = view.renderer.sideProp === 'height' ? 'y' : 'x';
+      // The paginator sets dir="rtl" on itself only for pages read right to left.
+      const rtl = view.renderer.getAttribute('dir') === 'rtl';
+      const docElement = sentenceRange.startContainer.ownerDocument?.documentElement;
       const text = rangeTextExcludingInert(sentenceRange);
 
       // Is the character at `offset` laid out past the trailing edge of the
@@ -497,8 +500,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       const isBeyondPage = (offset: number) => {
         const charRange = getTextSubRange(sentenceRange, offset, offset + 1);
         const rect = charRange?.getBoundingClientRect();
-        if (!rect || (rect.width === 0 && rect.height === 0)) return false;
-        return rect[axis] >= view.renderer.end;
+        if (!rect || !docElement || (rect.width === 0 && rect.height === 0)) return false;
+        const docRect = docElement.getBoundingClientRect();
+        return pageAxisOffset(rect, docRect, axis, rtl) >= view.renderer.end;
       };
 
       const breakAt = () => pageBreakFraction(text.length, isBeyondPage);
@@ -1209,7 +1213,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         ttsController.pairedAudiobook = bookData.config?.audiobook;
         const { book } = bookData;
         ttsController.loadOverlayRecording = () =>
-          loadOverlayRecording(appService, book, view.book);
+          loadOverlayRecording(appService, book, view.book, bookData.config?.audiobook);
         ttsControllerRef.current = ttsController;
         setTtsController(ttsController);
         ttsSessionManager.claim(bookKey, ttsController, {

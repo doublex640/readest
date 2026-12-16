@@ -1,6 +1,11 @@
 import { FoliateView, ViewTTS } from '@/types/view';
 import { AppService } from '@/types/system';
-import type { PageInfo, PairedAudiobook, PairedAudiobookAbsSource } from '@/types/book';
+import type {
+  PageInfo,
+  PairedAudiobook,
+  PairedAudiobookAbsSource,
+  PairedAudiobookBookOrbitSource,
+} from '@/types/book';
 import { SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
@@ -34,6 +39,7 @@ import {
 } from './speakerMap';
 import type { RoleVoiceSource } from './roleStore';
 import { expandRangeOverRuby } from '@/utils/ruby';
+import { getTextFromRange } from '@/utils/sel';
 import { WebSpeechClient } from './WebSpeechClient';
 import { NativeTTSClient } from './NativeTTSClient';
 import { EdgeTTSClient } from './EdgeTTSClient';
@@ -72,6 +78,7 @@ import {
   MediaOverlaySection,
   MediaOverlayTTS,
   MEDIA_OVERLAY_VOICE_ID,
+  type OverlayLocalTrack,
   type OverlayRecording,
   paragraphRangeOf,
 } from './mediaOverlay';
@@ -123,6 +130,15 @@ const BUFFERING_SHOWN_AFTER_MS = 1000;
 // How long a paused session keeps the audio keep-alive, as long as Media3
 // keeps a paused player in the foreground.
 const PAUSED_KEEP_ALIVE_MS = 10 * 60 * 1000;
+
+// getSentences enumerates every segment; parseSSMLMarks drops the ones that
+// carry no speech (punctuation- or symbol-only lines like "* * *", empty
+// separators). A section manifest lists only the speakable ones, or a section
+// with any such separator could never complete.
+const isSpeakable = (text: string) => {
+  const trimmed = text.trim();
+  return trimmed.length > 0 && !/^[\p{P}\p{S}]+$/u.test(trimmed);
+};
 
 const isSameRange = (a: Range, b: Range) =>
   a.startContainer.ownerDocument === b.startContainer.ownerDocument &&
@@ -344,6 +360,9 @@ export class TTSController extends EventTarget {
   // clamp then froze the countdown until real playback caught up. Reporting
   // anchor + chunk position keeps the sounding sentence's start fixed.
   #speakAnchorSec: number | null = null;
+  // Upstream #8737: the section-manifest ordinal of each timeline sentence
+  // (-1 when the sentence has nothing speakable). Feeds recordMark's cache key.
+  #manifestOrdinals: number[] = [];
   #currentSentenceIndex: number = -1;
   #seekByQueue: Promise<void> = Promise.resolve();
   // Set while an utterance has been handed to the client but no audio has been
@@ -886,7 +905,8 @@ export class TTSController extends EventTarget {
   }
 
   #usesPairedAudiobook(book: FoliateView['book']): boolean {
-    return this.#pairedAudiobookAvailable(book);
+    // An audio-stripped ebook's own timings for the paired audiobook win.
+    return !this.#overlayRecording && this.#pairedAudiobookAvailable(book);
   }
 
   #attachNarrationSource(book: FoliateView['book']): void {
@@ -902,43 +922,39 @@ export class TTSController extends EventTarget {
         return;
       }
       if (source?.kind === 'bookorbit') {
-        // Streamed like the above, but the tracks cannot be handed to a media
-        // element as URLs at all: BookOrbit marks its audio
-        // `Cross-Origin-Resource-Policy: same-origin`, so `loadTrack` fetches
-        // each one natively and the composite plays it from a blob.
         this.ttsMediaOverlayClient.attachSource({
           ...(narrator ? { narrator } : {}),
           textHighlight: false,
-          resolveTracks: async () =>
-            (await import('@/services/bookorbit/narration')).bookOrbitNarrationTracks(source),
-          loadTrack: async (path) =>
-            (await import('@/services/bookorbit/narration')).loadBookOrbitTrack(path),
-          loadBlob: async () => {
-            throw new Error('BookOrbit server not found');
-          },
+          ...this.#bookOrbitStream(source),
         });
         return;
       }
       this.ttsMediaOverlayClient.attachSource({
         ...(narrator ? { narrator } : {}),
         textHighlight: false,
-        loadBlob: async (href) => await this.appService!.openFile(href, 'Books'),
-        resolveUrl: async (href) => {
-          const appService = this.appService!;
-          if (appService.appPlatform !== 'tauri' || appService.isMobileApp) return null;
-          const path = await appService.resolveFilePath(href, 'Books');
-          const { getLocalMediaUrl } = await import('@/services/audiobook/mediaProxy');
-          return (await getLocalMediaUrl(path, audioType(href))) ?? convertFileSrc(path);
-        },
-        resolvePath: async (href) => await this.appService!.resolveFilePath(href, 'Books'),
+        ...this.#localAudioSource(),
       });
       return;
     }
     if (this.#overlayRecording) {
-      const { source, narrator = book.media?.narrator } = this.#overlayRecording;
+      const { source, localTracks, narrator = book.media?.narrator } = this.#overlayRecording;
+      if (source?.kind === 'audiobookshelf') {
+        this.ttsMediaOverlayClient.attachSource({
+          ...(narrator ? { narrator } : {}),
+          ...this.#absStream(source),
+        });
+        return;
+      }
+      if (source?.kind === 'bookorbit') {
+        this.ttsMediaOverlayClient.attachSource({
+          ...(narrator ? { narrator } : {}),
+          ...this.#bookOrbitStream(source),
+        });
+        return;
+      }
       this.ttsMediaOverlayClient.attachSource({
         ...(narrator ? { narrator } : {}),
-        ...this.#absStream(source),
+        ...this.#localAudioSource(localTracks),
       });
       return;
     }
@@ -962,6 +978,87 @@ export class TTSController extends EventTarget {
         throw new Error('Audiobookshelf server not found');
       },
     };
+  }
+
+  // Streamed like ABS, but the tracks cannot be handed to a media element as
+  // URLs at all: BookOrbit marks its audio
+  // `Cross-Origin-Resource-Policy: same-origin`, so `loadTrack` fetches each
+  // one natively and the composite plays it from a blob.
+  #bookOrbitStream(source: PairedAudiobookBookOrbitSource) {
+    return {
+      resolveTracks: async () =>
+        (await import('@/services/bookorbit/narration')).bookOrbitNarrationTracks(source),
+      loadTrack: async (path: string) =>
+        (await import('@/services/bookorbit/narration')).loadBookOrbitTrack(path),
+      loadBlob: async () => {
+        throw new Error('BookOrbit server not found');
+      },
+    };
+  }
+
+  // A paired audiobook on the device. Several files paired with an
+  // audio-stripped ebook play as one timeline: from their paths on mobile,
+  // through the loopback proxy on desktop, from blobs on the web.
+  #localAudioSource(localTracks?: OverlayLocalTrack[]) {
+    const appService = this.appService!;
+    if (localTracks?.length) {
+      const isMobileTauri = appService.appPlatform === 'tauri' && appService.isMobileApp;
+      return {
+        resolveTracks: async () => {
+          if (appService.appPlatform === 'tauri') {
+            const resolvedPaths = await Promise.all(
+              localTracks.map((track) => appService.resolveFilePath(track.path, 'Books')),
+            );
+            if (isMobileTauri) {
+              return localTracks.map((track, i) => ({
+                url: resolvedPaths[i]!,
+                startOffset: track.startOffset,
+                duration: track.duration,
+              }));
+            }
+            const { getLocalMediaUrl } = await import('@/services/audiobook/mediaProxy');
+            const proxyUrls = await Promise.all(
+              localTracks.map((track, i) =>
+                getLocalMediaUrl(resolvedPaths[i]!, audioType(track.path)),
+              ),
+            );
+            // Use the loopback proxy only when every track resolves cleanly;
+            // mixing http:// URLs with relative paths would break HtmlAudioClock.
+            const allProxied = proxyUrls.every((url): url is string => !!url);
+            return localTracks.map((track, i) => ({
+              url: allProxied ? proxyUrls[i]! : track.path,
+              startOffset: track.startOffset,
+              duration: track.duration,
+            }));
+          }
+          return localTracks.map((track) => ({
+            url: track.path,
+            startOffset: track.startOffset,
+            duration: track.duration,
+          }));
+        },
+        ...(isMobileTauri
+          ? {}
+          : {
+              loadTrack: async (path: string) => {
+                const blob = await appService.openFile(path, 'Books');
+                return blob.type ? blob : new Blob([blob], { type: audioType(path) });
+              },
+            }),
+        loadBlob: async () => {
+          throw new Error('Local audiobook tracks unavailable');
+        },
+      };
+    }
+    const resolveUrl = async (href: string): Promise<string | null> => {
+      if (appService.appPlatform !== 'tauri' || appService.isMobileApp) return null;
+      const path = await appService.resolveFilePath(href, 'Books');
+      const { getLocalMediaUrl } = await import('@/services/audiobook/mediaProxy');
+      return (await getLocalMediaUrl(path, audioType(href))) ?? convertFileSrc(path);
+    };
+    const loadBlob = async (href: string) => await appService.openFile(href, 'Books');
+    const resolvePath = async (href: string) => await appService.resolveFilePath(href, 'Books');
+    return { loadBlob, resolveUrl, resolvePath };
   }
 
   #findNarratedSection(book: FoliateView['book'], from: number, direction: 1 | -1): number {
@@ -1375,6 +1472,14 @@ export class TTSController extends EventTarget {
     // A fresh timeline prices sentences from scratch; any anchor from the old
     // one is meaningless.
     this.#speakAnchorSec = null;
+    // Upstream #8737: scene-break-only segments ("****") have nothing to
+    // speak and are absent from the manifest; map them to -1 so a recorded
+    // key lands on the right ordinal after one. Mirrors isSpeakableMark used
+    // by #sectionMarkLabels for the mark-level manifest (L185).
+    let spokenOrdinal = 0;
+    this.#manifestOrdinals = sentences.map((s) =>
+      isSpeakable(s.range.toString()) ? spokenOrdinal++ : -1,
+    );
     // Tell the cache which sentences make up this section (ordinal-keyed);
     // once every ordinal has a recorded synthesis key, the section can be
     // compacted into one pack file.
@@ -1774,6 +1879,12 @@ export class TTSController extends EventTarget {
     return this.ttsClient.getCapabilities().mediaClock;
   }
 
+  #parseMarks(ssml: string) {
+    return this.narrationActive
+      ? parseSSMLMarks(ssml, undefined, { keepPunctuationMarks: true })
+      : parseSSMLMarks(ssml);
+  }
+
   // A recording with chapter-level text timing only (a paired audiobook) has
   // no sentences or paragraphs to step by: its marks ARE chapters, so the
   // sentence step used to skip a whole chapter. The transport moves by audio
@@ -2023,7 +2134,7 @@ export class TTSController extends EventTarget {
     const { doc, index, overlayer } = content;
     if (!doc || index === undefined || index !== this.#ttsSectionIndex) return;
     try {
-      const cfi = this.view.getCFI(index, range);
+      const cfi = this.view.getCFI(index, expandRangeOverRuby(range));
       const visibleRange = this.view.resolveCFI(cfi).anchor(doc);
       if (!visibleRange) return;
       const { style, color } = this.options;
@@ -2243,7 +2354,7 @@ export class TTSController extends EventTarget {
       this.#speak(ssml, false, isAutoAdvance);
     } else {
       if (ssml) {
-        const { marks } = parseSSMLMarks(ssml);
+        const { marks } = this.#parseMarks(ssml);
         if (marks.length > 0) {
           this.dispatchSpeakMark(marks[0]);
         }
@@ -2289,10 +2400,13 @@ export class TTSController extends EventTarget {
     const tts = this.#getTts();
     let last: string | undefined;
     for (let ssml = tts?.next(); ssml; ssml = tts?.next()) last = ssml;
-    while (last && !parseSSMLMarks(last).marks.length) last = tts?.prev();
-    const mark = byMark && last ? parseSSMLMarks(last).marks.at(-1) : undefined;
+    // LOCAL CUSTOMIZATION keeps `originName ?? name` (renamed marks from the
+    // attribution split); upstream #8692 adds #parseMarks so narration keeps
+    // punctuation-only clips. Both are needed.
+    while (last && !this.#parseMarks(last).marks.length) last = tts?.prev();
+    const mark = byMark && last ? this.#parseMarks(last).marks.at(-1) : undefined;
     const ssml = mark && tts?.setMark(mark.originName ?? mark.name) ? tts.resume() : last;
-    if (paused && ssml) this.dispatchSpeakMark(parseSSMLMarks(ssml).marks[0]);
+    if (paused && ssml) this.dispatchSpeakMark(this.#parseMarks(ssml).marks[0]);
     return ssml;
   }
 
@@ -2939,7 +3053,7 @@ export class TTSController extends EventTarget {
           this.#nossmlCnt = 0;
         }
 
-        const { plainText, marks } = parseSSMLMarks(ssml);
+        const { plainText, marks } = this.#parseMarks(ssml);
         // LOCAL CUSTOMIZATION (L77): pick the engine for this paragraph's
         // language, read from the marks (the same per-sentence languages the
         // engine resolves voices from). Switching happens before speak(), and
@@ -3228,7 +3342,9 @@ export class TTSController extends EventTarget {
         if (a) range.setStart(a.startContainer, a.startOffset);
         const b = index === end.sectionIndex && this.view.resolveCFI(end.cfi).anchor(doc);
         if (b) range.setEnd(b.endContainer, b.endOffset);
-        overlayer?.add(LOOP_KEY, range, drawLoopTint, { color: this.options.color });
+        overlayer?.add(LOOP_KEY, expandRangeOverRuby(range), drawLoopTint, {
+          color: this.options.color,
+        });
       } catch {}
     }
   }
@@ -3830,7 +3946,7 @@ export class TTSController extends EventTarget {
     if (!range) return null;
     try {
       const cfi = this.view.getCFI(this.#ttsSectionIndex, range);
-      const text = range.toString().trim();
+      const text = getTextFromRange(range, ['rt', 'rp', 'rtc']).trim();
       if (!cfi || !text) return null;
       return { cfi, text: sentence?.text ?? text };
     } catch {
@@ -3881,8 +3997,9 @@ export class TTSController extends EventTarget {
     // clients that know it. Pinned to the timeline before the anchor snapshot.
     chunkDurationSec?: number,
     startingPlayback = false,
-  ): { sectionIndex: number; sentenceIndex: number } | null {
-    let located: { sectionIndex: number; sentenceIndex: number } | null = null;
+  ): { sectionIndex: number; ordinal: number } | null {
+    // Where the audible sentence sits in the section manifest, for the cache.
+    let located: { sectionIndex: number; ordinal: number } | null = null;
     this.#resetSpeakWords();
     // A recording can mark single words, but the notification names the sentence.
     const sentence = mark && this.#narratedSection?.sentenceByMark(mark.name);
@@ -3931,10 +4048,12 @@ export class TTSController extends EventTarget {
           if (this.#currentSentenceIndex >= 0)
             this.#speakAnchorSec = this.#sectionTimeline.positionAt(this.#currentSentenceIndex, 0);
           if (this.#currentSentenceIndex >= 0) {
-            located = {
-              sectionIndex: this.#ttsSectionIndex,
-              sentenceIndex: this.#currentSentenceIndex,
-            };
+            // Upstream #8737 indexes the cache by manifest ordinal (skipping
+            // scene breaks); L82's pin/anchor still use the timeline index.
+            const ordinal = this.#manifestOrdinals[this.#currentSentenceIndex] ?? -1;
+            if (ordinal >= 0) {
+              located = { sectionIndex: this.#ttsSectionIndex, ordinal };
+            }
           }
         }
         const playbackRange =
@@ -3976,7 +4095,7 @@ export class TTSController extends EventTarget {
     overlayer?.remove(SENTENCE_KEY);
     if (!this.sentenceTint || !content?.doc || content.index !== this.#ttsSectionIndex) return;
     try {
-      const cfi = this.view.getCFI(content.index, range);
+      const cfi = this.view.getCFI(content.index, expandRangeOverRuby(range));
       const visibleRange = this.view.resolveCFI(cfi).anchor(content.doc);
       if (!visibleRange) return;
       overlayer?.add(SENTENCE_KEY, visibleRange, drawSentenceTint, { color: this.options.color });
