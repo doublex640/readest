@@ -1,8 +1,7 @@
 import { beforeEach, describe, expect, Mock, test, vi } from 'vitest';
 import { TTSController } from '@/services/tts/TTSController';
 import { TTSClient, TTSMessageEvent } from '@/services/tts/TTSClient';
-import { getMeasuredDuration, recordMeasuredDuration } from '@/services/tts/ttsDuration';
-import { parseSSMLMarks } from '@/utils/ssml';
+import { recordMeasuredDuration } from '@/services/tts/ttsDuration';
 import { FoliateView } from '@/types/view';
 
 // --- Heavy clients replaced with light fakes (same pattern as the main
