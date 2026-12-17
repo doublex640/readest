@@ -141,7 +141,12 @@ vi.mock('foliate-js/tts.js', () => ({
   }),
 }));
 
-vi.mock('foliate-js/text-walker.js', () => ({ textWalker: vi.fn() }));
+vi.mock('foliate-js/text-walker.js', () => ({
+  // The estimated scrubber can reach the real foliate getSentences through a
+  // dynamic import during a lazy build; give the walker an iterable return so
+  // that path yields nothing instead of throwing an unhandled rejection.
+  textWalker: vi.fn().mockReturnValue([]),
+}));
 
 vi.mock('@/utils/ssml', () => ({
   filterSSMLWithLang: vi.fn((ssml: string) => ssml),
@@ -407,10 +412,10 @@ describe('TTSController lyrics', () => {
 
     // Direct-speak engines (Web TTS) emit per-sentence marks and highlight
     // correctly, so the lyric view is available even with no media clock.
-    // Seeking stays gated: supportsPlaybackInfo still reads mediaClock.
+    // They also get an estimated scrubber bar (see test below).
     controller.ttsClient = controller.ttsWebClient;
     expect(controller.supportsLyrics()).toBe(true);
-    expect(controller.supportsPlaybackInfo()).toBe(false);
+    expect(controller.supportsPlaybackInfo()).toBe(true);
     const lyrics = await controller.getLyrics();
     expect(lyrics).not.toBeNull();
     expect(lyrics!.lines.length).toBeGreaterThan(0);
@@ -427,8 +432,37 @@ describe('TTSController lyrics', () => {
     tts.setMark.mockReturnValue(sentenceRanges[1]!.cloneRange());
     controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'hello', language: 'en' });
     expect(controller.getCurrentLyricIndex()).toBe(1);
-    // The media clock stays unavailable; seeking is still gated off.
-    expect(controller.supportsPlaybackInfo()).toBe(false);
+    // No audio clock, but the estimated scrubber is now available.
+    expect(controller.supportsPlaybackInfo()).toBe(true);
+  });
+
+  test('Web TTS shows an estimated scrubber without a media clock', async () => {
+    controller.ttsClient = controller.ttsWebClient;
+    // Prime the section sentence table through the mocked getSentences, so the
+    // lazy estimate builds on the same three ranges the marks below use.
+    await controller.getLyrics();
+    // The real timeline must stay absent: auto-advance/measured seek keep their
+    // media-clock gate and must never see the estimated one.
+    expect(await controller.ensureTimeline()).toBeNull();
+    expect(controller.supportsPlaybackInfo()).toBe(true);
+
+    // getPlaybackInfo builds the estimate lazily on the first poll, then the
+    // next poll reports it. Duration is text-estimated, never measured.
+    expect(controller.getPlaybackInfo()).toBeNull();
+    await vi.waitFor(() => expect(controller.getPlaybackInfo()).not.toBeNull());
+    const first = controller.getPlaybackInfo()!;
+    expect(first.duration).toBeGreaterThan(0);
+    expect(first.position).toBeGreaterThanOrEqual(0);
+    expect(first.measuredFraction).toBe(0);
+
+    // Position advances by sentence: sounding the second sentence moves the
+    // reported position forward, still with no real clock anywhere.
+    const tts = controller.view.tts as unknown as { setMark: ReturnType<typeof vi.fn> };
+    tts.setMark.mockReturnValue(sentenceRanges[2]!.cloneRange());
+    controller.dispatchSpeakMark({ name: '2', offset: 0, text: 'world', language: 'en' });
+    const later = controller.getPlaybackInfo()!;
+    expect(later.position).toBeGreaterThan(first.position);
+    expect(await controller.ensureTimeline()).toBeNull();
   });
 
   test('getLyrics returns one normalized line per timeline sentence', async () => {

@@ -461,7 +461,16 @@ export const useReaderStore = create<ReaderStore>((set, get) => ({
             syncing: false,
             gridInsets: null,
             previewMode: false,
-            viewSettings: { ...globalViewSettings, ...configViewSettings },
+            // ttsRoleVoices is book-scoped (its `enabled` master switch and
+            // legacy fields live only in the book config). Spreading the global
+            // copy in would give a fresh book the library default `enabled:
+            // true`, which `saveBookViewSettings` then persists as if the user
+            // had switched it on. Take this field from the book only.
+            viewSettings: {
+              ...globalViewSettings,
+              ...configViewSettings,
+              ttsRoleVoices: configViewSettings?.ttsRoleVoices,
+            },
           },
         },
       }));

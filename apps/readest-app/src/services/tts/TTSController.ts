@@ -369,13 +369,23 @@ export class TTSController extends EventTarget {
   // media clock, so ensureTimeline() refuses to build a SectionTimeline for
   // them. The lyric view still needs the section's lines and the current line;
   // this table holds just the document-ordered sentence ranges + text for
-  // that purpose. It never becomes #sectionTimeline, so position/duration/
-  // seek/auto-advance keep their media-clock gate and are untouched.
+  // that purpose. It never becomes #sectionTimeline, so the measured-clock
+  // paths (auto-advance / measured seek) keep their gate and are untouched.
+  // A separate estimated timeline is built from it for the scrubber (below).
   #lyricSentences: TimelineSentence[] | null = null;
   #lyricSectionIndex = -1;
   #lyricDoc: Document | null = null;
   #lyricDocSheet = -1;
   #currentLyricSentenceIndex = -1;
+  // LOCAL CUSTOMIZATION: estimated scrubber timeline for engines without a
+  // media clock (Web TTS). SectionTimeline prices durations from text + voice
+  // alone, so it works without audio; this instance is kept separate from
+  // #sectionTimeline — auto-advance and the measured-clock seek still read the
+  // real timeline (which is null for these engines) and never see this one.
+  #estimatedTimeline: SectionTimeline | null = null;
+  #estimatedTimelineSectionIndex = -1;
+  #estimatedTimelineVoice = '';
+  #estimatedTimelineRate = 1;
   #seekByQueue: Promise<void> = Promise.resolve();
   // Set while an utterance has been handed to the client but no audio has been
   // heard from it yet — synthesis, network, decode, or a recording still
@@ -1470,6 +1480,37 @@ export class TTSController extends EventTarget {
     return sentences;
   }
 
+  // Estimated scrubber timeline for engines with no media clock (Web TTS).
+  // SectionTimeline prices every sentence from text + voice (see ttsDuration)
+  // with no need for decoded audio, so the same section walk that feeds lyrics
+  // can also give the progress bar a position/duration and sentence-addressed
+  // seek. Kept strictly apart from #sectionTimeline: playback timing,
+  // auto-advance and measured seek keep reading the real (null) timeline.
+  async #ensureEstimatedTimeline(): Promise<SectionTimeline | null> {
+    if (this.ttsClient.getCapabilities().mediaClock) return this.ensureTimeline();
+    if (
+      this.#estimatedTimeline &&
+      this.#estimatedTimelineSectionIndex === this.#ttsSectionIndex &&
+      this.#estimatedTimelineVoice === this.ttsClient.getVoiceId() &&
+      this.#estimatedTimelineRate === this.ttsRate
+    ) {
+      return this.#estimatedTimeline;
+    }
+    const sentences = await this.#ensureLyricSentences();
+    if (!sentences || sentences.length === 0) return null;
+    const timeline = new SectionTimeline(
+      sentences,
+      this.#timelinePricing(),
+      this.ttsClient.getVoiceId(),
+    );
+    timeline.setRate(this.ttsRate);
+    this.#estimatedTimeline = timeline;
+    this.#estimatedTimelineSectionIndex = this.#ttsSectionIndex;
+    this.#estimatedTimelineVoice = this.ttsClient.getVoiceId();
+    this.#estimatedTimelineRate = this.ttsRate;
+    return timeline;
+  }
+
   // Build (or return) the virtual timeline for the current section. Edge-only:
   // it is the only client with measurable audio durations and a chunk clock.
   // Callers invoke this off the playback path (panel poll, media session).
@@ -1924,11 +1965,15 @@ export class TTSController extends EventTarget {
     await this.#downloadClient().clearDownloads();
   }
 
-  // Whether the active client can ever produce a timeline — it needs a real
-  // audio clock. The scrubber renders a reserved disabled slot while true and
-  // info is still null, and hides entirely while false.
+  // Whether the scrubber can be shown. A real audio clock always qualifies;
+  // engines that only align marks (Web TTS) now qualify too — they get an
+  // estimated timeline built from the section text (#ensureEstimatedTimeline),
+  // so their bar moves by sentence and seeks land on sentence boundaries.
+  // A chapter-only audiobook pairing (no clock AND no text highlight) still
+  // hides it: it has neither exact audio timing nor sentences to address.
   supportsPlaybackInfo(): boolean {
-    return this.ttsClient.getCapabilities().mediaClock;
+    const { mediaClock, textHighlight } = this.ttsClient.getCapabilities();
+    return mediaClock || textHighlight !== false;
   }
 
   #parseMarks(ssml: string) {
@@ -2052,7 +2097,11 @@ export class TTSController extends EventTarget {
   async seekToLyric(line: number): Promise<void> {
     this.clearSeekPreview();
     await this.initViewTTS();
-    const timeline = await this.ensureTimeline();
+    // LOCAL CUSTOMIZATION: no clock (Web TTS) → resolve the lyric line on the
+    // estimated timeline so tapping a line still reads from there.
+    const timeline = this.ttsClient.getCapabilities().mediaClock
+      ? await this.ensureTimeline()
+      : await this.#ensureEstimatedTimeline();
     const index = this.#timelineIndexOfLyric(line);
     const sentence = timeline?.sentenceAt(index);
     if (!sentence) return;
@@ -2066,8 +2115,15 @@ export class TTSController extends EventTarget {
   // Resolved through the same CFI -> location machinery the footer uses, so the
   // number the reader sees while dragging matches the one they left behind.
   async getLyricPage(line: number): Promise<PageInfo | null> {
-    const timeline = this.#sectionTimeline;
-    if (!timeline || this.#timelineSectionIndex !== this.#ttsSectionIndex) return null;
+    // LOCAL CUSTOMIZATION: no clock (Web TTS) → resolve the lyric line through
+    // the estimated timeline, same sentence table the lyric view uses.
+    const timeline =
+      this.#sectionTimeline && this.#timelineSectionIndex === this.#ttsSectionIndex
+        ? this.#sectionTimeline
+        : this.#estimatedTimelineSectionIndex === this.#ttsSectionIndex
+          ? this.#estimatedTimeline
+          : null;
+    if (!timeline) return null;
     const sentence = timeline.sentenceAt(this.#timelineIndexOfLyric(line));
     if (!sentence) return null;
     try {
@@ -2148,10 +2204,39 @@ export class TTSController extends EventTarget {
   }
 
   // Position/duration of the current section playback at the current rate.
-  // Null while no timeline exists (non-Edge client, timeline not yet built,
-  // or nothing located yet) — the UI reserves a disabled slot for that state.
+  // Null while no timeline exists (timeline not yet built, or nothing located
+  // yet) — the UI reserves a disabled slot for that state.
   getPlaybackInfo(): { position: number; duration: number; measuredFraction: number } | null {
-    if (!this.ttsClient.getCapabilities().mediaClock) return null;
+    if (!this.ttsClient.getCapabilities().mediaClock) {
+      // LOCAL CUSTOMIZATION: no audio clock (Web TTS). Report from the
+      // estimated timeline instead. It is built lazily off the first poll;
+      // until then return null so the scrubber shows its reserved slot.
+      if (
+        !this.#estimatedTimeline ||
+        this.#estimatedTimelineSectionIndex !== this.#ttsSectionIndex ||
+        this.#estimatedTimelineRate !== this.ttsRate ||
+        this.#estimatedTimelineVoice !== this.ttsClient.getVoiceId()
+      ) {
+        void this.#ensureEstimatedTimeline();
+        return null;
+      }
+      const estimate = this.#estimatedTimeline;
+      const duration = estimate.getDuration();
+      if (!Number.isFinite(duration) || duration <= 0) return null;
+      let index = this.#currentLyricSentenceIndex;
+      if (index < 0) {
+        const range = this.#getCurrentPlaybackRange();
+        index = range ? estimate.indexOfRange(range) : -1;
+      }
+      if (index < 0) return null;
+      // No chunk clock, so the position snaps to sentence starts. The UI's
+      // steady poll keeps the countdown moving via its chase logic.
+      return {
+        position: estimate.positionAt(index, 0),
+        duration,
+        measuredFraction: 0,
+      };
+    }
     const timeline = this.#sectionTimeline;
     if (!timeline || this.#timelineSectionIndex !== this.#ttsSectionIndex) return null;
     // LOCAL CUSTOMIZATION (L81): no `setVoice(getVoiceId())` on every poll —
@@ -2194,8 +2279,16 @@ export class TTSController extends EventTarget {
   // timeline) exists, and a drag fires this at a 100ms cadence.
   previewSeekTime(seconds: number): void {
     if (!this.#attached) return;
-    const timeline = this.#sectionTimeline;
-    if (!timeline || this.#timelineSectionIndex !== this.#ttsSectionIndex) return;
+    // LOCAL CUSTOMIZATION: fall back to the estimated timeline when there is
+    // no media clock (Web TTS), so a drag previews the same sentence it will
+    // seek to. The measured path below is unchanged for clocked engines.
+    const timeline =
+      this.#sectionTimeline && this.#timelineSectionIndex === this.#ttsSectionIndex
+        ? this.#sectionTimeline
+        : this.#estimatedTimelineSectionIndex === this.#ttsSectionIndex
+          ? this.#estimatedTimeline
+          : null;
+    if (!timeline) return;
     const target = timeline.sentenceAtTime(seconds);
     if (!target) return;
     const range = this.#rangeAtSeekTarget(target.sentence, target.withinMediaSec);
@@ -2257,7 +2350,13 @@ export class TTSController extends EventTarget {
   async seekToTime(seconds: number): Promise<void> {
     this.clearSeekPreview();
     await this.initViewTTS();
-    const timeline = await this.ensureTimeline();
+    // LOCAL CUSTOMIZATION: with no media clock the real timeline is null; use
+    // the estimated one so a drag resumes at the matching sentence boundary
+    // (`withinMediaSec` is ignored by direct-speak clients). Clock path below
+    // — including the in-sentence chunk seek — is untouched.
+    const timeline = this.ttsClient.getCapabilities().mediaClock
+      ? await this.ensureTimeline()
+      : await this.#ensureEstimatedTimeline();
     if (!timeline) return;
     const target = timeline.sentenceAtTime(seconds);
     if (!target) return;
@@ -3796,6 +3895,7 @@ export class TTSController extends EventTarget {
     if (this.state !== 'playing') this.state = 'setrate-paused';
     this.ttsRate = rate;
     this.#sectionTimeline?.setRate(rate);
+    this.#estimatedTimeline?.setRate(rate);
     await this.ttsClient.setRate(this.ttsRate);
   }
 

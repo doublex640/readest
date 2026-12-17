@@ -82,8 +82,21 @@ const globalConfigOf = (): TTSRoleVoicesConfig =>
 const rawBookConfigOf = (bookKey: string | null): Partial<TTSRoleVoicesConfig> | undefined =>
   bookKey ? useBookDataStore.getState().getConfig(bookKey)?.viewSettings?.ttsRoleVoices : undefined;
 
-const bookConfigOf = (bookKey: string | null): TTSRoleVoicesConfig =>
-  normalizeRoleConfig(rawBookConfigOf(bookKey));
+// The master switch is per-book and opt-in: a book that has never been
+// configured stays OFF, while an explicit on/off (or a legacy v1 `scope`
+// binding) is remembered. `normalizeRoleConfig` must NOT be the source of this
+// value — it fills a missing `enabled` with true, which would silently turn a
+// brand-new book on. Only the raw persisted record can tell "never set" from
+// "set on".
+const bookEnabledOf = (raw: Partial<TTSRoleVoicesConfig> | undefined): boolean => {
+  if (raw?.enabled !== undefined) return raw.enabled !== false;
+  return raw?.scope !== undefined && raw.scope !== 'off';
+};
+
+const bookConfigOf = (bookKey: string | null): TTSRoleVoicesConfig => {
+  const rawBook = rawBookConfigOf(bookKey);
+  return { ...normalizeRoleConfig(rawBook), enabled: bookEnabledOf(rawBook) };
+};
 
 const persistGlobal = (envConfig: EnvConfigType | null, config: TTSRoleVoicesConfig): void => {
   if (!envConfig) return;
@@ -161,10 +174,7 @@ const migrateLegacy = (
   const nextBook: TTSRoleVoicesConfig = {
     ...bookConfig,
     // A book that never touched the feature must stay off, not default-on.
-    enabled:
-      rawBook?.enabled !== undefined
-        ? rawBook.enabled !== false
-        : rawBook?.scope !== undefined && rawBook.scope !== 'off',
+    enabled: bookEnabledOf(rawBook),
   };
   // Speakers moved from the book config into its character table, so that
   // 「挂载到本书」 carries them. Move the old copy in once, then stop keeping a
@@ -554,7 +564,10 @@ const newestBookTable = (tables: TTSRoleTable[] | undefined, bookKey: string | n
 export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   bookKey: null,
   globalConfig: normalizeRoleConfig(null),
-  bookConfig: normalizeRoleConfig(null),
+  // A fresh book is off until the user turns it on. Never seed from
+  // normalizeRoleConfig(null), whose `enabled` defaults to true — that shows
+  // the switch as on for the few frames before load() reads the book config.
+  bookConfig: { ...normalizeRoleConfig(null), enabled: false },
   loaded: false,
   scan: null,
   recognize: null,
