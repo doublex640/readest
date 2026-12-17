@@ -12,6 +12,7 @@ import {
   MdOutlineAutoAwesome,
   MdRecordVoiceOver,
   MdSettings,
+  MdShuffle,
   MdTableChart,
 } from 'react-icons/md';
 import ModalPortal from '@/components/ModalPortal';
@@ -84,15 +85,21 @@ import {
   useRoleVoicePreview,
 } from './roleUi';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
-import { StepDialog, type StepDialogMode, type StepPlan } from './roleStepDialog';
+import {
+  StepDialog,
+  type StepDialogAction,
+  type StepDialogMode,
+  type StepPlan,
+} from './roleStepDialog';
 import {
   RecognizeDialog,
   ScanBar,
   fillGendersForBook,
-  recognizeRunningLabel,
+  roleRunLabel,
   useRoleRecognize,
 } from './roleRecognizeRun';
 import { startRoleScan } from '@/services/tts/roleBookScan';
+import { makeRoleRunProgress } from '@/services/tts/roleRunProgress';
 
 // LOCAL CUSTOMIZATION (not upstream): the character table page, rebuilt around
 // the registry model (v2) and the browser reading plugin's card layout.
@@ -526,11 +533,14 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // The card-level 「分配音色」 runs the pass itself instead of navigating: same
   // prompt, same fallback and the same shortage dialog as the assignment page's
   // bulk button, just scoped to this one table.
-  const handleAssignVoices = async (table: TTSRoleTable) => {
-    if (assigningId) return;
-    setAssigningId(table.id);
+  const handleAssignVoices = async (table: TTSRoleTable): Promise<boolean> => {
+    if (assigningId) return false;
+    const live =
+      useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ?? table;
+    if (!live.characters.length) return false;
+    setAssigningId(live.id);
     try {
-      await assign.run([table], {
+      return await assign.run([live], {
         overwrite: useTTSRoleStore.getState().globalConfig.assignOverwriteVoices === true,
       });
     } finally {
@@ -547,8 +557,15 @@ const RolesPage: React.FC<RolesPageProps> = ({
   //      heard speaking, is real. It is never proposed, whatever the model says.
   //   ③ model    — only the remaining suspects go to the model, and the user
   //      still confirms every deletion.
-  const handleCleanup = async (table: TTSRoleTable, options?: { silent?: boolean }) => {
+  const handleCleanup = async (
+    table: TTSRoleTable,
+    options?: { silent?: boolean; onPhase?: (phase: string) => void },
+  ) => {
     const silent = options?.silent === true;
+    const phase = (text: string) => {
+      setSinglePhase(text);
+      options?.onPhase?.(text);
+    };
     if (!table.characters.length) {
       toast('warning', _('No characters to clean in this table'));
       return;
@@ -556,13 +573,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // Evidence now comes from the WHOLE book, not the open section: a name in
     // any chapter is real. Refuse only when no section could be read at all.
     const paragraphs = chapterParagraphs();
-    setSinglePhase(_('Reading the whole book to check the cast…'));
+    phase(_('Reading the whole book to check the cast…'));
     let bookBody = paragraphs.join('').replace(/\s+/g, '');
     try {
       const sections = await collectBookParagraphs({
         bookKey: bookKey ?? '',
         onProgress: (done, total) =>
-          setSinglePhase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
+          phase(_('Reading the whole book… {{done}}/{{total}}', { done, total })),
       });
       bookBody = sections
         .map((section) => section.paragraphs.join(''))
@@ -571,7 +588,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
     } catch (err) {
       console.warn('[roles] whole-book cleanup scan failed', err);
     }
-    setSinglePhase('');
+    phase(_('Cleaning characters…'));
     if (!bookBody) {
       toast('warning', _('Open a chapter with text first'));
       return;
@@ -885,7 +902,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
     }
   };
 
-  const runDetectSpeakers = async (rescan = true) => {
+  // L196: the speaker dialog chooses the scope — this chapter only or the
+  // whole book. 「识别本章」 force re-reads the open section; 「识别全书」 keeps
+  // the scan ledger so already-answered chapters are not billed again.
+  const runDetectSpeakers = async (scope: 'chapter' | 'book' = 'book') => {
     if (!bookKey || roleTaskRunning()) return;
     if (!aiCreateReady(useSettingsStore.getState().settings?.aiSettings)) {
       toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
@@ -896,8 +916,36 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('warning', _('Add characters to this book first'));
       return;
     }
+    const sectionCount = Math.max(1, bookSectionCount(bookKey));
+    const currentIndex = Math.max(
+      0,
+      Math.min(sectionCount - 1, useReaderStore.getState().getProgress(bookKey)?.index ?? 0),
+    );
+    const chapterOnly = scope === 'chapter';
+    const rescan = chapterOnly;
+    const scopePhase = chapterOnly
+      ? _('Scanning this chapter for speakers…')
+      : _('Scanning the whole book for speakers…');
     setStepBusy('speaker');
-    setSinglePhase(_('Scanning the whole book for speakers…'));
+    setSinglePhase(scopePhase);
+    const publishSpeaker = (done: number, total: number) => {
+      if (!bookKey) return;
+      const live = useTTSRoleStore.getState();
+      const prev =
+        live.runProgress?.bookKey === bookKey && live.runProgress.flow === 'step'
+          ? live.runProgress
+          : null;
+      live.setRunProgress(
+        makeRoleRunProgress(prev, {
+          bookKey,
+          step: 'speaker',
+          flow: 'step',
+          done,
+          total,
+        }),
+      );
+    };
+    publishSpeaker(0, chapterOnly ? 1 : sectionCount);
     // Mirror the full-flow scan: read every section (ledger skips ones already
     // answered) and attribute dialogue to speakers across the whole book.
     // `stepBusy('speaker')` holds every button grey until the scan finishes.
@@ -913,16 +961,22 @@ const RolesPage: React.FC<RolesPageProps> = ({
       // Best effort: a failed extraction must not stop the scan itself (it
       // reports its own error).
       await completeCastIfNeeded(table).catch(() => null);
-      setSinglePhase(_('Scanning the whole book for speakers…'));
+      setSinglePhase(scopePhase);
       unsubscribe = useTTSRoleStore.subscribe((state, prev) => {
         if (state.scan === prev.scan || !state.scan || state.scan.bookKey !== bookKey) return;
         if (state.scan.total > 0) {
           setSinglePhase(
-            _('Scanning the whole book… {{done}}/{{total}}', {
-              done: state.scan.done,
-              total: state.scan.total,
-            }),
+            chapterOnly
+              ? _('Scanning this chapter… {{done}}/{{total}}', {
+                  done: state.scan.done,
+                  total: state.scan.total,
+                })
+              : _('Scanning the whole book… {{done}}/{{total}}', {
+                  done: state.scan.done,
+                  total: state.scan.total,
+                }),
           );
+          publishSpeaker(state.scan.done, state.scan.total);
         }
       });
       const summary = await startRoleScan({
@@ -930,28 +984,43 @@ const RolesPage: React.FC<RolesPageProps> = ({
         bookKey,
         lang,
         tableId: table.id,
-        fromIndex: 0,
-        // LOCAL CUSTOMIZATION (L195): this step now asks the user via the
-        // confirmation dialog — 「跳过已扫描」 passes false (the ledger skips
-        // sections whose text signature is unchanged, so an already-scanned
-        // book finishes with zero AI calls and no data change), 「重新扫描」
-        // passes true and re-reads every section. The dialog always makes the
-        // choice explicit, so a second click is never a surprise no-op (L168).
+        fromIndex: chapterOnly ? currentIndex : 0,
+        // L196: chapter scope reads only that section and forces a fresh read;
+        // book scope keeps the scan ledger.
+        sectionIndex: chapterOnly ? currentIndex : undefined,
         rescan,
       });
       if (summary.busy) {
         toast('warning', _('Another scan of this book is already running'));
       } else if (summary.error) {
-        toast('error', _('Whole-book scan failed: {{error}}', { error: summary.error }));
+        toast(
+          'error',
+          chapterOnly
+            ? _('Chapter scan failed: {{error}}', { error: summary.error })
+            : _('Whole-book scan failed: {{error}}', { error: summary.error }),
+        );
       } else if (summary.stopped) {
-        toast('warning', _('Whole-book scan stopped — everything already recognised is kept'));
+        toast(
+          'warning',
+          chapterOnly
+            ? _('Chapter scan stopped — everything already recognised is kept')
+            : _('Whole-book scan stopped — everything already recognised is kept'),
+        );
       } else {
         toast(
           'success',
-          _('Whole-book scan finished: {{scanned}} sections recognised, {{cached}} already done', {
-            scanned: summary.scanned,
-            cached: summary.cached,
-          }),
+          chapterOnly
+            ? _('Chapter scan finished: {{scanned}} scanned, {{cached}} already done', {
+                scanned: summary.scanned,
+                cached: summary.cached,
+              })
+            : _(
+                'Whole-book scan finished: {{scanned}} sections recognised, {{cached}} already done',
+                {
+                  scanned: summary.scanned,
+                  cached: summary.cached,
+                },
+              ),
         );
       }
     } catch (err) {
@@ -961,7 +1030,11 @@ const RolesPage: React.FC<RolesPageProps> = ({
       );
     } finally {
       unsubscribe?.();
-      useTTSRoleStore.getState().setScan(null);
+      const live = useTTSRoleStore.getState();
+      live.setScan(null);
+      if (live.runProgress?.bookKey === bookKey && live.runProgress.flow === 'step') {
+        live.setRunProgress(null);
+      }
       setStepBusy(null);
       setSinglePhase('');
     }
@@ -975,6 +1048,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       return;
     }
     setStepBusy('assign');
+    setSinglePhase(_('Assigning voices…'));
     try {
       await handleAssignVoices(table);
     } finally {
@@ -1120,14 +1194,17 @@ const RolesPage: React.FC<RolesPageProps> = ({
         break;
       case 'speaker':
         title = _('Detect Speakers');
-        scope = _('Scope: the whole book (all {{count}} sections).', { count: sections });
+        scope = _('Scope: the whole book (all {{count}} sections), or the open chapter only.', {
+          count: sections,
+        });
         detail = !characters
           ? `${_('Attribute dialogue across the book to its speakers.')} ${_('This card is empty: characters are extracted first, then dialogue is attributed.')}`
           : !castEntry
             ? `${_('Attribute dialogue across the book to its speakers.')} ${_('This card has not been fully extracted yet: characters are completed first, then dialogue is attributed.')}`
             : _('Attribute dialogue across the book to its speakers.');
         requests = Math.max(1, sections) + (!characters || !castEntry ? 1 : 0);
-        mode = scanMode;
+        // L196: scope is picked directly in the dialog (chapter / whole book).
+        mode = 'speaker';
         break;
       case 'assign':
         title = _('Assign Voices');
@@ -1173,23 +1250,24 @@ const RolesPage: React.FC<RolesPageProps> = ({
     });
   };
 
-  // rescan=false keeps the ledger (skip already scanned), rescan=true re-reads
-  // the whole book. The empty-card steps create the cast first, then run their
-  // own action; 「角色清洗」 always runs outright.
-  const confirmStep = (rescan: boolean) => {
+  // 'skip' keeps the scan ledger, 'rescan' re-reads the whole book; the
+  // speaker dialog sends 'chapter' / 'book' for its two scopes. The empty-card
+  // steps create the cast first, then run their own action; 「角色清洗」 always
+  // runs outright.
+  const confirmStep = (action: StepDialogAction) => {
     const plan = stepPlan;
     setStepPlan(null);
     if (!plan || plan.warning) return;
     switch (plan.step) {
       case 'extract':
-        void handleExtract(rescan);
+        void handleExtract(action === 'rescan');
         break;
       case 'gender':
         if (plan.mode === 'create-run') void runCreateAndFillGenders();
         else void runFillGenders();
         break;
       case 'speaker':
-        void runDetectSpeakers(rescan);
+        void runDetectSpeakers(action === 'chapter' ? 'chapter' : 'book');
         break;
       case 'assign':
         if (plan.mode === 'create-run') void runCreateAndAssignVoices();
@@ -1387,7 +1465,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
           onClick={() => openStep('assign', table.id)}
           title={_('Give every character in this book a voice')}
         >
-          <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
+          <MdShuffle className='h-4 w-4 shrink-0' />
           <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
             {cjkBreak(_('Assign Voices'))}
           </span>
@@ -1450,9 +1528,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
           }
         >
           <MdOutlineAutoAwesome className='h-4 w-4' />
-          {recognize.busy
-            ? recognizeRunningLabel(recognize.stage, recognize.phase, recognize.scan, _)
-            : _('AI Recognize')}
+          {recognize.busy ? roleRunLabel(recognize.progress, _) : _('AI Recognize')}
         </button>
         {onOpenAiSettings && (
           <button className='btn btn-ghost btn-sm h-9 gap-1.5 px-3' onClick={onOpenAiSettings}>
@@ -1465,11 +1541,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
       {/* One bar for the whole action: the section pass first, then the
           background scan. It also stays visible after a stop so 「继续全书」 is
           one click away. */}
-      {((recognize.scan && recognize.scan.bookKey === bookKey) || recognize.stage !== null) && (
+      {recognize.progress && recognize.progress.bookKey === bookKey && (
         <ScanBar
+          progress={recognize.progress}
           scan={recognize.scan && recognize.scan.bookKey === bookKey ? recognize.scan : null}
-          stage={recognize.stage}
-          phase={recognize.phase}
           onStop={recognize.stopScan}
           onResume={() => void recognize.resumeScan()}
         />

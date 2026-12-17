@@ -875,6 +875,31 @@ export interface RoleRecognizeRun {
   startedAt: number;
 }
 
+/** LOCAL CUSTOMIZATION (L196): the ordered one-stop 「AI 识别」 pipeline. */
+export type RoleRunStep = 'extract' | 'clean' | 'gender' | 'speaker' | 'voices';
+
+/**
+ * Unified progress of a role run (never persisted). The one-stop 「AI 识别」
+ * walks extract → clean → gender → speaker → voices with fixed weights; the
+ * bar only moves forward and the caption names the current step.
+ */
+export interface RoleRunProgress {
+  bookKey: string;
+  /** 'recognize' = the five-step one-stop pipeline; 'step' = one standalone pass. */
+  flow: 'recognize' | 'step';
+  step: RoleRunStep;
+  /** 0-based position in the pipeline (1-based in the caption). */
+  index: number;
+  total: number;
+  /** Current step's own progress; totalInner 0 means no countable total. */
+  done: number;
+  totalInner: number;
+  /** Step-specific detail line (sub-phase or scan stats), already translated. */
+  detail: string;
+  /** Overall weighted percentage, clamped so it never decreases. */
+  percent: number;
+}
+
 /** LOCAL CUSTOMIZATION: the standalone per-book steps, one at a time. */
 export type TTSRoleStep = 'extract' | 'gender' | 'speaker' | 'assign' | 'clean';
 

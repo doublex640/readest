@@ -3,7 +3,7 @@ import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RecognizeDialog, ScanBar } from '@/app/reader/components/roles/roleRecognizeRun';
 import type { RecognizePlan } from '@/app/reader/components/roles/roleRecognizeRun';
-import type { RoleScanProgress } from '@/types/book';
+import type { RoleRunProgress, RoleScanProgress } from '@/types/book';
 
 // The confirmation dialog is the only place the user sees what 「AI 识别」 is
 // about to do, so its branches are worth pinning down. LOCAL CUSTOMIZATION
@@ -231,59 +231,84 @@ const progress = (over: Partial<RoleScanProgress> = {}): RoleScanProgress => ({
   ...over,
 });
 
+const runProgress = (over: Partial<RoleRunProgress> = {}): RoleRunProgress => ({
+  bookKey: 'b1',
+  flow: 'recognize',
+  step: 'speaker',
+  index: 3,
+  total: 5,
+  done: 4,
+  totalInner: 27,
+  detail: '2 scanned · 1 already done · 0 without dialogue · 0 failed',
+  percent: 50.2,
+  ...over,
+});
+
 describe('ScanBar', () => {
-  it('shows progress and stops a running scan', () => {
+  it('names the current step with its own counter and weighted percent', () => {
     const onStop = vi.fn();
-    render(<ScanBar scan={progress()} stage='book' phase='' onStop={onStop} onResume={vi.fn()} />);
-    expect(screen.getByText(/Scanning the whole book… 40\/100/)).toBeTruthy();
+    render(
+      <ScanBar progress={runProgress()} scan={progress()} onStop={onStop} onResume={vi.fn()} />,
+    );
+    expect(screen.getByText('Step 4/5 · Detect Speakers 4/27')).toBeTruthy();
+    expect(
+      screen.getByText('2 scanned · 1 already done · 0 without dialogue · 0 failed'),
+    ).toBeTruthy();
     expect(screen.getByText('210 lines attributed')).toBeTruthy();
+    expect(screen.getByText('50% complete')).toBeTruthy();
     fireEvent.click(screen.getByText('Stop'));
     expect(onStop).toHaveBeenCalled();
   });
 
-  it('shows the section pass in words and advances its bar per phase', () => {
-    const { rerender } = render(
+  it('shows the step name for earlier passes before the scan starts', () => {
+    const { container } = render(
       <ScanBar
+        progress={runProgress({
+          step: 'extract',
+          index: 0,
+          done: 2,
+          totalInner: 10,
+          detail: 'Recognising characters…',
+          percent: 6,
+        })}
         scan={null}
-        stage='section'
-        phase='Attributing dialogue… 2/5'
         onStop={vi.fn()}
         onResume={vi.fn()}
       />,
     );
-    expect(screen.getByText('Attributing dialogue… 2/5')).toBeTruthy();
-    expect(screen.getByText('This section')).toBeTruthy();
-    expect(document.querySelector('progress')?.getAttribute('value')).toBe('15');
-    rerender(
-      <ScanBar
-        scan={null}
-        stage='section'
-        phase='Attributing dialogue… 3/5'
-        onStop={vi.fn()}
-        onResume={vi.fn()}
-      />,
-    );
-    expect(document.querySelector('progress')?.getAttribute('value')).toBe('30');
+    expect(screen.getByText(/Step 1\/5 · Extract Characters 2\/10/)).toBeTruthy();
+    expect(screen.getByText('Recognising characters…')).toBeTruthy();
+    expect(screen.getByText('6% complete')).toBeTruthy();
+    expect(container.querySelector('progress')?.getAttribute('value')).toBe('6');
   });
 
-  it('shows nothing for a book pass before the first frame', () => {
+  it('renders nothing before any progress frame exists', () => {
     const { container } = render(
-      <ScanBar scan={null} stage='book' phase='' onStop={vi.fn()} onResume={vi.fn()} />,
+      <ScanBar progress={null} scan={null} onStop={vi.fn()} onResume={vi.fn()} />,
     );
     expect(container.textContent).toBe('');
   });
 
-  it('offers to continue a stopped scan', () => {
+  it('offers to continue a stopped standalone scan', () => {
     const onResume = vi.fn();
     render(
       <ScanBar
+        progress={runProgress({
+          flow: 'step',
+          step: 'speaker',
+          index: 0,
+          total: 1,
+          detail: '',
+          percent: 15,
+        })}
         scan={progress({ running: false, stopped: true })}
-        stage='book'
-        phase=''
         onStop={vi.fn()}
         onResume={onResume}
       />,
     );
+    expect(screen.getByText('Detect Speakers 4/27')).toBeTruthy();
+    expect(screen.queryByText('50% complete')).toBeNull();
+    expect(screen.getByText('15% complete')).toBeTruthy();
     fireEvent.click(screen.getByText('Continue the Whole Book'));
     expect(onResume).toHaveBeenCalled();
   });

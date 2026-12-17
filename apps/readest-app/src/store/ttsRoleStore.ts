@@ -1,6 +1,7 @@
 import { create } from 'zustand';
 import type { EnvConfigType } from '@/services/environment';
 import type {
+  RoleRunProgress,
   RoleScanProgress,
   RoleRecognizeRun,
   TTSBookPromptProfile,
@@ -337,6 +338,10 @@ interface TTSRoleState {
   // page that started it, because the tools dialog unmounts its tabs.
   recognize: RoleRecognizeRun | null;
   setRecognize: (run: RoleRecognizeRun | null) => void;
+  // LOCAL CUSTOMIZATION (L196): unified step progress for the one-stop flow
+  // (step name + per-step progress + monotonic weighted percent). Transient.
+  runProgress: RoleRunProgress | null;
+  setRunProgress: (progress: RoleRunProgress | null) => void;
   // The 分配音色 pass has the same problem (its hook unmounts with the page),
   // so its busy flag lives here too.
   assignBusy: boolean;
@@ -571,12 +576,15 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   loaded: false,
   scan: null,
   recognize: null,
+  runProgress: null,
   assignBusy: false,
   stepBusy: null,
 
   setScan: (scan) => set({ scan }),
 
   setRecognize: (run) => set({ recognize: run }),
+
+  setRunProgress: (progress) => set({ runProgress: progress }),
 
   setAssignBusy: (busy) => set({ assignBusy: busy }),
 

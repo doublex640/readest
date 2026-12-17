@@ -10,7 +10,16 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
 import type { TTSRoleStep } from '@/types/book';
 
-export type StepDialogMode = 'run' | 'scan-fresh' | 'scan-partial' | 'scan-complete' | 'create-run';
+export type StepDialogMode =
+  | 'run'
+  | 'scan-fresh'
+  | 'scan-partial'
+  | 'scan-complete'
+  | 'create-run'
+  | 'speaker';
+
+/** What the pressed dialog button asks the runner to do. */
+export type StepDialogAction = 'skip' | 'rescan' | 'chapter' | 'book';
 
 export interface StepPlan {
   step: TTSRoleStep;
@@ -36,6 +45,8 @@ export interface StepPlan {
    * - 'scan-complete': every section scanned → Cancel / Rescan
    * - 'create-run':    the card is empty → Cancel / primaryLabel (build the
    *                    cast first, then run the step)
+   * - 'speaker':       「识别说话人」 picks the scope: Cancel / Recognize This
+   *                    Chapter / Recognize Whole Book
    */
   mode?: StepDialogMode;
   /** Primary button label for 'create-run', already translated. */
@@ -45,8 +56,11 @@ export interface StepPlan {
 interface StepDialogProps {
   plan: StepPlan;
   busy: boolean;
-  /** false = skip sections already scanned; true = re-read the whole book. */
-  onConfirm: (rescan: boolean) => void;
+  /**
+   * 'skip' keeps the scan ledger, 'rescan' ignores it, 'chapter' scans only the
+   * open section and 'book' scans every section.
+   */
+  onConfirm: (action: StepDialogAction) => void;
   onCancel: () => void;
 }
 
@@ -118,7 +132,7 @@ export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, o
               <button
                 className='btn btn-primary btn-sm'
                 disabled={busy}
-                onClick={() => onConfirm(false)}
+                onClick={() => onConfirm('skip')}
               >
                 {_('Start Scan')}
               </button>
@@ -127,14 +141,14 @@ export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, o
                 <button
                   className='btn btn-ghost btn-sm'
                   disabled={busy}
-                  onClick={() => onConfirm(false)}
+                  onClick={() => onConfirm('skip')}
                 >
                   {_('Skip Already Scanned')}
                 </button>
                 <button
                   className='btn btn-primary btn-sm'
                   disabled={busy}
-                  onClick={() => onConfirm(true)}
+                  onClick={() => onConfirm('rescan')}
                 >
                   {_('Rescan')}
                 </button>
@@ -143,15 +157,32 @@ export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, o
               <button
                 className='btn btn-primary btn-sm'
                 disabled={busy}
-                onClick={() => onConfirm(true)}
+                onClick={() => onConfirm('rescan')}
               >
                 {_('Rescan')}
               </button>
+            ) : mode === 'speaker' ? (
+              <>
+                <button
+                  className='btn btn-ghost btn-sm'
+                  disabled={busy}
+                  onClick={() => onConfirm('chapter')}
+                >
+                  {_('Recognize This Chapter')}
+                </button>
+                <button
+                  className='btn btn-primary btn-sm'
+                  disabled={busy}
+                  onClick={() => onConfirm('book')}
+                >
+                  {_('Recognize Whole Book')}
+                </button>
+              </>
             ) : (
               <button
                 className='btn btn-primary btn-sm'
                 disabled={busy}
-                onClick={() => onConfirm(false)}
+                onClick={() => onConfirm('skip')}
               >
                 {mode === 'create-run' && plan.primaryLabel ? plan.primaryLabel : _('Run')}
               </button>

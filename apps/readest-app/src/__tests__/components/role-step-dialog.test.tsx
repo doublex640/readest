@@ -6,7 +6,8 @@ import type { StepPlan } from '@/app/reader/components/roles/roleStepDialog';
 
 // LOCAL CUSTOMIZATION (L196): the five per-card step dialogs pick their buttons
 // from the plan's mode — fresh scan (Start Scan), partial scan (Skip / Rescan),
-// complete scan (Rescan), plain run (Run), or an empty card (Create & run).
+// complete scan (Rescan), plain run (Run), an empty card (Create & run), and
+// the speaker step's scope choice (Cancel / Recognize This Chapter / Recognize Whole Book).
 
 vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string, vars?: Record<string, unknown>) =>
@@ -40,7 +41,7 @@ describe('StepDialog', () => {
     expect(screen.queryByText('Skip Already Scanned')).toBeNull();
     expect(screen.queryByText('Rescan')).toBeNull();
     fireEvent.click(screen.getByText('Run'));
-    expect(onConfirm).toHaveBeenCalledWith(false);
+    expect(onConfirm).toHaveBeenCalledWith('skip');
   });
 
   it('offers only Start Scan when nothing has been scanned', () => {
@@ -48,15 +49,15 @@ describe('StepDialog', () => {
     expect(screen.queryByText('Skip Already Scanned')).toBeNull();
     expect(screen.queryByText('Rescan')).toBeNull();
     fireEvent.click(screen.getByText('Start Scan'));
-    expect(onConfirm).toHaveBeenCalledWith(false);
+    expect(onConfirm).toHaveBeenCalledWith('skip');
   });
 
   it('offers Skip Already Scanned and Rescan when partly scanned', () => {
     const { onConfirm } = renderDialog({ mode: 'scan-partial' });
     fireEvent.click(screen.getByText('Skip Already Scanned'));
-    expect(onConfirm).toHaveBeenCalledWith(false);
+    expect(onConfirm).toHaveBeenCalledWith('skip');
     fireEvent.click(screen.getByText('Rescan'));
-    expect(onConfirm).toHaveBeenCalledWith(true);
+    expect(onConfirm).toHaveBeenCalledWith('rescan');
   });
 
   it('offers only Rescan when every section is scanned', () => {
@@ -64,7 +65,7 @@ describe('StepDialog', () => {
     expect(screen.queryByText('Skip Already Scanned')).toBeNull();
     expect(screen.queryByText('Start Scan')).toBeNull();
     fireEvent.click(screen.getByText('Rescan'));
-    expect(onConfirm).toHaveBeenCalledWith(true);
+    expect(onConfirm).toHaveBeenCalledWith('rescan');
   });
 
   it('uses the custom primary label for an empty-card create step', () => {
@@ -75,6 +76,19 @@ describe('StepDialog', () => {
     });
     expect(screen.queryByText('Run')).toBeNull();
     fireEvent.click(screen.getByText('Create Characters & Fill Genders'));
-    expect(onConfirm).toHaveBeenCalledWith(false);
+    expect(onConfirm).toHaveBeenCalledWith('skip');
+  });
+
+  it('offers Cancel / Recognize This Chapter / Recognize Whole Book for speakers', () => {
+    const { onConfirm, onCancel } = renderDialog({ step: 'speaker', mode: 'speaker' });
+    expect(screen.queryByText('Start Scan')).toBeNull();
+    expect(screen.queryByText('Rescan')).toBeNull();
+    expect(screen.queryByText('Skip Already Scanned')).toBeNull();
+    fireEvent.click(screen.getByText('Recognize This Chapter'));
+    expect(onConfirm).toHaveBeenCalledWith('chapter');
+    fireEvent.click(screen.getByText('Recognize Whole Book'));
+    expect(onConfirm).toHaveBeenCalledWith('book');
+    fireEvent.click(screen.getByText('Cancel'));
+    expect(onCancel).toHaveBeenCalled();
   });
 });

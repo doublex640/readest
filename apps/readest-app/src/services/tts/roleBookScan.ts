@@ -59,6 +59,12 @@ export interface StartRoleScanOptions {
    * previous run's numbers until then.
    */
   skipCurrent?: boolean;
+  /**
+   * L196: scan exactly this one section (the 识别说话人 dialog's 「识别本章」).
+   * The ledger/caching rules are unchanged — pair with `rescan: true` to force
+   * re-reading the chapter. Unknown indices are clamped to the book.
+   */
+  sectionIndex?: number;
 }
 
 export interface RoleScanSummary {
@@ -198,12 +204,17 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
 
   const summary = emptySummary();
   const queue: number[] = [];
-  const skip = skipCurrent === true ? fromIndex : -1;
-  for (let index = Math.max(0, fromIndex); index < sections.length; index += 1) {
-    if (index !== skip) queue.push(index);
-  }
-  for (let index = 0; index < Math.max(0, fromIndex); index += 1) {
-    if (index !== skip) queue.push(index);
+  if (typeof options.sectionIndex === 'number' && Number.isFinite(options.sectionIndex)) {
+    // L196: 「识别本章」 reads only the open section, start to finish.
+    queue.push(Math.max(0, Math.min(sections.length - 1, Math.floor(options.sectionIndex))));
+  } else {
+    const skip = skipCurrent === true ? fromIndex : -1;
+    for (let index = Math.max(0, fromIndex); index < sections.length; index += 1) {
+      if (index !== skip) queue.push(index);
+    }
+    for (let index = 0; index < Math.max(0, fromIndex); index += 1) {
+      if (index !== skip) queue.push(index);
+    }
   }
 
   const progress: RoleScanProgress = {

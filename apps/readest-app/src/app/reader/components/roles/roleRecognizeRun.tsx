@@ -7,6 +7,8 @@ import { useSettingsStore } from '@/store/settingsStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import type {
   RoleRecognizeStage,
+  RoleRunProgress,
+  RoleRunStep,
   RoleScanProgress,
   TTSRoleAge,
   TTSRoleGender,
@@ -33,6 +35,7 @@ import { sectionSignature } from '@/services/tts/chapterText';
 import { isSameCharacterName } from '@/services/tts/roleNames';
 import { isCharacterNameInText } from '@/services/tts/roleNameGrounding';
 import { planFallbackFill, type FallbackFillPlan } from '@/services/tts/roleFallbackFill';
+import { makeRoleRunProgress, type RoleRunProgressInput } from '@/services/tts/roleRunProgress';
 import { roleScanRunning, startRoleScan, stopRoleScan } from '@/services/tts/roleBookScan';
 import { eventDispatcher } from '@/utils/event';
 import { readChapterParagraphs, voicesForLang } from './roleUi';
@@ -70,6 +73,39 @@ export const recognizeRunningLabel = (
     });
   }
   return phase || _('Asking AI…');
+};
+
+// LOCAL CUSTOMIZATION (L196): step-aware label for the running button and the
+// progress bar caption. The one-stop flow names its step and position
+// (「第 4/5 步 · 识别说话人 · 4/27」), a standalone pass just names the step.
+const ROLE_RUN_LABEL_KEYS: Record<RoleRunStep, string> = {
+  extract: 'Extract Characters',
+  clean: 'Clean Characters',
+  gender: 'Judge Genders',
+  speaker: 'Detect Speakers',
+  voices: 'Assign Voices',
+};
+
+export const roleRunStepLabel = (
+  step: RoleRunStep,
+  _: (key: string, vars?: Record<string, string | number>) => string,
+): string => _(ROLE_RUN_LABEL_KEYS[step]);
+
+export const roleRunLabel = (
+  progress: RoleRunProgress | null,
+  _: (key: string, vars?: Record<string, string | number>) => string,
+): string => {
+  if (!progress) return _('Asking AI…');
+  const step = roleRunStepLabel(progress.step, _);
+  const count = progress.totalInner > 0 ? `${progress.done}/${progress.totalInner}` : '';
+  if (progress.flow === 'recognize') {
+    const index = _('Step {{index}}/{{total}}', {
+      index: progress.index + 1,
+      total: progress.total,
+    });
+    return `${index} · ${step}${count ? ` · ${count}` : ''}`;
+  }
+  return count ? `${step} · ${count}` : step;
 };
 
 export const maxCharactersOf = (): number =>
@@ -179,6 +215,8 @@ export interface RecognizeRun {
   /** Which pass the run is in; null when idle. */
   stage: RoleRecognizeStage | null;
   plan: RecognizePlan | null;
+  /** Unified step progress (step name + weighted monotonic percent). */
+  progress: RoleRunProgress | null;
   open: () => void;
   close: () => void;
   start: (scope: RecognizeScope, options?: { rescan?: boolean }) => Promise<void>;
@@ -195,15 +233,19 @@ export const useRoleRecognize = (options: {
   lang: string;
   groups: TTSVoicesGroup[] | null;
   /** Runs the voice pass, including its own shortage dialog. */
-  assignVoices: (table: TTSRoleTable) => Promise<void>;
+  assignVoices: (table: TTSRoleTable) => Promise<boolean>;
   /** Runs the cleaning analysis (alias verify + delete/merge proposal) last. */
-  cleanup?: (table: TTSRoleTable, options?: { silent?: boolean }) => Promise<void> | void;
+  cleanup?: (
+    table: TTSRoleTable,
+    options?: { silent?: boolean; onPhase?: (phase: string) => void },
+  ) => Promise<void> | void;
 }): RecognizeRun => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const { bookKey, lang, groups, assignVoices, cleanup } = options;
   const [plan, setPlan] = React.useState<RecognizePlan | null>(null);
   const scan = useTTSRoleStore((state) => state.scan);
+  const progress = useTTSRoleStore((state) => state.runProgress);
   const run = useTTSRoleStore((state) => state.recognize);
   // Run state lives in the store, not here: this hook dies with the role page,
   // and the tools dialog renders its tabs conditionally. With local state the
@@ -286,8 +328,7 @@ export const useRoleRecognize = (options: {
       const wantsRescan = options?.rescan === true;
       // LOCAL CUSTOMIZATION: "skip already scanned" on a fully scanned book is
       // a true no-op — no cast, voices, switch or scan work. Only "rescan" (or
-      // a book with unscanned sections) proceeds. This is the single-section
-      // case the user asked for: skip does nothing, rescan redoes the flow.
+      // a book with unscanned sections) proceeds.
       const ledger = store.bookConfig.roleScan ?? {};
       let unscanned = 0;
       for (let index = 0; index < totalSections; index += 1) {
@@ -299,8 +340,14 @@ export const useRoleRecognize = (options: {
         setPlan(null);
         return;
       }
-      // LOCAL CUSTOMIZATION: the master switch is never touched by recognition.
-      // It only governs voice selection and stays exactly as the user left it.
+      // LOCAL CUSTOMIZATION (L196): publish one monotonic progress frame for
+      // the current step. Weights live in roleRunProgress.ts; later steps start
+      // exactly where the previous one ended, so the bar never moves backwards.
+      const publish = (patch: Omit<RoleRunProgressInput, 'bookKey'>) => {
+        const live = useTTSRoleStore.getState();
+        const prev = live.runProgress?.bookKey === bookKey ? live.runProgress : null;
+        live.setRunProgress(makeRoleRunProgress(prev, { ...patch, bookKey }));
+      };
       // Drop the previous run's numbers before anything slow happens: until the
       // new pass prints its own, the bar would still read 「扫描完成 3/3」 while
       // the model is already busy.
@@ -320,37 +367,45 @@ export const useRoleRecognize = (options: {
         running: true,
         stopped: false,
       });
-      const say = (text: string, nextStage: RoleRecognizeStage = 'section') => {
-        const live = useTTSRoleStore.getState().recognize;
-        if (!live || live.bookKey !== bookKey) return;
-        useTTSRoleStore.getState().setRecognize({ ...live, stage: nextStage, phase: text });
-      };
       store.setRecognize({
         bookKey,
         stage: 'preparing',
         phase: _('Filling fallback voices…'),
         startedAt: Date.now(),
       });
+      // L196: show step 1/5 immediately so even the fallback-fill prelude reads
+      // as the start of 提取角色 rather than an unlabeled progress bar.
+      publish({
+        step: 'extract',
+        flow: 'recognize',
+        done: 0,
+        total: totalSections,
+        detail: _('Filling fallback voices…'),
+      });
       setPlan(null);
-      // Set when the background scan takes ownership of the run state: from then
-      // on it, not this function, is what clears it when it finishes.
-      let background = false;
-      // LOCAL CUSTOMIZATION: a fresh run always starts with a clean stop flag.
+      // A fresh run always starts with a clean stop flag.
       sectionStopRequested = false;
+      let unsubscribeScan: (() => void) | null = null;
+      let keepForeignScan = false;
+      let fallbackNote = '';
+      const stopNote = () =>
+        `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`;
       const runCleanup = async (target: TTSRoleTable | null) => {
         if (!target || !cleanup || sectionStopRequested) return;
-        say(_('Cleaning characters…'));
+        publish({ step: 'clean', detail: _('Cleaning characters…') });
         try {
           // The one-stop flow cleans silently: only the standalone 「角色清洗」
           // button asks the user to confirm a proposal.
-          await cleanup(target, { silent: true });
+          await cleanup(target, {
+            silent: true,
+            onPhase: (text) => publish({ step: 'clean', detail: text }),
+          });
         } catch (err) {
           console.warn('[roles] cleanup after recognition failed', err);
         }
       };
       try {
-        // ② fallbacks first, so the recognised section is audible on its own
-        say(_('Filling fallback voices…'));
+        // ⓪ fallbacks first, so the recognised section is audible on its own.
         const fill = planFallbackFill({
           pool: store.globalConfig.pool ?? [],
           voices: voiceCandidates(groups, lang),
@@ -358,73 +413,111 @@ export const useRoleRecognize = (options: {
           groupEnabled: store.globalConfig.groupEnabled,
         });
         if (fill.items.length) store.addPoolItems(envConfig, fill.items);
-        const fallbackNote = fill.items.length
+        fallbackNote = fill.items.length
           ? ` · ${_('Filled {{count}} fallback voices', { count: fill.items.length })}`
           : '';
 
-        // LOCAL CUSTOMIZATION (L195): 「AI 识别」 is now a PURE whole-book scan
-        // from section 0. The old flow first read whichever section the reader
-        // happened to be on (recognizeSection) and only then queued "the rest"
-        // in the background — so landing on a middle/cover chapter changed what
-        // ran first, and the section pass needed a visible-text gate. That gate
-        // and that foreground pass are gone. Order now: cast → cleanup → the
-        // entire book scanned start-to-finish → voices.
         if (sectionStopRequested) {
-          toast(
-            'warning',
-            `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
-          );
+          toast('warning', stopNote());
           return;
         }
+        // ① 角色提取 (30%)
         const castTable =
           bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey) ??
           useTTSRoleStore.getState().ensureBookTable(envConfig);
         if (castTable) {
-          say(_('Recognising characters…'));
+          publish({
+            step: 'extract',
+            done: 0,
+            total: totalSections,
+            detail: _('Reading the whole book…'),
+          });
           await withForegroundAi(async () => {
             await extractBookCast({
               envConfig,
               bookKey,
               table: castTable,
               onProgress: (kind, done, total) =>
-                say(
-                  kind === 'read'
-                    ? _('Reading the whole book… {{done}}/{{total}}', { done, total })
-                    : `${_('Recognising characters…')} ${done}/${total}`,
-                ),
+                publish({
+                  step: 'extract',
+                  done,
+                  total,
+                  detail:
+                    kind === 'read' ? _('Reading the whole book…') : _('Recognising characters…'),
+                }),
             });
           });
         }
         if (sectionStopRequested) {
-          toast(
-            'warning',
-            `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
-          );
+          toast('warning', stopNote());
           return;
         }
-        // Cleanup right after the whole-book cast so wrong cards are gone before
-        // the scan reads the table.
+        // ② 角色清洗 (10%): wrong cards are gone before the later passes read
+        // the table.
         await runCleanup(bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey));
         if (sectionStopRequested) {
-          toast(
-            'warning',
-            `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
-          );
+          toast('warning', stopNote());
           return;
         }
-
-        // The whole book, start to finish, in one stoppable scan. `say` watches
-        // the store-led progress bar; the scan itself owns the run state until
-        // it finishes, so the finally block must not clear it early.
+        // ③ 判断性别 (5%): L195 dropped this from the one-stop flow; restore it
+        // so voiceless/unknown-gender cards can be matched by the voice pass.
+        const genderTable = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+        if (genderTable) {
+          publish({ step: 'gender', detail: _('Judging genders…') });
+          try {
+            await fillGendersForBook({
+              envConfig,
+              bookKey,
+              tableId: genderTable.id,
+              phase: (text) => publish({ step: 'gender', detail: text }),
+              _,
+            });
+          } catch (err) {
+            console.warn('[roles] gender pass after recognition failed', err);
+          }
+        }
+        if (sectionStopRequested) {
+          toast('warning', stopNote());
+          return;
+        }
+        // ④ 识别说话人 (35%): the whole book, start to finish, in one
+        // stoppable scan. The scan owns detailed section counts while this
+        // step owns the bar's band; keep run state alive so the hidden pass
+        // after it (voices) never looks idle.
         const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
         if (!table) return;
+        publish({
+          step: 'speaker',
+          done: 0,
+          total: totalSections,
+          detail: _('Attributing dialogue…'),
+        });
         useTTSRoleStore.getState().setRecognize({
           bookKey,
           stage: 'book',
           phase: '',
           startedAt: Date.now(),
         });
-        background = true;
+        unsubscribeScan = useTTSRoleStore.subscribe((state, prevState) => {
+          if (state.scan === prevState.scan || !state.scan || state.scan.bookKey !== bookKey) {
+            return;
+          }
+          const liveScan = state.scan;
+          publish({
+            step: 'speaker',
+            done: liveScan.done,
+            total: liveScan.total,
+            detail: _(
+              '{{scanned}} scanned · {{cached}} already done · {{skipped}} without dialogue · {{failed}} failed',
+              {
+                scanned: liveScan.scanned,
+                cached: liveScan.cached,
+                skipped: liveScan.skipped,
+                failed: liveScan.failed,
+              },
+            ),
+          });
+        });
         const summary = await runScan({
           envConfig,
           bookKey,
@@ -432,15 +525,44 @@ export const useRoleRecognize = (options: {
           table,
           rescan: wantsRescan,
           quiet: true,
+          keepRunState: true,
           _,
         });
-        background = false;
+        unsubscribeScan();
+        unsubscribeScan = null;
+        if (summary.busy) {
+          keepForeignScan = true;
+          toast('warning', _('Another scan of this book is already running'));
+          return;
+        }
         if (sectionStopRequested || summary.stopped) return;
         if (summary.error) return;
 
-        // Voices last: the scan may have created new cards, so assign after it.
-        say(_('Assigning voices…'));
-        await assignVoices(table);
+        // ⑤ 分配音色 (20%): the scan may have created new cards — re-read the
+        // latest table from the store instead of using the pre-scan snapshot.
+        // The assignment runner awaits the shortfall dialog, so this run stays
+        // active and the bar keeps naming this step until the user has answered
+        // and the voices are written.
+        const latestTable =
+          useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ??
+          table;
+        publish({ step: 'voices', detail: _('Assigning voices…') });
+        const voicesWritten = await assignVoices(latestTable);
+        if (sectionStopRequested) {
+          toast('warning', stopNote());
+          return;
+        }
+        // L196: the shortfall dialog is answered before this resolves. If the
+        // user cancelled it nothing was written — do not claim the one-stop
+        // flow finished and assigned voices.
+        if (!voicesWritten) {
+          toast(
+            'warning',
+            _('AI recognition finished · voice assignment skipped — no voices were written'),
+          );
+          return;
+        }
+        publish({ step: 'voices', done: 1, total: 1 });
         toast(
           'success',
           `${_('AI recognition finished')}：${fallbackNote || _('whole book scanned')}`,
@@ -450,12 +572,11 @@ export const useRoleRecognize = (options: {
           toast('error', (err as Error)?.message || _('AI request failed'));
         }
       } finally {
-        if (!background) {
-          useTTSRoleStore.getState().setRecognize(null);
-          // The pre-seeded frame has no numbers behind it; leaving it would show
-          // a running bar with a Stop button that stops nothing.
-          useTTSRoleStore.getState().setScan(null);
-        }
+        unsubscribeScan?.();
+        const live = useTTSRoleStore.getState();
+        if (live.recognize?.bookKey === bookKey) live.setRecognize(null);
+        if (live.runProgress?.bookKey === bookKey) live.setRunProgress(null);
+        if (!keepForeignScan && live.scan?.bookKey === bookKey) live.setScan(null);
       }
     },
     [bookKey, envConfig, groups, lang, assignVoices, cleanup, _],
@@ -489,7 +610,15 @@ export const useRoleRecognize = (options: {
   );
 
   const stopScan = React.useCallback(() => {
-    if (bookKey) stopRoleScan(bookKey);
+    if (!bookKey) return;
+    // L196: during the speaker step the scan itself is abortable; every other
+    // step is stopped cooperatively between model calls via the shared flag.
+    const live = useTTSRoleStore.getState();
+    if (live.runProgress?.step === 'speaker' && live.scan?.running) {
+      stopRoleScan(bookKey);
+    } else {
+      requestSectionStop();
+    }
   }, [bookKey]);
 
   const resumeScan = React.useCallback(async () => {
@@ -519,6 +648,7 @@ export const useRoleRecognize = (options: {
     phase,
     stage,
     plan,
+    progress,
     open,
     close,
     start,
@@ -540,13 +670,15 @@ const runScan = async (args: {
   _: (key: string, vars?: Record<string, string | number>) => string;
   /** One-stop flow prints its own combined toast; suppress this one. */
   quiet?: boolean;
+  /** One-stop flow owns the run state and clears it only in its own finally. */
+  keepRunState?: boolean;
   /**
    * L189: the one-stop flow's final cleaning step runs after the whole-book
    * scan completes, so the proposal sees the finished cast and attribution.
    */
   afterScan?: () => Promise<void>;
 }) => {
-  const { envConfig, bookKey, lang, table, rescan, _, quiet, afterScan } = args;
+  const { envConfig, bookKey, lang, table, rescan, _, quiet, keepRunState, afterScan } = args;
   // Set when this call owns the run state; a scan started elsewhere must not be
   // cleared by us, or its own progress display would vanish.
   let owned = true;
@@ -593,7 +725,7 @@ const runScan = async (args: {
     }
     return summary;
   } finally {
-    if (owned) {
+    if (owned && !keepRunState) {
       const live = useTTSRoleStore.getState().recognize;
       if (live?.bookKey === bookKey) useTTSRoleStore.getState().setRecognize(null);
       // A scan that never started (no sections to visit) leaves the pre-seeded
@@ -1221,106 +1353,65 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
 };
 
 interface ScanBarProps {
-  /** Missing only in the moment between 「开始识别」 and the scan's first frame. */
+  /** Unified run progress (step name, per-step counter, weighted percent). */
+  progress: RoleRunProgress | null;
+  /** Whole-book scan detail/stop state for the speaker step. */
   scan: RoleScanProgress | null;
-  /** Which pass is running; null when nothing is. */
-  stage: RoleRecognizeStage | null;
-  /** The step in words, for the section pass. */
-  phase: string;
   onStop: () => void;
   onResume: () => void;
 }
 
 /**
- * One bar for both passes: the three model passes over the open section, then
- * the chapter-by-chapter scan of the rest of the book. Two separate indicators
- * meant the first one could sit on the previous run's 「完成」 while the model
- * was already working.
+ * One bar for the whole action. It renders the current STEP name, that step's
+ * own counter (e.g. 识别说话人 4/27) and one monotonic weighted percentage —
+ * no more fake per-phase increments that jump back when the scan starts.
  */
-export const ScanBar: React.FC<ScanBarProps> = ({ scan, stage, phase, onStop, onResume }) => {
+export const ScanBar: React.FC<ScanBarProps> = ({ progress, scan, onStop, onResume }) => {
   const _ = useTranslation();
-  // The model decides how long each step takes, so the bar advances one notch
-  // per reported phase rather than pretending to know a real percentage. An
-  // indeterminate <progress> (no value) is not animated by Android's WebView
-  // and sat frozen on its first sliver (reported 2026-12-11).
-  const [sectionPercent, setSectionPercent] = React.useState(0);
-  React.useEffect(() => {
-    if (!phase) return;
-    setSectionPercent((percent) => Math.min(90, percent + 15));
-  }, [phase]);
-  if (stage === 'preparing' || stage === 'section') {
-    return (
-      <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
-        <div className='flex items-center gap-2 text-xs'>
-          <span className='font-medium'>{phase || _('Asking AI…')}</span>
-          <span className='text-base-content/55 ms-auto'>{_('This section')}</span>
-          {/* LOCAL CUSTOMIZATION: stop the one-click flow from the section
-              pass too. Cooperative — the model request already running finishes
-              and its result is kept; no later pass is started. */}
+  if (!progress) return null;
+  const stepName = roleRunStepLabel(progress.step, _);
+  const count = progress.totalInner > 0 ? `${progress.done}/${progress.totalInner}` : '';
+  const title =
+    progress.flow === 'recognize'
+      ? `${_('Step {{index}}/{{total}}', {
+          index: progress.index + 1,
+          total: progress.total,
+        })} · ${stepName}${count ? ` ${count}` : ''}`
+      : `${stepName}${count ? ` ${count}` : ''}`;
+  const percent = Math.min(100, Math.max(0, Math.round(progress.percent)));
+  const showScan = progress.step === 'speaker' && !!scan && scan.bookKey === progress.bookKey;
+  const scanStopped = showScan && !scan.running && scan.stopped;
+  const finished = percent >= 100;
+  return (
+    <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
+      <div className='flex items-center gap-2 text-xs'>
+        <span className='font-medium'>{title}</span>
+        {showScan && (
+          <span className='text-base-content/55 ms-auto'>
+            {_('{{count}} lines attributed', { count: scan.answered })}
+          </span>
+        )}
+        {!finished && !scanStopped && (
           <button
             type='button'
-            className='btn btn-ghost btn-xs shrink-0'
-            onClick={requestSectionStop}
+            className={`btn btn-ghost btn-xs shrink-0 ${showScan ? '' : 'ms-auto'}`}
+            onClick={onStop}
             aria-label={_('Stop after the current step')}
           >
             {_('Stop')}
           </button>
-        </div>
-        {/* Steps, not a guessed time: it moves with every phase the passes
-            report and caps at 90 until the background scan takes over. */}
-        <progress
-          className='progress progress-primary mt-2 h-1.5 w-full'
-          value={sectionPercent}
-          max={100}
-        />
-        <div className='text-base-content/55 mt-2 text-xs'>
-          {_('The rest of the book is scanned afterwards. Stop finishes the current step first.')}
-        </div>
+        )}
       </div>
-    );
-  }
-  if (!scan) return null;
-  const percent = scan.total > 0 ? Math.round((scan.done / scan.total) * 100) : 0;
-  return (
-    <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
-      <div className='flex items-center gap-2 text-xs'>
-        <span className='font-medium'>
-          {scan.running
-            ? _('Scanning the whole book… {{done}}/{{total}}', {
-                done: scan.done,
-                total: scan.total,
-              })
-            : scan.stopped
-              ? _('Scan stopped at {{done}}/{{total}}', { done: scan.done, total: scan.total })
-              : _('Scan finished: {{done}}/{{total}}', { done: scan.done, total: scan.total })}
-        </span>
-        <span className='text-base-content/55 ms-auto'>
-          {_('{{count}} lines attributed', { count: scan.answered })}
-        </span>
-      </div>
+      {progress.detail && (
+        <div className='text-base-content/70 mt-1 text-xs'>{progress.detail}</div>
+      )}
       <progress className='progress progress-primary mt-2 h-1.5 w-full' value={percent} max={100} />
-      <div className='mt-2 flex flex-wrap items-center gap-2 text-xs'>
-        <span className='text-base-content/55'>
-          {_(
-            '{{scanned}} scanned · {{cached}} already done · {{skipped}} without dialogue · {{failed}} failed',
-            {
-              scanned: scan.scanned,
-              cached: scan.cached,
-              skipped: scan.skipped,
-              failed: scan.failed,
-            },
-          )}
-        </span>
-        {scan.running ? (
-          <button className='btn btn-ghost btn-xs ms-auto' onClick={onStop}>
-            {_('Stop')}
+      <div className='text-base-content/55 mt-2 flex flex-wrap items-center gap-2 text-xs'>
+        <span>{_('{{percent}}% complete', { percent })}</span>
+        {scanStopped && (
+          <button className='btn btn-ghost btn-xs ms-auto' onClick={onResume}>
+            {_('Continue the Whole Book')}
           </button>
-        ) : (
-          scan.stopped && (
-            <button className='btn btn-ghost btn-xs ms-auto' onClick={onResume}>
-              {_('Continue the Whole Book')}
-            </button>
-          )
         )}
       </div>
     </div>

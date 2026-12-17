@@ -518,5 +518,22 @@
   "Create Characters & Fill Genders": "Create Characters & Fill Genders",
   "Create Characters & Assign Voices": "Create Characters & Assign Voices",
   "There are no characters yet — create characters first, then fill their gender and age.": "There are no characters yet — create characters first, then fill their gender and age.",
-  "There are no characters yet — create characters first, then assign voices.": "There are no characters yet — create characters first, then assign voices."
+  "There are no characters yet — create characters first, then assign voices.": "There are no characters yet — create characters first, then assign voices.",
+  "Cleaning characters…": "Cleaning characters…",
+  "Reading the whole book…": "Reading the whole book…",
+  "Judge Genders": "Judge Genders",
+  "Step {{index}}/{{total}}": "Step {{index}}/{{total}}",
+  "{{percent}}% complete": "{{percent}}% complete",
+  "Already scanned — nothing to do. Use Rescan to read again.": "Already scanned — nothing to do. Use Rescan to read again.",
+  "Scheme moved into this book": "Scheme moved into this book",
+  "This book already uses \"{{title}}\" ({{count}} characters). Merge them into \"{{incoming}}\", or keep \"{{incoming}}\" alone and park the other table.": "This book already uses \"{{title}}\" ({{count}} characters). Merge them into \"{{incoming}}\", or keep \"{{incoming}}\" alone and park the other table.",
+  "Recognize This Chapter": "Recognize This Chapter",
+  "Recognize Whole Book": "Recognize Whole Book",
+  "Scanning this chapter for speakers…": "Scanning this chapter for speakers…",
+  "Scanning this chapter… {{done}}/{{total}}": "Scanning this chapter… {{done}}/{{total}}",
+  "Chapter scan failed: {{error}}": "Chapter scan failed: {{error}}",
+  "Chapter scan stopped — everything already recognised is kept": "Chapter scan stopped — everything already recognised is kept",
+  "Chapter scan finished: {{scanned}} scanned, {{cached}} already done": "Chapter scan finished: {{scanned}} scanned, {{cached}} already done",
+  "Scope: the whole book (all {{count}} sections), or the open chapter only.": "Scope: the whole book (all {{count}} sections), or the open chapter only.",
+  "AI recognition finished · voice assignment skipped — no voices were written": "AI recognition finished · voice assignment skipped — no voices were written"
 }

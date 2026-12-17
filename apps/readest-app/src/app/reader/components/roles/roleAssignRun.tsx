@@ -38,9 +38,10 @@ export interface ShortageState {
 
 export interface VoiceAssignRun {
   busy: boolean;
-  run: (tables: TTSRoleTable[], options?: { overwrite?: boolean }) => Promise<void>;
+  /** Resolves true once a plan was written, false when cancelled / refused. */
+  run: (tables: TTSRoleTable[], options?: { overwrite?: boolean }) => Promise<boolean>;
   shortage: ShortageState | null;
-  resolve: (choice: 'fill' | 'keep' | 'cancel') => Promise<void>;
+  resolve: (choice: 'fill' | 'keep' | 'cancel') => void;
   dismiss: () => void;
 }
 
@@ -66,6 +67,25 @@ export const summaryOfPlan = (
   return parts.join(' · ');
 };
 
+// LOCAL CUSTOMIZATION (L196): the pending shortfall question lives at module
+// level so it survives page unmounts (switching to the 分配表 tab used to drop
+// it and leave every voice empty). `run` awaits the user's choice before it
+// resolves, so a one-stop 「AI 识别」 only finishes after the user has answered.
+const shortageListeners = new Set<() => void>();
+let activeShortage: ShortageState | null = null;
+let pendingChoice: ((choice: 'fill' | 'keep' | 'cancel') => void) | null = null;
+
+const subscribeShortage = (listener: () => void) => {
+  shortageListeners.add(listener);
+  return () => {
+    shortageListeners.delete(listener);
+  };
+};
+const getShortageSnapshot = () => activeShortage;
+const emitShortage = () => {
+  for (const listener of shortageListeners) listener();
+};
+
 export const useVoiceAssign = (options: {
   lang: string;
   groups: TTSVoicesGroup[] | null;
@@ -73,7 +93,11 @@ export const useVoiceAssign = (options: {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const { lang, groups } = options;
-  const [shortage, setShortage] = React.useState<ShortageState | null>(null);
+  const shortage = React.useSyncExternalStore(
+    subscribeShortage,
+    getShortageSnapshot,
+    getShortageSnapshot,
+  );
   // In the store, not here: switching tabs unmounts this hook, and a page that
   // forgot the pass let 「重新分配」 start a second one over the same table.
   const busy = useTTSRoleStore((state) => state.assignBusy);
@@ -105,8 +129,8 @@ export const useVoiceAssign = (options: {
   );
 
   const run = React.useCallback(
-    async (tables: TTSRoleTable[], runOptions?: { overwrite?: boolean }) => {
-      if (!tables.length || busy) return;
+    async (tables: TTSRoleTable[], runOptions?: { overwrite?: boolean }): Promise<boolean> => {
+      if (!tables.length || busy || activeShortage) return false;
       setBusy(true);
       try {
         const overwrite = runOptions?.overwrite === true;
@@ -115,10 +139,66 @@ export const useVoiceAssign = (options: {
         // Repeating allowed means the rule pass can reuse a voice, so a
         // shortfall is impossible and there is nothing to ask about.
         if (plan.unassigned > 0 && avoidRepeat) {
-          setShortage({ plan, tables, overwrite });
-          return;
+          // Ask first; nothing is written until the user answers. Keep the
+          // busy flag off while the dialog waits so its buttons stay usable —
+          // the promise below resolves only after the answer arrives.
+          setBusy(false);
+          const choice = await new Promise<'fill' | 'keep' | 'cancel'>((resolve) => {
+            activeShortage = { plan, tables, overwrite };
+            pendingChoice = resolve;
+            emitShortage();
+          });
+          if (choice === 'cancel') return false;
+          if (choice === 'keep') {
+            apply(plan);
+            return true;
+          }
+          setBusy(true);
+          // 补齐：only the bands the cast actually lacks — a cast missing two
+          // child voices gets two child voices, no other band is touched. Re-read
+          // the live tables so characters created after the snapshot are covered.
+          const state = useTTSRoleStore.getState();
+          const liveTables = tables
+            .map((table) => state.globalConfig.tables?.find((item) => item.id === table.id))
+            .filter((table): table is TTSRoleTable => !!table);
+          const targetTables = liveTables.length ? liveTables : tables;
+          const voices = voicesForLang(groups, lang).filter((item) => !item.group.disabled);
+          const filled = fillMissingBuckets({
+            lang,
+            needs: plan.missingByAge,
+            pool: state.globalConfig.pool ?? [],
+            voices: voices.map((item) => ({
+              engineId: item.engineId,
+              voiceUri: item.voice.id,
+              name: item.voice.name,
+              gender: item.voice.gender,
+              age: voiceAgeOf(item.engineId, item.voice.id),
+            })),
+            groupEnabled: state.globalConfig.groupEnabled,
+          });
+          if (filled.reason === 'unsupported-lang') {
+            toast('warning', _('Random fill is only supported for the Chinese pool'));
+            apply(plan);
+            return true;
+          }
+          if (filled.added.length) state.addPoolItems(envConfig, filled.added);
+          const next = await planOnce(targetTables, overwrite);
+          apply(next);
+          // Honest report when the engines had no voice for a short band: the
+          // rows are written as-is (empty rows read with the generic voice), but
+          // the user is told instead of being left guessing.
+          if (next.unassigned > 0) {
+            toast(
+              'warning',
+              _('Still {{count}} characters without a voice — no more candidates available', {
+                count: next.unassigned,
+              }),
+            );
+          }
+          return true;
         }
         apply(plan);
+        return true;
       } catch (err) {
         toast(
           'error',
@@ -126,78 +206,23 @@ export const useVoiceAssign = (options: {
             error: (err as Error).message || String(err),
           }),
         );
+        return false;
       } finally {
         setBusy(false);
       }
     },
-    [busy, planOnce, apply, _],
+    [busy, planOnce, apply, envConfig, groups, lang, _],
   );
 
-  const resolve = React.useCallback(
-    async (choice: 'fill' | 'keep' | 'cancel') => {
-      if (!shortage) return;
-      const { plan, tables, overwrite } = shortage;
-      setShortage(null);
-      if (choice === 'cancel') return;
-      if (choice === 'keep') {
-        apply(plan);
-        return;
-      }
-      setBusy(true);
-      try {
-        // 补齐：only the bands the cast actually lacks — a cast missing two
-        // child voices gets two child voices, no other band is touched. Then
-        // re-run the pass once and write the result; NO second question. If a
-        // band cannot be sourced, say so in the toast and write what we have.
-        const state = useTTSRoleStore.getState();
-        const voices = voicesForLang(groups, lang).filter((item) => !item.group.disabled);
-        const filled = fillMissingBuckets({
-          lang,
-          needs: plan.missingByAge,
-          pool: state.globalConfig.pool ?? [],
-          voices: voices.map((item) => ({
-            engineId: item.engineId,
-            voiceUri: item.voice.id,
-            name: item.voice.name,
-            gender: item.voice.gender,
-            age: voiceAgeOf(item.engineId, item.voice.id),
-          })),
-          groupEnabled: state.globalConfig.groupEnabled,
-        });
-        if (filled.reason === 'unsupported-lang') {
-          toast('warning', _('Random fill is only supported for the Chinese pool'));
-          apply(plan);
-          return;
-        }
-        if (filled.added.length) state.addPoolItems(envConfig, filled.added);
-        const next = await planOnce(tables, overwrite);
-        apply(next);
-        // Honest report when the engines had no voice for a short band: the
-        // rows are written as-is (empty rows read with the generic voice), but
-        // the user is told instead of being left guessing.
-        if (next.unassigned > 0) {
-          toast(
-            'warning',
-            _('Still {{count}} characters without a voice — no more candidates available', {
-              count: next.unassigned,
-            }),
-          );
-        }
-      } catch (err) {
-        toast(
-          'error',
-          _('Assigning voices failed: {{error}}', {
-            error: (err as Error).message || String(err),
-          }),
-        );
-      } finally {
-        setBusy(false);
-      }
-    },
-    [shortage, apply, envConfig, groups, lang, planOnce, _],
-  );
+  const resolve = React.useCallback((choice: 'fill' | 'keep' | 'cancel') => {
+    const answer = pendingChoice;
+    pendingChoice = null;
+    activeShortage = null;
+    emitShortage();
+    answer?.(choice);
+  }, []);
 
-  const dismiss = React.useCallback(() => setShortage(null), []);
+  const dismiss = React.useCallback(() => resolve('cancel'), [resolve]);
 
   return { busy, run, shortage, resolve, dismiss };
 };
