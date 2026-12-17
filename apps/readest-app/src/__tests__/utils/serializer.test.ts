@@ -249,3 +249,36 @@ describe('BookConfig serialization', () => {
     });
   });
 });
+
+describe('per-book multi-role switch is never inherited from global settings', () => {
+  const globalOn = {
+    ...globalViewSettings,
+    ttsRoleVoices: { enabled: true, scope: 'off', pool: [], tables: [] },
+  } as ViewSettings;
+
+  it('a brand-new book (empty config) gets no ttsRoleVoices', () => {
+    const config = deserializeConfig('{}', globalOn, defaultSearchConfig);
+    expect(config.viewSettings!.ttsRoleVoices).toBeUndefined();
+  });
+
+  it('a book that explicitly turned it on keeps enabled=true through save/load', () => {
+    const book = {
+      enabled: true,
+      scope: 'book' as const,
+      pool: [],
+      tables: [],
+    };
+    const config: BookConfig = { updatedAt: 1, viewSettings: { ttsRoleVoices: book } };
+    const saved = serializeConfig(config, globalOn, defaultSearchConfig);
+    const loaded = deserializeConfig(saved, globalOn, defaultSearchConfig);
+    expect(loaded.viewSettings!.ttsRoleVoices).toEqual(book);
+  });
+
+  it('a book that explicitly turned it off keeps enabled=false', () => {
+    const book = { enabled: false, scope: 'off' as const, pool: [], tables: [] };
+    const config: BookConfig = { updatedAt: 1, viewSettings: { ttsRoleVoices: book } };
+    const saved = serializeConfig(config, globalOn, defaultSearchConfig);
+    const loaded = deserializeConfig(saved, globalOn, defaultSearchConfig);
+    expect(loaded.viewSettings!.ttsRoleVoices).toEqual(book);
+  });
+});
