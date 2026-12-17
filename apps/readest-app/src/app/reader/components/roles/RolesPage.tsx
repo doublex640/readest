@@ -9,7 +9,6 @@ import {
   MdEdit,
   MdExpandMore,
   MdFace,
-  MdOpenInNew,
   MdOutlineAutoAwesome,
   MdRecordVoiceOver,
   MdSettings,
@@ -61,7 +60,6 @@ import {
   bookScopeRival,
   listRoleTables,
   pruneTableAliases,
-  scopeBookKeyOf,
   voiceForLang,
   voiceMatchesGender,
 } from '@/services/tts/roleStore';
@@ -102,10 +100,10 @@ import { startRoleScan } from '@/services/tts/roleBookScan';
 // A master switch gates the whole feature for this book. Below it, every
 // character table in the library renders as one card: the badge says whether
 // the card currently takes part in this book's playback, expanding a card
-// offers the per-table scope radio (this book / global / parked) plus the
-// character editor, and "attach" rebinds a foreign card to the open book.
-// AI-created characters land as chips the user confirms one by one; nothing
-// reaches a table without that click.
+// offers the per-card scope select (this book / global / off) plus the
+// character editor. Picking "this book" rebinds a foreign card to the open
+// book — the old attach button is gone. AI-created characters land as chips
+// the user confirms one by one; nothing reaches a table without that click.
 
 interface RolesPageProps {
   bookKey: string | null;
@@ -124,13 +122,18 @@ const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = 
   { value: 'off', labelKey: 'Off' },
 ];
 
-// Scope is the table's binding (book / global), not whether it is currently
-// switched on. Parking a table (creating another table for the same book, or
-// picking 「Off」) only sets `enabled: false`; it deliberately keeps `scope`.
-// Mapping `enabled === false` to 「Off」 here made a parked book table read as
-// unbound, so the user could not tell it still belonged to this book and had
-// no way back. The header badge already shows the on/off state.
-const tableScopeOf = (table: TTSRoleTable): TTSRoleTableScope | 'off' => table.scope ?? 'book';
+// The select and the header badge must read the same three states, otherwise
+// picking 「Off」 left the select showing 全局 / 仅此书 while the badge already
+// said 「不参与本书」. Picking 「Off」 only parks the table (`enabled: false`) and
+// keeps its stored binding, so derive the value from what actually participates
+// here: a parked card, or one bound to another book, reads as 「Off」 and can be
+// brought back by picking 「仅此书」 (attach) or 「全局」.
+const tableScopeOf = (table: TTSRoleTable, bookKey: string | null): TTSRoleTableScope | 'off' => {
+  if (table.enabled === false) return 'off';
+  if (table.scope === 'global') return 'global';
+  const hash = bookHashOf(bookKey);
+  return hash !== '' && bookHashOf(table.bookKey) === hash ? 'book' : 'off';
+};
 
 /* LOCAL CUSTOMIZATION (L124b): the five standalone steps share one row on a
    desktop dialog but only ~3 characters per column inside the character-table
@@ -230,6 +233,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
   }, [bookKey, tables, expanded, onExpandedChange]);
 
   const [addName, setAddName] = useState('');
+  // The bottom "new character" row is hidden until this card's 「Add Character」
+  // button is clicked. Only one card shows it at a time.
+  const [addRowFor, setAddRowFor] = useState<string | null>(null);
   const [editingId, setEditingId] = useState<string | null>(null);
   const [aliasDraft, setAliasDraft] = useState('');
   // The five single steps now live inside each participating character card
@@ -279,10 +285,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // Set when narrowing a table to 「This Book」 would park another table that is
   // already in use here: the user picks merge or plain switch before we write.
   const [scopeMerge, setScopeMerge] = useState<{ tableId: string; rivalId: string } | null>(null);
-  // Same question for 「Attach to This Book」: attaching a foreign table to a
-  // book that already has one in use either folds that table's cast into the
-  // attached one (its card is dropped) or parks it. Ask instead of picking for
-  // the user, so a card never disappears unannounced.
+  // Same question when 「This Book」 is picked on a foreign card: attaching it
+  // to a book that already has one in use either folds that table's cast into
+  // the attached one (its card is dropped) or parks it. Ask instead of picking
+  // for the user, so a card never disappears unannounced.
   const [attachMerge, setAttachMerge] = useState<{ tableId: string; rivalId: string } | null>(null);
   const [renamingId, setRenamingId] = useState<string | null>(null);
   const [renameDraft, setRenameDraft] = useState('');
@@ -482,6 +488,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
 
   const focusAddInput = (tableId: string) => {
     onExpandedChange((prev) => ({ ...prev, [tableId]: true }));
+    // Reveal the bottom add row only when the card's 「Add Character」 was hit.
+    setAddRowFor(tableId);
     setTimeout(() => addInputRefs.current[tableId]?.focus(), 0);
   };
 
@@ -1127,30 +1135,37 @@ const RolesPage: React.FC<RolesPageProps> = ({
     );
   };
 
-  const handleAttach = (tableId: string) => {
-    const table = tables.find((item) => item.id === tableId);
-    // A table still bound to this book but parked (creating another table for
-    // the same book parks the old one) only needs its slot back. Reviving it
-    // parks / merges the table that holds the slot now — the same flow as
-    // picking 「This Book」. The foreign-table attach below would instead fold
-    // THIS card into the newer table and drop it, the opposite of the intent.
+  // Revive a card that is already parked on this book: it keeps its own slot
+  // and identity. Folding it into the newer table would drop the very card the
+  // user just picked 「This Book」 on — the opposite of the intent.
+  const reviveOnBook = (table: TTSRoleTable) => {
+    const rival = bookScopeRival(tables, table.id, bookKey);
+    if (rival) {
+      setScopeMerge({ tableId: table.id, rivalId: rival.id });
+      return;
+    }
+    applyScope(table.id, 'book', false, true);
+  };
+
+  // 「This Book」 replaces the old attach button: it binds this card to the
+  // open book. A foreign or global card is re-homed here; a card parked on this
+  // book is revived in place. A table already in use here is parked / merged
+  // only after the user chooses in the dialog.
+  const bindToBook = (table: TTSRoleTable) => {
     const parkedHere =
-      !!table &&
       table.enabled === false &&
       !!table.bookKey &&
       bookHashOf(table.bookKey) === bookHashOf(bookKey);
     if (parkedHere) {
-      changeScope(table, 'book');
+      reviveOnBook(table);
       return;
     }
-    // A table already in use here would be absorbed (or parked) by the attach;
-    // the user chooses, exactly like the scope select's 「This Book」.
-    const rival = bookScopeRival(tables, tableId, bookKey);
+    const rival = bookScopeRival(tables, table.id, bookKey);
     if (rival) {
-      setAttachMerge({ tableId, rivalId: rival.id });
+      setAttachMerge({ tableId: table.id, rivalId: rival.id });
       return;
     }
-    attachNow(tableId, true);
+    attachNow(table.id, true);
   };
 
   // Write a scope change. `merge` folds the book's current table into this one
@@ -1181,24 +1196,17 @@ const RolesPage: React.FC<RolesPageProps> = ({
     toast('success', parts.join(' · '));
   };
 
-  // Narrowing a table to 「This Book」 parks the table already in use here.
-  // Ask before doing that — a silent park reads as "my cast disappeared" — and
-  // offer to fold the two casts together instead.
-  //
-  // LOCAL CUSTOMIZATION: only ask when the pick actually lands on the open book.
-  // A card for another book's table keeps that binding (see `scopeBookKeyOf`), so
-  // nothing here is at risk and a dialog would be pure noise — re-binding is
-  // 「Attach to This Book」's job, and that button always asks.
+  // The select is now the only scope control. 「This Book」 binds the card here
+  // (the old attach button), 「Global」 applies it to every book, 「Off」 parks
+  // it. Storage keeps `scope`/`bookKey` when parked; only `enabled` changes, so
+  // a single pick brings the card back.
   const changeScope = (table: TTSRoleTable, next: TTSRoleTableScope | 'off') => {
     if (next === 'off') {
       setTableEnabled(envConfig, table.id, false);
       return;
     }
-    const landsHere =
-      next === 'book' && bookHashOf(scopeBookKeyOf(table, bookKey)) === bookHashOf(bookKey);
-    const rival = landsHere ? bookScopeRival(tables, table.id, bookKey) : null;
-    if (rival) {
-      setScopeMerge({ tableId: table.id, rivalId: rival.id });
+    if (next === 'book') {
+      bindToBook(table);
       return;
     }
     applyScope(table.id, next, false, table.enabled === false);
@@ -1491,7 +1499,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   <span aria-hidden='true' className='flex-1' />
                   <SettingsSelect
                     className='text-xs!'
-                    value={tableScopeOf(table)}
+                    value={tableScopeOf(table, bookKey)}
                     ariaLabel={_('Apply to')}
                     onChange={(event) => {
                       const next = event.target.value as TTSRoleTableScope | 'off';
@@ -1502,20 +1510,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
                       label: _(option.labelKey),
                     }))}
                   />
-                  {/* LOCAL CUSTOMIZATION: every card that is not taking part
-                      in this book gets a way back — a table from another book,
-                      a global table, or one parked here when a newer table was
-                      created. For the parked-on-this-book case `handleAttach`
-                      revives the card instead of folding it into the newer one. */}
-                  {!isOwn && !isGlobal && (
-                    <button
-                      className='btn btn-ghost btn-xs h-8 gap-1 text-xs'
-                      onClick={() => handleAttach(table.id)}
-                    >
-                      <MdOpenInNew className='h-3.5 w-3.5' />
-                      {_('Attach to This Book')}
-                    </button>
-                  )}
                 </div>
                 {/* LOCAL CUSTOMIZATION: the five single steps belong to each
                     participating card (current book or global), directly under
@@ -1844,35 +1838,40 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   </div>
                 )}
 
-                <div className='mt-3 flex gap-2'>
-                  <SettingsInput
-                    ref={(el) => {
-                      addInputRefs.current[table.id] = el;
-                    }}
-                    className='max-w-none! h-8! flex-1 text-xs!'
-                    placeholder={_('New character name')}
-                    value={addName}
-                    onChange={(event) => setAddName(event.target.value)}
-                    onKeyDown={(event) => {
-                      if (event.key === 'Enter') {
+                {/* LOCAL CUSTOMIZATION: the bottom add row is opt-in — it only
+                    appears after this card's 「Add Character」 button was clicked,
+                    so every card no longer opens with an empty name field. */}
+                {addRowFor === table.id && (
+                  <div className='mt-3 flex gap-2'>
+                    <SettingsInput
+                      ref={(el) => {
+                        addInputRefs.current[table.id] = el;
+                      }}
+                      className='max-w-none! h-8! flex-1 text-xs!'
+                      placeholder={_('New character name')}
+                      value={addName}
+                      onChange={(event) => setAddName(event.target.value)}
+                      onKeyDown={(event) => {
+                        if (event.key === 'Enter') {
+                          const created = addCharacter(envConfig, table.id, addName);
+                          if (created) setAddName('');
+                        }
+                      }}
+                    />
+                    <button
+                      className={clsx(
+                        'btn btn-contrast btn-xs h-8 px-3',
+                        !addName.trim() && 'btn-disabled',
+                      )}
+                      onClick={() => {
                         const created = addCharacter(envConfig, table.id, addName);
                         if (created) setAddName('');
-                      }
-                    }}
-                  />
-                  <button
-                    className={clsx(
-                      'btn btn-contrast btn-xs h-8 px-3',
-                      !addName.trim() && 'btn-disabled',
-                    )}
-                    onClick={() => {
-                      const created = addCharacter(envConfig, table.id, addName);
-                      if (created) setAddName('');
-                    }}
-                  >
-                    {_('Add Character')}
-                  </button>
-                </div>
+                      }}
+                    >
+                      {_('Add Character')}
+                    </button>
+                  </div>
+                )}
               </div>
             )}
           </div>
