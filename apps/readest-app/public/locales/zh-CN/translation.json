@@ -3745,5 +3745,13 @@
   "Scope: the whole book (all {{count}} sections).": "范围：全书（共 {{count}} 节）。",
   "This step runs locally and sends no AI request.": "此步骤在本地运行，不发送 AI 请求。",
   "Target: {{title}}": "目标角色表：{{title}}",
-  "Not a person’s name (speech fragment)": "不是人名（对白碎片）"
+  "Not a person’s name (speech fragment)": "不是人名（对白碎片）",
+  "Scans the whole book from the beginning: extract characters, detect speakers, then assign voices.": "从全书开头扫描：提取角色、识别说话人，然后分配音色。",
+  "{{total}} sections in this book, {{remaining}} not yet scanned.": "本书共 {{total}} 节，其中 {{remaining}} 节尚未扫描。",
+  "Skip Already Scanned": "跳过已扫描",
+  "Rescan": "重新扫描",
+  "Already scanned — nothing to do. Use rescan to read again.": "已扫描过，无需操作。如需重扫请点「重新扫描」。",
+  "whole book scanned": "全书扫描完成",
+  "Find speaker names in this book": "在本书中查找角色名",
+  "Attribute this book's dialogue to its speakers": "将本书对白归属给说话人"
 }

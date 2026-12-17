@@ -418,8 +418,23 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // LOCAL CUSTOMIZATION (L186): every extraction files its found cast straight
   // into the target card, merged with what is already there — the chip list
   // asked for as many clicks as the book has characters (see `addFoundCharacters`).
-  const handleExtract = async () => {
+  const handleExtract = async (rescan = false) => {
     if (!bookKey || roleTaskRunning()) return;
+    // LOCAL CUSTOMIZATION (L195): "skip already scanned" is a no-op when this
+    // card already has a complete whole-book cast for the unchanged text.
+    if (!rescan) {
+      const existing = stepTable();
+      if (existing) {
+        const sections = await collectBookParagraphs({ bookKey: bookKey! });
+        const all = sections.flatMap((section) => section.paragraphs);
+        if (
+          isCastCompleteForBook(existing, useTTSRoleStore.getState().bookConfig, castScanSigOf(all))
+        ) {
+          toast('success', _('Already scanned — nothing to do. Use Rescan to read again.'));
+          return;
+        }
+      }
+    }
     setStepBusy('extract');
     setSinglePhase(_('Reading the whole book to find characters…'));
     try {
@@ -802,7 +817,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
     }
   };
 
-  const runDetectSpeakers = async () => {
+  const runDetectSpeakers = async (rescan = true) => {
     if (!bookKey || roleTaskRunning()) return;
     if (!aiCreateReady(useSettingsStore.getState().settings?.aiSettings)) {
       toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
@@ -848,13 +863,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
         lang,
         tableId: table.id,
         fromIndex: 0,
-        // LOCAL CUSTOMIZATION (L168): this single-step button means "attribute
-        // the dialogue again". Without rescan the per-book ledger skips every
-        // section whose text signature is unchanged, so a second click finished
-        // instantly with zero AI calls (the console log never appeared) and the
-        // old — possibly wrong — answers stayed in place. The full-flow dialog
-        // keeps its own 重新扫描 switch; only this explicit step always redoes it.
-        rescan: true,
+        // LOCAL CUSTOMIZATION (L195): this step now asks the user via the
+        // confirmation dialog — 「跳过已扫描」 passes false (the ledger skips
+        // sections whose text signature is unchanged, so an already-scanned
+        // book finishes with zero AI calls and no data change), 「重新扫描」
+        // passes true and re-reads every section. The dialog always makes the
+        // choice explicit, so a second click is never a surprise no-op (L168).
+        rescan,
       });
       if (summary.busy) {
         toast('warning', _('Another scan of this book is already running'));
@@ -899,12 +914,23 @@ const RolesPage: React.FC<RolesPageProps> = ({
     }
   };
 
-  const runCleanBook = async () => {
+  const runCleanBook = async (rescan = false) => {
     if (!bookKey || roleTaskRunning() || aiBusy) return;
     const table = stepTable();
     if (!table) {
       toast('warning', _('Add characters to this book first'));
       return;
+    }
+    // LOCAL CUSTOMIZATION (L195): the clean step's evidence is the whole-book
+    // cast read. "Skip already scanned" is a no-op when that read is already on
+    // record for the unchanged text; "Rescan" always rebuilds the evidence.
+    if (!rescan) {
+      const sections = await collectBookParagraphs({ bookKey });
+      const all = sections.flatMap((section) => section.paragraphs);
+      if (isCastCompleteForBook(table, useTTSRoleStore.getState().bookConfig, castScanSigOf(all))) {
+        toast('success', _('Already scanned — nothing to do. Use Rescan to read again.'));
+        return;
+      }
     }
     setStepBusy('clean');
     try {
@@ -1032,28 +1058,34 @@ const RolesPage: React.FC<RolesPageProps> = ({
       timeoutSec,
       warning,
       tableTitle,
+      // LOCAL CUSTOMIZATION (L195): the whole-book scan steps get a
+      // 「跳过已扫描 / 重新扫描」 choice; gender / assign stay as Run.
+      rescanMode: step === 'extract' || step === 'speaker' || step === 'clean',
     });
   };
 
-  const confirmStep = () => {
+  // LOCAL CUSTOMIZATION (L195): rescan=false keeps the ledger (skip already
+  // scanned), rescan=true re-reads the whole book. Only the three scan steps
+  // use it; gender / assign ignore the flag and keep their single Run action.
+  const confirmStep = (rescan: boolean) => {
     const plan = stepPlan;
     setStepPlan(null);
     if (!plan || plan.warning) return;
     switch (plan.step) {
       case 'extract':
-        void handleExtract();
+        void handleExtract(rescan);
         break;
       case 'gender':
         void runFillGenders();
         break;
       case 'speaker':
-        void runDetectSpeakers();
+        void runDetectSpeakers(rescan);
         break;
       case 'assign':
         void runAssignBookVoices();
         break;
       case 'clean':
-        void runCleanBook();
+        void runCleanBook(rescan);
         break;
     }
   };
@@ -1200,7 +1232,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
           className='btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal'
           disabled={!bookKey || anyBusy}
           onClick={() => openStep('extract', table.id)}
-          title={_('Find speaker names in this chapter')}
+          title={_('Find speaker names in this book')}
         >
           <MdAutoFixHigh className='h-4 w-4 shrink-0' />
           <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
@@ -1228,7 +1260,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
           )}
           disabled={!bookKey || anyBusy}
           onClick={() => openStep('speaker', table.id)}
-          title={_("Attribute this chapter's dialogue to its speakers")}
+          title={_("Attribute this book's dialogue to its speakers")}
         >
           <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
           <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
@@ -2149,9 +2181,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
         <RecognizeDialog
           plan={recognize.plan}
           busy={recognize.busy}
-          rescan={recognize.rescan}
-          onRescanChange={recognize.setRescan}
-          onStart={(scope, rescan) => void recognize.start(scope, { rescan })}
+          onStart={(rescan) => void recognize.start('book', { rescan })}
           onAttachAndStart={(rescan) => void recognize.attachAndStart({ rescan })}
           onCancel={recognize.close}
         />

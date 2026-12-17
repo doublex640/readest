@@ -505,5 +505,13 @@
   "CBR · 24 kHz mono": "CBR · 24 kHz mono",
   "WAV has no bitrate: PCM 24 kHz · 16-bit mono (about 384 kbps)": "WAV has no bitrate: PCM 24 kHz · 16-bit mono (about 384 kbps)",
   "Selected chapters mix encodings; cannot original-join. Switched to MP3 · {{bitrate}} kbps.": "Selected chapters mix encodings; cannot original-join. Switched to MP3 · {{bitrate}} kbps.",
-  "Mixed encodings were detected; exported as MP3.": "Mixed encodings were detected; exported as MP3."
+  "Mixed encodings were detected; exported as MP3.": "Mixed encodings were detected; exported as MP3.",
+  "Scans the whole book from the beginning: extract characters, detect speakers, then assign voices.": "Scans the whole book from the beginning: extract characters, detect speakers, then assign voices.",
+  "{{total}} sections in this book, {{remaining}} not yet scanned.": "{{total}} sections in this book, {{remaining}} not yet scanned.",
+  "Skip Already Scanned": "Skip Already Scanned",
+  "Rescan": "Rescan",
+  "Already scanned — nothing to do. Use rescan to read again.": "Already scanned — nothing to do. Use rescan to read again.",
+  "whole book scanned": "whole book scanned",
+  "Find speaker names in this book": "Find speaker names in this book",
+  "Attribute this book's dialogue to its speakers": "Attribute this book's dialogue to its speakers"
 }

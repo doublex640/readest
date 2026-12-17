@@ -27,12 +27,19 @@ export interface StepPlan {
   warning?: string;
   /** The card this step acts on (book / global table), already translated label. */
   tableTitle?: string;
+  /**
+   * LOCAL CUSTOMIZATION (L195): show 「跳过已扫描 / 重新扫描」 instead of a
+   * single Run. Set for the whole-book scan steps (extract / speaker / clean);
+   * gender / assign keep the plain two-button dialog.
+   */
+  rescanMode?: boolean;
 }
 
 interface StepDialogProps {
   plan: StepPlan;
   busy: boolean;
-  onConfirm: () => void;
+  /** false = skip sections already scanned; true = re-read the whole book. */
+  onConfirm: (rescan: boolean) => void;
   onCancel: () => void;
 }
 
@@ -99,9 +106,32 @@ export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, o
             <button className='btn btn-ghost btn-sm' disabled={busy} onClick={onCancel}>
               {_('Cancel')}
             </button>
-            <button className='btn btn-primary btn-sm' disabled={busy} onClick={onConfirm}>
-              {_('Run')}
-            </button>
+            {plan.rescanMode ? (
+              <>
+                <button
+                  className='btn btn-ghost btn-sm'
+                  disabled={busy}
+                  onClick={() => onConfirm(false)}
+                >
+                  {_('Skip Already Scanned')}
+                </button>
+                <button
+                  className='btn btn-primary btn-sm'
+                  disabled={busy}
+                  onClick={() => onConfirm(true)}
+                >
+                  {_('Rescan')}
+                </button>
+              </>
+            ) : (
+              <button
+                className='btn btn-primary btn-sm'
+                disabled={busy}
+                onClick={() => onConfirm(false)}
+              >
+                {_('Run')}
+              </button>
+            )}
           </div>
         </div>
         <button

@@ -87,7 +87,6 @@ export interface RecognizePlan {
   requests: number;
   /** Paragraphs per request (settings → AI 助手 → 多角色朗读 AI 识别设置). */
   batch: number;
-  willEnable: boolean;
   fallback: FallbackFillPlan;
   /** Set when this book reads with a global table — writes would cross books. */
   globalTable: TTSRoleTable | null;
@@ -186,9 +185,6 @@ export interface RecognizeRun {
   /** 「先挂载到本书」: narrow the global table to this book, then start. */
   attachAndStart: (options?: { rescan?: boolean }) => Promise<void>;
   scan: RoleScanProgress | null;
-  /** 「重新扫描已扫过的章节」 — remembered in AI settings, not per run. */
-  rescan: boolean;
-  setRescan: (next: boolean) => void;
   scanning: boolean;
   stopScan: () => void;
   resumeScan: () => Promise<void>;
@@ -216,49 +212,31 @@ export const useRoleRecognize = (options: {
   const busy = run !== null;
   const phase = run && run.bookKey === bookKey ? run.phase : '';
   const stage = run && run.bookKey === bookKey ? run.stage : null;
-  // A working preference, not a per-run decision: someone who switched model
-  // provider still wants the untouched chapters to be the only work, so the
-  // box keeps its state instead of forgetting it every time.
-  const rescan = useSettingsStore((state) => state.settings?.aiSettings?.roleRescanAll === true);
-  const setRescan = React.useCallback(
-    (next: boolean) => {
-      const store = useSettingsStore.getState();
-      const current = store.settings;
-      if (!current) return;
-      const nextSettings = {
-        ...current,
-        aiSettings: { ...current.aiSettings, roleRescanAll: next },
-      } as typeof current;
-      store.setSettings(nextSettings);
-      void store.saveSettings(envConfig, nextSettings);
-    },
-    [envConfig],
-  );
-
+  // LOCAL CUSTOMIZATION: rescan is now an explicit choice on each run (the
+  // "Rescan" button), not a remembered checkbox. Default to skip.
   const makePlan = React.useCallback((): RecognizePlan | null => {
     if (!bookKey) return null;
-    const paragraphs = paragraphsOfCurrentSection(bookKey);
-    if (!paragraphs.length) return null;
     const state = useTTSRoleStore.getState();
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
     const table = bookTableOf(state.globalConfig.tables, bookKey);
     const view = useReaderStore.getState().getView(bookKey);
     const total = view?.book?.sections?.length ?? 0;
-    const from = currentSectionIndex(bookKey);
+    if (!total) return null;
+    // LOCAL CUSTOMIZATION: the whole book is scanned from section 0, regardless
+    // of where the reader currently sits. Count every section the ledger has
+    // not answered — no section is excluded as "the current one".
     const ledger = state.bookConfig.roleScan ?? {};
     let sections = 0;
     for (let index = 0; index < total; index += 1) {
-      if (index === from) continue;
       const key = String(view?.book?.sections?.[index]?.id ?? index);
       if (!ledger[key]) sections += 1;
     }
     return {
-      paragraphs: paragraphs.length,
+      paragraphs: sections,
       sections,
       totalSections: Math.max(total, 1),
-      requests: Math.max(1, Math.ceil(paragraphs.length / roleBatchOf(aiSettings))),
+      requests: Math.max(1, sections),
       batch: roleBatchOf(aiSettings),
-      willEnable: state.bookConfig.enabled === false,
       fallback: planFallbackFill({
         pool: state.globalConfig.pool ?? [],
         voices: voiceCandidates(groups, lang),
@@ -276,10 +254,9 @@ export const useRoleRecognize = (options: {
     if (busy) return;
     if (!bookKey) return;
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-    if (!paragraphsOfCurrentSection(bookKey).length) {
-      toast('warning', _('Open a chapter with text first'));
-      return;
-    }
+    // LOCAL CUSTOMIZATION: no "open a chapter with text" gate. The scan reads
+    // every section from section 0 through the renderer's own document pipeline,
+    // so the reader may sit on a cover / empty page and still run the whole book.
     if (!aiCreateReady(aiSettings)) {
       toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
       return;
@@ -291,7 +268,9 @@ export const useRoleRecognize = (options: {
   const close = React.useCallback(() => setPlan(null), []);
 
   const start = React.useCallback(
-    async (scope: RecognizeScope, options?: { rescan?: boolean }) => {
+    async (_scope: RecognizeScope, options?: { rescan?: boolean }) => {
+      // `_scope` is kept only for call-site compatibility. LOCAL CUSTOMIZATION:
+      // the old 'section' scope is gone — every run is a whole-book scan.
       if (!bookKey) return;
       // One task at a time: a standalone step (or a voice pass) must block a
       // new recognition at the store level too, not just via greyed buttons.
@@ -300,9 +279,28 @@ export const useRoleRecognize = (options: {
       const store = useTTSRoleStore.getState();
       const view = useReaderStore.getState().getView(bookKey);
       const totalSections = Math.max(view?.book?.sections?.length ?? 0, 1);
-      const fromIndex = currentSectionIndex(bookKey);
-      const wantsRescan = options?.rescan ?? rescan;
-      const wasEnabled = store.bookConfig.enabled;
+      // LOCAL CUSTOMIZATION: the whole book is always scanned from section 0.
+      // The reader's current position never decides where scanning starts, so
+      // landing on a cover / middle chapter cannot skip the earlier chapters.
+      const fromIndex = 0;
+      const wantsRescan = options?.rescan === true;
+      // LOCAL CUSTOMIZATION: "skip already scanned" on a fully scanned book is
+      // a true no-op — no cast, voices, switch or scan work. Only "rescan" (or
+      // a book with unscanned sections) proceeds. This is the single-section
+      // case the user asked for: skip does nothing, rescan redoes the flow.
+      const ledger = store.bookConfig.roleScan ?? {};
+      let unscanned = 0;
+      for (let index = 0; index < totalSections; index += 1) {
+        const key = String(view?.book?.sections?.[index]?.id ?? index);
+        if (!ledger[key]) unscanned += 1;
+      }
+      if (!wantsRescan && unscanned === 0) {
+        toast('success', _('Already scanned — nothing to do. Use rescan to read again.'));
+        setPlan(null);
+        return;
+      }
+      // LOCAL CUSTOMIZATION: the master switch is never touched by recognition.
+      // It only governs voice selection and stays exactly as the user left it.
       // Drop the previous run's numbers before anything slow happens: until the
       // new pass prints its own, the bar would still read 「扫描完成 3/3」 while
       // the model is already busy.
@@ -339,10 +337,6 @@ export const useRoleRecognize = (options: {
       let background = false;
       // LOCAL CUSTOMIZATION: a fresh run always starts with a clean stop flag.
       sectionStopRequested = false;
-      // The switch goes on BEFORE the pass: the background scan writes chapter
-      // by chapter, and a chapter written while the switch is off would play
-      // with the engine default until this page was opened again.
-      if (wasEnabled === false) store.setEnabled(envConfig, true);
       const runCleanup = async (target: TTSRoleTable | null) => {
         if (!target || !cleanup || sectionStopRequested) return;
         say(_('Cleaning characters…'));
@@ -368,12 +362,13 @@ export const useRoleRecognize = (options: {
           ? ` · ${_('Filled {{count}} fallback voices', { count: fill.items.length })}`
           : '';
 
-        // L189: one-stop 「AI 识别」 runs the five single flows in order. The
-        // first flow — whole-book character extraction (same prompt / merge /
-        // cast ledger as 「提取角色」) — runs once for the whole book; the open
-        // section then only fills genders and attributes dialogue (its own
-        // create pass is skipped via castDone).
-        const wholeBookFlow = scope === 'book' || totalSections <= 1;
+        // LOCAL CUSTOMIZATION (L195): 「AI 识别」 is now a PURE whole-book scan
+        // from section 0. The old flow first read whichever section the reader
+        // happened to be on (recognizeSection) and only then queued "the rest"
+        // in the background — so landing on a middle/cover chapter changed what
+        // ran first, and the section pass needed a visible-text gate. That gate
+        // and that foreground pass are gone. Order now: cast → cleanup → the
+        // entire book scanned start-to-finish → voices.
         if (sectionStopRequested) {
           toast(
             'warning',
@@ -381,123 +376,76 @@ export const useRoleRecognize = (options: {
           );
           return;
         }
-        let castDone = false;
-        if (wholeBookFlow) {
-          const castTable =
-            bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey) ??
-            useTTSRoleStore.getState().ensureBookTable(envConfig);
-          if (castTable) {
-            say(_('Recognising characters…'));
-            await withForegroundAi(async () => {
-              await extractBookCast({
-                envConfig,
-                bookKey,
-                table: castTable,
-                onProgress: (kind, done, total) =>
-                  say(
-                    kind === 'read'
-                      ? _('Reading the whole book… {{done}}/{{total}}', { done, total })
-                      : `${_('Recognising characters…')} ${done}/${total}`,
-                  ),
-              });
-            });
-            castDone = true;
-          }
-          if (sectionStopRequested) {
-            toast(
-              'warning',
-              `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
-            );
-            return;
-          }
-          // Order: cast → cleanup → gender → speakers → voices. Cleanup runs
-          // right after the whole-book cast so wrong cards are gone before the
-          // later passes read the table.
-          await runCleanup(bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey));
-          if (sectionStopRequested) {
-            toast(
-              'warning',
-              `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
-            );
-            return;
-          }
-        }
-
-        const text = await withForegroundAi(async () => {
+        const castTable =
+          bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey) ??
+          useTTSRoleStore.getState().ensureBookTable(envConfig);
+        if (castTable) {
           say(_('Recognising characters…'));
-          const { text: summary } = await recognizeSection({
-            envConfig,
-            bookKey,
-            lang,
-            phase: say,
-            _,
-            shouldStop: sectionStopped,
-            castDone,
-            afterCreate: async (target) => {
-              await runCleanup(target);
-            },
+          await withForegroundAi(async () => {
+            await extractBookCast({
+              envConfig,
+              bookKey,
+              table: castTable,
+              onProgress: (kind, done, total) =>
+                say(
+                  kind === 'read'
+                    ? _('Reading the whole book… {{done}}/{{total}}', { done, total })
+                    : `${_('Recognising characters…')} ${done}/${total}`,
+                ),
+            });
           });
-          return summary;
-        });
-
-        // A stop inside the section pass keeps what was done; no voices, no
-        // background scan — the user asked to halt after the current work.
-        if (sectionStopRequested) {
-          toast('warning', `${_('AI recognition stopped')}：${text}${fallbackNote}`);
-          return;
-        }
-
-        // ④ voices, so the section can be listened to right away. A stop
-        // pressed here finishes the voice assignment, then halts before the
-        // background scan — the exact per-step semantics of the Stop button.
-        const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
-        if (table) {
-          say(_('Assigning voices…'));
-          await assignVoices(table);
         }
         if (sectionStopRequested) {
           toast(
             'warning',
-            `${_('AI recognition stopped')} · ${_('Voices assigned for the current step')}`,
+            `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
+          );
+          return;
+        }
+        // Cleanup right after the whole-book cast so wrong cards are gone before
+        // the scan reads the table.
+        await runCleanup(bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey));
+        if (sectionStopRequested) {
+          toast(
+            'warning',
+            `${_('AI recognition stopped')}：${_('Stopped after the current step')}${fallbackNote}`,
           );
           return;
         }
 
-        // ⑤ the rest of the book, in the background
-        const remaining = wantsRescan
-          ? totalSections - 1
-          : Math.max(plan?.sections ?? totalSections - 1, 0);
-        if (scope === 'book' && table && totalSections > 1 && !sectionStopRequested) {
-          // Two different "done"s, so two different words: this one ends the
-          // SECTION, and the book is still being read behind it.
-          toast(
-            'success',
-            `${_('This section is recognised')}：${text}${fallbackNote}（${_(
-              '{{count}} more sections keep scanning in the background',
-              { count: remaining },
-            )}）`,
-          );
-          useTTSRoleStore.getState().setRecognize({
-            bookKey,
-            stage: 'book',
-            phase: '',
-            startedAt: Date.now(),
-          });
-          background = true;
-          void runScan({
-            envConfig,
-            bookKey,
-            lang,
-            table,
-            rescan: wantsRescan,
-            skipCurrent: true,
-            _,
-          });
-        } else {
-          toast('success', `${_('AI recognition finished')}：${text}${fallbackNote}`);
-        }
+        // The whole book, start to finish, in one stoppable scan. `say` watches
+        // the store-led progress bar; the scan itself owns the run state until
+        // it finishes, so the finally block must not clear it early.
+        const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+        if (!table) return;
+        useTTSRoleStore.getState().setRecognize({
+          bookKey,
+          stage: 'book',
+          phase: '',
+          startedAt: Date.now(),
+        });
+        background = true;
+        const summary = await runScan({
+          envConfig,
+          bookKey,
+          lang,
+          table,
+          rescan: wantsRescan,
+          quiet: true,
+          _,
+        });
+        background = false;
+        if (sectionStopRequested || summary.stopped) return;
+        if (summary.error) return;
+
+        // Voices last: the scan may have created new cards, so assign after it.
+        say(_('Assigning voices…'));
+        await assignVoices(table);
+        toast(
+          'success',
+          `${_('AI recognition finished')}：${fallbackNote || _('whole book scanned')}`,
+        );
       } catch (err) {
-        if (wasEnabled === false) useTTSRoleStore.getState().setEnabled(envConfig, false);
         if ((err as Error)?.name !== 'AbortError') {
           toast('error', (err as Error)?.message || _('AI request failed'));
         }
@@ -510,7 +458,7 @@ export const useRoleRecognize = (options: {
         }
       }
     },
-    [bookKey, envConfig, groups, lang, assignVoices, cleanup, rescan, plan, _],
+    [bookKey, envConfig, groups, lang, assignVoices, cleanup, _],
   );
 
   const attachAndStart = React.useCallback(
@@ -576,8 +524,6 @@ export const useRoleRecognize = (options: {
     start,
     attachAndStart,
     scan,
-    rescan,
-    setRescan,
     scanning: !!scan?.running,
     stopScan,
     resumeScan,
@@ -591,16 +537,16 @@ const runScan = async (args: {
   table: TTSRoleTable;
   /** Ignore the scan ledger and read every section again. */
   rescan?: boolean;
-  /** The reader's own section was read in the foreground; leave it out. */
-  skipCurrent?: boolean;
   _: (key: string, vars?: Record<string, string | number>) => string;
+  /** One-stop flow prints its own combined toast; suppress this one. */
+  quiet?: boolean;
   /**
    * L189: the one-stop flow's final cleaning step runs after the whole-book
    * scan completes, so the proposal sees the finished cast and attribution.
    */
   afterScan?: () => Promise<void>;
 }) => {
-  const { envConfig, bookKey, lang, table, rescan, skipCurrent, _, afterScan } = args;
+  const { envConfig, bookKey, lang, table, rescan, _, quiet, afterScan } = args;
   // Set when this call owns the run state; a scan started elsewhere must not be
   // cleared by us, or its own progress display would vanish.
   let owned = true;
@@ -610,23 +556,24 @@ const runScan = async (args: {
       bookKey,
       lang,
       tableId: table.id,
-      fromIndex: currentSectionIndex(bookKey),
+      // LOCAL CUSTOMIZATION: always from section 0, independent of the reader's
+      // current position; no section is skipped as "the current one".
+      fromIndex: 0,
       rescan: rescan === true,
-      skipCurrent,
     });
     if (summary.busy) {
       // Something else is already scanning this book. Saying 「完成：识别 0 节」
       // here is what made a second click look like a finished run.
       owned = false;
-      return;
+      return summary;
     }
     if (summary.error) {
       toast('error', _('Whole-book scan failed: {{error}}', { error: summary.error }));
-      return;
+      return summary;
     }
     if (summary.stopped) {
       toast('warning', _('Whole-book scan stopped — everything already recognised is kept'));
-      return;
+      return summary;
     }
     if (afterScan) {
       try {
@@ -635,13 +582,16 @@ const runScan = async (args: {
         console.warn('[roles] cleanup after scan failed', err);
       }
     }
-    toast(
-      'success',
-      _('Whole-book scan finished: {{scanned}} sections recognised, {{cached}} already done', {
-        scanned: summary.scanned,
-        cached: summary.cached,
-      }),
-    );
+    if (!quiet) {
+      toast(
+        'success',
+        _('Whole-book scan finished: {{scanned}} sections recognised, {{cached}} already done', {
+          scanned: summary.scanned,
+          cached: summary.cached,
+        }),
+      );
+    }
+    return summary;
   } finally {
     if (owned) {
       const live = useTTSRoleStore.getState().recognize;
@@ -670,7 +620,11 @@ export const requestSectionStop = () => {
 };
 const sectionStopped = () => sectionStopRequested;
 
-const recognizeSection = async (args: {
+// LOCAL CUSTOMIZATION (L195): kept as an exported helper after the one-stop
+// flow became a pure whole-book scan. It is no longer called by 「AI 识别」,
+// but its passes are the reference the two standalone AI steps mirror, so the
+// logic stays here rather than being deleted wholesale (regression safety).
+export const recognizeSection = async (args: {
   envConfig: EnvConfigType | null;
   bookKey: string;
   lang: string;
@@ -1129,10 +1083,8 @@ export const detectSpeakersForBook = async (args: {
 interface RecognizeDialogProps {
   plan: RecognizePlan;
   busy: boolean;
-  /** Remembered in AI settings; the box reflects it and writes back on toggle. */
-  rescan: boolean;
-  onRescanChange: (next: boolean) => void;
-  onStart: (scope: RecognizeScope, rescan: boolean) => void;
+  /** false = skip sections already scanned; true = re-read the whole book. */
+  onStart: (rescan: boolean) => void;
   onAttachAndStart: (rescan: boolean) => void;
   onCancel: () => void;
 }
@@ -1141,18 +1093,11 @@ interface RecognizeDialogProps {
 export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
   plan,
   busy,
-  rescan,
-  onRescanChange,
   onStart,
   onAttachAndStart,
   onCancel,
 }) => {
   const _ = useTranslation();
-  // A one-section book has nothing to re-read: the open section is always read
-  // again by 「开始识别」. The box still shows, so the feature is discoverable,
-  // but it cannot be ticked and says why.
-  const canRescan = plan.totalSections > 1;
-  const wantsRescan = canRescan && rescan;
   const fixed = plan.fallback.items.map((item) =>
     _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'),
   );
@@ -1168,37 +1113,17 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
         <div className='modal-box max-w-md'>
           <h3 className='text-base font-semibold'>{_('AI Recognize')}</h3>
           <ul className='text-base-content/70 mt-2 space-y-1 text-sm'>
-            {plan.willEnable && (
-              <li className='text-warning'>
-                {_('This book has multi-role narration switched off. Recognition turns it on.')}
-              </li>
-            )}
             <li>
               {_(
-                'Runs the five steps in order: extract characters, clean characters, fill genders, detect speakers, then assign voices.',
+                'Scans the whole book from the beginning: extract characters, detect speakers, then assign voices.',
               )}
             </li>
             <li>
-              {_(
-                'This section: {{paragraphs}} paragraphs, {{requests}} AI request(s) of at most {{batch}} paragraphs each.',
-                {
-                  paragraphs: plan.paragraphs,
-                  requests: plan.requests,
-                  batch: plan.batch,
-                },
-              )}
+              {_('{{total}} sections in this book, {{remaining}} not yet scanned.', {
+                total: plan.totalSections,
+                remaining: plan.sections,
+              })}
             </li>
-            {plan.sections > 0 && (
-              <li>
-                {_(
-                  'Then {{count}} more sections are scanned in the background; you can stop at any time.',
-                  { count: plan.sections },
-                )}
-              </li>
-            )}
-            {plan.sections === 0 && plan.totalSections > 1 && (
-              <li>{_('Every other section is already scanned.')}</li>
-            )}
             {fixed.length > 0 && (
               <li>
                 {_('Fallback voices are filled first: {{voices}}', { voices: fixed.join('、') })}
@@ -1239,87 +1164,24 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
               )}
             </li>
           </ul>
-          {!plan.globalTable && (
-            <label className='mt-3 flex items-start gap-2 text-sm'>
-              <input
-                type='checkbox'
-                className='checkbox checkbox-sm mt-0.5'
-                checked={wantsRescan}
-                disabled={!canRescan || busy}
-                aria-label={_('Rescan sections already recognised')}
-                onChange={(event) => onRescanChange(event.target.checked)}
-              />
-              <span className='min-w-0'>
-                <span className='block'>{_('Rescan sections already recognised')}</span>
-                <span className='text-base-content/55 block text-xs leading-snug'>
-                  {canRescan
-                    ? _(
-                        'Off: sections already read are skipped. On: every section is read again — remembered next time.',
-                      )
-                    : _('This book has one section, so there is nothing else to re-read.')}
-                </span>
-              </span>
-            </label>
-          )}
           <div className='modal-action flex-wrap'>
             <button className='btn btn-ghost btn-sm' disabled={busy} onClick={onCancel}>
               {_('Cancel')}
             </button>
-            {plan.globalTable ? (
-              <>
-                <button
-                  className='btn btn-ghost btn-sm'
-                  disabled={busy}
-                  onClick={() => onStart('section', wantsRescan)}
-                >
-                  {_('This Section Only')}
-                </button>
-                <button
-                  className='btn btn-primary btn-sm'
-                  disabled={busy}
-                  onClick={() => onAttachAndStart(wantsRescan)}
-                >
-                  {_('Attach to This Book and Start')}
-                </button>
-              </>
-            ) : plan.sections === 0 && !wantsRescan ? (
-              // One section, or everything already scanned: the two scopes would
-              // do exactly the same thing, so there is only one button.
-              <button
-                className='btn btn-primary btn-sm'
-                disabled={busy}
-                onClick={() => onStart('section', false)}
-              >
-                {_('Start')}
-              </button>
-            ) : plan.sections === 0 ? (
-              // Everything is scanned and a rescan was asked for: the only
-              // useful scope left is the whole book.
-              <button
-                className='btn btn-primary btn-sm'
-                disabled={busy}
-                onClick={() => onStart('book', true)}
-              >
-                {_('This Section, Then the Whole Book')}
-              </button>
-            ) : (
-              <>
-                <button
-                  className='btn btn-ghost btn-sm'
-                  disabled={busy}
-                  onClick={() => onStart('section', false)}
-                >
-                  {_('This Section Only')}
-                </button>
-                <button
-                  className='btn btn-primary btn-sm'
-                  disabled={busy}
-                  onClick={() => onStart('book', wantsRescan)}
-                >
-                  {_('This Section, Then the Whole Book')}
-                </button>
-              </>
-            )}
+            <button
+              className='btn btn-ghost btn-sm'
+              disabled={busy}
+              onClick={() => (plan.globalTable ? onAttachAndStart(false) : onStart(false))}
+            >
+              {_('Skip Already Scanned')}
+            </button>
+            <button
+              className='btn btn-primary btn-sm'
+              disabled={busy}
+              onClick={() => (plan.globalTable ? onAttachAndStart(true) : onStart(true))}
+            >
+              {_('Rescan')}
+            </button>
           </div>
         </div>
         <button

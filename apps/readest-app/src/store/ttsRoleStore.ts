@@ -835,8 +835,9 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     updateRegistry(envConfig, state, set, (tables) =>
       exclusiveBookBinding([...tables, table], table.id),
     );
-    // Creating a table is opting in.
-    if (state.bookConfig.enabled === false) get().setEnabled(envConfig, true);
+    // LOCAL CUSTOMIZATION: creating a table is NOT an opt-in to multi-role
+    // narration. The master switch only governs voice selection and is owned
+    // solely by the user's toggle; table create / attach / scope never touch it.
   },
 
   renameTable: (envConfig, tableId, title) =>
@@ -894,11 +895,9 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       };
       return attached.tables;
     });
-    // Attaching is opt-in, same as creating a table. Without this the book's
-    // master switch stays off, `buildRoleVoiceSource` returns null and every
-    // sentence — including the pool's narrator voice — reads on the default
-    // engine, so the user sees the table bound but hears no difference.
-    if (result.moved && get().bookConfig.enabled === false) get().setEnabled(envConfig, true);
+    // LOCAL CUSTOMIZATION: attaching a table is NOT an opt-in to multi-role
+    // narration — same rule as table creation. The master switch only governs
+    // voice selection and stays exactly as the user left it.
     return { ...result, title };
   },
 
