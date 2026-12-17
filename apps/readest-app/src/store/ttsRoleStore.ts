@@ -1518,6 +1518,15 @@ export const resolveSpeakerMap = (
 // role influence, not even the pool's narrator / dialogue fallback buckets.
 export const getActiveRoleVoiceConfig = (
   bookKey: string | null,
+  options?: {
+    /**
+     * L196: read the book's tables even when the multi-role switch is off.
+     * The per-line dialogue review is an editor — its stored speakers must
+     * stay visible (and fixable) before the book is switched on. Playback
+     * keeps calling without this flag and stays silent while off.
+     */
+    ignoreEnabled?: boolean;
+  },
 ): {
   enabled: boolean;
   tables: TTSRoleTable[];
@@ -1533,8 +1542,9 @@ export const getActiveRoleVoiceConfig = (
   // AI speaker answers are per book (the pass costs minutes, so it is paid and
   // stored per book), never global — but they ride on the book's tables.
   const speakerMapOf = (tables: TTSRoleTable[]) => resolveSpeakerMap(tables, bookConfig.speakerMap);
+  const switchOff = bookConfig.enabled === false;
 
-  if (bookConfig.enabled === false)
+  if (switchOff && !options?.ignoreEnabled)
     return {
       enabled: false,
       tables: [],
@@ -1553,7 +1563,13 @@ export const getActiveRoleVoiceConfig = (
       : bookConfig.scope === 'book' && bookConfig.table
         ? [bookConfig.table]
         : [];
-  return { enabled: true, tables, pool, groupEnabled, speakerMap: speakerMapOf(tables) };
+  return {
+    enabled: !switchOff,
+    tables,
+    pool,
+    groupEnabled,
+    speakerMap: speakerMapOf(tables),
+  };
 };
 
 // A cheap fingerprint so the controller can tell whether an edit landed: the

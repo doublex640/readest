@@ -126,4 +126,28 @@ describe('the per-book multi-role switch', () => {
     expect(getActiveRoleVoiceConfig(KEY).enabled).toBe(true);
     expect(getActiveRoleVoiceConfig(OTHER).enabled).toBe(false);
   });
+
+  it('keeps the book tables readable for per-line review while the switch is off', () => {
+    setBook(KEY, { enabled: false, scope: 'book' });
+    const table = {
+      id: 't1',
+      title: 'Cast',
+      scope: 'book',
+      bookKey: KEY,
+      enabled: true,
+      updatedAt: 1,
+      characters: [],
+    };
+    h.settings = {
+      globalViewSettings: {
+        ttsRoleVoices: { enabled: true, tables: [table], pool: [], groupEnabled: {} },
+      },
+    };
+    // Playback still reads no roles while the book's switch is off…
+    expect(getActiveRoleVoiceConfig(KEY).tables).toEqual([]);
+    // …but the review editor must see the stored cast.
+    const review = getActiveRoleVoiceConfig(KEY, { ignoreEnabled: true });
+    expect(review.enabled).toBe(false);
+    expect(review.tables.map((item) => item.id)).toEqual(['t1']);
+  });
 });

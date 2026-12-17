@@ -47,7 +47,9 @@ export const useChapterDialogue = (
     }
     let config: ReturnType<typeof getActiveRoleVoiceConfig>;
     try {
-      config = getActiveRoleVoiceConfig(bookKey);
+      // L196: the review is an editor, not playback — show stored speakers even
+      // while 「本书启用多角色朗读」 is off, so the switch never hides answers.
+      config = getActiveRoleVoiceConfig(bookKey, { ignoreEnabled: true });
     } catch {
       config = { enabled: false, tables: [], pool: [], groupEnabled: {} };
     }
