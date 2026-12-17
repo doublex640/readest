@@ -450,10 +450,15 @@ const TTSPlayerSheet = ({
   // frame after opening; `unavailable` only pulls it back for the sections that
   // genuinely have no sheet to show (empty, or too long to render).
   const showLyrics = supportsLyrics && !lyrics.unavailable;
-  // LOCAL CUSTOMIZATION (not upstream): the lyrics page is where a listener
-  // notices a wrong voice, so the way into 多角色朗读 belongs here, next to the
-  // voice chip. Subscribed to both configs so a table edited elsewhere updates
-  // the caption without reopening the sheet.
+  // LOCAL CUSTOMIZATION (not upstream): the way into 多角色朗读 sits here, next
+  // to the voice chip. It must NOT be gated on showLyrics: multi-role voices are
+  // injected into the SSML per mark and work on every engine, including Web TTS
+  // (which has no media clock and therefore no lyric view). Tying the button to
+  // the lyric capability made it vanish after picking a Web TTS voice even
+  // though multi-role reading was still on. Only a book's own recording has a
+  // fixed cast, so that is the one case with no reason to show it.
+  // Subscribed to both configs so a table edited elsewhere updates the caption
+  // without reopening the sheet.
   const roleBookConfig = useTTSRoleStore((state) => state.bookConfig);
   const roleGlobalConfig = useTTSRoleStore((state) => state.globalConfig);
   const roleCount = useMemo(() => {
@@ -1313,7 +1318,7 @@ const TTSPlayerSheet = ({
                 {currentVoice?.name ? voiceName(currentVoice) : _('Voice')}
               </span>
             </button>
-            {showLyrics && (
+            {!isNarrating && (
               <button
                 type='button'
                 aria-label={_('Multi-role Narration')}

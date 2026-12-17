@@ -1,7 +1,7 @@
 // @vitest-environment happy-dom
 import React from 'react';
 import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
 
 // Focused harness for the player's one-step-at-a-time Back chain. The main
 // TTSPlayerSheet suite mocks Dialog down to a plain div, so it cannot exercise
@@ -214,9 +214,37 @@ describe('TTSPlayerSheet back chain', () => {
     });
   });
 
-  test('keeps the button off the player without lyrics', () => {
+  test('keeps the multi-role button without lyrics (Web TTS)', () => {
+    // Web TTS has no media clock, so there is no lyric view; multi-role voices
+    // are injected per SSML mark and still work. The setting entry must stay.
     render(<TTSPlayerSheet {...makeProps()} />);
-    expect(screen.queryByLabelText('Multi-role Narration')).toBeNull();
+    expect(screen.getByLabelText('Multi-role Narration')).toBeTruthy();
+  });
+
+  test('keeps the button off while the book recording speaks', async () => {
+    // 'media-overlay' = MEDIA_OVERLAY_VOICE_ID: a recording has a fixed cast,
+    // so there is nothing for a role table to change. The voice must resolve in
+    // the reading catalog or the caption effect clears it back to empty.
+    const narrationGroups = [
+      {
+        id: 'media-overlay',
+        name: 'Book narration',
+        engine: 'media-overlay',
+        voices: [{ id: 'media-overlay', name: 'Book narration', lang: 'en' }],
+      },
+    ];
+    render(
+      <TTSPlayerSheet
+        {...makeProps({
+          onGetVoices: vi.fn().mockResolvedValue(narrationGroups),
+          onGetVoiceId: vi.fn().mockReturnValue('media-overlay'),
+          onGetEngineName: vi.fn().mockReturnValue('media-overlay'),
+        })}
+      />,
+    );
+    await waitFor(() => {
+      expect(screen.queryByLabelText('Multi-role Narration')).toBeNull();
+    });
   });
 
   test('Escape/Android Back from Import steps out one level at a time', () => {

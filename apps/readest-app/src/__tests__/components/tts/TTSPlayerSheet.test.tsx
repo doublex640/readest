@@ -673,10 +673,12 @@ describe('TTSPlayerSheet', () => {
   });
 
   test('rings the transport button while the engine has no audio out yet', () => {
-    const { container, rerender } = render(<TTSPlayerSheet {...makeProps()} />);
+    const { rerender } = render(<TTSPlayerSheet {...makeProps()} />);
     const button = screen.getByLabelText('Pause');
     expect(button.getAttribute('aria-busy')).toBe('false');
-    expect(container.querySelector('svg circle')).toBeNull();
+    // Scope to the transport button: other always-visible buttons (e.g. the
+    // multi-role icon) also draw circles, so a container-wide query misfires.
+    expect(button.querySelector('svg circle')).toBeNull();
 
     rerender(<TTSPlayerSheet {...makeProps({ buffering: true })} />);
     const busy = screen.getByLabelText('Pause');
