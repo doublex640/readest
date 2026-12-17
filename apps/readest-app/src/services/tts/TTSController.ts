@@ -364,6 +364,18 @@ export class TTSController extends EventTarget {
   // (-1 when the sentence has nothing speakable). Feeds recordMark's cache key.
   #manifestOrdinals: number[] = [];
   #currentSentenceIndex: number = -1;
+  // LOCAL CUSTOMIZATION: lyric-only sentence source. Direct-speak engines
+  // (Web TTS) produce sentence marks and can align a highlight, but have no
+  // media clock, so ensureTimeline() refuses to build a SectionTimeline for
+  // them. The lyric view still needs the section's lines and the current line;
+  // this table holds just the document-ordered sentence ranges + text for
+  // that purpose. It never becomes #sectionTimeline, so position/duration/
+  // seek/auto-advance keep their media-clock gate and are untouched.
+  #lyricSentences: TimelineSentence[] | null = null;
+  #lyricSectionIndex = -1;
+  #lyricDoc: Document | null = null;
+  #lyricDocSheet = -1;
+  #currentLyricSentenceIndex = -1;
   #seekByQueue: Promise<void> = Promise.resolve();
   // Set while an utterance has been handed to the client but no audio has been
   // heard from it yet — synthesis, network, decode, or a recording still
@@ -748,6 +760,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#currentLyricSentenceIndex = -1;
     this.#speakAnchorSec = null;
     this.reapplyCurrentHighlight();
     this.redispatchPosition();
@@ -1203,6 +1216,8 @@ export class TTSController extends EventTarget {
     this.#skipInlineAnnotations = enabled;
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
+    // Lyric text is normalized with this flag too; drop the cached table.
+    this.#lyricSentences = null;
   }
 
   // Re-bound whenever the replace-rule set changes, so an edit made while
@@ -1342,6 +1357,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#currentLyricSentenceIndex = -1;
     this.#speakAnchorSec = null;
     if (this.#ttsDoc !== doc) this.#ttsDocSheet++;
     this.#ttsDoc = doc;
@@ -1408,6 +1424,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#currentLyricSentenceIndex = -1;
     this.#speakAnchorSec = null;
     if (!(await this.#initTTSForSection(sectionIndex))) return;
     if (!lastRange) return;
@@ -1416,6 +1433,41 @@ export class TTSController extends EventTarget {
     } catch (err) {
       console.warn('[TTS] could not carry position across the voice change', err);
     }
+  }
+
+  // Lyric-only sentence enumeration. Mirrors ensureTimeline's sentence walk
+  // (same walker/filter/granularity, so ranges stay 1:1 with playback marks)
+  // but deliberately stops before any timing: no pricing, no durations, no
+  // SectionTimeline, no manifest. That keeps this usable by engines without a
+  // media clock while leaving the seek/position/auto-advance timeline alone.
+  async #ensureLyricSentences(): Promise<TimelineSentence[] | null> {
+    const doc = this.#ttsDoc;
+    const sectionIndex = this.#ttsSectionIndex;
+    if (
+      this.#lyricSentences &&
+      this.#lyricDoc === doc &&
+      this.#lyricSectionIndex === sectionIndex &&
+      this.#lyricDocSheet === this.#ttsDocSheet
+    ) {
+      return this.#lyricSentences;
+    }
+    if (!doc || sectionIndex < 0) return null;
+    const { getSentences } = await import('foliate-js/tts.js');
+    const { textWalker } = await import('foliate-js/text-walker.js');
+    const sentences: TimelineSentence[] = [];
+    for (const entry of getSentences(doc, textWalker, this.#ttsNodeFilter, this.#ttsGranularity)) {
+      const text = entry.range.toString();
+      sentences.push({
+        ...entry,
+        text: this.#skipInlineAnnotations ? stripInlineReadingAnnotations(text) : text,
+      });
+    }
+    if (this.#ttsSectionIndex !== sectionIndex || this.#ttsDoc !== doc) return null;
+    this.#lyricSentences = sentences;
+    this.#lyricDoc = doc;
+    this.#lyricSectionIndex = sectionIndex;
+    this.#lyricDocSheet = this.#ttsDocSheet;
+    return sentences;
   }
 
   // Build (or return) the virtual timeline for the current section. Edge-only:
@@ -1902,13 +1954,20 @@ export class TTSController extends EventTarget {
     return continuousTimeline === true && mediaClock && textHighlight !== false;
   }
 
-  // Whether the active engine aligns audio to the text closely enough to drive
-  // the lyric view: a media clock to seek with AND real per-sentence timing.
-  // A chapter-only audiobook pairing has the clock but no sentence alignment,
-  // so it keeps the plain cover player, as do the direct-speak engines (#5755).
+  // Whether the engine can drive the lyric view. The only real requirement is
+  // sentence-aligned text (textHighlight), which is what produces one mark per
+  // sentence and lets the current line follow the voice. A media clock used to
+  // be required too, but direct-speak engines (Web TTS) emit per-sentence marks
+  // and highlight correctly without one; gating on it hid the lyrics even
+  // though every line and the live index were available. The lyric list is now
+  // built from a dedicated sentence table (#ensureLyricSentences) that does not
+  // need a clock, so this check no longer asks for one. Seeking/position still
+  // require a clock and stay gated in supportsPlaybackInfo()/#timeline paths —
+  // the scrubber is simply hidden for these engines, nothing else changes.
+  // A chapter-only audiobook (mediaClock true, textHighlight false) still keeps
+  // the plain cover player.
   supportsLyrics(): boolean {
-    const capabilities = this.ttsClient.getCapabilities();
-    return capabilities.mediaClock && capabilities.textHighlight !== false;
+    return this.ttsClient.getCapabilities().textHighlight !== false;
   }
 
   // The recording being read. Its timeline holds clips, which can be single
@@ -1930,14 +1989,22 @@ export class TTSController extends EventTarget {
   // exactly like the scrubber: one chapter is one lyric sheet.
   async getLyrics(): Promise<{ sectionIndex: number; sheet: number; lines: string[] } | null> {
     if (!this.supportsLyrics()) return null;
-    const timeline = await this.ensureTimeline();
-    if (!timeline || timeline.length === 0) return null;
     const narration = this.#narratedSection;
-    const lines: string[] = [];
-    for (let i = 0; i < (narration?.sentences.length ?? timeline.length); i++) {
-      const sentence = narration ? narration.sentences[i] : timeline.sentenceAt(i);
-      lines.push(normalizeLyricText(sentence?.text ?? ''));
+    // With a media clock the SectionTimeline is the source, exactly as before.
+    // Without one (direct-speak engines) the lyric-only sentence table takes
+    // over; it holds the same text at the same granularity, just no timings.
+    let sentences: { text: string }[] | null = null;
+    if (this.ttsClient.getCapabilities().mediaClock) {
+      const timeline = await this.ensureTimeline();
+      if (timeline && timeline.length > 0) {
+        sentences = narration
+          ? narration.sentences
+          : Array.from({ length: timeline.length }, (_, i) => timeline.sentenceAt(i)!);
+      }
     }
+    if (!sentences) sentences = await this.#ensureLyricSentences();
+    if (!sentences || sentences.length === 0) return null;
+    const lines = sentences.map((sentence) => normalizeLyricText(sentence?.text ?? ''));
     return { sectionIndex: this.#ttsSectionIndex, sheet: this.#ttsDocSheet, lines };
   }
 
@@ -1945,16 +2012,28 @@ export class TTSController extends EventTarget {
   // same resolution order as getPlaybackInfo (live index, else the last range).
   getCurrentLyricIndex(): number {
     const timeline = this.#sectionTimeline;
-    if (!timeline || this.#timelineSectionIndex !== this.#ttsSectionIndex) return -1;
-    let index = this.#currentSentenceIndex;
-    if (index < 0) {
-      // LOCAL CUSTOMIZATION: `#getCurrentPlaybackRange` also honours a seek
-      // preview; upstream's `getLastRange()` does not, and the lyric highlight
-      // ran ahead of the audio while a seek was pending.
-      const range = this.#getCurrentPlaybackRange();
-      index = range ? timeline.indexOfRange(range) : -1;
+    if (timeline && this.#timelineSectionIndex === this.#ttsSectionIndex) {
+      let index = this.#currentSentenceIndex;
+      if (index < 0) {
+        // LOCAL CUSTOMIZATION: `#getCurrentPlaybackRange` also honours a seek
+        // preview; upstream's `getLastRange()` does not, and the lyric highlight
+        // ran ahead of the audio while a seek was pending.
+        const range = this.#getCurrentPlaybackRange();
+        index = range ? timeline.indexOfRange(range) : -1;
+      }
+      return this.#lyricOfTimelineIndex(index);
     }
-    return this.#lyricOfTimelineIndex(index);
+    // LOCAL CUSTOMIZATION: no timeline (direct-speak engine with no media
+    // clock). dispatchSpeakMark locates the sounding mark in the lyric-only
+    // sentence table, which is document-ordered 1:1 with playback marks.
+    if (
+      this.#currentLyricSentenceIndex >= 0 &&
+      this.#lyricSectionIndex === this.#ttsSectionIndex &&
+      this.#lyricDocSheet === this.#ttsDocSheet
+    ) {
+      return this.#lyricOfTimelineIndex(this.#currentLyricSentenceIndex);
+    }
+    return -1;
   }
 
   // Playing, but nothing audible for a while: synthesis, network, decode, or
@@ -4031,6 +4110,30 @@ export class TTSController extends EventTarget {
           this.#getSpeakingContent()?.overlayer?.remove(HIGHLIGHT_KEY);
           this.#drawSentenceTint(range);
         }
+        // LOCAL CUSTOMIZATION: keep the lyric-only locator in step even when
+        // there is no SectionTimeline (direct-speak engines). Find the last
+        // sentence whose range starts at/before this mark — same binary search
+        // as SectionTimeline.indexOfRange, over the independent lyric table.
+        if (!this.#sectionTimeline && range && this.#lyricSentences) {
+          const sentences = this.#lyricSentences;
+          let low = 0;
+          let high = sentences.length - 1;
+          let found = -1;
+          try {
+            while (low <= high) {
+              const mid = (low + high) >> 1;
+              if (sentences[mid]!.range.compareBoundaryPoints(Range.START_TO_START, range) <= 0) {
+                found = mid;
+                low = mid + 1;
+              } else {
+                high = mid - 1;
+              }
+            }
+          } catch {
+            found = -1;
+          }
+          this.#currentLyricSentenceIndex = found;
+        }
         if (this.#sectionTimeline && range) {
           // Keep the timeline honest as measurements land, then locate the
           // audible sentence for position reporting.
@@ -4319,6 +4422,7 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;
     this.#currentSentenceIndex = -1;
+    this.#currentLyricSentenceIndex = -1;
     this.#speakAnchorSec = null;
     this.#ttsDoc = null;
     this.#tts = null;

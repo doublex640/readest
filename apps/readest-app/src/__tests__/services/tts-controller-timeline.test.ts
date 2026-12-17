@@ -391,7 +391,7 @@ describe('TTSController lyrics', () => {
     await controller.initViewTTS(0);
   });
 
-  test('supportsLyrics requires both a media clock and real text timing', async () => {
+  test('supportsLyrics needs sentence timing, not a media clock', async () => {
     expect(controller.supportsLyrics()).toBe(true);
 
     // A chapter-only audiobook pairing: exact audio clock, no sentence
@@ -405,10 +405,31 @@ describe('TTSController lyrics', () => {
     });
     expect(controller.supportsLyrics()).toBe(false);
 
-    // A direct-speak engine has no clock to seek with at all.
+    // Direct-speak engines (Web TTS) emit per-sentence marks and highlight
+    // correctly, so the lyric view is available even with no media clock.
+    // Seeking stays gated: supportsPlaybackInfo still reads mediaClock.
     controller.ttsClient = controller.ttsWebClient;
-    expect(controller.supportsLyrics()).toBe(false);
-    expect(await controller.getLyrics()).toBeNull();
+    expect(controller.supportsLyrics()).toBe(true);
+    expect(controller.supportsPlaybackInfo()).toBe(false);
+    const lyrics = await controller.getLyrics();
+    expect(lyrics).not.toBeNull();
+    expect(lyrics!.lines.length).toBeGreaterThan(0);
+  });
+
+  test('Web TTS tracks the current lyric line without a timeline', async () => {
+    controller.ttsClient = controller.ttsWebClient;
+    // Build the lyric-only sentence table; there is no SectionTimeline here.
+    await controller.getLyrics();
+    expect(controller.getCurrentLyricIndex()).toBe(-1);
+
+    // A mark sounding the second sentence: setMark resolves to its range.
+    (controller.view.tts.setMark as ReturnType<typeof vi.fn>).mockReturnValue(
+      sentenceRanges[1]!.cloneRange(),
+    );
+    controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'hello', language: 'en' });
+    expect(controller.getCurrentLyricIndex()).toBe(1);
+    // The media clock stays unavailable; seeking is still gated off.
+    expect(controller.supportsPlaybackInfo()).toBe(false);
   });
 
   test('getLyrics returns one normalized line per timeline sentence', async () => {
