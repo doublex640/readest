@@ -513,5 +513,10 @@
   "Already scanned — nothing to do. Use rescan to read again.": "Already scanned — nothing to do. Use rescan to read again.",
   "whole book scanned": "whole book scanned",
   "Find speaker names in this book": "Find speaker names in this book",
-  "Attribute this book's dialogue to its speakers": "Attribute this book's dialogue to its speakers"
+  "Attribute this book's dialogue to its speakers": "Attribute this book's dialogue to its speakers",
+  "Start Scan": "Start Scan",
+  "Create Characters & Fill Genders": "Create Characters & Fill Genders",
+  "Create Characters & Assign Voices": "Create Characters & Assign Voices",
+  "There are no characters yet — create characters first, then fill their gender and age.": "There are no characters yet — create characters first, then fill their gender and age.",
+  "There are no characters yet — create characters first, then assign voices.": "There are no characters yet — create characters first, then assign voices."
 }

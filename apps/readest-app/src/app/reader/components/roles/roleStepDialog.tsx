@@ -10,6 +10,8 @@ import { useTranslation } from '@/hooks/useTranslation';
 import { eventDispatcher } from '@/utils/event';
 import type { TTSRoleStep } from '@/types/book';
 
+export type StepDialogMode = 'run' | 'scan-fresh' | 'scan-partial' | 'scan-complete' | 'create-run';
+
 export interface StepPlan {
   step: TTSRoleStep;
   /** Step name, already translated. */
@@ -28,11 +30,16 @@ export interface StepPlan {
   /** The card this step acts on (book / global table), already translated label. */
   tableTitle?: string;
   /**
-   * LOCAL CUSTOMIZATION (L195): show 「跳过已扫描 / 重新扫描」 instead of a
-   * single Run. Set for the whole-book scan steps (extract / speaker / clean);
-   * gender / assign keep the plain two-button dialog.
+   * Which action buttons the dialog shows. Defaults to 'run' (Cancel / Run):
+   * - 'scan-fresh':    nothing scanned yet → Cancel / Start Scan
+   * - 'scan-partial':  some sections scanned → Cancel / Skip Already Scanned / Rescan
+   * - 'scan-complete': every section scanned → Cancel / Rescan
+   * - 'create-run':    the card is empty → Cancel / primaryLabel (build the
+   *                    cast first, then run the step)
    */
-  rescanMode?: boolean;
+  mode?: StepDialogMode;
+  /** Primary button label for 'create-run', already translated. */
+  primaryLabel?: string;
 }
 
 interface StepDialogProps {
@@ -45,6 +52,7 @@ interface StepDialogProps {
 
 export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, onCancel }) => {
   const _ = useTranslation();
+  const mode = plan.mode ?? 'run';
   // Escape / Android Back must dismiss THIS box first and only reach the
   // settings dialog on a second press. The box is portalled to document.body,
   // so the parent Dialog's `querySelector('dialog[open]')` cannot see it and
@@ -106,7 +114,15 @@ export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, o
             <button className='btn btn-ghost btn-sm' disabled={busy} onClick={onCancel}>
               {_('Cancel')}
             </button>
-            {plan.rescanMode ? (
+            {mode === 'scan-fresh' ? (
+              <button
+                className='btn btn-primary btn-sm'
+                disabled={busy}
+                onClick={() => onConfirm(false)}
+              >
+                {_('Start Scan')}
+              </button>
+            ) : mode === 'scan-partial' ? (
               <>
                 <button
                   className='btn btn-ghost btn-sm'
@@ -123,13 +139,21 @@ export const StepDialog: React.FC<StepDialogProps> = ({ plan, busy, onConfirm, o
                   {_('Rescan')}
                 </button>
               </>
+            ) : mode === 'scan-complete' ? (
+              <button
+                className='btn btn-primary btn-sm'
+                disabled={busy}
+                onClick={() => onConfirm(true)}
+              >
+                {_('Rescan')}
+              </button>
             ) : (
               <button
                 className='btn btn-primary btn-sm'
                 disabled={busy}
                 onClick={() => onConfirm(false)}
               >
-                {_('Run')}
+                {mode === 'create-run' && plan.primaryLabel ? plan.primaryLabel : _('Run')}
               </button>
             )}
           </div>

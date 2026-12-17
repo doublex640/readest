@@ -84,7 +84,7 @@ import {
   useRoleVoicePreview,
 } from './roleUi';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
-import { StepDialog, type StepPlan } from './roleStepDialog';
+import { StepDialog, type StepDialogMode, type StepPlan } from './roleStepDialog';
 import {
   RecognizeDialog,
   ScanBar,
@@ -134,6 +134,27 @@ const tableScopeOf = (table: TTSRoleTable, bookKey: string | null): TTSRoleTable
   const hash = bookHashOf(bookKey);
   return hash !== '' && bookHashOf(table.bookKey) === hash ? 'book' : 'off';
 };
+
+// How much of this book's section scan ledger (`bookConfig.roleScan`) is
+// already filled. The whole-book steps (AI 识别 / 提取角色 / 识别说话人) use it
+// to pick their buttons: a fresh book only offers 「开始扫描」, a partly scanned
+// one offers 「跳过已扫描 / 重新扫描」, and a fully scanned one only 「重新扫描」.
+type RoleScanState = 'fresh' | 'partial' | 'complete';
+
+const roleScanStateOf = (bookKey: string | null): RoleScanState => {
+  const view = bookKey ? useReaderStore.getState().getView(bookKey) : null;
+  const sections = view?.book?.sections ?? [];
+  if (!sections.length) return 'fresh';
+  const ledger = useTTSRoleStore.getState().bookConfig.roleScan ?? {};
+  let scanned = 0;
+  for (let index = 0; index < sections.length; index += 1) {
+    if (ledger[String(sections[index]?.id ?? index)]) scanned += 1;
+  }
+  return scanned === 0 ? 'fresh' : scanned === sections.length ? 'complete' : 'partial';
+};
+
+const scanModeOf = (state: RoleScanState): StepDialogMode =>
+  state === 'fresh' ? 'scan-fresh' : state === 'partial' ? 'scan-partial' : 'scan-complete';
 
 /* LOCAL CUSTOMIZATION (L124b): the five standalone steps share one row on a
    desktop dialog but only ~3 characters per column inside the character-table
@@ -418,6 +439,37 @@ const RolesPage: React.FC<RolesPageProps> = ({
     return true;
   };
 
+  // One cast-building pass shared by 「提取角色」 and the two empty-card
+  // 「建立角色并…」 actions: read the whole book, ask the create prompt (or the
+  // local rule scanner), file the names into `table` and print the result
+  // toast. Callers own the busy slot and the error toast.
+  const extractCharactersInto = async (table: TTSRoleTable) => {
+    setSinglePhase(_('Reading the whole book to find characters…'));
+    const result = await extractCast(table);
+    setSinglePhase('');
+    if (!result) {
+      toast('warning', _('Open a chapter with text first'));
+      return null;
+    }
+    const { added, merged } = result;
+    if (added) {
+      const parts = [
+        _('Added {{count}} characters to "{{title}}"', {
+          count: added,
+          title: table.title || _('Untitled Table'),
+        }),
+      ];
+      if (merged) parts.push(_('{{count}} already in the table, merged', { count: merged }));
+      toast('success', parts.join(' · '));
+    } else if (merged) {
+      // Every name was already on the card — merged in, nothing to add.
+      toast('success', _('All found names are already in a table.'));
+    } else {
+      toast('warning', _('No speaker names found in this book'));
+    }
+    return result;
+  };
+
   // The toolbar's 「提取角色」 is book-scoped: it reads the whole book and files
   // the found names into the card that launched it (never a global one).
   //
@@ -441,40 +493,18 @@ const RolesPage: React.FC<RolesPageProps> = ({
         }
       }
     }
+    const table = stepTable();
+    if (!table) {
+      toast('warning', _('Add characters to this book first'));
+      return;
+    }
     setStepBusy('extract');
-    setSinglePhase(_('Reading the whole book to find characters…'));
     try {
       // Read the WHOLE book, not the open section. With AI configured the
       // create-prompt drives the pass (same call as the full flow, fed every
       // section); without AI — or if the call fails — the local rule scanner
       // is the fallback.
-      const table = stepTable();
-      if (!table) {
-        toast('warning', _('Add characters to this book first'));
-        return;
-      }
-      const result = await extractCast(table);
-      if (!result) {
-        toast('warning', _('Open a chapter with text first'));
-        return;
-      }
-      setSinglePhase('');
-      const { added, merged } = result;
-      if (added) {
-        const parts = [
-          _('Added {{count}} characters to "{{title}}"', {
-            count: added,
-            title: table.title || _('Untitled Table'),
-          }),
-        ];
-        if (merged) parts.push(_('{{count}} already in the table, merged', { count: merged }));
-        toast('success', parts.join(' · '));
-      } else if (merged) {
-        // Every name was already on the card — merged in, nothing to add.
-        toast('success', _('All found names are already in a table.'));
-      } else {
-        toast('warning', _('No speaker names found in this book'));
-      }
+      await extractCharactersInto(table);
     } catch (err) {
       toast(
         'error',
@@ -790,6 +820,25 @@ const RolesPage: React.FC<RolesPageProps> = ({
     (stepTargetId && (store.globalConfig.tables ?? []).find((item) => item.id === stepTargetId)) ||
     ensureBookTable(envConfig);
 
+  const fillGendersInto = async (table: TTSRoleTable) => {
+    setSinglePhase(_('Judging genders…'));
+    // No AI pre-check: fillGendersForBook falls back to the name rule locally.
+    const result = await fillGendersForBook({
+      envConfig,
+      bookKey: bookKey!,
+      tableId: table.id,
+      phase: setSinglePhase,
+      _,
+    });
+    toast(
+      'success',
+      result.gender || result.age
+        ? `${_('Filled {{count}} genders', { count: result.gender })} · ${_('Filled {{count}} ages', { count: result.age })}`
+        : _('Nothing to fill — every character already has a gender and age'),
+    );
+    return result;
+  };
+
   const runFillGenders = async () => {
     if (!bookKey || roleTaskRunning()) return;
     const table = stepTable();
@@ -797,23 +846,34 @@ const RolesPage: React.FC<RolesPageProps> = ({
       toast('warning', _('Add characters to this book first'));
       return;
     }
-    // No AI pre-check: fillGendersForBook falls back to the name rule locally.
     setStepBusy('gender');
-    setSinglePhase(_('Judging genders…'));
     try {
-      const result = await fillGendersForBook({
-        envConfig,
-        bookKey,
-        tableId: table.id,
-        phase: setSinglePhase,
-        _,
-      });
+      await fillGendersInto(table);
+    } catch (err) {
       toast(
-        'success',
-        result.gender || result.age
-          ? `${_('Filled {{count}} genders', { count: result.gender })} · ${_('Filled {{count}} ages', { count: result.age })}`
-          : _('Nothing to fill — every character already has a gender and age'),
+        'error',
+        _('AI request failed: {{error}}', { error: (err as Error).message || String(err) }),
       );
+    } finally {
+      setStepBusy(null);
+      setSinglePhase('');
+    }
+  };
+
+  // LOCAL CUSTOMIZATION (L196): 「补性别」 on an empty card first builds the
+  // cast from the whole book (the same pass as 「提取角色」), then fills gender
+  // and age on the new characters. An existing cast keeps the plain fill step.
+  const runCreateAndFillGenders = async () => {
+    if (!bookKey || roleTaskRunning()) return;
+    const table = stepTable();
+    if (!table) return;
+    setStepBusy('gender');
+    try {
+      const created = await extractCharactersInto(table);
+      if (!created) return;
+      const fresh = stepTable();
+      if (!fresh?.characters.length) return;
+      await fillGendersInto(fresh);
     } catch (err) {
       toast(
         'error',
@@ -918,27 +978,44 @@ const RolesPage: React.FC<RolesPageProps> = ({
     try {
       await handleAssignVoices(table);
     } finally {
+      setSinglePhase('');
       setStepBusy(null);
     }
   };
 
-  const runCleanBook = async (rescan = false) => {
+  // LOCAL CUSTOMIZATION (L196): 「分配音色」 on an empty card first builds the
+  // cast from the whole book (the same pass as 「提取角色」), then hands the new
+  // characters to the normal assignment pass.
+  const runCreateAndAssignVoices = async () => {
+    if (!bookKey || roleTaskRunning() || assigningId) return;
+    const table = stepTable();
+    if (!table) return;
+    setStepBusy('assign');
+    try {
+      const created = await extractCharactersInto(table);
+      if (!created) return;
+      const fresh = stepTable();
+      if (!fresh?.characters.length) return;
+      await handleAssignVoices(fresh);
+    } catch (err) {
+      toast(
+        'error',
+        _('AI request failed: {{error}}', { error: (err as Error).message || String(err) }),
+      );
+    } finally {
+      setStepBusy(null);
+      setSinglePhase('');
+    }
+  };
+
+  // L196: 「角色清洗」 keeps its single 「执行」 action; the whole-book cleanup
+  // itself is the work, so there is no skip-already-scanned gate here.
+  const runCleanBook = async () => {
     if (!bookKey || roleTaskRunning() || aiBusy) return;
     const table = stepTable();
     if (!table) {
       toast('warning', _('Add characters to this book first'));
       return;
-    }
-    // LOCAL CUSTOMIZATION (L195): the clean step's evidence is the whole-book
-    // cast read. "Skip already scanned" is a no-op when that read is already on
-    // record for the unchanged text; "Rescan" always rebuilds the evidence.
-    if (!rescan) {
-      const sections = await collectBookParagraphs({ bookKey });
-      const all = sections.flatMap((section) => section.paragraphs);
-      if (isCastCompleteForBook(table, useTTSRoleStore.getState().bookConfig, castScanSigOf(all))) {
-        toast('success', _('Already scanned — nothing to do. Use Rescan to read again.'));
-        return;
-      }
     }
     setStepBusy('clean');
     try {
@@ -1001,6 +1078,11 @@ const RolesPage: React.FC<RolesPageProps> = ({
     let scope = '';
     let detail = '';
     let requests = 0;
+    let mode: StepDialogMode = 'run';
+    let primaryLabel: string | undefined;
+    // The whole-book scan steps follow the same three-state button layout as
+    // 「AI 识别」: fresh book → Start Scan, partial → Skip / Rescan, complete → Rescan.
+    const scanMode = scanModeOf(roleScanStateOf(bookKey));
     switch (step) {
       case 'extract':
         title = _('Extract Characters');
@@ -1012,18 +1094,29 @@ const RolesPage: React.FC<RolesPageProps> = ({
           ? `${_('Find speaker names across the book with AI, following the create prompt.')} ${_('Found names are added to this card and merged with what is already there.')}`
           : `${_('Find speaker names across the book with the local rule scanner.')} ${_('Found names are added to this card and merged with what is already there.')}`;
         requests = ready ? Math.max(1, sections) : 0;
+        mode = scanMode;
         break;
       case 'gender':
         title = _('Fill Genders');
         scope = _('Scope: every character in this book’s table ({{count}} characters).', {
           count: characters,
         });
-        // L178: locally only the name's last character gives a gender; age
-        // still needs the model, so a rule run fills gender and leaves age as-is.
-        detail = ready
-          ? _('Infer gender and age for characters that lack them.')
-          : _('Infer gender from character names locally; age is left unchanged.');
-        requests = ready ? 1 : 0;
+        if (!characters) {
+          // L196: an empty card cannot be filled — offer to build the cast first.
+          detail = _(
+            'There are no characters yet — create characters first, then fill their gender and age.',
+          );
+          requests = ready ? Math.max(1, sections) + 1 : 0;
+          mode = 'create-run';
+          primaryLabel = _('Create Characters & Fill Genders');
+        } else {
+          // L178: locally only the name's last character gives a gender; age
+          // still needs the model, so a rule run fills gender and leaves age as-is.
+          detail = ready
+            ? _('Infer gender and age for characters that lack them.')
+            : _('Infer gender from character names locally; age is left unchanged.');
+          requests = ready ? 1 : 0;
+        }
         break;
       case 'speaker':
         title = _('Detect Speakers');
@@ -1034,14 +1127,23 @@ const RolesPage: React.FC<RolesPageProps> = ({
             ? `${_('Attribute dialogue across the book to its speakers.')} ${_('This card has not been fully extracted yet: characters are completed first, then dialogue is attributed.')}`
             : _('Attribute dialogue across the book to its speakers.');
         requests = Math.max(1, sections) + (!characters || !castEntry ? 1 : 0);
+        mode = scanMode;
         break;
       case 'assign':
         title = _('Assign Voices');
         scope = _('Scope: every character in this book’s table ({{count}} characters).', {
           count: readingCharactersOf(table ?? null, lang).length,
         });
-        detail = _('Give every character in this book a voice from the pool.');
-        requests = 0;
+        if (!characters) {
+          // L196: an empty card has nobody to voice — offer to build the cast first.
+          detail = _('There are no characters yet — create characters first, then assign voices.');
+          requests = ready ? Math.max(1, sections) : 0;
+          mode = 'create-run';
+          primaryLabel = _('Create Characters & Assign Voices');
+        } else {
+          detail = _('Give every character in this book a voice from the pool.');
+          requests = 0;
+        }
         break;
       case 'clean':
         title = _('Clean Characters');
@@ -1066,15 +1168,14 @@ const RolesPage: React.FC<RolesPageProps> = ({
       timeoutSec,
       warning,
       tableTitle,
-      // LOCAL CUSTOMIZATION (L195): the whole-book scan steps get a
-      // 「跳过已扫描 / 重新扫描」 choice; gender / assign stay as Run.
-      rescanMode: step === 'extract' || step === 'speaker' || step === 'clean',
+      mode,
+      primaryLabel,
     });
   };
 
-  // LOCAL CUSTOMIZATION (L195): rescan=false keeps the ledger (skip already
-  // scanned), rescan=true re-reads the whole book. Only the three scan steps
-  // use it; gender / assign ignore the flag and keep their single Run action.
+  // rescan=false keeps the ledger (skip already scanned), rescan=true re-reads
+  // the whole book. The empty-card steps create the cast first, then run their
+  // own action; 「角色清洗」 always runs outright.
   const confirmStep = (rescan: boolean) => {
     const plan = stepPlan;
     setStepPlan(null);
@@ -1084,16 +1185,18 @@ const RolesPage: React.FC<RolesPageProps> = ({
         void handleExtract(rescan);
         break;
       case 'gender':
-        void runFillGenders();
+        if (plan.mode === 'create-run') void runCreateAndFillGenders();
+        else void runFillGenders();
         break;
       case 'speaker':
         void runDetectSpeakers(rescan);
         break;
       case 'assign':
-        void runAssignBookVoices();
+        if (plan.mode === 'create-run') void runCreateAndAssignVoices();
+        else void runAssignBookVoices();
         break;
       case 'clean':
-        void runCleanBook(rescan);
+        void runCleanBook();
         break;
     }
   };

@@ -1107,6 +1107,11 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
   const noVoice = plan.fallback.skipped
     .filter((item) => item.reason === 'no-voice')
     .map((item) => _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'));
+  // Three button layouts by how much of the scan ledger is filled: a new book
+  // only offers 「开始扫描」 (skip / rescan mean nothing yet), a partly scanned
+  // book offers both, and a fully scanned one only 「重新扫描」.
+  const neverScanned = plan.sections >= plan.totalSections;
+  const allScanned = plan.sections <= 0;
   return (
     <ModalPortal>
       <dialog className='modal modal-open' aria-modal='true'>
@@ -1168,20 +1173,40 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
             <button className='btn btn-ghost btn-sm' disabled={busy} onClick={onCancel}>
               {_('Cancel')}
             </button>
-            <button
-              className='btn btn-ghost btn-sm'
-              disabled={busy}
-              onClick={() => (plan.globalTable ? onAttachAndStart(false) : onStart(false))}
-            >
-              {_('Skip Already Scanned')}
-            </button>
-            <button
-              className='btn btn-primary btn-sm'
-              disabled={busy}
-              onClick={() => (plan.globalTable ? onAttachAndStart(true) : onStart(true))}
-            >
-              {_('Rescan')}
-            </button>
+            {neverScanned ? (
+              <button
+                className='btn btn-primary btn-sm'
+                disabled={busy}
+                onClick={() => (plan.globalTable ? onAttachAndStart(false) : onStart(false))}
+              >
+                {_('Start Scan')}
+              </button>
+            ) : allScanned ? (
+              <button
+                className='btn btn-primary btn-sm'
+                disabled={busy}
+                onClick={() => (plan.globalTable ? onAttachAndStart(true) : onStart(true))}
+              >
+                {_('Rescan')}
+              </button>
+            ) : (
+              <>
+                <button
+                  className='btn btn-ghost btn-sm'
+                  disabled={busy}
+                  onClick={() => (plan.globalTable ? onAttachAndStart(false) : onStart(false))}
+                >
+                  {_('Skip Already Scanned')}
+                </button>
+                <button
+                  className='btn btn-primary btn-sm'
+                  disabled={busy}
+                  onClick={() => (plan.globalTable ? onAttachAndStart(true) : onStart(true))}
+                >
+                  {_('Rescan')}
+                </button>
+              </>
+            )}
           </div>
         </div>
         <button

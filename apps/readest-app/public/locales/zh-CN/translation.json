@@ -3753,5 +3753,10 @@
   "Already scanned — nothing to do. Use rescan to read again.": "已扫描过，无需操作。如需重扫请点「重新扫描」。",
   "whole book scanned": "全书扫描完成",
   "Find speaker names in this book": "在本书中查找角色名",
-  "Attribute this book's dialogue to its speakers": "将本书对白归属给说话人"
+  "Attribute this book's dialogue to its speakers": "将本书对白归属给说话人",
+  "Start Scan": "开始扫描",
+  "Create Characters & Fill Genders": "建立角色并补性别",
+  "Create Characters & Assign Voices": "建立角色并分配音色",
+  "There are no characters yet — create characters first, then fill their gender and age.": "还没有角色：请先建立角色，再补性别和年龄。",
+  "There are no characters yet — create characters first, then assign voices.": "还没有角色：请先建立角色，再分配音色。"
 }

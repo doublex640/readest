@@ -7,8 +7,9 @@ import type { RoleScanProgress } from '@/types/book';
 
 // The confirmation dialog is the only place the user sees what 「AI 识别」 is
 // about to do, so its branches are worth pinning down. LOCAL CUSTOMIZATION
-// (L195): the checkbox / scope buttons are gone — three fixed buttons now:
-// Cancel, Skip Already Scanned, Rescan. No switch-on warning any more.
+// (L195/L196): the checkbox / scope buttons are gone — the fixed buttons follow
+// the scan ledger: fresh → Cancel / Start Scan, partial → Cancel / Skip Already
+// Scanned / Rescan, complete → Cancel / Rescan. No switch-on warning any more.
 
 vi.mock('@/hooks/useTranslation', () => ({
   // Render the key with its variables, the way i18next does: the assertions
@@ -59,6 +60,40 @@ describe('RecognizeDialog', () => {
     expect(screen.getByText(/Characters: 12 of 60/)).toBeTruthy();
     fireEvent.click(screen.getByText('Skip Already Scanned'));
     expect(onStart).toHaveBeenCalledWith(false);
+    fireEvent.click(screen.getByText('Rescan'));
+    expect(onStart).toHaveBeenCalledWith(true);
+  });
+
+  it('offers only Start Scan on a book with nothing scanned yet', () => {
+    const onStart = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan({ sections: 43, totalSections: 43 })}
+        busy={false}
+        onStart={onStart}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Skip Already Scanned')).toBeNull();
+    expect(screen.queryByText('Rescan')).toBeNull();
+    fireEvent.click(screen.getByText('Start Scan'));
+    expect(onStart).toHaveBeenCalledWith(false);
+  });
+
+  it('offers only Rescan when every section is already scanned', () => {
+    const onStart = vi.fn();
+    render(
+      <RecognizeDialog
+        plan={plan({ sections: 0, totalSections: 43 })}
+        busy={false}
+        onStart={onStart}
+        onAttachAndStart={vi.fn()}
+        onCancel={vi.fn()}
+      />,
+    );
+    expect(screen.queryByText('Skip Already Scanned')).toBeNull();
+    expect(screen.queryByText('Start Scan')).toBeNull();
     fireEvent.click(screen.getByText('Rescan'));
     expect(onStart).toHaveBeenCalledWith(true);
   });
