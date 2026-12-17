@@ -423,9 +423,8 @@ describe('TTSController lyrics', () => {
     expect(controller.getCurrentLyricIndex()).toBe(-1);
 
     // A mark sounding the second sentence: setMark resolves to its range.
-    (controller.view.tts.setMark as ReturnType<typeof vi.fn>).mockReturnValue(
-      sentenceRanges[1]!.cloneRange(),
-    );
+    const tts = controller.view.tts as unknown as { setMark: ReturnType<typeof vi.fn> };
+    tts.setMark.mockReturnValue(sentenceRanges[1]!.cloneRange());
     controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'hello', language: 'en' });
     expect(controller.getCurrentLyricIndex()).toBe(1);
     // The media clock stays unavailable; seeking is still gated off.
