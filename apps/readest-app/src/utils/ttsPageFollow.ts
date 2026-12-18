@@ -50,16 +50,32 @@ export const chunkProgressFromPosition = (
 
 export const pageBreakFraction = (
   length: number,
-  isBeyondPage: (offset: number) => boolean,
+  // null = this position has no measurable box (inert segmentation whitespace,
+  // a role marker, a detached node). It carries no layout position of its own.
+  isBeyondPage: (offset: number) => boolean | null,
 ): number | null => {
   if (length <= 0) return null;
-  if (!isBeyondPage(length - 1)) return null;
+  // Skip positions that cannot be measured by falling back to the nearest
+  // earlier character that can. A sentence can end in unrenderable nodes; if
+  // the final probe lands on one and we treated "unmeasurable" as "on this
+  // page", the whole sentence would never register its break — the voice would
+  // read the next page while the view sat still. Reading order keeps the
+  // measured answers monotonic, so bisection still holds. If nothing at all is
+  // measurable, answer "no break": never turn a page on a guess.
+  const measured = (offset: number): boolean => {
+    for (let o = offset; o >= 0; o--) {
+      const answer = isBeyondPage(o);
+      if (answer !== null) return answer;
+    }
+    return false;
+  };
+  if (!measured(length - 1)) return null;
 
   let low = 0;
   let high = length - 1;
   while (low < high) {
     const mid = (low + high) >> 1;
-    if (isBeyondPage(mid)) high = mid;
+    if (measured(mid)) high = mid;
     else low = mid + 1;
   }
   return low / length;

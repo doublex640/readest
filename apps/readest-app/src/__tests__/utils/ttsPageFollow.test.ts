@@ -100,4 +100,20 @@ describe('pageBreakFraction', () => {
     // node). Reporting it as "past the page" would turn the page early.
     expect(pageBreakFraction(100, () => false)).toBeNull();
   });
+
+  test('skips unmeasurable tail nodes instead of losing the break', () => {
+    // A multi-role dialogue sentence ends in inert role markers whose boxes
+    // are 0x0, so the final offset reports null. The sentence still crosses the
+    // page at offset 60; falling back to the nearest measurable character must
+    // find that break rather than bailing out with null.
+    const probe = (offset: number): boolean | null => (offset >= 97 ? null : breaksAt(60)(offset));
+    expect(pageBreakFraction(100, probe)).toBeCloseTo(0.6, 5);
+  });
+
+  test('no break when every measurable character is on the page', () => {
+    // Even with unmeasurable nodes mixed in, if no measurable character is past
+    // the edge there is nothing to follow and we must not turn on a guess.
+    const probe = (offset: number): boolean | null => (offset % 7 === 0 ? null : false);
+    expect(pageBreakFraction(100, probe)).toBeNull();
+  });
 });

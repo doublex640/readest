@@ -502,12 +502,15 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       const text = rangeTextExcludingInert(sentenceRange);
 
       // Is the character at `offset` laid out past the trailing edge of the
-      // page now showing? An offset that cannot be mapped or measured counts as
-      // still on the page, so an unreadable probe can never turn the page early.
-      const isBeyondPage = (offset: number) => {
+      // page now showing? null means the offset has no measurable box. Passing
+      // null (rather than "still on this page") lets pageBreakFraction skip it
+      // and probe a neighbour: a sentence ending in inert role markers or
+      // trailing whitespace must not lose its break just because the final
+      // probe is unmeasurable.
+      const isBeyondPage = (offset: number): boolean | null => {
         const charRange = getTextSubRange(sentenceRange, offset, offset + 1);
         const rect = charRange?.getBoundingClientRect();
-        if (!rect || !docElement || (rect.width === 0 && rect.height === 0)) return false;
+        if (!rect || !docElement || (rect.width === 0 && rect.height === 0)) return null;
         const docRect = docElement.getBoundingClientRect();
         return pageAxisOffset(rect, docRect, axis, rtl) >= view.renderer.end;
       };
