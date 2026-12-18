@@ -2294,7 +2294,15 @@ export class TTSController extends EventTarget {
     const range = this.#rangeAtSeekTarget(target.sentence, target.withinMediaSec);
     try {
       const cfi = this.view.getCFI(this.#ttsSectionIndex, range);
-      this.dispatchEvent(new CustomEvent('tts-highlight-mark', { detail: { cfi, preview: true } }));
+      // LOCAL CUSTOMIZATION: a scrub preview must not arm the proportional
+      // page follow — the audio clock still tracks the sentence actually
+      // sounding, not this preview target, so a tick could turn the page on
+      // stale progress.
+      this.dispatchEvent(
+        new CustomEvent('tts-highlight-mark', {
+          detail: { cfi, preview: true, sentenceFollow: false },
+        }),
+      );
     } catch {}
     this.#drawSeekPreview(range);
   }
@@ -2339,7 +2347,11 @@ export class TTSController extends EventTarget {
   #dispatchSeekLocation(range: Range) {
     try {
       const cfi = this.view.getCFI(this.#ttsSectionIndex, range);
-      this.dispatchEvent(new CustomEvent('tts-highlight-mark', { detail: { cfi } }));
+      // LOCAL CUSTOMIZATION: a seek snapshot is not a sounding sentence, so it
+      // must not arm the proportional page follow (see previewSeekTime).
+      this.dispatchEvent(
+        new CustomEvent('tts-highlight-mark', { detail: { cfi, sentenceFollow: false } }),
+      );
       this.#dispatchPosition(cfi, 'sentence');
     } catch {}
   }
@@ -4176,6 +4188,10 @@ export class TTSController extends EventTarget {
     // clients that know it. Pinned to the timeline before the anchor snapshot.
     chunkDurationSec?: number,
     startingPlayback = false,
+    // LOCAL CUSTOMIZATION: whether THIS chunk really carries word boundaries.
+    // Imported plugins advertise wordBoundaries but send none; they must not
+    // be mistaken for a word-driven engine that follows pages per word.
+    hasWordBoundaries = false,
   ): { sectionIndex: number; ordinal: number } | null {
     // Where the audible sentence sits in the section manifest, for the cache.
     let located: { sectionIndex: number; ordinal: number } | null = null;
@@ -4271,7 +4287,17 @@ export class TTSController extends EventTarget {
         // extra work for synthesized voices or exact Media Overlays.
         const sentenceCfi =
           playbackRange === range ? cfi : this.view.getCFI(this.#ttsSectionIndex, range);
-        this.dispatchEvent(new CustomEvent('tts-highlight-mark', { detail: { cfi, sentenceCfi } }));
+        // LOCAL CUSTOMIZATION: a word-driven engine follows pages per spoken
+        // word, so it must NOT also run the proportional sentence timer (two
+        // mechanisms racing to turn the page). Only suppress that timer when
+        // the engine both reports word boundaries AND this chunk really has
+        // them. Imported plugins claim the capability but send no boundaries —
+        // they fall back to sentence mode and need the timer to turn on time.
+        this.dispatchEvent(
+          new CustomEvent('tts-highlight-mark', {
+            detail: { cfi, sentenceCfi, sentenceFollow: !(wordMode && hasWordBoundaries) },
+          }),
+        );
         this.#dispatchPosition(cfi, 'sentence', startingPlayback ? playbackRange : undefined);
       } catch {
         this.#suppressMarkHighlight = false;

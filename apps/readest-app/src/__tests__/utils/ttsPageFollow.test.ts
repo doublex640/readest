@@ -1,6 +1,10 @@
 // @vitest-environment node
 import { describe, expect, test, vi } from 'vitest';
-import { pageAxisOffset, pageBreakFraction } from '@/utils/ttsPageFollow';
+import {
+  chunkProgressFromPosition,
+  pageAxisOffset,
+  pageBreakFraction,
+} from '@/utils/ttsPageFollow';
 
 // Measured in an Arabic EPUB on dev-web (1280×800, paginated, two columns): the
 // renderer's page runs from 0 to 1006 along the reading direction, and the
@@ -32,6 +36,20 @@ describe('pageAxisOffset', () => {
 // larger font size, or in a narrower column. So the break is *found* in the live
 // layout and then expressed as a fraction of the sentence's text, which is the
 // unit that tracks how long the narrator spends on it.
+describe('chunkProgressFromPosition', () => {
+  test('is exact decoded math, clamped to 0..1', () => {
+    expect(chunkProgressFromPosition(2, 4)).toBe(0.5);
+    expect(chunkProgressFromPosition(-1, 4)).toBe(0);
+    expect(chunkProgressFromPosition(9, 4)).toBe(1);
+  });
+
+  test('returns null without a clock or with an unusable duration', () => {
+    expect(chunkProgressFromPosition(null, 4)).toBeNull();
+    expect(chunkProgressFromPosition(2, 0)).toBeNull();
+    expect(chunkProgressFromPosition(2, -1)).toBeNull();
+  });
+});
+
 describe('pageBreakFraction', () => {
   // A sentence's characters are laid out in reading order, so "is this character
   // past the page edge?" flips exactly once — which is what lets the break be

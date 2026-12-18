@@ -70,6 +70,13 @@ interface UseTTSControlProps {
 // coarse enough to cost nothing next to the audio clock it reads.
 const PAGE_FOLLOW_INTERVAL_MS = 200;
 
+// LOCAL CUSTOMIZATION: the sentence timer maps audio-time fraction onto text
+// fraction assuming an even pace. Pauses at punctuation make the voice reach
+// the page break later than that ratio predicts, so require a little extra
+// progress before turning — slightly late beats flipping while the voice is
+// still on the previous page.
+const PAGE_FOLLOW_LATE_MARGIN = 0.06;
+
 // A wheel tick's scroll starts within a frame or two, even under load.
 const WHEEL_SCROLL_MS = 300;
 
@@ -539,13 +546,23 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           stopPageFollow();
           return;
         }
-        if (progress >= breakFraction) currentView.renderer.next();
+        // Turn a touch late rather than while the voice is still reading the
+        // previous page's part of the sentence (punctuation pauses skew the
+        // time-to-text mapping). Clamp so a break near the sentence end still
+        // fires once progress saturates at 1.
+        if (progress >= Math.min(1, breakFraction + PAGE_FOLLOW_LATE_MARGIN))
+          currentView.renderer.next();
       }, PAGE_FOLLOW_INTERVAL_MS);
     };
 
     const handleHighlightMark = (e: Event) => {
-      const { cfi, sentenceCfi, preview } = (
-        e as CustomEvent<{ cfi: string; sentenceCfi?: string; preview?: boolean }>
+      const { cfi, sentenceCfi, preview, sentenceFollow } = (
+        e as CustomEvent<{
+          cfi: string;
+          sentenceCfi?: string;
+          preview?: boolean;
+          sentenceFollow?: boolean;
+        }>
       ).detail;
       const view = getView(bookKey);
       const progress = getProgress(bookKey);
@@ -612,11 +629,18 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         // Page-follow measures where the page cuts the whole sounding sentence.
         // A chapter-only pairing highlights a one-character reading dot, so
         // follow its separate full-sentence range when the mark carries one.
-        const followRange =
-          sentenceCfi && sentenceCfi !== cfi
-            ? (view.resolveCFI(sentenceCfi).anchor(doc) ?? range)
-            : range;
-        followSentenceAcrossPages(followRange);
+        // LOCAL CUSTOMIZATION: skip the proportional page follow when the
+        // sounding sentence will be followed word-by-word (real word
+        // boundaries). Two drivers racing to turn the page would let the
+        // approximate timer fire ahead of the exact word event. Marks without
+        // the flag (older engines, tests) keep the original follow behaviour.
+        if (sentenceFollow !== false) {
+          const followRange =
+            sentenceCfi && sentenceCfi !== cfi
+              ? (view.resolveCFI(sentenceCfi).anchor(doc) ?? range)
+              : range;
+          followSentenceAcrossPages(followRange);
+        }
       } else {
         followInScrolledView(view, range, viewSettings, jump);
       }

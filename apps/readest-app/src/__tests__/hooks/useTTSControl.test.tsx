@@ -1286,8 +1286,17 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
       });
       expect(mockView.renderer.next).not.toHaveBeenCalled();
 
-      // Past it: the page must follow.
-      controller.getSentenceProgress.mockReturnValue(0.8);
+      // Just past the pure text fraction but inside the late margin: hold the
+      // page, since punctuation pauses mean the voice may still be reading the
+      // previous page's words here.
+      controller.getSentenceProgress.mockReturnValue(0.78);
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(400);
+      });
+      expect(mockView.renderer.next).not.toHaveBeenCalled();
+
+      // Past the margin: the page must follow.
+      controller.getSentenceProgress.mockReturnValue(0.85);
       await act(async () => {
         await vi.advanceTimersByTimeAsync(400);
       });
@@ -1413,6 +1422,42 @@ describe('useTTSControl handleHighlightMark cross-section navigation', () => {
 
       await act(async () => {
         handler(new CustomEvent('tts-highlight-mark', { detail: { cfi: 'epubcfi(/6/4!/4/2)' } }));
+      });
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(1000);
+      });
+
+      expect(mockView.renderer.next).not.toHaveBeenCalled();
+    } finally {
+      mockView.renderer.end = 0;
+      mockView.renderer.next = vi.fn();
+      vi.useRealTimers();
+    }
+  });
+
+  // Word-driven engines (Edge TTS) follow the page per spoken word. Their mark
+  // disables the proportional timer so the approximate clock cannot race ahead
+  // of the exact word event and turn the page while the voice is still on it.
+  it('does not arm the sentence page follow when the mark asks for word following', async () => {
+    vi.useFakeTimers();
+    try {
+      const handler = await setupAndCaptureHighlightHandler();
+      const controller = ttsControllerInstances[0] as unknown as {
+        getSentenceProgress: ReturnType<typeof vi.fn>;
+        state: string;
+      };
+      controller.state = 'playing';
+      controller.getSentenceProgress.mockReturnValue(1);
+      vi.mocked(pageBreakFraction).mockReturnValue(0.1);
+      mockView.renderer.end = 528;
+      mockView.resolveCFI.mockReturnValue({ index: 0, anchor: () => new Range() });
+
+      await act(async () => {
+        handler(
+          new CustomEvent('tts-highlight-mark', {
+            detail: { cfi: 'epubcfi(/6/4!/4/2)', sentenceFollow: false },
+          }),
+        );
       });
       await act(async () => {
         await vi.advanceTimersByTimeAsync(1000);

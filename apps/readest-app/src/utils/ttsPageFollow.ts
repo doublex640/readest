@@ -36,6 +36,18 @@ export const pageAxisOffset = (
 //
 // Bisection matters beyond tidiness: every probe measures the live layout and so
 // forces a reflow, which a per-character scan would do thousands of times.
+// How far through a sounding chunk's audio we are, 0..1, from an exact decode
+// position and the chunk's decoded duration. Both inputs are measurements, not
+// estimates; the clamp only guards the gap before audio starts and the tail
+// after it ends. A null position means the engine has no clock to read.
+export const chunkProgressFromPosition = (
+  positionSec: number | null,
+  durationSec: number,
+): number | null => {
+  if (positionSec === null || !(durationSec > 0)) return null;
+  return Math.min(Math.max(positionSec / durationSec, 0), 1);
+};
+
 export const pageBreakFraction = (
   length: number,
   isBeyondPage: (offset: number) => boolean,

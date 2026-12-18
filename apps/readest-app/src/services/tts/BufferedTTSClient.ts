@@ -4,6 +4,7 @@ import { TTSWordBoundary } from '@/libs/edgeTTS';
 import { MULTILINGUAL_LANG, TTSGranularity, TTSMark, TTSVoice } from './types';
 import { AppService } from '@/types/system';
 import { parseSSMLMarks } from '@/utils/ssml';
+import { chunkProgressFromPosition } from '@/utils/ttsPageFollow';
 import type { TTSController } from './TTSController';
 import { TTSUtils } from './TTSUtils';
 import { groupProviderVoices } from './voiceGroups';
@@ -357,6 +358,13 @@ export class BufferedTTSClient implements TTSClient {
             // controller pins it to the timeline before snapshotting the
             // sentence's position anchor.
             meta.trimmedDurationSec > 0 ? meta.trimmedDurationSec : undefined,
+            false,
+            // LOCAL CUSTOMIZATION: tell the view whether THIS chunk really
+            // carries word boundaries. The capability bit alone is not enough:
+            // imported plugins claim wordBoundaries but return no boundaries,
+            // so they must keep the sentence-progress page follow instead of
+            // the word path that can never fire for them.
+            meta.boundaries.length > 0,
           );
           if (located && meta.req && this.provider instanceof CachingProvider) {
             // The sentence audibly played: record its cache key against the
@@ -861,6 +869,26 @@ export class BufferedTTSClient implements TTSClient {
     );
     this.#lastChunkPos = value;
     return value;
+  }
+
+  // LOCAL CUSTOMIZATION: how far through the sounding sentence's audio we are,
+  // 0..1, or null when there is no clock/meta. Feeds the sentence-granularity
+  // page follow for engines that never emit word boundaries (imported plugins,
+  // OpenAI-compatible services without alignment). getChunkPosition() is
+  // already trim-relative and clamped to the chunk's trimmed duration, so the
+  // ratio is exact decoding math — no estimate of the audio length is needed.
+  // Sentences still map time-fraction to text-fraction by assuming even pace,
+  // which is why the view applies a late margin before turning the page.
+  getChunkProgress(): number | null {
+    const generation = this.#activeGeneration;
+    if (generation === null) return null;
+    const pos = this.#player.getPlaybackPosition(generation);
+    if (!pos) return null;
+    const meta = this.#chunkMeta[pos.chunkIndex];
+    if (!meta || meta.trimmedDurationSec <= 0) return null;
+    // getChunkPosition() already reports 0 in the gap before audio starts and
+    // clamps to the chunk's trimmed duration, so the ratio needs no estimate.
+    return chunkProgressFromPosition(this.getChunkPosition(), meta.trimmedDurationSec);
   }
 
   async setRate(rate: number) {
