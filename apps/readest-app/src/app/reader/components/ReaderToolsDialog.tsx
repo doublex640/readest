@@ -361,6 +361,7 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
         <div
           role='separator'
           aria-orientation='horizontal'
+          aria-valuenow={50}
           className='border-base-300 my-1 border-t'
         />
         <MenuItem
