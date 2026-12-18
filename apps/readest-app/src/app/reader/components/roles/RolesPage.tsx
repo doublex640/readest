@@ -365,6 +365,14 @@ const RolesPage: React.FC<RolesPageProps> = ({
   const [multiId, setMultiId] = useState<string | null>(null);
   const [selectedIds, setSelectedIds] = useState<string[]>([]);
   const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
+  // L203: per-card search plus the single-character delete confirmation.
+  // Search text is kept per table so opening another card never loses what was
+  // typed here, and it is plain UI state — filtering happens in the render.
+  const [searchByTable, setSearchByTable] = useState<Record<string, string>>({});
+  const [confirmDeleteCharacter, setConfirmDeleteCharacter] = useState<{
+    tableId: string;
+    characterId: string;
+  } | null>(null);
   // Which card's header scope menu is open. One at a time; a click anywhere
   // else (the fixed backdrop) closes it.
   const [scopeMenuFor, setScopeMenuFor] = useState<string | null>(null);
@@ -1551,6 +1559,32 @@ const RolesPage: React.FC<RolesPageProps> = ({
     setConfirmDeleteSelected(false);
   };
 
+  // L203: single-character delete goes through the same confirm + store action
+  // as the batch path, so voice + speaker answers are cleared identically. The
+  // id is pruned from the selection as well, in case this row was ticked.
+  const deleteOneCharacter = () => {
+    const target = confirmDeleteCharacter;
+    if (!target) return;
+    removeCharacter(envConfig, target.tableId, target.characterId);
+    setSelectedIds((prev) => prev.filter((item) => item !== target.characterId));
+    setConfirmDeleteCharacter(null);
+  };
+  // Search spans the name, aliases and the resolved voice label (voice name,
+  // engine, language, style). Matching is case-insensitive; an empty query
+  // keeps the original dialogue-first order untouched.
+  const characterMatches = (character: TTSRoleCharacter, query: string) => {
+    const needle = query.trim().toLocaleLowerCase();
+    if (!needle) return true;
+    if (character.name.toLocaleLowerCase().includes(needle)) return true;
+    if (character.aliases.some((alias) => alias.toLocaleLowerCase().includes(needle))) return true;
+    const voice = voiceForLang(character, lang);
+    if (!voice) return false;
+    const voiceName = store.globalConfig.pool?.find(
+      (item) => item.engineId === voice.engineId && item.voiceUri === voice.voiceUri,
+    )?.name;
+    return voiceMeta(voice, { voiceName, label: _ }).toLocaleLowerCase().includes(needle);
+  };
+
   const openRename = (table: TTSRoleTable) => {
     setRenameDraft(table.title);
     setRenamingId(table.id);
@@ -1667,7 +1701,8 @@ const RolesPage: React.FC<RolesPageProps> = ({
     return (
       <button
         className={clsx(
-          'eink-bordered flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
+          // L203: 16px — close to the 12px name text so the row stays calm.
+          'eink-bordered flex h-4 w-4 shrink-0 items-center justify-center rounded-full border',
           checked ? 'border-primary bg-primary text-primary-content' : 'border-base-content/40',
         )}
         aria-label={checked ? _('Deselect') : _('Select')}
@@ -1675,7 +1710,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
         title={checked ? _('Deselect') : _('Select')}
         onClick={() => toggleSelected(character.id)}
       >
-        {checked && <MdCheck className='h-3.5 w-3.5' />}
+        {checked && <MdCheck className='h-2.5 w-2.5' />}
       </button>
     );
   };
@@ -1758,6 +1793,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
         const isOpen = !!expanded[table.id];
         const zeroIds = zeroByTable.get(table.id) ?? new Set<string>();
         const orderedCharacters = charactersWithDialogueFirst(table.characters, zeroIds);
+        // L203: search filters only what is rendered; selection/all logic keeps
+        // using the full `orderedCharacters` so a query never changes what is
+        // selected, only what is visible.
+        const query = searchByTable[table.id] ?? '';
+        const visibleCharacters = orderedCharacters.filter((character) =>
+          characterMatches(character, query),
+        );
         const readingCount = table.characters.length - zeroIds.size;
         return (
           <div
@@ -1948,8 +1990,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   </button>
                   <button
                     className={clsx(
-                      'btn btn-ghost btn-xs h-9 w-8 shrink-0 p-0 text-error',
-                      (multiId !== table.id || selectedIds.length === 0) && 'btn-disabled',
+                      // L203: an explicit muted colour when inert — `btn-disabled`
+                      // alone left the red `text-error` visible on btn-ghost.
+                      'btn btn-ghost btn-xs h-9 w-8 shrink-0 p-0',
+                      multiId === table.id && selectedIds.length > 0
+                        ? 'text-error'
+                        : 'text-base-content/30',
                     )}
                     aria-label={_('Delete')}
                     title={_('Delete')}
@@ -1964,13 +2010,65 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     the add / scope row. Cards not taking part in this book do
                     not offer them. They act on this exact card. */}
                 {(isOwn || isGlobal) && stepButtons(table)}
+                {/* L203: inline search right under the five buttons. Filters by
+                    name / alias / voice label in real time; the trailing × only
+                    appears with text and clears the query. Available in both
+                    normal and selection mode — it never touches selection. */}
+                <div className='border-base-300/60 flex items-center gap-2 border-t px-3 py-2'>
+                  <svg
+                    className='text-base-content/45 h-3.5 w-3.5 shrink-0'
+                    viewBox='0 0 24 24'
+                    fill='none'
+                    stroke='currentColor'
+                    strokeWidth='2'
+                    aria-hidden='true'
+                  >
+                    <circle cx='11' cy='11' r='7' />
+                    <path d='m20 20-3.5-3.5' />
+                  </svg>
+                  <input
+                    type='text'
+                    className='input input-ghost input-xs h-7 min-w-0 flex-1 px-1 text-xs'
+                    aria-label={_('Search characters')}
+                    placeholder={_('Search name, alias or voice')}
+                    value={query}
+                    onChange={(event) =>
+                      setSearchByTable((prev) => ({ ...prev, [table.id]: event.target.value }))
+                    }
+                  />
+                  {query && (
+                    <button
+                      type='button'
+                      className='btn btn-ghost btn-xs h-6 w-6 shrink-0 rounded-full p-0'
+                      aria-label={_('Clear search')}
+                      title={_('Clear search')}
+                      onClick={() => setSearchByTable((prev) => ({ ...prev, [table.id]: '' }))}
+                    >
+                      <svg
+                        className='h-3 w-3'
+                        viewBox='0 0 24 24'
+                        fill='none'
+                        stroke='currentColor'
+                        strokeWidth='2.5'
+                        aria-hidden='true'
+                      >
+                        <path d='M6 6l12 12M18 6 6 18' />
+                      </svg>
+                    </button>
+                  )}
+                </div>
                 {/* LOCAL CUSTOMIZATION: an empty table shows only its actions
                     and the add row below — the old 「还没有角色。」 line cost a
                     whole blank block and said nothing the 「0 个角色」 badge on
                     the header did not already say. */}
                 {table.characters.length > 0 && (
                   <div className='bg-base-100 border-base-300/60 divide-base-300/60 divide-y -mx-3 border-t pt-0'>
-                    {orderedCharacters.map((character) => {
+                    {visibleCharacters.length === 0 && (
+                      <div className='text-base-content/55 px-3 py-4 text-center text-xs'>
+                        {_('No characters match “{{query}}”', { query })}
+                      </div>
+                    )}
+                    {visibleCharacters.map((character) => {
                       const voice = voiceForLang(character, lang);
                       const voiceName = store.globalConfig.pool?.find(
                         (item) =>
@@ -2057,7 +2155,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                         aria-label={_('Delete')}
                                         title={_('Delete')}
                                         onClick={() =>
-                                          removeCharacter(envConfig, table.id, character.id)
+                                          setConfirmDeleteCharacter({
+                                            tableId: table.id,
+                                            characterId: character.id,
+                                          })
                                         }
                                       >
                                         <MdDelete className='h-4 w-4' />
@@ -2098,12 +2199,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                         className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
                                         aria-label={_('Delete')}
                                         title={_('Delete')}
-                                        onClick={() => {
-                                          removeCharacter(envConfig, table.id, character.id);
-                                          setSelectedIds((prev) =>
-                                            prev.filter((item) => item !== character.id),
-                                          );
-                                        }}
+                                        onClick={() =>
+                                          setConfirmDeleteCharacter({
+                                            tableId: table.id,
+                                            characterId: character.id,
+                                          })
+                                        }
                                       >
                                         <MdDelete className='h-4 w-4' />
                                       </button>
@@ -2158,12 +2259,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                   className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
                                   aria-label={_('Delete')}
                                   title={_('Delete')}
-                                  onClick={() => {
-                                    removeCharacter(envConfig, table.id, character.id);
-                                    setSelectedIds((prev) =>
-                                      prev.filter((item) => item !== character.id),
-                                    );
-                                  }}
+                                  onClick={() =>
+                                    setConfirmDeleteCharacter({
+                                      tableId: table.id,
+                                      characterId: character.id,
+                                    })
+                                  }
                                 >
                                   <MdDelete className='h-4 w-4' />
                                 </button>
@@ -2687,6 +2788,46 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   aria-label={_('Close')}
                   className='modal-backdrop'
                   onClick={() => setConfirmDeleteSelected(false)}
+                />
+              </dialog>
+            </ModalPortal>
+          );
+        })()}
+      {confirmDeleteCharacter &&
+        (() => {
+          const table = tables.find((item) => item.id === confirmDeleteCharacter.tableId);
+          const character = table?.characters.find(
+            (item) => item.id === confirmDeleteCharacter.characterId,
+          );
+          if (!table || !character) return null;
+          return (
+            <ModalPortal>
+              <dialog className='modal modal-open' aria-modal='true'>
+                <div className='modal-box max-w-sm'>
+                  <h3 className='text-base font-semibold'>{_('Delete')}</h3>
+                  <p className='text-base-content/70 mt-2 text-sm'>
+                    {_(
+                      'Delete character “{{name}}”? Their voice assignment will also be removed.',
+                      { name: character.name },
+                    )}
+                  </p>
+                  <div className='modal-action'>
+                    <button
+                      className='btn btn-ghost btn-sm'
+                      onClick={() => setConfirmDeleteCharacter(null)}
+                    >
+                      {_('Cancel')}
+                    </button>
+                    <button className='btn btn-error btn-sm' onClick={deleteOneCharacter}>
+                      {_('Delete')}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type='button'
+                  aria-label={_('Close')}
+                  className='modal-backdrop'
+                  onClick={() => setConfirmDeleteCharacter(null)}
                 />
               </dialog>
             </ModalPortal>

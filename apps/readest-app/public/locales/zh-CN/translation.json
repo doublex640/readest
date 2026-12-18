@@ -3778,5 +3778,8 @@
   "Multi-select": "多选",
   "Deselect All": "取消全选",
   "Delete {{count}} selected character(s)? Their voice assignments will also be removed.": "确定删除选中的 {{count}} 个角色吗？删除后这些角色的音色分配也会一并移除。",
-  "Deleted {{count}} characters": "已删除 {{count}} 个角色"
+  "Deleted {{count}} characters": "已删除 {{count}} 个角色",
+  "Search name, alias or voice": "搜索名称、别名或音色",
+  "No characters match “{{query}}”": "没有匹配“{{query}}”的角色",
+  "Delete character “{{name}}”? Their voice assignment will also be removed.": "确定删除角色“{{name}}”吗？删除后该角色的音色分配也会一并移除。"
 }
