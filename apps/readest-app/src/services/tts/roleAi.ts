@@ -393,6 +393,21 @@ export const aiCreateReady = (aiSettings: AISettings | undefined): boolean => {
   }
 };
 
+// L198: `aiCreateReady` only checks config, not whether the endpoint answers.
+// A configured-but-dead local model (127.0.0.1:1234 not running) used to hold
+// every step button grey for the full role timeout (up to 180 s, times three
+// requests in cleanup). This async companion probes with the provider's own
+// 5 s health check so every caller can fall back to its local rule path at once.
+// A live endpoint is probed once more per step — cheap; a dead one costs 5 s.
+export const aiUsable = async (aiSettings: AISettings | undefined): Promise<boolean> => {
+  if (!aiCreateReady(aiSettings)) return false;
+  try {
+    return await getAIProvider(aiSettings!).healthCheck();
+  } catch {
+    return false;
+  }
+};
+
 export class AiUnavailableError extends Error {}
 
 // LOCAL CUSTOMIZATION (not upstream): the per-request timeout is configurable

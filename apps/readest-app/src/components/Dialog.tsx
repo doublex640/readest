@@ -193,6 +193,10 @@ const Dialog: React.FC<DialogProps> = ({
   // Only a sheet covering the screen clears the status bar and offers a back
   // button; a shorter one is dismissed by its handle, backdrop or own actions.
   const isFullHeightSheet = !isContentHeightSheet && (fullScreen || isFullHeightInMobile);
+  // L199: bottom system-bar inset, used to keep mobile sheets clear of an
+  // always-on navigation bar (Android). Zero on desktop / when unavailable.
+  const bottomInset =
+    isMobile && appService?.hasSafeAreaInset ? Math.max(0, safeAreaInsets?.bottom || 0) : 0;
 
   // `<dialog open>` without showModal() leaves the page behind it focusable, so
   // Tab would walk out to it (#8007). When nothing focusable lies ahead inside
@@ -482,9 +486,15 @@ const Dialog: React.FC<DialogProps> = ({
             appService?.hasSafeAreaInset && isFullHeightSheet
               ? `${Math.max(safeAreaInsets?.top || 0, systemUIVisible ? statusBarHeight : 0)}px`
               : '0px',
+          // L199: an always-on Android navigation bar covers the bottom of an
+          // edge-to-edge sheet. Every mobile sheet must clear the bottom inset,
+          // not only `fullScreen` (the role table is a snapHeight sheet and had
+          // zero padding, so its last rows hid behind □○◁). A snapHeight sheet
+          // lifts its whole box with `bottom` instead, so skip the padding there
+          // to avoid reserving the strip twice.
           paddingBottom:
-            appService?.hasSafeAreaInset && fullScreen
-              ? `${(safeAreaInsets?.bottom || 0) * 0.33}px`
+            isMobile && appService?.hasSafeAreaInset && !snapHeight
+              ? `${bottomInset}px`
               : undefined,
           // The mobile sheet is edge to edge; pad (not margin) it clear of a
           // side status strip / camera cutout (iPhone Duo, #6307).
@@ -495,7 +505,7 @@ const Dialog: React.FC<DialogProps> = ({
                   height: `${snapHeight * 100}%`,
                   maxHeight: `calc(100% - ${keyboardInset}px)`,
                   top: 'auto',
-                  bottom: keyboardInset,
+                  bottom: keyboardInset > 0 ? keyboardInset : bottomInset,
                 }
               : { height: '100%', bottom: 0 }
             : {}),

@@ -13,7 +13,7 @@
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRolePoolItem, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import { normalizeVoiceAge } from './voiceAge';
-import { aiAssignVoices, aiCreateReady } from './roleAi';
+import { aiAssignVoices, aiUsable } from './roleAi';
 import { zeroDialogueIdsOf } from './roleCleanup';
 import {
   assignRoleVoices,
@@ -142,6 +142,10 @@ export const planVoiceAssignments = async (
   let aiApplied = 0;
   let usedAi = false;
   let reason = '';
+  // L198: probe reachability once. A configured-but-dead endpoint must go
+  // straight to the local rule pass instead of waiting the full role timeout.
+  const aiConfig = aiSettings ?? undefined;
+  const aiAvailable = await aiUsable(aiConfig);
 
   // Work on copies: the AI step mutates what it answers so the rule pass after
   // it sees those answers as already assigned.
@@ -153,7 +157,7 @@ export const planVoiceAssignments = async (
     })),
   }));
 
-  if (aiSettings && aiCreateReady(aiSettings) && candidates.length) {
+  if (aiConfig && aiAvailable && candidates.length) {
     const candidateById = new Map(
       candidates.map((item) => [`${item.engineId}|${item.voiceUri}`, item]),
     );
@@ -191,7 +195,7 @@ export const planVoiceAssignments = async (
             gender: item.gender,
             age: item.age,
           })),
-          aiSettings,
+          aiSettings: aiConfig,
           bookPrompt,
         });
         usedAi = true;
@@ -221,7 +225,7 @@ export const planVoiceAssignments = async (
       }
     }
   } else {
-    reason = !aiSettings || !aiCreateReady(aiSettings) ? 'ai-off' : 'no-candidates';
+    reason = !aiAvailable ? 'ai-off' : 'no-candidates';
   }
 
   // The rule pass fills every character the AI did not name, and leaves a

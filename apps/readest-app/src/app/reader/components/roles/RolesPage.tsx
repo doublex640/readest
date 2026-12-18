@@ -37,6 +37,7 @@ import {
   aiCleanupCharacters,
   aiMergeCharacters,
   aiCreateReady,
+  aiUsable,
   roleBatchOf,
   roleTimeoutOf,
   type AiMergeGroup,
@@ -639,7 +640,11 @@ const RolesPage: React.FC<RolesPageProps> = ({
 
     // ---- ③ the model, on the suspects only -----------------------------------
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-    const aiReady = aiCreateReady(aiSettings);
+    // L198: probe reachability before any of the three model passes. A
+    // configured-but-dead endpoint goes straight to local suspects instead of
+    // waiting the full timeout three times (which greyed the button for tens
+    // of seconds). A live endpoint costs one cheap 5 s probe.
+    const aiReady = await aiUsable(aiSettings);
     // L196b: the shared plan protects any card named in the book, so the
     // quote-first junk never reaches `candidates` — the model was never asked
     // about it. Compute the same shape-based suspects once, for BOTH paths:
@@ -949,7 +954,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // the scan ledger so already-answered chapters are not billed again.
   const runDetectSpeakers = async (scope: 'chapter' | 'book' = 'book') => {
     if (!bookKey || roleTaskRunning()) return;
-    if (!aiCreateReady(useSettingsStore.getState().settings?.aiSettings)) {
+    // L198: this step has no local fallback, but a configured-but-dead endpoint
+    // must fail fast instead of holding the button grey for the full timeout.
+    if (!(await aiUsable(useSettingsStore.getState().settings?.aiSettings))) {
       toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
       return;
     }

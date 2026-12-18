@@ -21,6 +21,7 @@ import {
   aiCreateReady,
   aiDetectSpeakers,
   aiJudgeGenderAndAge,
+  aiUsable,
   roleBatchOf,
   roleMaxCharactersOf,
   roleTimeoutOf,
@@ -1067,7 +1068,9 @@ export const fillGendersForBook = async (args: {
     state.ensureBookTable(envConfig);
   if (!table) throw new Error(_('No character table for this book'));
   const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-  if (!aiCreateReady(aiSettings)) {
+  // L198: probe reachability, not just config — a configured-but-dead endpoint
+  // must fall back to the local rule at once instead of waiting the full timeout.
+  if (!(await aiUsable(aiSettings))) {
     // L178: no AI — fall back to the name's last character (the same rule the
     // playback layer uses). Only gender is inferable locally; age needs the
     // model, so it stays empty and a later AI pass can still fill it.

@@ -13,7 +13,12 @@
 //   • one character always survives, so a plan can never empty the table.
 
 import type { TTSRoleCharacter, TTSRoleTable } from '@/types/book';
-import { isImpossiblePersonName, isNonNameFragment, isQuoteNameShape } from './roleDetect';
+import {
+  isDescriptiveDesignation,
+  isImpossiblePersonName,
+  isNonNameFragment,
+  isQuoteNameShape,
+} from './roleDetect';
 import { isCharacterNameInText } from './roleNameGrounding';
 import { findCharacterByName } from './speakerMap';
 
@@ -213,16 +218,26 @@ const narrationOf = (body: string): string =>
 
 export const localSuspectNamesOf = (
   characters: readonly TTSRoleCharacter[],
-  locatedOf: (characterId: string) => number,
+  _locatedOf: (characterId: string) => number,
   chapterBody = '',
 ): string[] => {
   const narration = narrationOf(chapterBody);
   const suspects = characters.filter((character) => {
+    // L198: use the SAME positive shape gate as creation. Extraction already
+    // refuses to build a card for 「胡说」/「叫哈利」/「没有」/「最后」 because
+    // isQuoteNameShape is false — cleanup used to require the stronger
+    // `impossible || located<=0`, so a short fragment that occurs in the text
+    // was protected forever and neither the local nor the AI path could delete
+    // it. A plain name (incl. dotted transliterations) keeps its card.
     if (isQuoteNameShape(character.name)) return false;
-    // A named speaker in narration is real; a stale speaker-map answer for a
-    // sentence fragment is dirty data, not evidence, so it does not protect.
-    if (narration && narrationTagOf(character.name).test(narration)) return false;
-    return isImpossiblePersonName(character.name) || locatedOf(character.id) <= 0;
+    // L190 descriptive designations (「披紫罗兰色斗篷的人」) are real cards.
+    if (isDescriptiveDesignation(character.name)) return false;
+    // A name actually named in narration before a speech verb is a real
+    // speaker; an impossible label there is only a stale answer, not evidence.
+    if (narration && narrationTagOf(character.name).test(narration)) {
+      return isImpossiblePersonName(character.name);
+    }
+    return true;
   });
   // Never propose the whole table: one card survives so playback has a voice.
   if (suspects.length >= characters.length && suspects.length > 0) suspects.shift();

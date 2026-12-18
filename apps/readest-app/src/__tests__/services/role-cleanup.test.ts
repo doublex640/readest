@@ -176,6 +176,20 @@ describe('planCleanupCandidates', () => {
       expect(suspects).not.toContain('哈利');
       expect(suspects).not.toContain('披紫罗兰色斗篷的人');
     });
+
+    // L198: the Android screenshot cast (胡说/叫哈利/没有/…/最后) survived both
+    // local and AI cleanup because these short fragments are shape=false but
+    // impossible=false, so the old `impossible || located<=0` gate protected them
+    // whenever they occurred in the text. Cleanup now uses the same shape gate as
+    // creation: a short fragment with a stale hit is a suspect too.
+    it('flags short speech fragments even when they have a stale hit', () => {
+      const characters = cast('哈利', '胡说', '叫哈利', '没有', '我知', '这我知', '最后');
+      const suspects = localSuspectNamesOf(characters, () => 1, '哈利说道：好了。');
+      for (const junk of ['胡说', '叫哈利', '没有', '我知', '这我知', '最后']) {
+        expect(suspects).toContain(junk);
+      }
+      expect(suspects).not.toContain('哈利');
+    });
   });
 
   it('treats stored speaker answers as evidence across paragraphs', () => {

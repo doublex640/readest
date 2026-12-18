@@ -122,9 +122,12 @@ const DESCRIPTIVE_DESIGNATION =
  * descriptive designation (L190) or a surname + title. Used by cleanup so a
  * stale speaker-map answer for such a card cannot protect it.
  */
+export const isDescriptiveDesignation = (name: string): boolean =>
+  DESCRIPTIVE_DESIGNATION.test(String(name || '').trim());
+
 export const isImpossiblePersonName = (name: string): boolean => {
   const key = String(name || '').trim();
-  if (DESCRIPTIVE_DESIGNATION.test(key)) return false;
+  if (isDescriptiveDesignation(key)) return false;
   if (isQuoteNameShape(key)) return false;
   return key.length > 5 || (DESCRIPTIVE_ROLE.test(key) && !COMMON_TITLE.test(key));
 };
