@@ -88,7 +88,9 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
           <span
             className={clsx(
               'text-base-content/70 truncate',
-              titleFull || cutCurrentLabel ? 'min-w-0' : 'max-w-[calc(100%-2.25rem-1.5em)] shrink-0',
+              titleFull || cutCurrentLabel
+                ? 'min-w-0'
+                : 'max-w-[calc(100%-2.25rem-1.5em)] shrink-0',
             )}
             // content keeps its own direction, so it is cut at its own end
             dir={cutCurrentLabel ? 'auto' : undefined}

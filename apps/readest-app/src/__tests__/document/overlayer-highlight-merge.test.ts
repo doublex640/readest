@@ -115,5 +115,4 @@ describe('Overlayer.highlight merges rects on the same line (#6578)', () => {
     const column = shapes(g).find((shape) => Number(shape.getAttribute('x')) === 100);
     expect(Number(column?.getAttribute('height'))).toBeCloseTo(72);
   });
-
 });

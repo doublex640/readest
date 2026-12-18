@@ -41,7 +41,6 @@ import {
  */
 export type SyncStrategy = 'silent' | 'send' | 'receive' | 'prompt';
 
-
 /** Whether a merge changed what this device has, not just read the remote. */
 
 /** Live (non-tombstoned) notes, keyed by id → last write stamp. */

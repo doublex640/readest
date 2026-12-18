@@ -235,7 +235,9 @@ const HeaderBar: React.FC<HeaderBarProps> = ({
         className={clsx(
           'absolute top-0 left-0 z-10',
           reserveRightSlot ? 'right-2' : 'right-0',
-          isMobile || pointerInDoc || annotationHovered ? 'pointer-events-none' : 'pointer-events-auto',
+          isMobile || pointerInDoc || annotationHovered
+            ? 'pointer-events-none'
+            : 'pointer-events-auto',
         )}
         style={{ height: `${triggerHeight}px` }}
         onClick={() => setHoveredBookKey(bookKey)}
