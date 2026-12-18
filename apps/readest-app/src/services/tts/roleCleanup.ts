@@ -13,7 +13,7 @@
 //   • one character always survives, so a plan can never empty the table.
 
 import type { TTSRoleCharacter, TTSRoleTable } from '@/types/book';
-import { isNonNameFragment } from './roleDetect';
+import { isNonNameFragment, isQuoteNameShape } from './roleDetect';
 import { isCharacterNameInText } from './roleNameGrounding';
 import { findCharacterByName } from './speakerMap';
 
@@ -186,4 +186,28 @@ export const planCleanupCandidates = (
   }
 
   return { candidates, zeroHit, nonNames, bookHits };
+};
+
+// LOCAL CUSTOMIZATION (L196): the NO-AI cleanup path. `planCleanupCandidates`
+// is the shared first pass and deliberately protects any card named in the
+// book — which is exactly why the quote-first junk (`好像是这样` / `胡说` /
+// `没有` / `最后`) can never be removed when the model is not configured: the
+// phrase occurs in the text, so it is "evidence" it is a person. This helper
+// runs ONLY in the `!aiReady` branch and uses the same positive name-shape gate
+// as creation: a card that is not a plain name AND has no attributed line is a
+// suspect. It returns names for the user to confirm — it never deletes on its
+// own, and it leaves one card alive so a table can never be emptied.
+//
+// It is a separate function so the AI-configured path (`planCleanupCandidates`
+// → model → delete) is byte-for-byte unchanged.
+export const localSuspectNamesOf = (
+  characters: readonly TTSRoleCharacter[],
+  locatedOf: (characterId: string) => number,
+): string[] => {
+  const suspects = characters.filter(
+    (character) => !isQuoteNameShape(character.name) && locatedOf(character.id) <= 0,
+  );
+  // Never propose the whole table: one card survives so playback has a voice.
+  if (suspects.length >= characters.length && suspects.length > 0) suspects.shift();
+  return suspects.map((character) => character.name);
 };

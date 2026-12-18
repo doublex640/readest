@@ -42,6 +42,7 @@ import {
 } from '@/services/tts/roleAi';
 import {
   charactersWithDialogueFirst,
+  localSuspectNamesOf,
   planCleanupCandidates,
   readingCharactersOf,
   speakerEvidenceOf,
@@ -695,7 +696,18 @@ const RolesPage: React.FC<RolesPageProps> = ({
       }
     }
 
-    const names = [...new Set([...nonNames, ...zeroHit, ...aiNames])];
+    // L196: with no model configured the suspects from the model pass are empty,
+    // so the quote-first junk (好像是这样/胡说/没有/最后) survived forever: the
+    // phrase is in the text, so `planCleanupCandidates` never even listed it.
+    // This local-only pass reuses the creation-time name-shape gate and adds the
+    // suspects to the SAME confirmation dialog — nothing is deleted silently,
+    // and the AI-configured path above is untouched.
+    const localSuspects = !aiReady
+      ? localSuspectNamesOf(live.characters, (id) =>
+          Math.max(freshHits.byRole.get(id) || 0, speaking.get(id) || 0),
+        )
+      : [];
+    const names = [...new Set([...nonNames, ...zeroHit, ...aiNames, ...localSuspects])];
 
     // ---- ⑤ wrong aliases, on the WHOLE cast --------------------------------
     // ① only drops structural mistakes (relation phrases, generic terms,

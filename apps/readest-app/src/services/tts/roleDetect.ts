@@ -75,6 +75,49 @@ const NON_NAME_FRAGMENT =
 /** Whether a candidate name is a speech fragment, not a person (shared with cleanup). */
 export const isNonNameFragment = (name: string): boolean => NON_NAME_FRAGMENT.test(name);
 
+// LOCAL CUSTOMIZATION (L196): a positive name-shape gate for the WEAK quote-first
+// evidence only (`“哈利，` = someone being addressed). `suggestCharacterNames`
+// used to treat every quoted 2-8 chars before a comma as a name, so the first
+// words of any line — 好像是这样/胡说/没有/最后/我知 — became character cards.
+// This gate demands a plain, function-word-free 2-5 char run. It is deliberately
+// NOT a surname whitelist: translated names (哈利/赫敏/伏地魔/斯内普) carry no
+// surname from COMMON_SURNAMES and would be thrown away. The strong evidence
+// paths (a name right before a speech verb, tags like `哈利说`) keep the old
+// fragment filters and do not need this gate — they already name the speaker.
+//
+// Keep the char set to genuine function words; adding a name character (多/先/
+// 后/常/大) breaks real names such as 邓布利多 / 德思礼先生.
+const QUOTE_NAME_FUNCTION_CHARS = new Set(
+  (
+    '我你您他她它这那' +
+    '是不没' +
+    '的了着过于而被把给对向跟与因所以其此每各某们' +
+    '吧呢吗啊哦嗯唉哎哼喂呀哇哟咳嘻呵嘿' +
+    '什怎谁哪' +
+    '说道问答喊叫嚷吼嘟囔咕低笑叹冷咆哮咯哼抱怨插嘴建议提醒打断认为知觉看见' +
+    '幸亏最后好像似乎仿佛也许大概很太'
+  ).split(''),
+);
+
+/** Whether a name has the plain proper-name shape the weak quote-first path needs. */
+export const isQuoteNameShape = (name: string): boolean => {
+  const key = String(name || '').trim();
+  if (key.length < 2 || key.length > 5) return false;
+  if (/[，,。！？!?、；;：:“”「」『』"…·\s]/.test(key)) return false;
+  for (const ch of key) if (QUOTE_NAME_FUNCTION_CHARS.has(ch)) return false;
+  return true;
+};
+
+// A tag prefix can still carry the tail of a spoken line before the name
+// (`“等等。”哈利说。` → `“等等。”哈利`). Only the run right before the verb is
+// the name; take that last punctuation-free piece instead of the whole prefix.
+const nameTailOf = (name: string): string => {
+  const parts = String(name)
+    .split(/[，,。！？!?、；;：:“”「」『』"…\s]+/)
+    .filter(Boolean);
+  return parts[parts.length - 1] ?? name;
+};
+
 // LOCAL CUSTOMIZATION (2026-12-13): inside an open quote block, a line like
 // 「新闻播音员说到这里，咧嘴一笑。」 is the NARRATOR describing the speaker's
 // gesture, not a word the speaker says. The quote block still owns the lines
@@ -1108,10 +1151,14 @@ export const suggestCharacterNames = (
   limit = 40,
 ): { name: string; count: number }[] => {
   const counts = new Map<string, number>();
-  const bump = (name: string) => {
-    // Tag/quote prefixes can carry their own punctuation (`“什么，你`, `“我不知`);
-    // strip it before judging whether the fragment is a name at all.
-    const key = name.trim().replace(/^[“「『"'“]+|[”」』"'”]+$/g, '');
+  // `strict` is the positive name-shape gate: required only for the quote-first
+  // path (weak evidence). The tag paths (`哈利说` / `……”哈利说`) already point
+  // at the speaker by syntax and keep the historical fragment filters alone.
+  const bump = (name: string, strict = false) => {
+    // Tag prefixes carry the tail of a spoken line before the name
+    // (`“等等。”哈利说。` → `哈利`). Take the run right before the verb, then
+    // strip any quote marks, before judging whether it is a name at all.
+    const key = nameTailOf(name.trim()).replace(/^[“「『"'“]+|[”」』"'”]+$/g, '');
     if (key.length < 2 || key.length > 8) return;
     if (
       PERSON_NOUN.test(key) ||
@@ -1122,6 +1169,7 @@ export const suggestCharacterNames = (
     ) {
       return;
     }
+    if (strict && !isQuoteNameShape(key)) return;
     counts.set(key, (counts.get(key) || 0) + 1);
   };
   for (const raw of texts) {
@@ -1135,10 +1183,11 @@ export const suggestCharacterNames = (
     const backward = BACKWARD_RE.exec(text);
     if (backward) bump(backward[1]!.replace(/[，,。！？!?、；;：:\s]+$/, ''));
     // A quoted name followed by a comma or colon inside the quote (`“张先生，`)
-    // is someone being addressed — a character worth listing. Quoted words that
-    // are not followed by punctuation are just speech and are skipped.
+    // is someone being addressed — but so is the first phrase of any line
+    // (`“胡说，”` / `“最后，”`). This is weak evidence, so the token must also
+    // pass isQuoteNameShape; the tag paths above still catch the real speaker.
     const quoteFirst = /^[“「『"]\s*([\u4e00-\u9fa5A-Za-z·]{2,8})\s*[，,：:]/.exec(text);
-    if (quoteFirst) bump(quoteFirst[1]!);
+    if (quoteFirst) bump(quoteFirst[1]!, true);
   }
   return [...counts.entries()]
     .map(([name, count]) => ({ name, count }))

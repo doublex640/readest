@@ -1,7 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import type { TTSRoleTable } from '@/types/book';
 import { createRoleCharacter } from '@/services/tts/roleStore';
-import { planCleanupCandidates, speakerEvidenceOf } from '@/services/tts/roleCleanup';
+import {
+  localSuspectNamesOf,
+  planCleanupCandidates,
+  speakerEvidenceOf,
+} from '@/services/tts/roleCleanup';
 
 // LOCAL CUSTOMIZATION: who the cleanup pass is allowed to propose. The evidence
 // is the chapter on screen plus whatever the renderer holds, and the rules exist
@@ -97,6 +101,52 @@ describe('planCleanupCandidates', () => {
       bookBody: '哈利没吭声。',
     });
     expect(plan.zeroHit).toContain('披紫罗兰色斗篷的人');
+  });
+
+  // L196: with no AI the shared plan protects a card whose name occurs in the
+  // text, so the quote-first junk could never be removed. The local-only helper
+  // flags the same junk by name shape while protecting real names and any card
+  // that actually owns a line — it lists suspects, never deletes implicitly.
+  describe('localSuspectNamesOf (no-AI cleanup only)', () => {
+    it('flags the L196 screenshot fragments that have no attributed line', () => {
+      const characters = cast(
+        '哈利',
+        '好像是这样',
+        '胡说',
+        '叫哈利',
+        '没有',
+        '我知',
+        '幸亏这里很黑',
+        '这我知',
+        '最后',
+      );
+      const suspects = localSuspectNamesOf(characters, () => 0);
+      for (const junk of [
+        '好像是这样',
+        '胡说',
+        '叫哈利',
+        '没有',
+        '我知',
+        '幸亏这里很黑',
+        '这我知',
+        '最后',
+      ]) {
+        expect(suspects).toContain(junk);
+      }
+      expect(suspects).not.toContain('哈利');
+    });
+
+    it('protects a junk-shaped card that owns a line', () => {
+      const characters = cast('最后');
+      expect(localSuspectNamesOf(characters, () => 1)).toEqual([]);
+    });
+
+    it('protects translated names and never empties the table', () => {
+      const characters = cast('伏地魔', '赫敏', '哈利');
+      expect(localSuspectNamesOf(characters, () => 0)).toEqual([]);
+      const onlyJunk = cast('胡说');
+      expect(localSuspectNamesOf(onlyJunk, () => 0)).toEqual([]);
+    });
   });
 
   it('treats stored speaker answers as evidence across paragraphs', () => {

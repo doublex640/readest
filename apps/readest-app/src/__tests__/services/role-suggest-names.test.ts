@@ -25,4 +25,49 @@ describe('suggestCharacterNames keeps names, drops speech fragments', () => {
     expect(names).toContain('邓布利多');
     expect(names).toContain('哈利');
   });
+
+  // L196: no-AI extraction turned the first words of each quoted line into
+  // cards because `quoteFirst` accepted any 2-8 chars before a comma. The
+  // shape gate now rejects them while keeping the strong tag paths intact.
+  it('drops the quoted speech fragments from the L196 screenshot', () => {
+    const lines196 = [
+      '“好像是这样，”哈利说。',
+      '“胡说，”罗恩说。',
+      '“叫哈利，”他说。',
+      '“没有，”她厉声说，“怎么了？”',
+      '“哦，我是想……”哈利说。',
+      '“我知，”哈利说。',
+      '“幸亏这里很黑，”罗恩说。',
+      '“这我知，”她说。',
+      '“最后，”他说。',
+    ];
+    const names = suggestCharacterNames(lines196).map((item) => item.name);
+    for (const junk of [
+      '好像是这样',
+      '胡说',
+      '叫哈利',
+      '没有',
+      '我知',
+      '幸亏这里很黑',
+      '这我知',
+      '最后',
+    ]) {
+      expect(names).not.toContain(junk);
+    }
+    // The real speakers named by the tags still come through.
+    expect(names).toContain('哈利');
+    expect(names).toContain('罗恩');
+  });
+
+  it('keeps translated and compound names that no surname whitelist would catch', () => {
+    const names = suggestCharacterNames([
+      '“哈利，等等。”罗恩说。',
+      '赫敏说道：',
+      '“邓布利多，等一下。”哈利喊道。',
+      '“麦格教授，”斯内普说。',
+    ]).map((item) => item.name);
+    for (const real of ['哈利', '罗恩', '赫敏', '邓布利多', '麦格教授', '斯内普']) {
+      expect(names).toContain(real);
+    }
+  });
 });
