@@ -132,9 +132,18 @@ export const isImpossiblePersonName = (name: string): boolean => {
 /** Whether a name has the plain proper-name shape the weak evidence paths need. */
 export const isQuoteNameShape = (name: string): boolean => {
   const key = String(name || '').trim();
-  if (key.length < 2 || key.length > 5) return false;
-  if (/[，,。！？!?、；;：:“”「」『』"…·\s]/.test(key)) return false;
-  for (const ch of key) if (QUOTE_NAME_FUNCTION_CHARS.has(ch)) return false;
+  // A single middle dot joins a translated name (吉姆·麦古 / 阿不思·邓布利多)
+  // — keep it, but no other punctuation and never two dots.
+  const dotted = key.includes('·');
+  if (dotted && (key.split('·').length !== 2 || key.length > 9)) return false;
+  if (!dotted && (key.length < 2 || key.length > 5)) return false;
+  if (/[，,。！？!?、；;：:“”「」『』"\s]/.test(key)) return false;
+  if (dotted && /[，,。！？!?、；;：:“”「」『』"]/.test(key)) return false;
+  // A dotted name is already marked as a transliteration (阿不思/吉姆·麦古);
+  // "不/思" are function words in Chinese prose but ordinary syllables there.
+  if (!dotted) {
+    for (const ch of key) if (QUOTE_NAME_FUNCTION_CHARS.has(ch)) return false;
+  }
   if (DESCRIPTIVE_ROLE.test(key) && !COMMON_TITLE.test(key)) return false;
   return true;
 };
@@ -1219,10 +1228,16 @@ export const suggestCharacterNames = (
     const tag = TAG_RE.exec(narration);
     if (tag) {
       // `哈利说道：` — the name is the whole prefix once trailing particles go.
-      bump(tag[1]!.replace(/[，,。！？!?、；;：:\s]+$/, '').replace(/^(那|这个|那个|一个)/, ''));
+      // L196c: the strong path also needs the shape gate — a tagged prefix can
+      // still be an adverb or an occupational narrator (`他半是夸赞地说` /
+      // `新闻播音员说到这里，咧嘴一笑`), neither of which names a person.
+      bump(
+        tag[1]!.replace(/[，,。！？!?、；;：:\s]+$/, '').replace(/^(那|这个|那个|一个)/, ''),
+        true,
+      );
     }
     const backward = BACKWARD_RE.exec(text);
-    if (backward) bump(backward[1]!.replace(/[，,。！？!?、；;：:\s]+$/, ''));
+    if (backward) bump(backward[1]!.replace(/[，,。！？!?、；;：:\s]+$/, ''), true);
     // A quoted name followed by a comma or colon inside the quote (`“张先生，`)
     // is someone being addressed — but so is the first phrase of any line
     // (`“胡说，”` / `“最后，”`). This is weak evidence, so the token must also

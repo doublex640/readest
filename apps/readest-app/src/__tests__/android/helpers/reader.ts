@@ -130,10 +130,17 @@ export const openFixtureBook = async (fixtureFile: string): Promise<CdpPage> => 
     // fall back to the file:// URI (works when the app has storage access)
   }
 
-  await adbShell(
+  // CI flake: right after `adb install -r` / a previous suite's force-stop the
+  // first VIEW intent can be dropped (pidof never sees the process), so the
+  // reader-page wait below times out even though a second start succeeds.
+  // Retry the launch once when the process is still absent after a short beat.
+  const startIntent =
     `am start -a android.intent.action.VIEW -d "${uri}" -t application/epub+zip ` +
-      `--grant-read-uri-permission ${APP_PKG}`,
-  );
+    `--grant-read-uri-permission ${APP_PKG}`;
+  await adbShell(startIntent);
+  await sleep(2_000);
+  const running = await adbShell(`pidof ${APP_PKG}`).catch(() => '');
+  if (!running.trim()) await adbShell(startIntent);
 
   const target = await waitFor(
     async () => {

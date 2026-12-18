@@ -5,6 +5,7 @@
 // `addFoundCharacters` merge and the SAME cast-scan ledger.
 import type { EnvConfigType } from '@/services/environment';
 import type { AISettings } from '@/services/ai/types';
+import { getAIProvider } from '@/services/ai/providers';
 import type { TTSRoleGender, TTSRoleTable } from '@/types/book';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
@@ -72,7 +73,21 @@ export const extractBookCast = async (
       .slice(0, limit);
   let names: CastChip[] = [];
   let aiComplete = false;
+  // L196c: `aiCreateReady` only checks "enabled + provider constructible", not
+  // whether the endpoint answers. A configured-but-dead local model (e.g.
+  // 127.0.0.1:1234 not running) used to wait the full 180 s role timeout before
+  // falling back. A 5 s health probe (the provider's own HEALTH_CHECK) makes
+  // the no-AI path start immediately. A live endpoint is touched twice, which
+  // is cheap; a dead one costs 5 s instead of three minutes.
+  let aiReachable = false;
   if (aiCreateReady(ai)) {
+    try {
+      aiReachable = await getAIProvider(ai!).healthCheck();
+    } catch {
+      aiReachable = false;
+    }
+  }
+  if (aiReachable) {
     try {
       const suggested: AiCharacterSuggestion[] = await aiCreateCharacters({
         paragraphs: allParagraphs,

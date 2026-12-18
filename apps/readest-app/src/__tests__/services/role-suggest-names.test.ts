@@ -110,4 +110,25 @@ describe('suggestCharacterNames keeps names, drops speech fragments', () => {
     ]).map((item) => item.name);
     for (const real of ['罗恩', '赫敏', '麦格教授']) expect(names).toContain(real);
   });
+
+  // L196c: the strong tag path also needs the shape gate — an adverb before a
+  // verb (他半是夸赞地说) and an occupational narrator gesture
+  // (新闻播音员说到这里，咧嘴一笑) are not people. A dotted transliteration
+  // (阿不思·邓布利多) stays valid: dot names skip the function-word check.
+  it('drops adverb and occupational narrator tags, keeps dotted names', () => {
+    const names = suggestCharacterNames([
+      '“半是夸赞地，”泰德说。',
+      '他半是夸赞地说。',
+      '新闻播音员说到这里，咧嘴一笑，“真是太奇妙了。”',
+      '“真是太奇妙了。”新闻播音员说到这里，咧嘴一笑。',
+      '哈利说道：',
+      '吉姆·麦古说道：',
+      '“哈利，”阿不思·邓布利多说。',
+    ]).map((item) => item.name);
+    expect(names).not.toContain('半是夸赞地');
+    expect(names).not.toContain('新闻播音员');
+    for (const real of ['哈利', '泰德', '吉姆·麦古', '阿不思·邓布利多']) {
+      expect(names).toContain(real);
+    }
+  });
 });

@@ -31,6 +31,7 @@ import type {
 } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { extractBookCast } from '@/services/tts/roleCastExtract';
+import { isImpossiblePersonName } from '@/services/tts/roleDetect';
 import {
   aiCheckAliases,
   aiCleanupCharacters,
@@ -795,7 +796,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
     const speaking = speakerEvidenceOf(table ?? null, lang);
     for (const character of table?.characters ?? []) {
       if (!proposal.names.includes(character.name)) continue;
-      if ((speaking.get(character.id) ?? 0) > 0) continue;
+      // A stored answer for a sentence fragment / occupational label is dirty
+      // data (「新闻播音员」 is 泰德's gesture, not a speaker). Never let such
+      // an answer veto the deletion — a real name with a hit is still kept.
+      if (!isImpossiblePersonName(character.name) && (speaking.get(character.id) ?? 0) > 0) {
+        continue;
+      }
       removeCharacter(envConfig, proposal.tableId, character.id);
       removed += 1;
     }
