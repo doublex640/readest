@@ -162,10 +162,13 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
   const matches = (row: DialogueRow): boolean => {
     if (!needle) return true;
     if (String(row.paragraphNumber) === needle) return true;
-    return row.core
-      .toLocaleLowerCase()
-      .replace(/[\s\u201c\u201d\u300c\u300d\u300e\u300f"']/g, '')
-      .includes(needle);
+    const fold = (value: string) =>
+      value.toLocaleLowerCase().replace(/[\s\u201c\u201d\u300c\u300d\u300e\u300f"']/g, '');
+    // L204: one box searches the line AND the attributed speaker (the primary
+    // name shown in the dropdown). Folding matches the dialogue side so typing
+    // a name finds its lines whether or not the name sits next to the quote.
+    if (fold(row.core).includes(needle)) return true;
+    return !!row.speaker && fold(row.speaker).includes(needle);
   };
   const searched = rows.filter(matches);
   const visible = onlyUnresolved ? searched.filter((row) => !row.speaker) : searched;
@@ -240,8 +243,8 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
           <input
             type='text'
             className='input input-sm w-full min-w-0 border-0! bg-transparent! px-0! text-start shadow-none! focus:border-0! focus:outline-hidden! focus:shadow-none!'
-            placeholder={_('Search dialogue')}
-            aria-label={_('Search dialogue')}
+            placeholder={_('Search dialogue or character')}
+            aria-label={_('Search dialogue or character')}
             value={search}
             onChange={(event) => {
               setSearch(event.target.value);

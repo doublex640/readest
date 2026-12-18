@@ -3594,6 +3594,7 @@
   "AI recognition finished": "AI 识别完成",
   "Review line by line": "逐句核对",
   "Search dialogue": "搜索对白内容",
+  "Search dialogue or character": "搜索对白内容或角色",
   "No line matches": "没有匹配的对白",
   "{{matched}} of {{total}} lines match": "匹配 {{matched}} / 共 {{total}} 句",
   "Multi-role": "多角色",

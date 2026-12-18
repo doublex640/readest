@@ -78,7 +78,9 @@ describe('逐句核对 sub-page', () => {
 
     expect(screen.getByText('Review line by line')).toBeTruthy();
 
-    fireEvent.change(screen.getByPlaceholderText('Search dialogue'), { target: { value: '9¾' } });
+    fireEvent.change(screen.getByPlaceholderText('Search dialogue or character'), {
+      target: { value: '9¾' },
+    });
 
     // The counter switches from attribution to matches, and the other line goes.
     expect(screen.getByText('1 of 2 lines match')).toBeTruthy();
@@ -86,10 +88,23 @@ describe('逐句核对 sub-page', () => {
     expect(screen.getByTitle('9¾站台。')).toBeTruthy();
   });
 
+  it('filters the list by the attributed character name too (L204)', () => {
+    renderPanel();
+
+    fireEvent.change(screen.getByPlaceholderText('Search dialogue or character'), {
+      target: { value: '哈利' },
+    });
+
+    // 哈利 is the speaker of block 0, but the word 哈利 is not in either line.
+    expect(screen.getByText('1 of 2 lines match')).toBeTruthy();
+    expect(screen.getByTitle('第几站台？')).toBeTruthy();
+    expect(screen.queryByTitle('9¾站台。')).toBeNull();
+  });
+
   it('says so when nothing matches', () => {
     renderPanel();
 
-    fireEvent.change(screen.getByPlaceholderText('Search dialogue'), {
+    fireEvent.change(screen.getByPlaceholderText('Search dialogue or character'), {
       target: { value: '不存在' },
     });
 

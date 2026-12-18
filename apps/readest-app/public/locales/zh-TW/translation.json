@@ -3456,6 +3456,7 @@
   "AI recognition finished": "AI 識別完成",
   "Review line by line": "逐句核對",
   "Search dialogue": "搜尋對白內容",
+  "Search dialogue or character": "搜尋對白內容或角色",
   "No line matches": "沒有符合的對白",
   "{{matched}} of {{total}} lines match": "符合 {{matched}} / 共 {{total}} 句",
   "Multi-role": "多角色",
