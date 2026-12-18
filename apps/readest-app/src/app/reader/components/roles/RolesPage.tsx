@@ -639,16 +639,38 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // ---- ③ the model, on the suspects only -----------------------------------
     const aiSettings = useSettingsStore.getState().settings?.aiSettings;
     const aiReady = aiCreateReady(aiSettings);
+    // L196b: the shared plan protects any card named in the book, so the
+    // quote-first junk never reaches `candidates` — the model was never asked
+    // about it. Compute the same shape-based suspects once, for BOTH paths:
+    // the AI path adds them to the model's candidate list; the no-AI path adds
+    // them to the confirmation dialog below. Cards that own a line stay out.
+    const shapeSuspects = live.characters.filter((character) =>
+      localSuspectNamesOf(
+        [character],
+        (id) => Math.max(speaking.get(id) ?? 0, freshHits.byRole.get(id) ?? 0),
+        chapterBody,
+      ).includes(character.name),
+    );
+    const aiCandidates = [
+      ...candidates,
+      ...shapeSuspects.filter((item) => !candidates.some((c) => c.id === item.id)),
+    ];
     let aiNames: string[] = [];
     let aiFailed = '';
-    if (aiReady && candidates.length > 0) {
+    if (aiReady && aiCandidates.length > 0) {
       setAiBusy(true);
       try {
         const result = await aiCleanupCharacters({
-          characters: candidates.map((item) => ({
+          characters: aiCandidates.map((item) => ({
             name: item.name,
             aliases: item.aliases,
-            hits: plan.bookHits.get(item.id) ?? 0,
+            // The cleanup prompt keeps any card with hits > 0. A shape suspect
+            // (「别胡」/「据各地鸟类观察者」) occurs in the text only as speech
+            // words, not as a person — report 0 so the model's own rule 2/3
+            // can remove it. The prompt itself is untouched.
+            hits: shapeSuspects.some((suspect) => suspect.id === item.id)
+              ? 0
+              : (plan.bookHits.get(item.id) ?? 0),
           })),
           aiSettings,
           bookPrompt,
@@ -703,8 +725,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // suspects to the SAME confirmation dialog — nothing is deleted silently,
     // and the AI-configured path above is untouched.
     const localSuspects = !aiReady
-      ? localSuspectNamesOf(live.characters, (id) =>
-          Math.max(freshHits.byRole.get(id) || 0, speaking.get(id) || 0),
+      ? localSuspectNamesOf(
+          live.characters,
+          (id) => Math.max(freshHits.byRole.get(id) || 0, speaking.get(id) || 0),
+          chapterBody,
         )
       : [];
     const names = [...new Set([...nonNames, ...zeroHit, ...aiNames, ...localSuspects])];

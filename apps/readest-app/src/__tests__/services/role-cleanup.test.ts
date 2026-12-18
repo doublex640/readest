@@ -147,6 +147,35 @@ describe('planCleanupCandidates', () => {
       const onlyJunk = cast('胡说');
       expect(localSuspectNamesOf(onlyJunk, () => 0)).toEqual([]);
     });
+
+    // L196b: a stale speaker-map answer can give a sentence fragment a "1 句"
+    // badge, but that is dirty data, not proof the phrase is a person. The
+    // impossible-name test removes it even with a hit, while a real name and
+    // an L190 descriptive designation stay protected.
+    it('flags impossible names even with a stale hit, but keeps real names', () => {
+      const characters = cast(
+        '哈利',
+        '据各地鸟类观察者',
+        '气象播音员',
+        '别胡',
+        '披紫罗兰色斗篷的人',
+      );
+      // 别胡说 / 气象播音员说到这里 are INSIDE quotes — speech, not tags.
+      // 哈利说道 is narration — a real speaker tag.
+      const body =
+        '哈利说道：好了。“别胡说，”罗恩说。“最后，据各地鸟类观察者反映，气象播音员说到这里，咧嘴一笑。”';
+      // 别胡 is 无对白 (no hit); the others carry a stale hit.
+      const hitOf = (id: string) => {
+        const character = characters.find((item) => item.id === id);
+        return character?.name === '别胡' ? 0 : 1;
+      };
+      const suspects = localSuspectNamesOf(characters, hitOf, body);
+      expect(suspects).toContain('据各地鸟类观察者');
+      expect(suspects).toContain('气象播音员');
+      expect(suspects).toContain('别胡');
+      expect(suspects).not.toContain('哈利');
+      expect(suspects).not.toContain('披紫罗兰色斗篷的人');
+    });
   });
 
   it('treats stored speaker answers as evidence across paragraphs', () => {

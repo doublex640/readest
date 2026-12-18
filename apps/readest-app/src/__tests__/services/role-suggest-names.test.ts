@@ -70,4 +70,44 @@ describe('suggestCharacterNames keeps names, drops speech fragments', () => {
       expect(names).toContain(real);
     }
   });
+
+  // L196b: a speech verb INSIDE a quote is not a speaker tag. Reading the whole
+  // paragraph from its start made these quoted phrases into cards. The tag scan
+  // now strips quote blocks first (the same narrationOf rule roleAi.ts uses).
+  it('drops quoted speech verbs mistaken for tags (L196b screenshot)', () => {
+    const lines = [
+      '“别胡说，”哈利说。',
+      '“最后，据各地鸟类观察者反映，今天全国猫头鹰表现反常。”',
+      '“新闻播音员说到这里，咧嘴一笑。”',
+      '“哦，我是想……”哈利说。',
+      '“我正是听说，”她说。',
+      '“我知，”哈利说。',
+      '“这我知，”她说。',
+      '“自打庞弗雷女士听了这话，”罗恩说。',
+    ];
+    const names = suggestCharacterNames(lines).map((item) => item.name);
+    for (const junk of [
+      '别胡',
+      '据各地鸟类观察者',
+      '新闻播音员',
+      '我是想',
+      '我正是听',
+      '我知',
+      '这我知',
+      '自打庞弗雷女士',
+    ]) {
+      expect(names).not.toContain(junk);
+    }
+    expect(names).toContain('哈利');
+    expect(names).toContain('罗恩');
+  });
+
+  it('still finds a tag that follows a closed quote', () => {
+    const names = suggestCharacterNames([
+      '“一半一半，随你。”罗恩说道。',
+      '“一个，就够了。”赫敏说。',
+      '“学生们，都坐下。”麦格教授说道。',
+    ]).map((item) => item.name);
+    for (const real of ['罗恩', '赫敏', '麦格教授']) expect(names).toContain(real);
+  });
 });

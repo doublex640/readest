@@ -13,7 +13,7 @@
 //   • one character always survives, so a plan can never empty the table.
 
 import type { TTSRoleCharacter, TTSRoleTable } from '@/types/book';
-import { isNonNameFragment, isQuoteNameShape } from './roleDetect';
+import { isImpossiblePersonName, isNonNameFragment, isQuoteNameShape } from './roleDetect';
 import { isCharacterNameInText } from './roleNameGrounding';
 import { findCharacterByName } from './speakerMap';
 
@@ -200,13 +200,30 @@ export const planCleanupCandidates = (
 //
 // It is a separate function so the AI-configured path (`planCleanupCandidates`
 // → model → delete) is byte-for-byte unchanged.
+// A card named in NARRATION before a speech verb is a real speaker. The same
+// words inside a quote are speech, not a tag (`“别胡说，”` must not protect
+// 「别胡」). Strip quote blocks first — the same narrationOf rule roleAi.ts
+// and the extractor use — so the test stays in step with name creation.
+const narrationTagOf = (name: string): RegExp =>
+  new RegExp(
+    `${name.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')}(?:说|道|问|答|喊|叫|嚷|吼|回答|追问|嘟囔|嘟哝|嘀咕|笑道|叹道|冷笑|笑道|抱怨|插嘴|建议|提醒|打断|咕哝|低语|怒吼)`,
+  );
+const narrationOf = (body: string): string =>
+  body.replace(/[“「『][^”」』]*[”」』]/g, '|').replace(/[“「『][\s\S]*$/, '|');
+
 export const localSuspectNamesOf = (
   characters: readonly TTSRoleCharacter[],
   locatedOf: (characterId: string) => number,
+  chapterBody = '',
 ): string[] => {
-  const suspects = characters.filter(
-    (character) => !isQuoteNameShape(character.name) && locatedOf(character.id) <= 0,
-  );
+  const narration = narrationOf(chapterBody);
+  const suspects = characters.filter((character) => {
+    if (isQuoteNameShape(character.name)) return false;
+    // A named speaker in narration is real; a stale speaker-map answer for a
+    // sentence fragment is dirty data, not evidence, so it does not protect.
+    if (narration && narrationTagOf(character.name).test(narration)) return false;
+    return isImpossiblePersonName(character.name) || locatedOf(character.id) <= 0;
+  });
   // Never propose the whole table: one card survives so playback has a voice.
   if (suspects.length >= characters.length && suspects.length > 0) suspects.shift();
   return suspects.map((character) => character.name);

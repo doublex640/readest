@@ -95,16 +95,47 @@ const QUOTE_NAME_FUNCTION_CHARS = new Set(
     '吧呢吗啊哦嗯唉哎哼喂呀哇哟咳嘻呵嘿' +
     '什怎谁哪' +
     '说道问答喊叫嚷吼嘟囔咕低笑叹冷咆哮咯哼抱怨插嘴建议提醒打断认为知觉看见' +
+    // Prompt rule 1: no pronouns / generic addresses. Prompt rule 4/10:
+    // interjections, imperatives and address words are not names either.
+    '别正在才刚就快慢请让给个每件些群位名不重要太很非常' +
     '幸亏最后好像似乎仿佛也许大概很太'
   ).split(''),
 );
 
-/** Whether a name has the plain proper-name shape the weak quote-first path needs. */
+// L196b: an occupational/descriptive role (气象播音员 / 新闻播音员 / 观察者)
+// is a job, not a person — the sentences call the speaker by that label, never
+// by a name. A surname + title (麦格教授 / 德思礼先生 / 弗农姨父) IS a person:
+// those are kept by the surname check below, so the two must not be conflated.
+const DESCRIPTIVE_ROLE =
+  /^(?:气象|新闻|广播|电视|现场|特约|驻外|当地|附近|一位|那个)?(?:播音员|观察者|报道员|记者|编辑|向导|服务员|管理员|发言人|主持人|解说员|摄影师|裁判员|售货员|售票员|驾驶员|飞行员|船员|侍者|仆人|守卫|卫兵)$/u;
+const COMMON_TITLE = /(?:教授|先生|太太|夫人|小姐|姨父|叔叔|阿姨|师父|师傅|队长|将军|医生|老师)$/u;
+
+// L196b: L190 descriptive designations (「披紫罗兰色斗篷的人」) are legitimate
+// cards even though long. Keep them out of the "strongly impossible" bucket so
+// a real cast member is never removed by cleanup.
+const DESCRIPTIVE_DESIGNATION =
+  /^.+?的(?:人|小老头|小老儿|小伙子|老头子|老太太|老太婆|老头|老者|老人|男子|男人|女子|女人|姑娘|少女|少年|青年|中年人|大汉|汉子|妇人|婆婆|先生|女士|阿姨|叔叔|大伯|大妈|婶婶|伙计|掌柜|孩子|男孩|女孩|士兵|军官|长官|官员|侍者|仆人|侍女|守卫|卫兵|司机|老板|老板娘|老师|学生|医生|大夫|护士|店主|小贩|家伙)$/u;
+
+/**
+ * A name that cannot be a person no matter what a stored answer says: a long
+ * sentence fragment (>5 chars) or an occupational label, but never a
+ * descriptive designation (L190) or a surname + title. Used by cleanup so a
+ * stale speaker-map answer for such a card cannot protect it.
+ */
+export const isImpossiblePersonName = (name: string): boolean => {
+  const key = String(name || '').trim();
+  if (DESCRIPTIVE_DESIGNATION.test(key)) return false;
+  if (isQuoteNameShape(key)) return false;
+  return key.length > 5 || (DESCRIPTIVE_ROLE.test(key) && !COMMON_TITLE.test(key));
+};
+
+/** Whether a name has the plain proper-name shape the weak evidence paths need. */
 export const isQuoteNameShape = (name: string): boolean => {
   const key = String(name || '').trim();
   if (key.length < 2 || key.length > 5) return false;
   if (/[，,。！？!?、；;：:“”「」『』"…·\s]/.test(key)) return false;
   for (const ch of key) if (QUOTE_NAME_FUNCTION_CHARS.has(ch)) return false;
+  if (DESCRIPTIVE_ROLE.test(key) && !COMMON_TITLE.test(key)) return false;
   return true;
 };
 
@@ -112,8 +143,10 @@ export const isQuoteNameShape = (name: string): boolean => {
 // (`“等等。”哈利说。` → `“等等。”哈利`). Only the run right before the verb is
 // the name; take that last punctuation-free piece instead of the whole prefix.
 const nameTailOf = (name: string): string => {
+  // `|` is the placeholder narrationOf() leaves where a quote block was — it
+  // must split here too, or a tag after a quote arrives as `|哈利`.
   const parts = String(name)
-    .split(/[，,。！？!?、；;：:“”「」『』"…\s]+/)
+    .split(/[，,。！？!?、；;：:“”「」『』"…|\s]+/)
     .filter(Boolean);
   return parts[parts.length - 1] ?? name;
 };
@@ -1175,7 +1208,15 @@ export const suggestCharacterNames = (
   for (const raw of texts) {
     const text = String(raw || '').trim();
     if (!text) continue;
-    const tag = TAG_RE.exec(text);
+    // L196b: a speech verb INSIDE the quoted line is not a tag. `“别胡说，”`
+    // and `“据各地鸟类观察者反映，…”` used to make 别胡 / 据各地鸟类观察者
+    // into cards because TAG_RE read the whole paragraph from its start. Strip
+    // complete quote blocks first — the same `narrationOf` rule roleAi.ts uses
+    // to keep a quoted word out of speaker tags — then look for the tag. A tag
+    // AFTER a closed quote (`……”罗恩说道`) still survives: the `|` holds its
+    // position, so BACKWARD_RE and the name-tail rule are unaffected.
+    const narration = text.replace(/[“「『][^”」』]*[”」』]/g, '|').replace(/[“「『][\s\S]*$/, '|');
+    const tag = TAG_RE.exec(narration);
     if (tag) {
       // `哈利说道：` — the name is the whole prefix once trailing particles go.
       bump(tag[1]!.replace(/[，,。！？!?、；;：:\s]+$/, '').replace(/^(那|这个|那个|一个)/, ''));
