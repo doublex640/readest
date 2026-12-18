@@ -435,6 +435,7 @@
   "This book reads with a global character table. Recognition writes into it, so other books see the result — attach it to this book first.": "This book reads with a global character table. Recognition writes into it, so other books see the result — attach it to this book first.",
   "Characters: {{used}} of {{limit}}; further names are not created.": "Characters: {{used}} of {{limit}}; further names are not created.",
   "AI is not configured": "AI is not configured",
+  "AI is not configured — the local rule scanner attributes dialogue instead.": "AI is not configured — the local rule scanner attributes dialogue instead.",
   "{{seconds}} s per request": "{{seconds}} s per request",
   "This Section Only": "This Section Only",
   "Attach to This Book and Start": "Attach to This Book and Start",

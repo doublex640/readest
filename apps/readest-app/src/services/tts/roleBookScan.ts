@@ -25,7 +25,14 @@ import type { RoleScanProgress, TTSRoleScanEntry, TTSRoleTable } from '@/types/b
 import { useReaderStore } from '@/store/readerStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
-import { aiDetectSpeakers, roleMaxCharactersOf, type AiCharacterSuggestion } from './roleAi';
+import {
+  aiDetectSpeakers,
+  AiUnavailableError,
+  aiUsable,
+  roleMaxCharactersOf,
+  type AiCharacterSuggestion,
+} from './roleAi';
+import { detectSpeakersByRules } from './roleDetect';
 import { sanitizeAliases } from './roleAliases';
 import { waitForForegroundAi } from './roleAiLock';
 import { activeRoleTables } from './roleStore';
@@ -82,6 +89,18 @@ export interface RoleScanSummary {
 }
 
 const tasks = new Map<string, AbortController>();
+
+// Same sentence boundaries the rules UI and playback use.
+const segmenterCache = new Map<string, Intl.Segmenter>();
+const segmenterFor = (lang: string): Intl.Segmenter => {
+  const key = lang || 'und';
+  let segmenter = segmenterCache.get(key);
+  if (!segmenter) {
+    segmenter = new Intl.Segmenter(lang || undefined, { granularity: 'sentence' });
+    segmenterCache.set(key, segmenter);
+  }
+  return segmenter;
+};
 
 const maxCharactersOf = (): number =>
   roleMaxCharactersOf(useSettingsStore.getState().settings?.aiSettings);
@@ -247,6 +266,8 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       entries: Record<string, (string | null)[]>;
       blocks: { core: string; speaker: string }[];
     };
+    /** Model that produced the answers; empty when the local rules did. */
+    model: string;
     entry: TTSRoleScanEntry;
   };
   const pending: PendingChapter[] = [];
@@ -257,16 +278,17 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
     const state = useTTSRoleStore.getState();
     const table = tableOf(tableId);
     if (table) {
-      const model =
-        useSettingsStore.getState().settings?.aiSettings?.openrouterModel ||
-        useSettingsStore.getState().settings?.aiSettings?.ollamaModel ||
-        '';
       // Re-read the stored map so an edit made while the scan ran (a manual
       // 「AI 识别」 on another chapter, a cleanup) is not overwritten by a stale
       // in-memory copy.
       let map = table.speakerMap;
       for (const chapter of pending) {
-        map = replaceChapterSpeakerAnswers(map, chapter.paragraphs, chapter.detected, model);
+        map = replaceChapterSpeakerAnswers(
+          map,
+          chapter.paragraphs,
+          chapter.detected,
+          chapter.model,
+        );
       }
       if (map) state.setSpeakerMap(envConfig, tableId, map);
     }
@@ -278,6 +300,10 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
   };
 
   try {
+    // L205: 「有 AI 用 AI，没有接入 AI 用本地规则兜底」. Probe reachability once
+    // per run; an endpoint that is configured but unreachable falls back to the
+    // local rule scanner for the whole scan instead of aborting it.
+    let aiReady = await aiUsable(useSettingsStore.getState().settings?.aiSettings);
     for (const index of queue) {
       if (controller.signal.aborted) break;
       if (!(await waitForForegroundAi({ signal: controller.signal }))) break;
@@ -306,6 +332,7 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
           key,
           paragraphs,
           detected: { entries: {}, blocks: [] },
+          model: '',
           entry: {
             at: Date.now(),
             sig: sectionSignature(paragraphs),
@@ -329,15 +356,44 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         continue;
       }
 
-      if (!aiSettings) break;
-      const detected = await aiDetectSpeakers({
-        paragraphs,
-        aiSettings,
-        bookPrompt: useTTSRoleStore.getState().userPromptOf('speaker'),
-        tables: activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey),
-        lang,
-        signal: controller.signal,
-      });
+      const activeTables = activeRoleTables(
+        useTTSRoleStore.getState().globalConfig.tables,
+        bookKey,
+      );
+      let detected: {
+        entries: Record<string, (string | null)[]>;
+        blocks: { core: string; speaker: string }[];
+        roles: AiCharacterSuggestion[];
+      };
+      let model = '';
+      if (aiReady && aiSettings) {
+        try {
+          detected = await aiDetectSpeakers({
+            paragraphs,
+            aiSettings,
+            bookPrompt: useTTSRoleStore.getState().userPromptOf('speaker'),
+            tables: activeTables,
+            lang,
+            signal: controller.signal,
+          });
+          model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
+        } catch (err) {
+          if ((err as Error)?.name === 'AbortError') throw err;
+          if (!(err instanceof AiUnavailableError)) throw err;
+          // The endpoint stopped answering: finish this and the remaining
+          // sections with the local rules rather than failing the whole run.
+          aiReady = false;
+          detected = {
+            ...detectSpeakersByRules(paragraphs, activeTables, lang, segmenterFor),
+            roles: [],
+          };
+        }
+      } else {
+        detected = {
+          ...detectSpeakersByRules(paragraphs, activeTables, lang, segmenterFor),
+          roles: [],
+        };
+      }
 
       // LOCAL CUSTOMIZATION (L157): the answers are taken as the model gave them
       // — attribution is its call now, so the rule layer no longer blanks an
@@ -371,6 +427,7 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         key,
         paragraphs,
         detected,
+        model,
         entry: { at: Date.now(), sig, paras: paragraphs.length, answered },
       });
       publish();

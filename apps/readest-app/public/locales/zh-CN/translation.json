@@ -3722,6 +3722,7 @@
   "Delete scheme": "删除方案",
   "Delete “{{name}}”? The pool itself stays as it is.": "删除「{{name}}」？池子本身保持现状。",
   "AI is not configured — this step cannot run": "AI 未配置，此步骤无法运行",
+  "AI is not configured — the local rule scanner attributes dialogue instead.": "AI 未配置，改用本地规则识别说话人。",
   "About {{count}} AI request(s), at most {{batch}} paragraphs each.": "约 {{count}} 次 AI 请求，每次最多 {{batch}} 段。",
   "Another scan of this book is already running": "本书已有扫描正在进行",
   "Attribute dialogue across the book to its speakers.": "把全书对白归位到各自的说话人。",

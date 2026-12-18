@@ -2,7 +2,12 @@ import type { TTSRoleCharacter, TTSRoleGender, TTSRoleTable } from '@/types/book
 import { sanitizeAliases } from './roleAliases';
 // `speakerMap` only imports types from this module, so this is not a runtime
 // cycle: the AI answers are applied with the same function playback uses.
-import { applySpeakerBlocks, speakerParagraphKey, type SpeakerBlock } from './speakerMap';
+import {
+  applySpeakerBlocks,
+  speakerBlocksFor,
+  speakerParagraphKey,
+  type SpeakerBlock,
+} from './speakerMap';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration — speaker detection.
 //
@@ -1115,6 +1120,69 @@ export const detectChapterText = (
   lang: string,
   segmenterForLang: (lang: string) => Intl.Segmenter,
 ): DetectedRole[] => segmentChapter(paragraphs, tables, lang, segmenterForLang).detected;
+
+/**
+ * LOCAL CUSTOMIZATION (L205): the local rule scanner as a drop-in replacement
+ * for `aiDetectSpeakers`. 「识别说话人」 uses AI when it is configured and
+ * reachable; when it is not, the same step falls back to this so it still
+ * attributes dialogue instead of refusing to run.
+ *
+ * The answers are shaped exactly like the model's: one entry per paragraph,
+ * ordered by the distinct quote blocks the detector saw, plus the block index
+ * built by the same `speakerBlocksFor` the AI path uses. Playback and the
+ * review page therefore resolve both sources identically.
+ */
+export const detectSpeakersByRules = (
+  paragraphs: readonly string[],
+  tables: readonly TTSRoleTable[],
+  lang: string,
+  segmenterForLang: (lang: string) => Intl.Segmenter,
+): {
+  entries: Record<string, (string | null)[]>;
+  blocks: SpeakerBlock[];
+  answered: number;
+} => {
+  const entries: Record<string, (string | null)[]> = {};
+  const blocks: SpeakerBlock[] = [];
+  let answered = 0;
+  if (!tables.length) return { entries, blocks, answered };
+  const names = new Map<string, string>();
+  for (const table of tables) {
+    for (const character of table.characters) {
+      names.set(`${table.id}\u0000${character.id}`, character.name);
+    }
+  }
+  // One carry for the chapter, exactly like playback: a quote left open at a
+  // paragraph break keeps the next paragraph's dialogue in the same block.
+  const carry = createRoleDetectCarry();
+  for (const paragraph of paragraphs) {
+    const parts: RoleSentence[] = splitSentences(paragraph, lang, segmenterForLang).map(
+      (text, index) => ({ name: String(index), text }),
+    );
+    if (!parts.length) continue;
+    const detected = detectRolesInParagraph(parts, tables, carry);
+    const blockOrder: number[] = [];
+    const speakerByBlock = new Map<number, string>();
+    for (const item of detected) {
+      if (!item.dialogue || !item.block) continue;
+      if (!speakerByBlock.has(item.block)) {
+        speakerByBlock.set(item.block, '');
+        blockOrder.push(item.block);
+      }
+      if (speakerByBlock.get(item.block)) continue;
+      const name = item.roleId ? (names.get(`${item.tableId}\u0000${item.roleId}`) ?? '') : '';
+      if (name) speakerByBlock.set(item.block, name);
+    }
+    if (!blockOrder.length) continue;
+    const answers = blockOrder.map((block) => speakerByBlock.get(block) || null);
+    const resolved = answers.filter((answer): answer is string => !!answer);
+    if (!resolved.length) continue;
+    entries[speakerParagraphKey(paragraph)] = answers;
+    blocks.push(...speakerBlocksFor(paragraph, answers));
+    answered += resolved.length;
+  }
+  return { entries, blocks, answered };
+};
 
 // LOCAL CUSTOMIZATION: the rule layer's vetoes, per paragraph and keyed the way
 // speaker answers are stored, so landing an answer can ask 「did the narration

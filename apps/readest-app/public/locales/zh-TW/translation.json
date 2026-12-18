@@ -3539,6 +3539,7 @@
   "This book has one section, so there is nothing else to re-read.": "本書只有一節，沒有別的章節可重掃。",
   "{{count}} ages filled": "補齊 {{count}} 個年齡",
   "AI is not configured — this step cannot run": "AI 未設定，此步驟無法執行",
+  "AI is not configured — the local rule scanner attributes dialogue instead.": "AI 未設定，改用本地規則辨識說話人。",
   "About {{count}} AI request(s), at most {{batch}} paragraphs each.": "約 {{count}} 次 AI 請求，每次最多 {{batch}} 段。",
   "Another scan of this book is already running": "本書已有掃描正在進行",
   "Attribute dialogue across the book to its speakers.": "把全書對白歸位到各自的說話人。",

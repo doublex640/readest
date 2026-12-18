@@ -1012,17 +1012,14 @@ const RolesPage: React.FC<RolesPageProps> = ({
     }
   };
 
-  // L196: the speaker dialog chooses the scope — this chapter only or the
-  // whole book. 「识别本章」 force re-reads the open section; 「识别全书」 keeps
-  // the scan ledger so already-answered chapters are not billed again.
+  // L196/L205: the speaker dialog chooses the scope — this chapter only or the
+  // whole book. Both are explicit user runs, so both re-read their scope:
+  // 「有 AI 用 AI，没有接入 AI 用本地规则兜底」, and an already-scanned ledger
+  // must not turn a click into a silent no-op. With AI configured the scan
+  // calls the speaker prompt; without a reachable AI the scan itself falls back
+  // to the local rule scanner.
   const runDetectSpeakers = async (scope: 'chapter' | 'book' = 'book') => {
     if (!bookKey || roleTaskRunning()) return;
-    // L198: this step has no local fallback, but a configured-but-dead endpoint
-    // must fail fast instead of holding the button grey for the full timeout.
-    if (!(await aiUsable(useSettingsStore.getState().settings?.aiSettings))) {
-      toast('error', _('AI is not configured. Set it up in Settings → AI Assistant first.'));
-      return;
-    }
     const table = stepTable();
     if (!table) {
       toast('warning', _('Add characters to this book first'));
@@ -1034,7 +1031,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
       Math.min(sectionCount - 1, useReaderStore.getState().getProgress(bookKey)?.index ?? 0),
     );
     const chapterOnly = scope === 'chapter';
-    const rescan = chapterOnly;
+    const rescan = true;
     const scopePhase = chapterOnly
       ? _('Scanning this chapter for speakers…')
       : _('Scanning the whole book for speakers…');
@@ -1097,8 +1094,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
         lang,
         tableId: table.id,
         fromIndex: chapterOnly ? currentIndex : 0,
-        // L196: chapter scope reads only that section and forces a fresh read;
-        // book scope keeps the scan ledger.
+        // L196/L205: chapter scope reads only that section; book scope reads
+        // every section from the start. Both rescan — the dialog is an explicit
+        // request to (re)attribute, never a cached no-op.
         sectionIndex: chapterOnly ? currentIndex : undefined,
         rescan,
       });
@@ -1252,14 +1250,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
       ? useTTSRoleStore.getState().bookConfig.castScan?.[table.id]
       : undefined;
     const tableTitle = table?.title || _('Untitled Table');
-    // L178: only 「识别说话人」 has no local fallback — its AI answers are what
-    // get stored in speakerMap, and playback's live rule pass already reads any
-    // dialogue without a named speaker. The other four steps all run locally
-    // when AI is absent (extract/gender use rules, assign/clean have always had
-    // rule paths), so they are never blocked by a missing AI config.
-    const needsAi = step === 'speaker';
-    const warning =
-      needsAi && !ready ? _('AI is not configured — this step cannot run') : undefined;
+    // L205: no step is blocked by a missing AI config. Every step has a local
+    // rule path (speaker attribution now included), so the warning only exists
+    // for steps that genuinely cannot run without AI — none at the moment.
+    const warning: string | undefined = undefined;
     let title = '';
     let scope = '';
     let detail = '';
@@ -1314,7 +1308,12 @@ const RolesPage: React.FC<RolesPageProps> = ({
           : !castEntry
             ? `${_('Attribute dialogue across the book to its speakers.')} ${_('This card has not been fully extracted yet: characters are completed first, then dialogue is attributed.')}`
             : _('Attribute dialogue across the book to its speakers.');
-        requests = Math.max(1, sections) + (!characters || !castEntry ? 1 : 0);
+        if (!ready) {
+          // L205: without a configured AI the scan falls back to the local rule
+          // scanner; say so in the plan instead of blocking the step.
+          detail = `${detail} ${_('AI is not configured — the local rule scanner attributes dialogue instead.')}`;
+        }
+        requests = ready ? Math.max(1, sections) + (!characters || !castEntry ? 1 : 0) : 0;
         // L196: scope is picked directly in the dialog (chapter / whole book).
         mode = 'speaker';
         break;
