@@ -3774,5 +3774,9 @@
   "Chapter scan stopped — everything already recognised is kept": "本章识别已停止，已识别的结果保留",
   "Chapter scan finished: {{scanned}} scanned, {{cached}} already done": "本章识别完成：已识别 {{scanned}} 节，{{cached}} 节已扫描过",
   "Scope: the whole book (all {{count}} sections), or the open chapter only.": "范围：全书（共 {{count}} 节），或仅当前章节。",
-  "AI recognition finished · voice assignment skipped — no voices were written": "AI 识别完成 · 已跳过分配音色，未写入任何音色"
+  "AI recognition finished · voice assignment skipped — no voices were written": "AI 识别完成 · 已跳过分配音色，未写入任何音色",
+  "Multi-select": "多选",
+  "Deselect All": "取消全选",
+  "Delete {{count}} selected character(s)? Their voice assignments will also be removed.": "确定删除选中的 {{count}} 个角色吗？删除后这些角色的音色分配也会一并移除。",
+  "Deleted {{count}} characters": "已删除 {{count}} 个角色"
 }

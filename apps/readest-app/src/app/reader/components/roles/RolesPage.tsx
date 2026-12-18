@@ -3,6 +3,7 @@ import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   MdAdd,
   MdAutoFixHigh,
+  MdCheck,
   MdChevronLeft,
   MdCleaningServices,
   MdDelete,
@@ -126,11 +127,55 @@ interface RolesPageProps {
   onOpenAiSettings?: () => void;
 }
 
-const SCOPE_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = [
-  { value: 'book', labelKey: 'This Book' },
+// L202: header scope menu reuses the same three values (same `changeScope`
+// handler), but the first item reads 「当前书」 — the badge's label — instead
+// of the old dropdown's 「仅此书」, matching the card's own wording.
+const SCOPE_MENU_OPTIONS: { value: TTSRoleTableScope | 'off'; labelKey: string }[] = [
+  { value: 'book', labelKey: 'Current Book' },
   { value: 'global', labelKey: 'Global' },
   { value: 'off', labelKey: 'Off' },
 ];
+
+// LOCAL CUSTOMIZATION (L202): the four multi-select button states. Drawn as
+// inline SVG so they scale with the button and inherit `currentColor` instead
+// of shipping raster assets. The glyphs mirror the card's original icons:
+// dashed ring + solid box (multi), empty box (none), box + dash (partial),
+// solid square inside a solid ring (all).
+type MultiSelectState = 'multi' | 'none' | 'partial' | 'all';
+const MultiSelectIcon: React.FC<{ state: MultiSelectState }> = ({ state }) => (
+  <svg viewBox='0 0 24 24' className='h-4 w-4 shrink-0' fill='none' aria-hidden='true'>
+    {state === 'multi' && (
+      <>
+        <rect
+          x='2.5'
+          y='2.5'
+          width='19'
+          height='19'
+          rx='2'
+          stroke='currentColor'
+          strokeWidth='2.4'
+          strokeDasharray='3.6 3.6'
+        />
+        <rect x='7.5' y='7.5' width='9' height='9' rx='1' fill='currentColor' />
+      </>
+    )}
+    {state === 'none' && (
+      <rect x='4' y='4' width='16' height='16' rx='2' stroke='currentColor' strokeWidth='2.4' />
+    )}
+    {state === 'partial' && (
+      <>
+        <rect x='4' y='4' width='16' height='16' rx='2' stroke='currentColor' strokeWidth='2.4' />
+        <line x1='7.5' y1='12' x2='16.5' y2='12' stroke='currentColor' strokeWidth='2.6' />
+      </>
+    )}
+    {state === 'all' && (
+      <>
+        <rect x='3' y='3' width='18' height='18' rx='2' stroke='currentColor' strokeWidth='2.4' />
+        <rect x='7.5' y='7.5' width='9' height='9' rx='1' fill='currentColor' />
+      </>
+    )}
+  </svg>
+);
 
 // The select and the header badge must read the same three states, otherwise
 // picking 「Off」 left the select showing 全局 / 仅此书 while the badge already
@@ -313,6 +358,16 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // slot so two passes never write the same table at once.
   const [assigningId, setAssigningId] = useState<string | null>(null);
   const [confirmDeleteId, setConfirmDeleteId] = useState<string | null>(null);
+  // LOCAL CUSTOMIZATION (L202): per-card multi-select. `multiId` is the one
+  // card currently in selection mode (the circles are visible only there);
+  // `selectedIds` are the character ids ticked in that card. Both are plain UI
+  // state — no store/schema change — and reset whenever selection mode ends.
+  const [multiId, setMultiId] = useState<string | null>(null);
+  const [selectedIds, setSelectedIds] = useState<string[]>([]);
+  const [confirmDeleteSelected, setConfirmDeleteSelected] = useState(false);
+  // Which card's header scope menu is open. One at a time; a click anywhere
+  // else (the fixed backdrop) closes it.
+  const [scopeMenuFor, setScopeMenuFor] = useState<string | null>(null);
   // Set when narrowing a table to 「This Book」 would park another table that is
   // already in use here: the user picks merge or plain switch before we write.
   const [scopeMerge, setScopeMerge] = useState<{ tableId: string; rivalId: string } | null>(null);
@@ -1448,6 +1503,54 @@ const RolesPage: React.FC<RolesPageProps> = ({
     toast('success', _('Table "{{title}}" deleted', { title: table.title }));
   };
 
+  // ---- L202: per-card multi-select -----------------------------------------
+  // Selection mode is a UI concern only. Toggling it clears any previous tick
+  // so a card can never open with stale selections from an earlier session.
+  const toggleMultiMode = (tableId: string) => {
+    if (multiId === tableId) {
+      setMultiId(null);
+      setSelectedIds([]);
+    } else {
+      setMultiId(tableId);
+      setSelectedIds([]);
+    }
+  };
+  const exitMultiMode = () => {
+    setMultiId(null);
+    setSelectedIds([]);
+  };
+  const toggleSelected = (id: string) => {
+    setSelectedIds((prev) =>
+      prev.includes(id) ? prev.filter((item) => item !== id) : [...prev, id],
+    );
+  };
+  // The button cycles: none/partial → select all, all → deselect all. The
+  // three glyphs are derived from how many of THIS card's characters are ticked.
+  const selectAllFor = (table: TTSRoleTable) => {
+    if (selectedIds.length === table.characters.length) setSelectedIds([]);
+    else setSelectedIds(table.characters.map((character) => character.id));
+  };
+  const multiStateOf = (table: TTSRoleTable): MultiSelectState => {
+    if (multiId !== table.id) return 'multi';
+    if (selectedIds.length === 0) return 'none';
+    if (selectedIds.length >= table.characters.length) return 'all';
+    return 'partial';
+  };
+  // Deleting a ticked character goes through the same store action as the
+  // per-row delete, so its voice + speaker answers are cleared together (L190).
+  // The selection list is pruned in the same pass to keep the button state honest.
+  const deleteSelectedCharacters = (table: TTSRoleTable) => {
+    const ids = table.characters
+      .filter((item) => selectedIds.includes(item.id))
+      .map((item) => item.id);
+    for (const id of ids) removeCharacter(envConfig, table.id, id);
+    if (ids.length) {
+      toast('success', _('Deleted {{count}} characters', { count: ids.length }));
+    }
+    setSelectedIds([]);
+    setConfirmDeleteSelected(false);
+  };
+
   const openRename = (table: TTSRoleTable) => {
     setRenameDraft(table.title);
     setRenamingId(table.id);
@@ -1557,6 +1660,26 @@ const RolesPage: React.FC<RolesPageProps> = ({
     );
   };
 
+  // L202: the trailing selection circle for one character row. Rendered by
+  // both the phone and desktop action groups; only visible in selection mode.
+  const selectCircle = (character: TTSRoleCharacter) => {
+    const checked = selectedIds.includes(character.id);
+    return (
+      <button
+        className={clsx(
+          'eink-bordered flex h-6 w-6 shrink-0 items-center justify-center rounded-full border-2',
+          checked ? 'border-primary bg-primary text-primary-content' : 'border-base-content/40',
+        )}
+        aria-label={checked ? _('Deselect') : _('Select')}
+        aria-pressed={checked}
+        title={checked ? _('Deselect') : _('Select')}
+        onClick={() => toggleSelected(character.id)}
+      >
+        {checked && <MdCheck className='h-3.5 w-3.5' />}
+      </button>
+    );
+  };
+
   return (
     <div className='flex flex-col gap-4'>
       {/* LOCAL CUSTOMIZATION: drop the 「多角色朗读」 group title here — the
@@ -1639,7 +1762,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
         return (
           <div
             key={table.id}
-            className='bg-base-100 border-base-300 eink-bordered overflow-hidden rounded-lg border'
+            className={clsx(
+              'bg-base-100 border-base-300 eink-bordered rounded-lg border',
+              // L202: the header scope menu must not be clipped by the card.
+              // Allow overflow only while its own menu is open; the fixed
+              // backdrop handles outside-click so no other card is affected.
+              scopeMenuFor === table.id ? 'overflow-visible' : 'overflow-hidden',
+            )}
           >
             {/* LOCAL CUSTOMIZATION: the counts hug the table name and the scope
                 badge sits last, after edit/delete. Narrow screens fold into two
@@ -1665,20 +1794,68 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   {table.title || _('Untitled Table')}
                 </span>
               </button>
-              <span
-                className={clsx(
-                  'badge eink-bordered badge-sm order-1 shrink-0 sm:order-6',
-                  // Current Book keeps the existing blue; Global uses green so
-                  // the two participating-card kinds read apart at a glance.
-                  isOwn
-                    ? 'badge-info badge-outline'
-                    : isGlobal
-                      ? 'badge-success badge-outline'
-                      : 'badge-ghost text-base-content/60',
+              {/* L202: the scope badge is now the menu trigger. Same three
+                  states and colours as before; clicking opens 「当前书 / 全局 /
+                  」 which feeds the unchanged `changeScope` handler. */}
+              <div className='relative order-1 shrink-0 sm:order-6'>
+                <button
+                  type='button'
+                  className={clsx(
+                    'badge eink-bordered badge-sm cursor-pointer gap-1',
+                    isOwn
+                      ? 'badge-info badge-outline'
+                      : isGlobal
+                        ? 'badge-success badge-outline'
+                        : 'badge-ghost text-base-content/60',
+                  )}
+                  aria-label={_('Apply to')}
+                  title={_('Apply to')}
+                  onClick={() => setScopeMenuFor(scopeMenuFor === table.id ? null : table.id)}
+                >
+                  {isOwn ? _('Current Book') : isGlobal ? _('Global') : _('Off')}
+                  <MdExpandMore
+                    className={clsx(
+                      'h-3 w-3 transition-transform',
+                      scopeMenuFor === table.id && 'rotate-180',
+                    )}
+                  />
+                </button>
+                {scopeMenuFor === table.id && (
+                  <>
+                    <div
+                      className='fixed inset-0 z-20'
+                      aria-hidden='true'
+                      onClick={() => setScopeMenuFor(null)}
+                    />
+                    <ul
+                      role='menu'
+                      className='bg-base-100 border-base-200 eink-bordered absolute right-0 top-full z-30 mt-1 min-w-28 rounded-lg border p-1 shadow-lg'
+                    >
+                      {SCOPE_MENU_OPTIONS.map((option) => {
+                        const current = tableScopeOf(table, bookKey);
+                        return (
+                          <li key={option.value} role='none'>
+                            <button
+                              type='button'
+                              role='menuitem'
+                              className='hover:bg-base-200 flex w-full items-center gap-1.5 rounded-md px-2 py-1.5 text-start text-xs'
+                              onClick={() => {
+                                setScopeMenuFor(null);
+                                changeScope(table, option.value);
+                              }}
+                            >
+                              <span className='w-3 shrink-0'>
+                                {current === option.value && <MdCheck className='h-3 w-3' />}
+                              </span>
+                              <span className='whitespace-nowrap'>{_(option.labelKey)}</span>
+                            </button>
+                          </li>
+                        );
+                      })}
+                    </ul>
+                  </>
                 )}
-              >
-                {isOwn ? _('Current Book') : isGlobal ? _('Global') : _('Not in This Book')}
-              </span>
+              </div>
               {/* Forces the second line on phones; invisible and absent on sm+. */}
               <span aria-hidden='true' className='order-2 w-full shrink-0 sm:hidden' />
               <div className='order-3 flex min-w-0 items-center gap-1.5 sm:order-1'>
@@ -1741,19 +1918,46 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     {_('Add Character')}
                   </button>
                   <span aria-hidden='true' className='flex-1' />
-                  <SettingsSelect
-                    className='text-xs!'
-                    value={tableScopeOf(table, bookKey)}
-                    ariaLabel={_('Apply to')}
-                    onChange={(event) => {
-                      const next = event.target.value as TTSRoleTableScope | 'off';
-                      changeScope(table, next);
-                    }}
-                    options={SCOPE_OPTIONS.map((option) => ({
-                      value: option.value,
-                      label: _(option.labelKey),
-                    }))}
-                  />
+                  {/* L202: the old scope dropdown moved into the header; its
+                      slot is now the multi-select controls. 「完成」 sits
+                      immediately LEFT of the multi button and only appears in
+                      selection mode. The delete button follows the multi
+                      button and is inert until at least one card is ticked. */}
+                  {multiId === table.id && (
+                    <button
+                      className='btn btn-ghost btn-xs h-9 gap-1 px-2 text-xs'
+                      onClick={exitMultiMode}
+                    >
+                      {_('Done')}
+                    </button>
+                  )}
+                  <button
+                    className='btn btn-ghost btn-xs h-9 gap-1 px-2 text-xs'
+                    aria-label={_('Select')}
+                    title={_('Select')}
+                    onClick={() =>
+                      multiId === table.id ? selectAllFor(table) : toggleMultiMode(table.id)
+                    }
+                  >
+                    <MultiSelectIcon state={multiStateOf(table)} />
+                    {multiId !== table.id
+                      ? _('Multi-select')
+                      : selectedIds.length >= table.characters.length
+                        ? _('Deselect All')
+                        : _('Select All')}
+                  </button>
+                  <button
+                    className={clsx(
+                      'btn btn-ghost btn-xs h-9 w-8 shrink-0 p-0 text-error',
+                      (multiId !== table.id || selectedIds.length === 0) && 'btn-disabled',
+                    )}
+                    aria-label={_('Delete')}
+                    title={_('Delete')}
+                    disabled={multiId !== table.id || selectedIds.length === 0}
+                    onClick={() => setConfirmDeleteSelected(true)}
+                  >
+                    <MdDelete className='h-4 w-4' />
+                  </button>
                 </div>
                 {/* LOCAL CUSTOMIZATION: the five single steps belong to each
                     participating card (current book or global), directly under
@@ -1831,29 +2035,35 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                       })}
                                     </span>
                                   ) : null}
-                                  <span className='ms-auto flex shrink-0 items-center gap-1 sm:hidden'>
-                                    <button
-                                      className='btn btn-ghost btn-sm h-8 w-8 p-0'
-                                      aria-label={_('Edit')}
-                                      title={_('Edit')}
-                                      onClick={() => {
-                                        setEditingId(character.id);
-                                        setAliasDraft('');
-                                      }}
-                                    >
-                                      <MdEdit className='h-4 w-4' />
-                                    </button>
-                                    <button
-                                      className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
-                                      aria-label={_('Delete')}
-                                      title={_('Delete')}
-                                      onClick={() =>
-                                        removeCharacter(envConfig, table.id, character.id)
-                                      }
-                                    >
-                                      <MdDelete className='h-4 w-4' />
-                                    </button>
-                                  </span>
+                                  {/* L202: in selection mode the phone row's
+                                      edit/delete pair moves to the voice line
+                                      (after preview) so the order stays
+                                      preview → delete → circle. */}
+                                  {multiId !== table.id && (
+                                    <span className='ms-auto flex shrink-0 items-center gap-1 sm:hidden'>
+                                      <button
+                                        className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                        aria-label={_('Edit')}
+                                        title={_('Edit')}
+                                        onClick={() => {
+                                          setEditingId(character.id);
+                                          setAliasDraft('');
+                                        }}
+                                      >
+                                        <MdEdit className='h-4 w-4' />
+                                      </button>
+                                      <button
+                                        className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
+                                        aria-label={_('Delete')}
+                                        title={_('Delete')}
+                                        onClick={() =>
+                                          removeCharacter(envConfig, table.id, character.id)
+                                        }
+                                      >
+                                        <MdDelete className='h-4 w-4' />
+                                      </button>
+                                    </span>
+                                  )}
                                 </div>
                                 {/* Voice on its own row on phones; folded back
                                     onto the name line on desktop. */}
@@ -1880,6 +2090,24 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                         label={_}
                                         owner={character.id}
                                       />
+                                    </span>
+                                  )}
+                                  {multiId === table.id && (
+                                    <span className='ms-auto flex shrink-0 items-center gap-1 sm:hidden'>
+                                      <button
+                                        className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
+                                        aria-label={_('Delete')}
+                                        title={_('Delete')}
+                                        onClick={() => {
+                                          removeCharacter(envConfig, table.id, character.id);
+                                          setSelectedIds((prev) =>
+                                            prev.filter((item) => item !== character.id),
+                                          );
+                                        }}
+                                      >
+                                        <MdDelete className='h-4 w-4' />
+                                      </button>
+                                      {selectCircle(character)}
                                     </span>
                                   )}
                                 </div>
@@ -1909,26 +2137,37 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                   />
                                 </span>
                               )}
+                              {/* L202: desktop stays one line — preview (above)
+                                  then delete then the selection circle. Edit is
+                                  hidden in selection mode, not replaced. */}
                               <span className='hidden shrink-0 items-center gap-1 sm:flex'>
-                                <button
-                                  className='btn btn-ghost btn-sm h-8 w-8 p-0'
-                                  aria-label={_('Edit')}
-                                  title={_('Edit')}
-                                  onClick={() => {
-                                    setEditingId(character.id);
-                                    setAliasDraft('');
-                                  }}
-                                >
-                                  <MdEdit className='h-4 w-4' />
-                                </button>
+                                {multiId !== table.id && (
+                                  <button
+                                    className='btn btn-ghost btn-sm h-8 w-8 p-0'
+                                    aria-label={_('Edit')}
+                                    title={_('Edit')}
+                                    onClick={() => {
+                                      setEditingId(character.id);
+                                      setAliasDraft('');
+                                    }}
+                                  >
+                                    <MdEdit className='h-4 w-4' />
+                                  </button>
+                                )}
                                 <button
                                   className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
                                   aria-label={_('Delete')}
                                   title={_('Delete')}
-                                  onClick={() => removeCharacter(envConfig, table.id, character.id)}
+                                  onClick={() => {
+                                    removeCharacter(envConfig, table.id, character.id);
+                                    setSelectedIds((prev) =>
+                                      prev.filter((item) => item !== character.id),
+                                    );
+                                  }}
                                 >
                                   <MdDelete className='h-4 w-4' />
                                 </button>
+                                {multiId === table.id && selectCircle(character)}
                               </span>
                             </div>
                           ) : (
@@ -2407,6 +2646,47 @@ const RolesPage: React.FC<RolesPageProps> = ({
                   aria-label={_('Close')}
                   className='modal-backdrop'
                   onClick={() => setConfirmDeleteId(null)}
+                />
+              </dialog>
+            </ModalPortal>
+          );
+        })()}
+      {confirmDeleteSelected &&
+        (() => {
+          const table = tables.find((item) => item.id === multiId);
+          if (!table) return null;
+          const count = table.characters.filter((item) => selectedIds.includes(item.id)).length;
+          return (
+            <ModalPortal>
+              <dialog className='modal modal-open' aria-modal='true'>
+                <div className='modal-box max-w-sm'>
+                  <h3 className='text-base font-semibold'>{_('Delete')}</h3>
+                  <p className='text-base-content/70 mt-2 text-sm'>
+                    {_(
+                      'Delete {{count}} selected character(s)? Their voice assignments will also be removed.',
+                      { count },
+                    )}
+                  </p>
+                  <div className='modal-action'>
+                    <button
+                      className='btn btn-ghost btn-sm'
+                      onClick={() => setConfirmDeleteSelected(false)}
+                    >
+                      {_('Cancel')}
+                    </button>
+                    <button
+                      className='btn btn-error btn-sm'
+                      onClick={() => deleteSelectedCharacters(table)}
+                    >
+                      {_('Delete')}
+                    </button>
+                  </div>
+                </div>
+                <button
+                  type='button'
+                  aria-label={_('Close')}
+                  className='modal-backdrop'
+                  onClick={() => setConfirmDeleteSelected(false)}
                 />
               </dialog>
             </ModalPortal>
