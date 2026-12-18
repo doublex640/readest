@@ -3,6 +3,7 @@ import {
   ROLE_RUN_STEPS,
   ROLE_RUN_STEP_ORDER,
   makeRoleRunProgress,
+  parseSinglePhaseProgress,
   roleRunPercent,
 } from '@/services/tts/roleRunProgress';
 
@@ -73,5 +74,46 @@ describe('role run progress (L196)', () => {
     expect(progress.flow).toBe('step');
     expect(progress.total).toBe(1);
     expect(progress.percent).toBeCloseTo(14.8, 1);
+  });
+});
+
+describe('parseSinglePhaseProgress (L197)', () => {
+  it('reads the trailing done/total out of a translated step caption', () => {
+    expect(parseSinglePhaseProgress('Reading the whole book… 3/27')).toEqual({
+      done: 3,
+      total: 27,
+      percent: 11,
+    });
+    expect(parseSinglePhaseProgress('Scanning the whole book… 27/27')).toEqual({
+      done: 27,
+      total: 27,
+      percent: 100,
+    });
+    expect(parseSinglePhaseProgress('正在读取全书… 1/4')).toEqual({
+      done: 1,
+      total: 4,
+      percent: 25,
+    });
+  });
+
+  it('returns null for plain-text phases so the bar stays indeterminate', () => {
+    expect(parseSinglePhaseProgress('Judging genders…')).toBeNull();
+    expect(parseSinglePhaseProgress('正在判断性别…')).toBeNull();
+    expect(parseSinglePhaseProgress('')).toBeNull();
+    expect(parseSinglePhaseProgress('done / total')).toBeNull();
+  });
+
+  it('ignores a zero total and clamps the percent into 0..100', () => {
+    expect(parseSinglePhaseProgress('Reading… 3/0')).toBeNull();
+    expect(parseSinglePhaseProgress('Reading… 0/10')).toEqual({
+      done: 0,
+      total: 10,
+      percent: 0,
+    });
+    expect(parseSinglePhaseProgress('Reading… 12/10')).toEqual({
+      done: 12,
+      total: 10,
+      percent: 100,
+    });
   });
 });

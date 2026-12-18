@@ -101,7 +101,7 @@ import {
   useRoleRecognize,
 } from './roleRecognizeRun';
 import { startRoleScan } from '@/services/tts/roleBookScan';
-import { makeRoleRunProgress } from '@/services/tts/roleRunProgress';
+import { makeRoleRunProgress, parseSinglePhaseProgress } from '@/services/tts/roleRunProgress';
 
 // LOCAL CUSTOMIZATION (not upstream): the character table page, rebuilt around
 // the registry model (v2) and the browser reading plugin's card layout.
@@ -1456,82 +1456,99 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // under the add-character / scope row, and act on THAT card. No heading or
   // explanatory line — the card is their context. Phones show two columns with
   // the last button full width; wider screens show all five in one row.
-  const stepButtons = (table: TTSRoleTable) => (
-    <>
-      <div className='border-base-300/60 grid grid-cols-2 gap-2 border-t px-3 py-2 sm:grid-cols-5'>
-        <button
-          className='btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal'
-          disabled={!bookKey || anyBusy}
-          onClick={() => openStep('extract', table.id)}
-          title={_('Find speaker names in this book')}
-        >
-          <MdAutoFixHigh className='h-4 w-4 shrink-0' />
-          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-            {cjkBreak(_('Extract Characters'))}
-          </span>
-        </button>
-        <button
-          className={clsx(
-            'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-            stepBusy === 'gender' && 'btn-disabled',
-          )}
-          disabled={!bookKey || anyBusy}
-          onClick={() => openStep('gender', table.id)}
-          title={_('Infer gender and age for characters without them')}
-        >
-          <MdFace className='h-4 w-4 shrink-0' />
-          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-            {cjkBreak(_('Fill Genders'))}
-          </span>
-        </button>
-        <button
-          className={clsx(
-            'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-            stepBusy === 'speaker' && 'btn-disabled',
-          )}
-          disabled={!bookKey || anyBusy}
-          onClick={() => openStep('speaker', table.id)}
-          title={_("Attribute this book's dialogue to its speakers")}
-        >
-          <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
-          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-            {cjkBreak(_('Detect Speakers'))}
-          </span>
-        </button>
-        <button
-          className={clsx(
-            'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
-            stepBusy === 'assign' && 'btn-disabled',
-          )}
-          disabled={!bookKey || anyBusy}
-          onClick={() => openStep('assign', table.id)}
-          title={_('Give every character in this book a voice')}
-        >
-          <MdShuffle className='h-4 w-4 shrink-0' />
-          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-            {cjkBreak(_('Assign Voices'))}
-          </span>
-        </button>
-        <button
-          className={clsx(
-            'btn btn-ghost btn-sm col-span-2 h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal sm:col-span-1',
-            stepBusy === 'clean' && 'btn-disabled',
-          )}
-          disabled={!bookKey || anyBusy}
-          onClick={() => openStep('clean', table.id)}
-          title={_('Remove characters that do not appear in this book')}
-        >
-          <MdCleaningServices className='h-4 w-4 shrink-0' />
-          <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
-            {cjkBreak(_('Clean Characters'))}
-          </span>
-        </button>
-      </div>
-      {stepTargetId === table.id && singlePhase && (
-        <p className='text-base-content/55 px-3 text-xs'>{singlePhase}</p>
-      )}
-    </>
-  );
+  const stepButtons = (table: TTSRoleTable) => {
+    const phaseProgress = parseSinglePhaseProgress(singlePhase);
+    return (
+      <>
+        <div className='border-base-300/60 grid grid-cols-2 gap-2 border-t px-3 py-2 sm:grid-cols-5'>
+          <button
+            className='btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal'
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('extract', table.id)}
+            title={_('Find speaker names in this book')}
+          >
+            <MdAutoFixHigh className='h-4 w-4 shrink-0' />
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Extract Characters'))}
+            </span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
+              stepBusy === 'gender' && 'btn-disabled',
+            )}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('gender', table.id)}
+            title={_('Infer gender and age for characters without them')}
+          >
+            <MdFace className='h-4 w-4 shrink-0' />
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Fill Genders'))}
+            </span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
+              stepBusy === 'speaker' && 'btn-disabled',
+            )}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('speaker', table.id)}
+            title={_("Attribute this book's dialogue to its speakers")}
+          >
+            <MdRecordVoiceOver className='h-4 w-4 shrink-0' />
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Detect Speakers'))}
+            </span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal',
+              stepBusy === 'assign' && 'btn-disabled',
+            )}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('assign', table.id)}
+            title={_('Give every character in this book a voice')}
+          >
+            <MdShuffle className='h-4 w-4 shrink-0' />
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Assign Voices'))}
+            </span>
+          </button>
+          <button
+            className={clsx(
+              'btn btn-ghost btn-sm col-span-2 h-auto min-h-9 flex-nowrap gap-1 px-2 py-1.5 text-xs whitespace-normal sm:col-span-1',
+              stepBusy === 'clean' && 'btn-disabled',
+            )}
+            disabled={!bookKey || anyBusy}
+            onClick={() => openStep('clean', table.id)}
+            title={_('Remove characters that do not appear in this book')}
+          >
+            <MdCleaningServices className='h-4 w-4 shrink-0' />
+            <span className='min-w-0 text-left leading-snug break-words whitespace-normal'>
+              {cjkBreak(_('Clean Characters'))}
+            </span>
+          </button>
+        </div>
+        {stepTargetId === table.id && singlePhase && (
+          <div className='bg-base-100 border-base-300 eink-bordered rounded-lg border p-3'>
+            <div className='flex items-center gap-2 text-xs'>
+              <span className='font-medium'>{singlePhase}</span>
+            </div>
+            <progress
+              className='progress progress-primary mt-2 h-1.5 w-full'
+              value={phaseProgress?.percent ?? undefined}
+              max={100}
+            />
+            {phaseProgress && (
+              <div className='text-base-content/55 mt-2 text-xs'>
+                <span>{_('{{percent}}% complete', { percent: phaseProgress.percent })}</span>
+              </div>
+            )}
+          </div>
+        )}
+      </>
+    );
+  };
 
   return (
     <div className='flex flex-col gap-4'>

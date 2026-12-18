@@ -78,3 +78,22 @@ export const makeRoleRunProgress = (
     percent,
   };
 };
+
+/**
+ * Standalone step buttons publish only a translated `singlePhase` caption
+ * (e.g. `Reading the whole book… 3/27`) instead of a RoleRunProgress. Pull the
+ * trailing `done/total` out of that caption so the step card can draw the same
+ * determinate bar as ScanBar. Plain-text phases return null and render an
+ * indeterminate bar instead of a fabricated percentage.
+ */
+export const parseSinglePhaseProgress = (
+  phase: string,
+): { done: number; total: number; percent: number } | null => {
+  const match = /(\d+)\s*\/\s*(\d+)\s*$/.exec(String(phase || ''));
+  if (!match) return null;
+  const done = Number(match[1]);
+  const total = Number(match[2]);
+  if (!Number.isFinite(done) || !Number.isFinite(total) || total <= 0) return null;
+  const percent = Math.min(100, Math.max(0, Math.round((done / total) * 100)));
+  return { done, total, percent };
+};
