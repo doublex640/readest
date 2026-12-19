@@ -110,6 +110,24 @@ vi.mock('@/components/settings/ttsReplace/TTSReplaceRulesPage', () => ({
 const { setReaderToolsVisibility } = vi.hoisted(() => ({ setReaderToolsVisibility: vi.fn() }));
 vi.mock('@/app/reader/components/ReaderToolsDialog', () => ({ setReaderToolsVisibility }));
 
+const roleState = vi.hoisted(() => ({ enabled: false }));
+vi.mock('@/store/ttsRoleStore', () => {
+  const state = { bookConfig: {}, globalConfig: {} };
+  return {
+    getActiveRoleVoiceConfig: () =>
+      roleState.enabled
+        ? {
+            enabled: true,
+            tables: [{ id: 'table-1', characters: [{ id: 'c1', name: 'Harry' }] }],
+            pool: [],
+            groupEnabled: {},
+          }
+        : { enabled: false, tables: [], pool: [], groupEnabled: {} },
+    useTTSRoleStore: (selector?: (value: typeof state) => unknown) =>
+      selector ? selector(state) : state,
+  };
+});
+
 import TTSPlayerSheet from '@/app/reader/components/tts/TTSPlayerSheet';
 
 const makeProps = (overrides: Record<string, unknown> = {}) => ({
@@ -175,6 +193,7 @@ const makeProps = (overrides: Record<string, unknown> = {}) => ({
 describe('TTSPlayerSheet back chain', () => {
   beforeEach(() => {
     Object.keys(viewState).forEach((key) => delete viewState[key]);
+    roleState.enabled = false;
   });
   afterEach(() => cleanup());
 
@@ -202,6 +221,7 @@ describe('TTSPlayerSheet back chain', () => {
 
     const button = screen.getByLabelText('Multi-role Narration');
     // Position matters: the row reads speed · voice · multi-role · timer.
+    expect(button.previousElementSibling?.getAttribute('aria-label')).toBe('Voice');
     expect(button.nextElementSibling?.getAttribute('aria-label')).toBe('Sleep Timer');
 
     fireEvent.click(button);
@@ -219,6 +239,18 @@ describe('TTSPlayerSheet back chain', () => {
     // are injected per SSML mark and still work. The setting entry must stay.
     render(<TTSPlayerSheet {...makeProps()} />);
     expect(screen.getByLabelText('Multi-role Narration')).toBeTruthy();
+  });
+
+  test('hides the voice button while the book has multi-role reading on (L207)', () => {
+    roleState.enabled = true;
+    render(<TTSPlayerSheet {...makeProps({ supportsLyrics: true })} />);
+
+    expect(screen.queryByLabelText('Voice')).toBeNull();
+    const button = screen.getByLabelText('Multi-role Narration');
+    // The hidden voice slot hands its position to multi-role: speed · multi-role · timer.
+    expect(button.previousElementSibling?.getAttribute('aria-label')).toBe('Speed');
+    expect(button.nextElementSibling?.getAttribute('aria-label')).toBe('Sleep Timer');
+    expect(button.textContent).toContain('Multi-role');
   });
 
   test('keeps the button off while the book recording speaks', async () => {

@@ -461,20 +461,28 @@ const TTSPlayerSheet = ({
   // without reopening the sheet.
   const roleBookConfig = useTTSRoleStore((state) => state.bookConfig);
   const roleGlobalConfig = useTTSRoleStore((state) => state.globalConfig);
-  const roleCount = useMemo(() => {
+  // L207: the voice button stays visible when multi-role is off, and gives its
+  // slot to the multi-role button when the book's multi-role reading is on.
+  // `enabled` is the book switch itself; the count still needs a non-empty cast.
+  const role = useMemo(() => {
     // Reading through both slices is what makes an edit elsewhere re-run this.
     void roleBookConfig;
     void roleGlobalConfig;
     try {
       const config = getActiveRoleVoiceConfig(bookKey);
-      if (!config.enabled) return 0;
-      return config.tables.reduce((total, table) => total + table.characters.length, 0);
+      if (!config.enabled) return { enabled: false, count: 0 };
+      return {
+        enabled: true,
+        count: config.tables.reduce((total, table) => total + table.characters.length, 0),
+      };
     } catch {
       // The sheet also renders where the role stores are not wired (tests, a
       // failed settings load). The button still works; only the count is lost.
-      return 0;
+      return { enabled: false, count: 0 };
     }
   }, [bookKey, roleBookConfig, roleGlobalConfig]);
+  const roleEnabled = role.enabled;
+  const roleCount = role.count;
   // Re-read when the loop changes or the sheet moves to another section.
   const loopRange = useMemo(
     () => (loopState === 'off' ? null : onGetLyricLoopRange()),
@@ -1292,32 +1300,34 @@ const TTSPlayerSheet = ({
                 {_('Speed')}
               </span>
             </button>
-            <button
-              type='button'
-              aria-label={_('Voice')}
-              onClick={() => {
-                // Clear the filter; the engine re-derives from the voice in use.
-                setBrowsedSection(null);
-                setVoiceQuery('');
-                // LOCAL CUSTOMIZATION (L80): freeze what the caption shows for
-                // the whole visit. The caption pair, not pickForLang: before the
-                // first utterance it is the predicted voice, which the engine
-                // has not resolved yet.
-                setPickLang(ttsLang);
-                setBrowsePick(
-                  selectedVoice
-                    ? { engine: selectedEngine, voiceId: selectedVoice }
-                    : pickForLang(ttsLang),
-                );
-                setView('voice');
-              }}
-              className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
-            >
-              <RiVoiceAiFill size={iconSize18} />
-              <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
-                {currentVoice?.name ? voiceName(currentVoice) : _('Voice')}
-              </span>
-            </button>
+            {(!roleEnabled || isNarrating) && (
+              <button
+                type='button'
+                aria-label={_('Voice')}
+                onClick={() => {
+                  // Clear the filter; the engine re-derives from the voice in use.
+                  setBrowsedSection(null);
+                  setVoiceQuery('');
+                  // LOCAL CUSTOMIZATION (L80): freeze what the caption shows for
+                  // the whole visit. The caption pair, not pickForLang: before the
+                  // first utterance it is the predicted voice, which the engine
+                  // has not resolved yet.
+                  setPickLang(ttsLang);
+                  setBrowsePick(
+                    selectedVoice
+                      ? { engine: selectedEngine, voiceId: selectedVoice }
+                      : pickForLang(ttsLang),
+                  );
+                  setView('voice');
+                }}
+                className='not-eink:bg-base-200 eink-bordered flex h-14 min-w-0 flex-1 flex-col items-center justify-center gap-0.5 rounded-xl'
+              >
+                <RiVoiceAiFill size={iconSize18} />
+                <span className='text-base-content/60 max-w-full truncate px-1 text-xs'>
+                  {currentVoice?.name ? voiceName(currentVoice) : _('Voice')}
+                </span>
+              </button>
+            )}
             {!isNarrating && (
               <button
                 type='button'
