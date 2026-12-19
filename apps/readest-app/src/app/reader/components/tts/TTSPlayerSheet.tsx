@@ -38,7 +38,11 @@ import { useReaderStore } from '@/store/readerStore';
 import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
-import { getActiveRoleVoiceConfig, useTTSRoleStore } from '@/store/ttsRoleStore';
+import {
+  getActiveRoleVoiceConfig,
+  roleVoiceSignature,
+  useTTSRoleStore,
+} from '@/store/ttsRoleStore';
 import { assignLyricColorKeys } from '@/utils/lyricColors';
 import { setReaderToolsVisibility } from '@/app/reader/components/ReaderToolsDialog';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
@@ -450,6 +454,17 @@ const TTSPlayerSheet = ({
     onGetLyrics,
     onGetActiveIndex,
     onGetActiveMark,
+    // A 逐句核对 / AI-识别 fix lands in the role config; refresh the sheet's
+    // speaker labels from the same speakerBlocks playback will use. The
+    // signature hashes speakerMap.savedAt, which every hand fix advances.
+    // Guarded: the store is not wired in every surface (tests, failed load).
+    reloadKey: (() => {
+      try {
+        return roleVoiceSignature(bookKey);
+      } catch {
+        return '';
+      }
+    })(),
   });
   // Committed up front on capability alone so the sheet does not flip layouts a
   // frame after opening; `unavailable` only pulls it back for the sections that

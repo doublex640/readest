@@ -98,4 +98,17 @@ describe('buildLyricFragments', () => {
     ]);
     expect(result[1]!.fragments[0]!.text).toBe('“你好。”');
   });
+
+  test('applies 逐句核对 block answers so the label matches the heard voice', () => {
+    // 「哦，弗农姨父？」 has no in-sentence tag; the rules alone leave it
+    // unlabelled. A 逐句核对 fix stored it as a speaker block -> the lyric
+    // sheet must show 哈利, the same voice playback uses.
+    const lines = ['“哦——弗农姨父？”'];
+    const blocks = [{ core: '哦——弗农姨父？', speaker: '哈利' }];
+    const result = buildLyricFragments(lines, tables, 'zh-CN', ['0'], blocks);
+    const frag = result[0]!.fragments[0]!;
+    expect(frag.isNarration).toBe(false);
+    expect(frag.speaker).toBe('哈利');
+    expect(frag.roleId).toBe('c-harry');
+  });
 });

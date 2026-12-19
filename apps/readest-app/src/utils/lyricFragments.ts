@@ -11,6 +11,8 @@
 
 import type { TTSRoleTable } from '@/types/book';
 import { detectRolesInParagraph, createRoleDetectCarry } from '@/services/tts/roleDetect';
+import { applySpeakerBlocks } from '@/services/tts/speakerMap';
+import type { SpeakerBlock } from '@/services/tts/speakerMap';
 import { parseSSMLMarks, splitQuotedAttributionMarks } from '@/utils/ssml';
 
 // One spoken run inside a lyric line. `speaker` is the resolved character name,
@@ -73,11 +75,11 @@ const displayName = (roleId: string, tables: readonly TTSRoleTable[]): string =>
  * paragraphs. AI speaker answers (`speakerMap`) are applied on top with the
  * same helper playback uses, so the label agrees with the heard voice.
  *
- * Note: AI speaker answers (speakerMap) are intentionally NOT applied here.
- * Playback applies them through a paragraph-key lookup that depends on the
- * exact preprocessed SSML; guessing that key here could label a line with a
- * speaker different from the voice actually heard. Display stays on the rule
- * layer, which is deterministic over the same text the reader sees.
+ * AI answers: the book's `speakerBlocks` (quote-text keyed, includes 逐句核对
+ * hand fixes) are applied through the SAME helper playback uses, so the label
+ * matches the voice. Paragraph-hash answers (`speakerMap.entries`) are not
+ * applied: their key is the whole paragraph, which a sentence-level lyric
+ * sheet cannot reconstruct reliably; blocks cover the hand-corrected lines.
  *
  * @param lines     normalized lyric lines (one sentence per line, as getLyrics)
  * @param tables    active role tables for the book
@@ -90,6 +92,7 @@ export const buildLyricFragments = (
   tables: readonly TTSRoleTable[],
   lang = 'zh-CN',
   markNames?: readonly string[],
+  speakerBlocks?: readonly SpeakerBlock[],
 ): LyricLineFragments[] => {
   if (!lines.length) return [];
   const localNames = lines.map((_, index) => String(index));
@@ -124,6 +127,15 @@ export const buildLyricFragments = (
   const sentences = marks.map((mark) => ({ name: mark.name, text: mark.text }));
   const carry = createRoleDetectCarry();
   const detected = detectRolesInParagraph(sentences, tables, carry);
+
+  // Playback applies the book's AI answers (including 「逐句核对」 hand fixes)
+  // via this exact helper, keyed by the quote's own text. Apply the SAME helper
+  // here so a label can never name a different speaker from the voice heard.
+  // Without it, e.g. 「哦，弗农姨父？」 corrected to 哈利 in 逐句核对 would be
+  // shown as a dot / the rule-layer guess while the voice reads 哈利.
+  if (speakerBlocks?.length) {
+    applySpeakerBlocks(detected, sentences, speakerBlocks, tables, lang);
+  }
 
   // Group the flat detected array back under its source line, in mark order.
   const byLine = new Map<

@@ -36,6 +36,10 @@ type UseTTSLyricsOptions = {
   onGetLyrics: () => Promise<TTSLyrics | null>;
   onGetActiveIndex: () => number;
   onGetActiveMark?: () => string;
+  // A change here forces a reload. The sheet passes the role config signature
+  // so a 逐句核对 / AI-识别 fix (which changes speakerBlocks) refreshes labels
+  // without needing a chapter turn.
+  reloadKey?: string;
 };
 
 // Section transcript + live position for the Read Aloud lyric view (#5755).
@@ -48,6 +52,7 @@ export const useTTSLyrics = ({
   onGetLyrics,
   onGetActiveIndex,
   onGetActiveMark,
+  reloadKey,
 }: UseTTSLyricsOptions) => {
   const [lyrics, setLyrics] = useState<TTSLyrics | null>(null);
   const [unavailable, setUnavailable] = useState(false);
@@ -110,7 +115,7 @@ export const useTTSLyrics = ({
   useEffect(() => {
     if (!enabled) return;
     void loadLyrics();
-  }, [enabled, loadLyrics]);
+  }, [enabled, loadLyrics, reloadKey]);
 
   const refreshState = useCallback(() => {
     const next = onGetActiveIndex();

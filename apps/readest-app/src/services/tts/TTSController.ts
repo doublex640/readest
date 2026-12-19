@@ -2087,7 +2087,8 @@ export class TTSController extends EventTarget {
     // line into the same speaker/narration runs playback will voice, so the
     // sheet can label them. With casting off the tables are empty, fragments
     // stays undefined and every consumer keeps the original sentence-level UI.
-    const tables = this.getRoleVoices?.()?.tables ?? [];
+    const source = this.getRoleVoices?.();
+    const tables = source?.tables ?? [];
     let fragments: ReturnType<typeof buildLyricFragments> | undefined;
     if (tables.length) {
       // Real foliate mark names keep the fragments aligned with the marks the
@@ -2097,7 +2098,15 @@ export class TTSController extends EventTarget {
         timeline && this.#timelineSectionIndex === this.#ttsSectionIndex
           ? Array.from({ length: lines.length }, (_, i) => timeline.sentenceAt(i)?.markName ?? '')
           : (sentences as { markName?: string }[]).map((sentence) => sentence.markName ?? '');
-      fragments = buildLyricFragments(lines, tables, this.ttsLang || 'en', markNames);
+      // The same speakerBlocks playback uses (AI answers + 逐句核对 fixes), so
+      // a label names the character the voice actually reads.
+      fragments = buildLyricFragments(
+        lines,
+        tables,
+        this.ttsLang || 'en',
+        markNames,
+        source?.speakerBlocks,
+      );
     }
     return { sectionIndex: this.#ttsSectionIndex, sheet: this.#ttsDocSheet, lines, fragments };
   }
