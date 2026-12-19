@@ -15,8 +15,9 @@ import {
 import { zeroDialogueIdsOf } from '@/services/tts/roleCleanup';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
-import { BoxedList, SettingsRow, SettingsSelect } from '@/components/settings/primitives';
+import { BoxedList, SettingsRow } from '@/components/settings/primitives';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
+import RoleSelect from './RoleSelect';
 import { useChapterDialogue } from './DialogueReviewDrawer';
 import {
   GenderMark,
@@ -356,10 +357,11 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               that language's voices, and both bulk actions edit its slots. */}
           <BoxedList title={_('Language')}>
             <SettingsRow label={_('Language')}>
-              <SettingsSelect
+              <RoleSelect
+                variant='row'
                 value={langCode}
                 ariaLabel={_('Language')}
-                onChange={(event) => onLangChange(event.target.value)}
+                onChange={onLangChange}
                 options={languages.map((code) => ({
                   value: code,
                   label: langLabel(code) || code,

@@ -1,4 +1,4 @@
-import { cleanup, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { RoleVoiceSelect } from '@/app/reader/components/roles/roleUi';
 
@@ -10,6 +10,9 @@ import { RoleVoiceSelect } from '@/app/reader/components/roles/roleUi';
 //   * it is never ellipsized while the row has room;
 //   * when the row is too narrow it ends in `…` right before the chevron, and
 //     the chevron is never covered.
+// L208: the trigger is a button opening our own listbox (no native <select>,
+// whose Android picker hid behind the system navigation bar), so the tests
+// address that button and still pin the same visual properties.
 await import('@/styles/globals.css');
 afterEach(cleanup);
 
@@ -30,10 +33,10 @@ const renderPicker = (width: number, label = LONG) => {
     </div>,
   );
   const wrap = (container.firstElementChild as HTMLElement).lastElementChild as HTMLElement;
+  const button = screen.getByRole('button', { name: 'Voice' });
   const text = wrap.querySelector('span[aria-hidden="true"]') as HTMLElement;
   const chevron = wrap.querySelector('svg') as SVGElement;
-  const select = screen.getByRole('combobox') as HTMLSelectElement;
-  return { wrap, text, chevron, select };
+  return { wrap, button, text, chevron };
 };
 
 const gapToChevron = (text: HTMLElement, chevron: Element) =>
@@ -65,9 +68,13 @@ describe('RoleVoiceSelect layout', () => {
     expect(chevronRect.right).toBeLessThanOrEqual(wrap.getBoundingClientRect().right + 0.5);
   });
 
-  it('keeps the whole control tappable — the select covers the wrapper', () => {
-    const { wrap, select } = renderPicker(800);
-    expect(select.getBoundingClientRect().width).toBeCloseTo(wrap.getBoundingClientRect().width, 0);
-    expect(getComputedStyle(select).color).toBe('rgba(0, 0, 0, 0)');
+  it('keeps the whole control tappable — the button covers the wrapper and opens a listbox', () => {
+    const { wrap, button } = renderPicker(800);
+    expect(button.getBoundingClientRect().width).toBeCloseTo(wrap.getBoundingClientRect().width, 0);
+    expect(button.getAttribute('aria-haspopup')).toBe('listbox');
+    expect(button.getAttribute('aria-expanded')).toBe('false');
+    fireEvent.click(button);
+    expect(screen.getByRole('listbox', { name: 'Voice' })).toBeTruthy();
+    expect(screen.getAllByRole('option')).toHaveLength(2);
   });
 });

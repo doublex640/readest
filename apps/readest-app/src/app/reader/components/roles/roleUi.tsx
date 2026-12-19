@@ -1,6 +1,6 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
-import { MdArrowDropDown, MdPlayArrow, MdStop } from 'react-icons/md';
+import React, { useEffect, useMemo, useState } from 'react';
+import { MdPlayArrow, MdStop } from 'react-icons/md';
 import { PiSpinner } from 'react-icons/pi';
 import type { TTSRoleAge, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
@@ -14,6 +14,7 @@ import {
   type VoiceStyleSettings,
 } from '@/services/tts/voiceStyleSettings';
 import { getSampleText } from '@/services/tts/voicePreviewText';
+import RoleSelect from './RoleSelect';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration — shared pieces of
 // the three configuration pages.
@@ -614,8 +615,13 @@ interface RoleVoiceSelectProps {
 // label and gives the row's spare space back, so nothing is clipped while there
 // is room.
 //
-// Escape is claimed the same way `SettingsSelect` claims it: while the in-page
-// picker is open the key belongs to the picker, not to the dialog behind it.
+// The list is our own in-page listbox (`RoleSelect`), not a native `<select>`:
+// Android WebView painted the native picker outside the dialog, so its last
+// rows fell behind the system navigation bar under edge-to-edge (L199 could not
+// reach it). The visible label stays a normal flex item: it shows the whole
+// name while the row has room and ellipsizes only when it does not — always a
+// `gap-1` (4px) before the chevron — at 12px, the same size as the 「语音」
+// label and the pool categories.
 export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
   value,
   onChange,
@@ -623,72 +629,15 @@ export const RoleVoiceSelect: React.FC<RoleVoiceSelectProps> = ({
   label,
   className,
   selectClassName,
-}) => {
-  const selectRef = useRef<HTMLSelectElement>(null);
-
-  useEffect(() => {
-    const select = selectRef.current;
-    if (!select) return;
-    const onKeyDown = (event: KeyboardEvent) => {
-      if (event.key !== 'Escape') return;
-      try {
-        if (select.matches(':open')) event.stopPropagation();
-      } catch {
-        // `:open` is unknown to engines without the in-page picker (WebKit);
-        // their popup is OS-drawn and takes the key itself.
-      }
-    };
-    select.addEventListener('keydown', onKeyDown);
-    return () => select.removeEventListener('keydown', onKeyDown);
-  }, []);
-
-  // The UA paints a select's value in its shadow tree, where `text-overflow`
-  // is ignored — a long voice name simply ran under the chevron. So the select
-  // now carries only the interaction (and its native picker), with transparent
-  // text; the visible label is a sibling span. Being a normal flex item, the
-  // span shows the whole name while the row has room and ellipsizes only when
-  // it does not — always a `gap-1` (4px) before the chevron, never under it.
-  // 12px: the same size as the 「语音」 label and the pool categories.
-  const selectedLabel = options.find((option) => option.value === value)?.label ?? '';
-  return (
-    // Same anchor pairing as `SettingsSelect`, so the picker lines up with the
-    // control the user sees (chevron included) and each row resolves its own.
-    <div
-      className={clsx(
-        // No fixed `max-w` cap: the row right-aligns this group and the label
-        // may use whatever the row has. `min-w-0` lets the span shrink first;
-        // the chevron is `shrink-0`, so it is never clipped or covered.
-        '[anchor-name:--settings-select] [anchor-scope:--settings-select] relative flex h-9 min-w-0 max-w-full items-center justify-end gap-1',
-        className,
-      )}
-    >
-      <span aria-hidden='true' className='pointer-events-none min-w-0 truncate text-xs'>
-        {selectedLabel}
-      </span>
-      <MdArrowDropDown
-        aria-hidden='true'
-        className='text-base-content/55 pointer-events-none h-5 w-5 shrink-0'
-      />
-      <select
-        ref={selectRef}
-        value={value}
-        onChange={(event) => onChange(event.target.value)}
-        onKeyDown={(event) => event.stopPropagation()}
-        aria-label={label('Voice')}
-        // Transparent, stretched over the whole wrapper: the native picker
-        // still anchors to the control the user sees, and every tap — the
-        // label and the chevron alike — lands on the select and opens it.
-        className={clsx(
-          'select settings-content role-voice-picker absolute! inset-0 h-full! w-full! cursor-pointer border-0! bg-transparent! bg-none! p-0! text-xs! text-transparent shadow-none! focus:border-0! focus:shadow-none! focus:outline-hidden! focus:ring-0! open:outline-hidden!',
-          selectClassName,
-        )}
-      >
-        {options.map((option) => (
-          <option key={option.value} value={option.value}>
-            {option.label}
-          </option>
-        ))}
-      </select>
-    </div>
-  );
-};
+}) => (
+  <RoleSelect
+    value={value}
+    onChange={onChange}
+    options={options}
+    ariaLabel={label('Voice')}
+    variant='inline'
+    align='end'
+    className={className}
+    buttonClassName={selectClassName}
+  />
+);

@@ -70,12 +70,7 @@ import {
 } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
-import {
-  BoxedList,
-  SettingsInput,
-  SettingsRow,
-  SettingsSelect,
-} from '@/components/settings/primitives';
+import { BoxedList, SettingsInput, SettingsRow } from '@/components/settings/primitives';
 import {
   AgeBadge,
   GenderMark,
@@ -88,6 +83,7 @@ import {
   RoleVoicePreviewButton,
   useRoleVoicePreview,
 } from './roleUi';
+import RoleSelect from './RoleSelect';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
 import {
   StepDialog,
@@ -2283,12 +2279,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                 />
                               </SettingsRow>
                               <SettingsRow label={_('Gender')} className='pe-0 py-1'>
-                                <SettingsSelect
+                                <RoleSelect
+                                  variant='row'
                                   value={character.gender || ''}
                                   ariaLabel={_('Gender')}
-                                  onChange={(event) =>
+                                  onChange={(value) =>
                                     updateCharacter(envConfig, table.id, character.id, {
-                                      gender: event.target.value as TTSRoleCharacter['gender'],
+                                      gender: value as TTSRoleCharacter['gender'],
                                     })
                                   }
                                   options={[
@@ -2299,12 +2296,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                 />
                               </SettingsRow>
                               <SettingsRow label={_('Age')} className='pe-0 py-1'>
-                                <SettingsSelect
+                                <RoleSelect
+                                  variant='row'
                                   value={character.age || ''}
                                   ariaLabel={_('Age')}
-                                  onChange={(event) =>
+                                  onChange={(value) =>
                                     updateCharacter(envConfig, table.id, character.id, {
-                                      age: event.target.value as TTSRoleAge,
+                                      age: value as TTSRoleAge,
                                     })
                                   }
                                   options={[
@@ -2317,14 +2315,13 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                 />
                               </SettingsRow>
                               <SettingsRow label={_('Voice')} className='pe-0 py-1'>
-                                <SettingsSelect
+                                <RoleSelect
+                                  variant='row'
                                   value={voiceOptionValue(voice)}
                                   ariaLabel={_('Voice')}
-                                  onChange={(event) => {
+                                  onChange={(value) => {
                                     const picked = voiceChoices.find(
-                                      (item) =>
-                                        `${item.engineId}\u0000${item.voice.id}` ===
-                                        event.target.value,
+                                      (item) => `${item.engineId}\u0000${item.voice.id}` === value,
                                     );
                                     // Carry the voice's current style with the
                                     // pick: without it the row cannot show what

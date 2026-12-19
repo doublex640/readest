@@ -1,6 +1,6 @@
 // @vitest-environment happy-dom
 import { afterEach, describe, expect, it, vi } from 'vitest';
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import type { TTSRolePoolItem } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import type { VoiceStyleSettings } from '@/services/tts/voiceStyleSettings';
@@ -78,6 +78,26 @@ const renderEditor = (item: TTSRolePoolItem, settings = styleSettings()) => {
   return { onSave, settings };
 };
 
+// L208: the editor's dropdowns are in-page listboxes (`RoleSelect`), not
+// native selects — open the trigger by its label, then pick an option from the
+// portalled listbox.
+const pick = (label: string, optionName: string) => {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  const list = screen.getByRole('listbox', { name: label });
+  fireEvent.click(within(list).getByRole('option', { name: optionName }));
+};
+
+const optionValues = (label: string) => {
+  fireEvent.click(screen.getByRole('button', { name: label }));
+  const list = screen.getByRole('listbox', { name: label });
+  const values = within(list)
+    .getAllByRole('option')
+    .map((option) => option.getAttribute('data-value'));
+  // Close without picking so the next query starts from the collapsed control.
+  fireEvent.keyDown(document, { key: 'Escape' });
+  return values;
+};
+
 describe('PoolItemEditor', () => {
   it('an engine without a style catalog gets neither style row', () => {
     renderEditor(baseItem());
@@ -96,7 +116,7 @@ describe('PoolItemEditor', () => {
     });
     const { onSave } = renderEditor(baseItem(), settings);
 
-    fireEvent.change(screen.getByLabelText('Voice Style'), { target: { value: 'cheerful' } });
+    pick('Voice Style', '开心');
     fireEvent.click(screen.getByText('Save'));
 
     expect(settings.setOption).toHaveBeenCalledWith('zh-CN-XiaoxiaoNeural', {
@@ -113,9 +133,7 @@ describe('PoolItemEditor', () => {
   it('picking another voice takes its name and gender along', () => {
     // 「未分配」 lifts the gender filter, so a male voice is reachable at all.
     const { onSave } = renderEditor(baseItem({ gender: '' }));
-    fireEvent.change(screen.getByLabelText('Voice'), {
-      target: { value: 'edge-tts\u0000zh-CN-YunxiNeural' },
-    });
+    pick('Voice', 'Yunxi · Edge TTS');
     fireEvent.click(screen.getByText('Save'));
     expect(onSave).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -138,7 +156,7 @@ describe('PoolItemEditor', () => {
     const { onSave } = renderEditor(item, settings);
 
     // Editable category still works, and nothing is cleared on the way out.
-    fireEvent.change(screen.getByLabelText('Voice Category'), { target: { value: 'dialogue' } });
+    pick('Voice Category', 'Generic Dialogue');
     fireEvent.click(screen.getByText('Save'));
 
     expect(settings.setOption).not.toHaveBeenCalled();
@@ -159,21 +177,18 @@ describe('PoolItemEditor', () => {
     fireEvent.change(screen.getByPlaceholderText('Voice name or style'), {
       target: { value: '聆伯松' },
     });
-    const options = Array.from((screen.getByLabelText('Voice') as HTMLSelectElement).options).map(
-      (option) => option.value,
-    );
     // The stored voice stays listed even though the search hides it, so the
     // select never shows a different voice than the one that will be saved.
-    expect(options).toEqual(['edge-tts\u0000zh-CN-XiaoxiaoNeural', 'plugin:xunfei\u0000xunfei-1']);
+    expect(optionValues('Voice')).toEqual([
+      'edge-tts\u0000zh-CN-XiaoxiaoNeural',
+      'plugin:xunfei\u0000xunfei-1',
+    ]);
   });
 
   it('without a keyword the voice list narrows to the chosen engine', () => {
     renderEditor(baseItem());
-    const options = Array.from((screen.getByLabelText('Voice') as HTMLSelectElement).options).map(
-      (option) => option.value,
-    );
     // Edge TTS is selected above; the plugin voice must not leak into the list.
-    expect(options).toEqual([
+    expect(optionValues('Voice')).toEqual([
       'edge-tts\u0000zh-CN-XiaoxiaoNeural',
       'edge-tts\u0000zh-CN-XiaoyiNeural',
     ]);
@@ -185,23 +200,15 @@ describe('PoolItemEditor', () => {
     renderEditor(baseItem({ voiceUri: 'zh-CN-YunxiNeural', name: 'Yunxi', gender: 'female' }));
     // Gender female narrows the list to the engine's female voices; the stored
     // male voice keeps a row so the select never lies about what is saved.
-    expect(
-      Array.from((screen.getByLabelText('Voice') as HTMLSelectElement).options).map(
-        (option) => option.value,
-      ),
-    ).toEqual([
+    expect(optionValues('Voice')).toEqual([
       'edge-tts\u0000zh-CN-YunxiNeural',
       'edge-tts\u0000zh-CN-XiaoxiaoNeural',
       'edge-tts\u0000zh-CN-XiaoyiNeural',
     ]);
-    fireEvent.change(screen.getByLabelText('Gender'), { target: { value: '' } });
+    pick('Gender', 'Unassigned');
     // 「未分配」 lifts the filter: every voice of the engine is listed in
     // catalog order, and the stored voice no longer needs its extra row.
-    expect(
-      Array.from((screen.getByLabelText('Voice') as HTMLSelectElement).options).map(
-        (option) => option.value,
-      ),
-    ).toEqual([
+    expect(optionValues('Voice')).toEqual([
       'edge-tts\u0000zh-CN-XiaoxiaoNeural',
       'edge-tts\u0000zh-CN-XiaoyiNeural',
       'edge-tts\u0000zh-CN-YunxiNeural',

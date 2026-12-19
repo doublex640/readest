@@ -22,12 +22,8 @@ import { randomFillPool } from '@/services/tts/poolRandom';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
 import ModalPortal from '@/components/ModalPortal';
-import {
-  BoxedList,
-  SettingsInput,
-  SettingsRow,
-  SettingsSelect,
-} from '@/components/settings/primitives';
+import { BoxedList, SettingsInput, SettingsRow } from '@/components/settings/primitives';
+import RoleSelect from './RoleSelect';
 import {
   AgeBadge,
   GenderMark,
@@ -480,21 +476,16 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
           </div>
         </div>
 
-        <select
-          aria-label={_('Voice Scheme')}
-          className='select select-sm eink-bordered mb-2 w-full text-xs'
+        <RoleSelect
+          variant='full'
+          ariaLabel={_('Voice Scheme')}
           value={activeScheme?.id ?? ''}
-          onChange={(event) => requestSwitch(event.target.value)}
-        >
-          <option value='' disabled={!!activeScheme}>
-            {_('Unsaved pool')}
-          </option>
-          {langSchemes.map((scheme) => (
-            <option key={scheme.id} value={scheme.id}>
-              {scheme.name}
-            </option>
-          ))}
-        </select>
+          onChange={requestSwitch}
+          options={[
+            { value: '', label: _('Unsaved pool'), disabled: !!activeScheme },
+            ...langSchemes.map((scheme) => ({ value: scheme.id, label: scheme.name })),
+          ]}
+        />
 
         <div className='text-base-content/55 flex flex-wrap items-center gap-x-3 gap-y-1 text-[0.72em]'>
           <span>{_('{{count}} voices', { count: currentItems.length })}</span>
@@ -545,10 +536,11 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
 
       <BoxedList title={_('Language')}>
         <SettingsRow label={_('Language')}>
-          <SettingsSelect
+          <RoleSelect
+            variant='row'
             value={lang.split('-')[0]!}
             ariaLabel={_('Language')}
-            onChange={(event) => onLangChange(event.target.value)}
+            onChange={onLangChange}
             options={languages.map((code) => ({ value: code, label: langLabel(code) || code }))}
           />
         </SettingsRow>
@@ -793,10 +785,11 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
       <>
         <BoxedList>
           <SettingsRow label={_('Engine')}>
-            <SettingsSelect
+            <RoleSelect
+              variant='row'
               value={engine}
               ariaLabel={_('Engine')}
-              onChange={(event) => setEngine(event.target.value)}
+              onChange={setEngine}
               options={[
                 { value: '', label: _('All') },
                 ...engines.map(([id, name]) => ({ value: id, label: name })),

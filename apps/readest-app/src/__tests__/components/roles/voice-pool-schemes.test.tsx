@@ -98,7 +98,12 @@ describe('pool schemes on the page', () => {
     renderPage();
     expect(screen.getByText('Unsaved changes')).toBeTruthy();
 
-    fireEvent.change(screen.getByLabelText('Voice Scheme'), { target: { value: idB } });
+    fireEvent.click(screen.getByRole('button', { name: 'Voice Scheme' }));
+    fireEvent.click(
+      within(screen.getByRole('listbox', { name: 'Voice Scheme' })).getByRole('option', {
+        name: 'B',
+      }),
+    );
 
     await waitFor(() => expect(screen.getByText('Unsaved changes in this pool')).toBeTruthy());
     // Nothing has moved yet: the pool still holds A's two entries minus one.

@@ -16,6 +16,7 @@ import {
   voiceAgeOf,
 } from '@/services/tts/voiceAge';
 import { langLabel, type FlatVoice } from './roleUi';
+import RoleSelect from './RoleSelect';
 
 // LOCAL CUSTOMIZATION (not upstream): inline editor for one pool entry.
 //
@@ -56,8 +57,6 @@ const Field: React.FC<{ label: string; className?: string; children: React.React
   </label>
 );
 
-const controlClass =
-  'select select-sm h-8 w-full min-w-0 rounded-md border-base-300 bg-base-100 text-xs';
 const inputClass =
   'input input-sm h-8 w-full min-w-0 rounded-md border-base-300 bg-base-100 text-xs';
 
@@ -221,15 +220,14 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
     <div ref={rootRef} className='border-base-300/60 bg-base-200/40 border-t px-3 py-2.5'>
       <div className='grid grid-cols-2 gap-x-3 gap-y-2'>
         <Field label={_('Engine')}>
-          <select
-            className={controlClass}
+          <RoleSelect
+            variant='field'
             value={engineId}
-            aria-label={_('Engine')}
-            onChange={(event) => {
+            ariaLabel={_('Engine')}
+            onChange={(nextEngine) => {
               // Changing the engine drops the search term, so the list is not
               // still narrowed by a name from the previous engine.
               setQuery('');
-              const nextEngine = event.target.value;
               setEngineId(nextEngine);
               const stillThere = voices.some(
                 (voice) => voice.engineId === nextEngine && voice.voice.id === voiceUri,
@@ -239,35 +237,31 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
                 if (first) pickVoice(first);
               }
             }}
-          >
-            {engines.map(([id, name]) => (
-              <option key={id} value={id}>
-                {name}
-              </option>
-            ))}
-          </select>
+            options={engines.map(([id, name]) => ({ value: id, label: name }))}
+          />
         </Field>
 
         <Field label={_('Gender')}>
-          <select
-            className={controlClass}
+          <RoleSelect
+            variant='field'
             value={gender}
-            aria-label={_('Gender')}
-            onChange={(event) => {
-              const next = event.target.value as TTSRoleGender;
-              setGender(next);
+            ariaLabel={_('Gender')}
+            onChange={(next) => {
+              const nextGender = next as TTSRoleGender;
+              setGender(nextGender);
               // The bucket is defined by the gender: changing one to the
               // opposite sex moves the row to that bucket's candidate group
               // instead of leaving 「女声候选」 holding a male voice.
-              if (!poolCategoryAcceptsGender(category, next)) {
-                setCategory(poolCategoryForGender(next));
+              if (!poolCategoryAcceptsGender(category, nextGender)) {
+                setCategory(poolCategoryForGender(nextGender));
               }
             }}
-          >
-            <option value=''>{_('Unassigned')}</option>
-            <option value='female'>{_('Female')}</option>
-            <option value='male'>{_('Male')}</option>
-          </select>
+            options={[
+              { value: '', label: _('Unassigned') },
+              { value: 'female', label: _('Female') },
+              { value: 'male', label: _('Male') },
+            ]}
+          />
         </Field>
 
         <Field label={_('Search')} className='col-span-2'>
@@ -281,126 +275,114 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
         </Field>
 
         <Field label={_('Voice')} className='col-span-2'>
-          <select
-            className={controlClass}
+          <RoleSelect
+            variant='field'
             value={currentKey}
-            aria-label={_('Voice')}
-            onChange={(event) => {
+            ariaLabel={_('Voice')}
+            onChange={(next) => {
               const flat = voiceOptions.find(
-                (voice) => `${voice.engineId}\u0000${voice.voice.id}` === event.target.value,
+                (voice) => `${voice.engineId}\u0000${voice.voice.id}` === next,
               );
               if (flat) pickVoice(flat);
             }}
-          >
-            {!currentListed && (
-              <option value={currentKey}>
-                {selected
-                  ? `${selected.voice.name} · ${selected.engineName}`
-                  : `${item.name} · ${_('Voice engine not installed')}`}
-              </option>
-            )}
-            {voiceOptions.map((voice) => (
-              <option
-                key={`${voice.engineId}\u0000${voice.voice.id}`}
-                value={`${voice.engineId}\u0000${voice.voice.id}`}
-              >
-                {`${voice.voice.name} · ${voice.engineName}`}
-              </option>
-            ))}
-          </select>
+            options={[
+              ...(!currentListed
+                ? [
+                    {
+                      value: currentKey,
+                      label: selected
+                        ? `${selected.voice.name} · ${selected.engineName}`
+                        : `${item.name} · ${_('Voice engine not installed')}`,
+                    },
+                  ]
+                : []),
+              ...voiceOptions.map((voice) => ({
+                value: `${voice.engineId}\u0000${voice.voice.id}`,
+                label: `${voice.voice.name} · ${voice.engineName}`,
+              })),
+            ]}
+          />
         </Field>
 
         {hasStyleChoices && (
           <Field label={_('Voice Style')}>
-            <select
-              className={controlClass}
+            <RoleSelect
+              variant='field'
               value={style}
-              aria-label={_('Voice Style')}
-              onChange={(event) => setStyle(event.target.value)}
-            >
-              {styleOptions.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              ariaLabel={_('Voice Style')}
+              onChange={setStyle}
+              options={styleOptions.map((option) => ({
+                value: option.code,
+                label: option.label,
+              }))}
+            />
           </Field>
         )}
 
         {degrees && (
           <Field label={degreesLabel ?? _('Style Strength')}>
-            <select
-              className={controlClass}
+            <RoleSelect
+              variant='field'
               value={styleDegree}
-              aria-label={degreesLabel ?? _('Style Strength')}
-              onChange={(event) => setStyleDegree(event.target.value)}
-            >
-              {degrees.map((option) => (
-                <option key={option.code} value={option.code}>
-                  {option.label}
-                </option>
-              ))}
-            </select>
+              ariaLabel={degreesLabel ?? _('Style Strength')}
+              onChange={setStyleDegree}
+              options={degrees.map((option) => ({ value: option.code, label: option.label }))}
+            />
           </Field>
         )}
 
         <Field label={_('Voice Category')}>
-          <select
-            className={controlClass}
+          <RoleSelect
+            variant='field'
             value={category}
-            aria-label={_('Voice Category')}
-            onChange={(event) => setCategory(event.target.value as TTSRolePoolCategory)}
-          >
-            {ROLE_POOL_CATEGORIES.map((option) => {
+            ariaLabel={_('Voice Category')}
+            onChange={(next) => setCategory(next as TTSRolePoolCategory)}
+            options={ROLE_POOL_CATEGORIES.map((option) => {
               // A gender-mismatched bucket is not a destination: 「女声候选」
               // cannot hold a male voice, so the option says so instead of
               // letting the save produce a row the pool rejects.
               const fits = poolCategoryAcceptsGender(option.id, gender);
-              return (
-                <option key={option.id} value={option.id} disabled={!fits}>
-                  {_(option.label)}
-                  {fits ? '' : ` · ${_('gender mismatch')}`}
-                </option>
-              );
+              return {
+                value: option.id,
+                label: `${_(option.label)}${fits ? '' : ` · ${_('gender mismatch')}`}`,
+                disabled: !fits,
+              };
             })}
-          </select>
+          />
         </Field>
 
         <Field label={_('Language')}>
-          <select
-            className={controlClass}
+          <RoleSelect
+            variant='field'
             value={lang}
-            aria-label={_('Language')}
-            onChange={(event) => setLang(event.target.value)}
-          >
-            {(languages.includes(lang) || !lang ? languages : [lang, ...languages]).map((code) => (
-              <option key={code} value={code}>
-                {langLabel(code) || code}
-              </option>
-            ))}
-          </select>
+            ariaLabel={_('Language')}
+            onChange={setLang}
+            options={(languages.includes(lang) || !lang ? languages : [lang, ...languages]).map(
+              (code) => ({ value: code, label: langLabel(code) || code }),
+            )}
+          />
         </Field>
 
         {/* LOCAL CUSTOMIZATION (not upstream): the age band. Prefilled from the
             reference plugin's voice catalog; 「随机新增」 groups by it and the
             voice-assignment prompt is told about it. */}
         <Field label={_('Age')} className='col-span-2'>
-          <select
-            className={controlClass}
+          <RoleSelect
+            variant='field'
             value={age}
-            aria-label={_('Age')}
-            onChange={(event) => {
+            ariaLabel={_('Age')}
+            onChange={(next) => {
               ageTouched.current = true;
-              setAge(event.target.value as TTSRoleAge);
+              setAge(next as TTSRoleAge);
             }}
-          >
-            <option value=''>{_('Unknown')}</option>
-            {VOICE_AGES.map((option) => (
-              <option key={option} value={option}>
-                {_(VOICE_AGE_LABEL[option]!)}
-              </option>
-            ))}
-          </select>
+            options={[
+              { value: '', label: _('Unknown') },
+              ...VOICE_AGES.map((option) => ({
+                value: option,
+                label: _(VOICE_AGE_LABEL[option]!),
+              })),
+            ]}
+          />
         </Field>
       </div>
 
