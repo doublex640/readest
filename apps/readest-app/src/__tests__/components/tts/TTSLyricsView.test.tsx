@@ -54,12 +54,20 @@ const installLayout = () => {
   Object.defineProperty(HTMLElement.prototype, 'offsetHeight', {
     configurable: true,
     get(this: HTMLElement) {
-      return this.hasAttribute('data-lyric-line') ? lineHeight : 0;
+      if (this.hasAttribute('data-lyric-line')) return lineHeight;
+      // A sounding fragment is a text row inside its line: tag row (20px)
+      // above a 20px text row. Its own height drives the follow anchor.
+      if (this.hasAttribute('data-fragment-sounding')) return 20;
+      return 0;
     },
   });
   Object.defineProperty(HTMLElement.prototype, 'offsetTop', {
     configurable: true,
     get(this: HTMLElement) {
+      // The sounding run sits below the tag row, relative to its [relative]
+      // line — NOT to the scroller. This is the exact offset that broke the
+      // follow scroll when it was measured without the line's own offset.
+      if (this.hasAttribute('data-fragment-sounding')) return 20;
       if (!this.hasAttribute('data-lyric-line')) return 0;
       const all = Array.from(document.querySelectorAll('[data-lyric-line]'));
       return SPACER + all.indexOf(this) * lineHeight;
@@ -424,5 +432,33 @@ describe('TTSLyricsView', () => {
     expect(narrTags[1]!.style.backgroundColor).toBe('rgb(58, 58, 58)');
     expect(screen.getByText('第一部分：').className).toContain('font-semibold');
     expect(screen.getByText('八月的第一天……').className).not.toContain('font-semibold');
+  });
+
+  test('fragment mode still follows the voice to a non-zero scroll position', () => {
+    // Regression: the sounding run's offsetTop is relative to its [relative]
+    // line, not the scroller. Measuring it alone collapsed the follow target
+    // to ~0, so the sheet stopped scrolling in multi-role mode. The line's own
+    // offset must be added (same content-space coordinate as the centres).
+    const { rerender } = renderView({
+      lines: fragLines,
+      fragments: fragSplit,
+      activeIndex: 0,
+      activeMark: '1',
+    });
+    // Move the voice to line 2: line offset 180 + sounding row 20 + half row
+    // 10 = 210; the 200px viewport parks it at scrollTop 110. The broken
+    // version measured only the 20px run offset and collapsed the target to 0.
+    rerender(
+      <TTSLyricsView
+        {...defaults}
+        lines={fragLines}
+        fragments={fragSplit}
+        activeIndex={2}
+        activeMark='1~2'
+      />,
+    );
+    expect(scroller().scrollTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ top: 110, behavior: 'smooth' }),
+    );
   });
 });

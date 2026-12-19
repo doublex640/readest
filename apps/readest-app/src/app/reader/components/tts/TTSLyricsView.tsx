@@ -126,8 +126,18 @@ const TTSLyricsView = ({
       heights.push(node.offsetHeight);
     });
     // The sounding fragment (marked by the render) is the true follow target.
+    // It lives INSIDE a positioned [data-lyric-line], so its offsetTop is
+    // relative to that line, not to the scroller. Add the line's own offset
+    // (the same content-space coordinate centersRef uses); otherwise the
+    // follow target collapses to a few pixels and the sheet never scrolls.
     const sounding = el.querySelector<HTMLElement>('[data-fragment-sounding="true"]');
-    soundingCenterRef.current = sounding ? sounding.offsetTop + sounding.offsetHeight / 2 : null;
+    if (sounding) {
+      const line = sounding.closest<HTMLElement>('[data-lyric-line]');
+      const lineOffset = line ? line.offsetTop : 0;
+      soundingCenterRef.current = sounding.offsetTop + sounding.offsetHeight / 2 + lineOffset;
+    } else {
+      soundingCenterRef.current = null;
+    }
     const moved =
       centers.length !== centersRef.current.length ||
       centers.some((center, i) => center !== centersRef.current[i]);
