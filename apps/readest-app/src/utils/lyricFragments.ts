@@ -113,18 +113,13 @@ export const buildLyricFragments = (
   }
 
   const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), lang);
-  // `splitQuotedAttributionMarks` renames split runs from `N` to `N~k`. The
-  // head before `~` is the source line's mark name; map it back to a line index
-  // through `names` (real foliate names are not necessarily numeric).
-  const headOf = (markName: string): string => String(markName || '').split('~')[0] ?? '';
-  const lineIndexOf = (markName: string): number => {
-    const head = headOf(markName);
-    const byName = names.indexOf(head);
-    if (byName >= 0) return byName;
-    // Fallback for duplicate mark names across blocks: try numeric position.
-    const value = Number(head);
-    return Number.isFinite(value) && value >= 0 && value < lines.length ? value : -1;
-  };
+  // `splitQuotedAttributionMarks` renames split runs from `N` to `N~k`.
+  // IMPORTANT: foliate restarts mark names at "0" in EVERY block, so a name
+  // like "0" is NOT unique across the chapter. Grouping by name therefore
+  // piles every block's first sentence onto line 0 (the source of the wrong
+  // text in the sheet). Group by MARK ORDER instead: a main mark (no "~")
+  // starts the next line; a "~k" fragment belongs to the current line.
+  const isFragment = (markName: string): boolean => String(markName || '').includes('~');
 
   const sentences = marks.map((mark) => ({ name: mark.name, text: mark.text }));
   const carry = createRoleDetectCarry();
@@ -141,10 +136,16 @@ export const buildLyricFragments = (
       markName: string;
     }[]
   >();
+  let currentLine = -1;
   for (let index = 0; index < marks.length; index += 1) {
     const mark = marks[index]!;
     const item = detected[index];
-    const lineIndex = lineIndexOf(mark.name);
+    if (!isFragment(mark.name)) {
+      currentLine += 1;
+    } else if (currentLine < 0) {
+      currentLine = 0;
+    }
+    const lineIndex = currentLine;
     if (lineIndex < 0 || lineIndex >= lines.length) continue;
     const isNarration = !item?.dialogue;
     const roleId = isNarration ? '' : (item?.roleId ?? '');

@@ -382,4 +382,47 @@ describe('TTSLyricsView', () => {
     for (const line of lines) expect(screen.getByText(line)).toBeTruthy();
     expect(screen.queryByText('旁白')).toBeNull();
   });
+
+  test('only the active line lights up when mark names repeat across paragraphs', () => {
+    // foliate restarts mark names per paragraph; two lines can both be "0".
+    const repeated = [
+      {
+        fragments: [
+          {
+            text: '第一部分：',
+            speaker: '',
+            roleId: '',
+            isNarration: true,
+            continuation: false,
+            markName: '0',
+          },
+        ],
+      },
+      {
+        fragments: [
+          {
+            text: '八月的第一天……',
+            speaker: '',
+            roleId: '',
+            isNarration: true,
+            continuation: false,
+            markName: '0',
+          },
+        ],
+      },
+    ] as unknown as React.ComponentProps<typeof TTSLyricsView>['fragments'];
+    renderView({
+      lines: ['第一部分：', '八月的第一天……'],
+      fragments: repeated,
+      activeIndex: 0,
+      activeMark: '0',
+    });
+    // Line 0 is the spoken one: its narration tag is bright, its text bold.
+    const narrTags = screen.getAllByText('旁白');
+    expect(narrTags).toHaveLength(2);
+    expect(narrTags[0]!.style.backgroundColor).toBe('rgb(255, 255, 255)');
+    expect(narrTags[1]!.style.backgroundColor).toBe('rgb(58, 58, 58)');
+    expect(screen.getByText('第一部分：').className).toContain('font-semibold');
+    expect(screen.getByText('八月的第一天……').className).not.toContain('font-semibold');
+  });
 });

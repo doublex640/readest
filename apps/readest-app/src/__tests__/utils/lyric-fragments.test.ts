@@ -71,4 +71,31 @@ describe('buildLyricFragments', () => {
   test('empty lines yields empty result', () => {
     expect(buildLyricFragments([], tables)).toEqual([]);
   });
+
+  test('duplicate mark names across paragraphs stay on their own line', () => {
+    // foliate restarts mark names at "0" in every block: lines from different
+    // paragraphs can share a name. Grouping by name would pile them all onto
+    // line 0; grouping by mark order keeps each line's text intact.
+    const lines = ['“你好。”', '“你也好。”'];
+    const result = buildLyricFragments(lines, tables, 'zh-CN', ['0', '0']);
+    expect(result).toHaveLength(2);
+    expect(result[0]!.fragments[0]!.text).toBe('“你好。”');
+    expect(result[1]!.fragments[0]!.text).toBe('“你也好。”');
+    expect(result[0]!.fragments[0]!.markName).toBe('0');
+    expect(result[1]!.fragments[0]!.markName).toBe('0');
+  });
+
+  test('a split fragment keeps its own line even with a repeated name', () => {
+    const lines = ['“别胡说八道了，”弗农姨父说，“根本就没有站台。”', '“你好。”'];
+    // Both blocks start at "0"; the first line splits into 3 runs.
+    const result = buildLyricFragments(lines, tables, 'zh-CN', ['0', '0']);
+    expect(result[0]!.fragments.length).toBe(3);
+    expect(result[1]!.fragments.length).toBe(1);
+    expect(result[0]!.fragments.map((f) => f.text)).toEqual([
+      '“别胡说八道了，”',
+      '弗农姨父说，',
+      '“根本就没有站台。”',
+    ]);
+    expect(result[1]!.fragments[0]!.text).toBe('“你好。”');
+  });
 });

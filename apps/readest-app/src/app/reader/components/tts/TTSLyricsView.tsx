@@ -132,7 +132,10 @@ const TTSLyricsView = ({
 
   useLayoutEffect(() => {
     measure();
-  }, [lines, halfHeight, fontSize, measure]);
+    // Fragment rows are taller (a tag line above the text); when the split
+    // arrives or changes, the measured centres must be recomputed or the
+    // follow scroll parks the spoken line using stale single-line geometry.
+  }, [lines, fragments, halfHeight, fontSize, measure]);
 
   // Watch the content box, not just the viewport: a narrower window re-wraps
   // every sentence and moves every centre, while the scroller's own height —
@@ -320,7 +323,12 @@ const TTSLyricsView = ({
                   // sounding run is the one whose mark name matches the spoken
                   // mark; only it gets the bright tag and bold text.
                   (fragments![index]?.fragments ?? []).map((fragment, fragmentIndex) => {
-                    const sounding = !!activeMark && fragment.markName === activeMark;
+                    // markName repeats across paragraphs (foliate restarts at
+                    // "0" per block), so it alone cannot identify the sounding
+                    // run: gate on the sentence index too. activeIndex is the
+                    // global timeline index and is 1:1 with `lines`.
+                    const sounding =
+                      index === activeIndex && !!activeMark && fragment.markName === activeMark;
                     return (
                       <div key={fragmentIndex} className='mb-1 last:mb-0'>
                         {fragment.continuation && !fragment.isNarration ? (
