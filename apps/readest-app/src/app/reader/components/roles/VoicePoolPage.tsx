@@ -243,21 +243,29 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     toast('success', _('Saved as a new scheme'));
   };
 
-  const commitEmpty = (saveCopy: boolean) => {
+  const commitEmpty = () => {
     if (!emptyPrompt) return;
     const error = schemeNameError(emptyPrompt.name);
     if (error) {
       setEmptyPrompt({ ...emptyPrompt, error });
       return;
     }
+    // L206: 「新建」 first keeps the previous scheme safe without asking for a
+    // save-as name: a dirty active scheme is saved back into itself; an unsaved
+    // pool with no scheme yet is kept as an automatic copy before the reset.
+    const dirty = !!activeScheme && schemeDirty;
+    if (dirty) updatePoolScheme(envConfig, langCode);
+    const saveCopy = !activeScheme && currentItems.length > 0;
     if (!createEmptyPoolScheme(envConfig, langCode, emptyPrompt.name, { saveCopy })) return;
     setEmptyPrompt(null);
     setEditing('');
     toast(
       'success',
-      saveCopy
-        ? _('Copied the pool, then created an empty scheme')
-        : _('Empty scheme created and the pool cleared'),
+      dirty
+        ? _('Saved “{{name}}”, then created an empty scheme', { name: activeScheme!.name })
+        : saveCopy
+          ? _('Copied the pool, then created an empty scheme')
+          : _('Empty scheme created and the pool cleared'),
     );
   };
 
@@ -457,15 +465,17 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
               className='btn btn-ghost border-base-300 h-8 border px-2.5 text-xs'
               onClick={() => setEmptyPrompt({ name: '', error: '' })}
             >
-              {_('New empty scheme')}
+              {_('New')}
             </button>
             <button
               type='button'
-              className='btn btn-ghost h-8 px-2 text-xs text-error'
+              aria-label={_('Delete scheme')}
+              title={_('Delete scheme')}
+              className='btn btn-ghost h-8 px-2 text-error'
               disabled={!activeScheme}
               onClick={() => setDeletePrompt(true)}
             >
-              {_('Delete')}
+              <MdDelete className='h-4 w-4' />
             </button>
           </div>
         </div>
@@ -933,7 +943,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         <ModalPortal>
           <dialog className='modal modal-open' aria-modal='true'>
             <div className='modal-box max-w-md'>
-              <h3 className='text-base font-semibold'>{_('Save as new scheme')}</h3>
+              <h3 className='text-base font-semibold'>{_('Save as')}</h3>
               <p className='text-base-content/70 mt-2 text-sm'>
                 {_('Saves the current pool as a new scheme. The active one stays as it is.')}
               </p>
@@ -955,7 +965,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                   {_('Cancel')}
                 </button>
                 <button className='btn btn-contrast btn-sm' onClick={commitSaveAs}>
-                  {_('Save as new scheme')}
+                  {_('Save as')}
                 </button>
               </div>
             </div>
@@ -973,7 +983,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         <ModalPortal>
           <dialog className='modal modal-open' aria-modal='true'>
             <div className='modal-box max-w-md'>
-              <h3 className='text-base font-semibold'>{_('New empty scheme')}</h3>
+              <h3 className='text-base font-semibold'>{_('New scheme')}</h3>
               <p className='text-base-content/70 mt-2 text-sm'>
                 {_(
                   'This creates an empty scheme and clears the {{count}} voices of the current pool. Character assignments are not affected.',
@@ -992,11 +1002,8 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                 <button className='btn btn-ghost btn-sm' onClick={() => setEmptyPrompt(null)}>
                   {_('Cancel')}
                 </button>
-                <button className='btn btn-sm' onClick={() => commitEmpty(true)}>
-                  {_('Keep a copy first, then clear')}
-                </button>
-                <button className='btn btn-contrast btn-sm' onClick={() => commitEmpty(false)}>
-                  {_('Create and clear')}
+                <button className='btn btn-contrast btn-sm' onClick={commitEmpty}>
+                  {_('New')}
                 </button>
               </div>
             </div>

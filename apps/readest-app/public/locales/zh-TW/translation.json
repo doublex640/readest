@@ -3558,5 +3558,9 @@
   "Scope: every character in this book’s table ({{count}} characters).": "範圍：本書角色表的所有角色（{{count}} 個）。",
   "Scope: the whole book (all {{count}} sections).": "範圍：全書（共 {{count}} 節）。",
   "This step runs locally and sends no AI request.": "此步驟在本機執行，不傳送 AI 請求。",
-  "Not a person’s name (speech fragment)": "不是人名（對白片段）"
+  "Not a person’s name (speech fragment)": "不是人名（對白片段）",
+  "New": "新建",
+  "New scheme": "新建方案",
+  "Save as": "另存為",
+  "Saved “{{name}}”, then created an empty scheme": "已儲存「{{name}}」，並新建空方案"
 }

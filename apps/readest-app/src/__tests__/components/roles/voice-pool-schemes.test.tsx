@@ -5,7 +5,7 @@
  * first — that prompt is the only thing standing between an edit and its
  * silent loss.
  */
-import { cleanup, fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
@@ -134,7 +134,7 @@ describe('pool schemes on the page', () => {
     const id = store().globalConfig.poolSchemeByLang!['zh']!;
 
     renderPage();
-    fireEvent.click(screen.getByText('Delete'));
+    fireEvent.click(screen.getByLabelText('Delete scheme'));
     await waitFor(() => expect(screen.getByText('Delete scheme')).toBeTruthy());
     expect(store().globalConfig.poolSchemes).toHaveLength(1);
 
@@ -143,5 +143,67 @@ describe('pool schemes on the page', () => {
     expect(store().globalConfig.poolSchemeByLang?.['zh']).toBeUndefined();
     expect(id).toBeTruthy();
     expect(poolItemsForLang(store().globalConfig.pool, 'zh')).toHaveLength(1);
+  });
+
+  it('「New」 auto-saves a dirty active scheme before creating the new empty one', async () => {
+    store().addPoolItems(ENV, [item('a', 'narrator')]);
+    store().savePoolSchemeAs(ENV, 'zh', 'A');
+    store().addPoolItems(ENV, [item('b', 'female')]);
+
+    renderPage();
+    fireEvent.click(screen.getByText('New'));
+    const dialog = screen.getByText('New scheme').closest('dialog')!;
+    expect(within(dialog).getByText('Cancel')).toBeTruthy();
+    fireEvent.change(within(dialog).getByLabelText('Scheme name'), {
+      target: { value: 'B' },
+    });
+    fireEvent.click(within(dialog).getByText('New', { selector: 'button' }));
+
+    await waitFor(() => expect(store().globalConfig.poolSchemes).toHaveLength(2));
+    const schemes = store().globalConfig.poolSchemes!;
+    const a = schemes.find((scheme) => scheme.name === 'A')!;
+    const b = schemes.find((scheme) => scheme.name === 'B')!;
+    expect(a.items.map((entry) => entry.voiceUri)).toEqual(['a', 'b']);
+    expect(b.items).toEqual([]);
+    expect(store().globalConfig.poolSchemeByLang?.['zh']).toBe(b.id);
+    expect(poolItemsForLang(store().globalConfig.pool, 'zh')).toHaveLength(0);
+  });
+
+  it('「New」 keeps an unsaved pool as an automatic copy when no scheme exists yet', async () => {
+    store().addPoolItems(ENV, [item('a', 'narrator')]);
+
+    renderPage();
+    fireEvent.click(screen.getByText('New'));
+    const dialog = screen.getByText('New scheme').closest('dialog')!;
+    fireEvent.change(within(dialog).getByLabelText('Scheme name'), {
+      target: { value: 'B' },
+    });
+    fireEvent.click(within(dialog).getByText('New', { selector: 'button' }));
+
+    await waitFor(() => expect(store().globalConfig.poolSchemes).toHaveLength(2));
+    const schemes = store().globalConfig.poolSchemes!;
+    const copy = schemes.find((scheme) => scheme.name === 'B 副本')!;
+    const b = schemes.find((scheme) => scheme.name === 'B')!;
+    expect(copy.items.map((entry) => entry.voiceUri)).toEqual(['a']);
+    expect(b.items).toEqual([]);
+    expect(store().globalConfig.poolSchemeByLang?.['zh']).toBe(b.id);
+  });
+
+  it('labels the save-as dialog title and button “Save as”', async () => {
+    store().addPoolItems(ENV, [item('a', 'narrator')]);
+
+    renderPage();
+    fireEvent.click(screen.getByText('Save as…'));
+    const dialog = screen
+      .getByText('Saves the current pool as a new scheme. The active one stays as it is.')
+      .closest('dialog')!;
+    expect(within(dialog).getByText('Save as', { selector: 'h3' }).textContent).toBe('Save as');
+    fireEvent.change(within(dialog).getByLabelText('Scheme name'), {
+      target: { value: 'C' },
+    });
+    fireEvent.click(within(dialog).getByText('Save as', { selector: 'button' }));
+
+    await waitFor(() => expect(store().globalConfig.poolSchemes).toHaveLength(1));
+    expect(store().globalConfig.poolSchemes![0]!.name).toBe('C');
   });
 });

@@ -3783,5 +3783,9 @@
   "Deleted {{count}} characters": "已删除 {{count}} 个角色",
   "Search name, alias or voice": "搜索名称、别名或音色",
   "No characters match “{{query}}”": "没有匹配“{{query}}”的角色",
-  "Delete character “{{name}}”? Their voice assignment will also be removed.": "确定删除角色“{{name}}”吗？删除后该角色的音色分配也会一并移除。"
+  "Delete character “{{name}}”? Their voice assignment will also be removed.": "确定删除角色“{{name}}”吗？删除后该角色的音色分配也会一并移除。",
+  "New": "新建",
+  "New scheme": "新建方案",
+  "Save as": "另存为",
+  "Saved “{{name}}”, then created an empty scheme": "已保存“{{name}}”，并新建空方案"
 }

@@ -537,5 +537,9 @@
   "Chapter scan stopped — everything already recognised is kept": "Chapter scan stopped — everything already recognised is kept",
   "Chapter scan finished: {{scanned}} scanned, {{cached}} already done": "Chapter scan finished: {{scanned}} scanned, {{cached}} already done",
   "Scope: the whole book (all {{count}} sections), or the open chapter only.": "Scope: the whole book (all {{count}} sections), or the open chapter only.",
-  "AI recognition finished · voice assignment skipped — no voices were written": "AI recognition finished · voice assignment skipped — no voices were written"
+  "AI recognition finished · voice assignment skipped — no voices were written": "AI recognition finished · voice assignment skipped — no voices were written",
+  "New": "New",
+  "New scheme": "New scheme",
+  "Save as": "Save as",
+  "Saved “{{name}}”, then created an empty scheme": "Saved “{{name}}”, then created an empty scheme"
 }
