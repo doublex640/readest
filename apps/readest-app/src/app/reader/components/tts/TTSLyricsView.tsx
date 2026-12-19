@@ -6,6 +6,8 @@ import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { PageInfo } from '@/types/book';
 import { eventDispatcher } from '@/utils/event';
 import { lyricIndexAtCenter, lyricScrollTopFor } from '@/utils/ttsLyrics';
+import type { LyricFragment, LyricLineFragments } from '@/utils/lyricFragments';
+import { lyricColorPair, NARRATION_ON, NARRATION_OFF } from '@/utils/lyricColors';
 
 // How long the sheet stays parked where the reader left it before sliding back
 // to the sentence being spoken. Every scroll event re-arms it, so a flick with
@@ -18,9 +20,36 @@ const COMMIT_WATCHDOG_MS = 15000;
 // so it waits for the drag to settle instead of firing per line crossed.
 const PAGE_LOOKUP_DEBOUNCE_MS = 150;
 
+// Inline style for a speaker/narration tag. Sounding runs use the bright pair
+// (narration: white), idle runs the dark pair (narration: grey). A dialogue run
+// with no resolved role falls back to a neutral pill rather than a wrong name.
+const fragmentTagStyle = (
+  fragment: LyricFragment,
+  sounding: boolean,
+  roleColorKeys?: Record<string, string>,
+): React.CSSProperties => {
+  if (fragment.isNarration) {
+    return sounding
+      ? { backgroundColor: NARRATION_ON.bg, color: NARRATION_ON.fg }
+      : { backgroundColor: NARRATION_OFF.bg, color: NARRATION_OFF.fg };
+  }
+  const pair = lyricColorPair(roleColorKeys?.[fragment.roleId]);
+  if (!pair) return { backgroundColor: '#3a3a3e', color: '#e8e8ea' };
+  return sounding
+    ? { backgroundColor: pair.onBg, color: pair.onFg }
+    : { backgroundColor: pair.offBg, color: pair.offFg };
+};
+
 type TTSLyricsViewProps = {
   lines: string[];
+  // Optional per-line speaker/narration split (multi-role on). Absent => the
+  // original sentence-level rendering, unchanged.
+  fragments?: LyricLineFragments[];
+  // roleId -> palette key, for the tag colours assigned by the sheet.
+  roleColorKeys?: Record<string, string>;
   activeIndex: number;
+  // Current spoken mark name (e.g. "12~1"), for fragment-level highlighting.
+  activeMark?: string;
   // Lines inside the A-B repeat span.
   loopRange: { start: number; end: number } | null;
   buffering: boolean;
@@ -43,7 +72,10 @@ const TTSLyricsView = ({
   fill = false,
   fontSize = 14,
   lines,
+  fragments,
+  roleColorKeys,
   activeIndex,
+  activeMark = '',
   loopRange,
   buffering,
   isEink,
@@ -235,6 +267,10 @@ const TTSLyricsView = ({
   }, [rowIndex, onGetLyricPage]);
 
   const fadeMask = 'linear-gradient(to bottom, transparent, #000 16%, #000 84%, transparent)';
+  // Multi-role fragment view is enabled only when the caller supplied a split
+  // for every line. With casting off, `fragments` is undefined and every line
+  // keeps the exact original sentence-level rendering below.
+  const useFragments = !!fragments && fragments.length === lines.length;
 
   return (
     <div className={clsx('relative min-h-24 w-full flex-1', !fill && 'sm:h-56 sm:flex-none')}>
@@ -269,13 +305,62 @@ const TTSLyricsView = ({
                 // page number and play button already flank it, and a box drawn
                 // round a five-row sentence reads as clutter.
                 index === activeIndex
-                  ? 'text-base-content not-eink:bg-base-200 eink-bordered font-semibold'
+                  ? useFragments
+                    ? // Fragment view: weight is decided per run; the line only
+                      // gets a soft bed so the reader sees which sentence is up.
+                      'not-eink:bg-base-200/60 eink-bordered'
+                    : 'text-base-content not-eink:bg-base-200 eink-bordered font-semibold'
                   : index === rowIndex
                     ? 'text-base-content/70'
                     : 'text-base-content/40',
               )}
             >
-              {line || ' '}
+              {useFragments
+                ? // Multi-role: render the line as speaker/narration runs. The
+                  // sounding run is the one whose mark name matches the spoken
+                  // mark; only it gets the bright tag and bold text.
+                  (fragments![index]?.fragments ?? []).map((fragment, fragmentIndex) => {
+                    const sounding = !!activeMark && fragment.markName === activeMark;
+                    return (
+                      <div key={fragmentIndex} className='mb-1 last:mb-0'>
+                        {fragment.continuation && !fragment.isNarration ? (
+                          // Continued dialogue by the same speaker: a faint dot
+                          // in the tag gutter, brightened while it is sounding.
+                          <div className='flex h-5 items-center'>
+                            <span
+                              aria-hidden
+                              className='ms-1 inline-block rounded-full'
+                              style={{
+                                width: 6,
+                                height: 6,
+                                backgroundColor: lyricColorPair(roleColorKeys?.[fragment.roleId])
+                                  ?.onBg,
+                                opacity: sounding ? 1 : 0.42,
+                              }}
+                            />
+                          </div>
+                        ) : (
+                          <div className='flex h-5 items-center'>
+                            <span
+                              className='inline-block rounded-md px-2 py-0.5 text-[10px] font-semibold leading-none'
+                              style={fragmentTagStyle(fragment, sounding, roleColorKeys)}
+                            >
+                              {fragment.isNarration ? '旁白' : fragment.speaker}
+                            </span>
+                          </div>
+                        )}
+                        <div
+                          className={clsx(
+                            'text-center leading-snug',
+                            sounding ? 'text-base-content font-semibold' : 'text-base-content/40',
+                          )}
+                        >
+                          {fragment.text}
+                        </div>
+                      </div>
+                    );
+                  })
+                : line || ' '}
               {loopRange && index >= loopRange.start && index <= loopRange.end && (
                 // A rule down the start gutter, lettered where the span begins
                 // and ends.

@@ -1,0 +1,203 @@
+// LOCAL CUSTOMIZATION (2026-12-19): speaker/narration fragments for the TTS
+// lyric sheet. The朗读 layer already splits a sentence into per-speaker marks
+// (splitQuotedAttributionMarks) and resolves who says each run
+// (detectRolesInParagraph). This module reuses those exact functions so the
+// lyric page's labels can never disagree with the voice actually heard.
+//
+// It is a pure function over text + role tables: no DOM, no controller state,
+// no persistence. Fully unit-testable. Callers pass the same `lines` and role
+// source that playback uses, so a fragment's speaker is the same name the
+// voice resolver used for that mark.
+
+import type { TTSRoleTable } from '@/types/book';
+import { detectRolesInParagraph, createRoleDetectCarry } from '@/services/tts/roleDetect';
+import { parseSSMLMarks, splitQuotedAttributionMarks } from '@/utils/ssml';
+
+// One spoken run inside a lyric line. `speaker` is the resolved character name,
+// '' for narration. `continuation` means "same speaker as the previous run of
+// this line (or the previous line), so show a dot instead of the full name".
+export type LyricFragment = {
+  text: string;
+  speaker: string;
+  roleId: string;
+  isNarration: boolean;
+  continuation: boolean;
+  // The playback mark name this run is spoken under (e.g. "12" or "12~1"),
+  // used by the lyric sheet to highlight the exact run being read.
+  markName: string;
+};
+
+// Fragments of one lyric line, aligned 1:1 with the `lines` array passed in.
+// Every line gets at least one fragment, so callers can index freely.
+export type LyricLineFragments = { fragments: LyricFragment[] };
+
+// Build the SSML that mirrors what playback preprocesses for the section. When
+// the caller supplies the real foliate mark names (timeline.sentenceAt(i).markName)
+// the resulting fragments carry those exact names, so the lyric sheet can
+// match getCurrentLyricMark() to the run being read. Fallback to 0-based local
+// names for callers (tests, direct-speak without a timeline) that have none.
+const lineSSML = (lines: string[], markNames?: readonly string[]): string =>
+  `<speak xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN">${lines
+    .map(
+      (text, index) =>
+        `<mark name="${escapeSSML(markNames?.[index] ?? String(index))}"/>${escapeSSML(text)}`,
+    )
+    .join('')}</speak>`;
+
+const escapeSSML = (text: string): string =>
+  String(text ?? '')
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;');
+
+// Resolve a detected item's display name. `DetectedRole.name` is the MARK name
+// (e.g. "0", "0~1"), never the character — the character is `roleId`. Look it
+// up in the tables so the label matches the cast card. Falls back to '' when
+// the run is dialogue with no resolved role (generic dialogue bucket), so the
+// caller shows no label rather than a wrong one.
+const displayName = (roleId: string, tables: readonly TTSRoleTable[]): string => {
+  if (!roleId) return '';
+  for (const table of tables) {
+    const found = table.characters.find((character) => character.id === roleId);
+    if (found?.name) return found.name;
+  }
+  return '';
+};
+
+/**
+ * Split display lyric lines into speaker/narration fragments.
+ *
+ * The whole `lines` array is fed through the same split + detect pipeline
+ * playback uses, with a single carry so a quote left open at one line keeps
+ * the following lines' speaker — exactly the rule playback applies across
+ * paragraphs. AI speaker answers (`speakerMap`) are applied on top with the
+ * same helper playback uses, so the label agrees with the heard voice.
+ *
+ * Note: AI speaker answers (speakerMap) are intentionally NOT applied here.
+ * Playback applies them through a paragraph-key lookup that depends on the
+ * exact preprocessed SSML; guessing that key here could label a line with a
+ * speaker different from the voice actually heard. Display stays on the rule
+ * layer, which is deterministic over the same text the reader sees.
+ *
+ * @param lines     normalized lyric lines (one sentence per line, as getLyrics)
+ * @param tables    active role tables for the book
+ * @param lang      language tag for the SSML wrapper
+ * @param markNames optional real foliate mark names, one per line; when given,
+ *                  fragments carry these so the sheet can match spoken marks
+ */
+export const buildLyricFragments = (
+  lines: readonly string[],
+  tables: readonly TTSRoleTable[],
+  lang = 'zh-CN',
+  markNames?: readonly string[],
+): LyricLineFragments[] => {
+  if (!lines.length) return [];
+  const localNames = lines.map((_, index) => String(index));
+  const names = markNames?.length === lines.length ? markNames.map(String) : localNames;
+  const ssml = lineSSML(lines as string[], names).replace('xml:lang="zh-CN"', `xml:lang="${lang}"`);
+  // With no cast there is nothing to label: one narration fragment per line so
+  // callers need no special case.
+  if (!tables.length) {
+    return lines.map((text, index) => ({
+      fragments: [
+        {
+          text: String(text || ' '),
+          speaker: '',
+          roleId: '',
+          isNarration: true,
+          continuation: false,
+          markName: names[index] ?? String(index),
+        },
+      ],
+    }));
+  }
+
+  const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), lang);
+  // `splitQuotedAttributionMarks` renames split runs from `N` to `N~k`. The
+  // head before `~` is the source line's mark name; map it back to a line index
+  // through `names` (real foliate names are not necessarily numeric).
+  const headOf = (markName: string): string => String(markName || '').split('~')[0] ?? '';
+  const lineIndexOf = (markName: string): number => {
+    const head = headOf(markName);
+    const byName = names.indexOf(head);
+    if (byName >= 0) return byName;
+    // Fallback for duplicate mark names across blocks: try numeric position.
+    const value = Number(head);
+    return Number.isFinite(value) && value >= 0 && value < lines.length ? value : -1;
+  };
+
+  const sentences = marks.map((mark) => ({ name: mark.name, text: mark.text }));
+  const carry = createRoleDetectCarry();
+  const detected = detectRolesInParagraph(sentences, tables, carry);
+
+  // Group the flat detected array back under its source line, in mark order.
+  const byLine = new Map<
+    number,
+    {
+      text: string;
+      speaker: string;
+      roleId: string;
+      isNarration: boolean;
+      markName: string;
+    }[]
+  >();
+  for (let index = 0; index < marks.length; index += 1) {
+    const mark = marks[index]!;
+    const item = detected[index];
+    const lineIndex = lineIndexOf(mark.name);
+    if (lineIndex < 0 || lineIndex >= lines.length) continue;
+    const isNarration = !item?.dialogue;
+    const roleId = isNarration ? '' : (item?.roleId ?? '');
+    const speaker = isNarration ? '' : displayName(roleId, tables);
+    const bucket = byLine.get(lineIndex) ?? [];
+    bucket.push({
+      text: String(mark.text || '').trim() || ' ',
+      speaker,
+      roleId,
+      isNarration,
+      markName: mark.name,
+    });
+    byLine.set(lineIndex, bucket);
+  }
+
+  // Mark continuation: a narration run is ALWAYS labelled (never a dot). A
+  // dialogue run is a dot when the previous run in reading order was dialogue
+  // by the same speaker; otherwise it starts a new label.
+  let prevSpeaker = '';
+  let prevWasNarration = true;
+  const result: LyricLineFragments[] = [];
+  for (let lineIndex = 0; lineIndex < lines.length; lineIndex += 1) {
+    const bucket = byLine.get(lineIndex);
+    if (!bucket?.length) {
+      result.push({
+        fragments: [
+          {
+            text: String(lines[lineIndex] || ' '),
+            speaker: '',
+            roleId: '',
+            isNarration: true,
+            continuation: false,
+            markName: names[lineIndex] ?? String(lineIndex),
+          },
+        ],
+      });
+      prevSpeaker = '';
+      prevWasNarration = true;
+      continue;
+    }
+    const fragments = bucket.map((part) => {
+      const continuation =
+        !part.isNarration && !prevWasNarration && !!part.speaker && part.speaker === prevSpeaker;
+      prevSpeaker = part.isNarration ? '' : part.speaker;
+      prevWasNarration = part.isNarration;
+      return { ...part, continuation };
+    });
+    result.push({ fragments });
+  }
+  return result;
+};
+
+// Kept exported for callers that want to detect the "no labels at all" case
+// without importing the role store.
+export const hasAnySpeaker = (lines: readonly LyricLineFragments[]): boolean =>
+  lines.some((line) => line.fragments.some((fragment) => !!fragment.speaker));

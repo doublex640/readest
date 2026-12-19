@@ -1450,6 +1450,12 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     return ttsControllerRef.current?.getCurrentLyricIndex() ?? -1;
   }, []);
 
+  // L210: the spoken mark name (possibly a split fragment like "12~1") so the
+  // lyric sheet can light the exact run being read in multi-role mode.
+  const handleGetLyricActiveMark = useCallback(() => {
+    return ttsControllerRef.current?.getCurrentLyricMark?.() ?? '';
+  }, []);
+
   // Only while a session exists; an idle reader polls nothing.
   useEffect(() => {
     if (!showIndicator) {
@@ -1787,6 +1793,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     handleSupportsPlaybackInfo,
     handleGetLyrics,
     handleGetLyricActiveIndex,
+    handleGetLyricActiveMark,
     handleGetLyricPage,
     handlePlayFromLyric,
     audioTransport,

@@ -39,6 +39,7 @@ import { useBookProgress } from '@/store/readerProgressStore';
 import { useBookData } from '@/store/bookDataStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getActiveRoleVoiceConfig, useTTSRoleStore } from '@/store/ttsRoleStore';
+import { assignLyricColorKeys } from '@/utils/lyricColors';
 import { setReaderToolsVisibility } from '@/app/reader/components/ReaderToolsDialog';
 import { TranslationFunc, useTranslation } from '@/hooks/useTranslation';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
@@ -236,6 +237,8 @@ type TTSPlayerSheetProps = {
   buffering: boolean;
   onGetLyrics: () => Promise<TTSLyrics | null>;
   onGetActiveIndex: () => number;
+  // L210: optional; the current spoken mark name for fragment-level highlight.
+  onGetActiveMark?: () => string;
   onGetLyricPage: (index: number) => Promise<PageInfo | null>;
   onPlayFromLyric: (index: number) => Promise<void>;
   downloads: UseTTSDownloadsResult;
@@ -289,6 +292,7 @@ const TTSPlayerSheet = ({
   buffering,
   onGetLyrics,
   onGetActiveIndex,
+  onGetActiveMark,
   onGetLyricPage,
   onPlayFromLyric,
   downloads,
@@ -445,6 +449,7 @@ const TTSPlayerSheet = ({
     enabled: supportsLyrics && isOpen,
     onGetLyrics,
     onGetActiveIndex,
+    onGetActiveMark,
   });
   // Committed up front on capability alone so the sheet does not flip layouts a
   // frame after opening; `unavailable` only pulls it back for the sections that
@@ -483,6 +488,46 @@ const TTSPlayerSheet = ({
   }, [bookKey, roleBookConfig, roleGlobalConfig]);
   const roleEnabled = role.enabled;
   const roleCount = role.count;
+  // L210: roleId -> palette key for the lyric tags. Derived from the same
+  // tables the colour-assignment effect writes to; recomputes when those land.
+  const roleColorKeys = useMemo(() => {
+    try {
+      const { tables } = getActiveRoleVoiceConfig(bookKey);
+      const map: Record<string, string> = {};
+      for (const table of tables) {
+        for (const character of table.characters) {
+          if (character.color) map[character.id] = character.color;
+        }
+      }
+      return map;
+    } catch {
+      return {};
+    }
+  }, [bookKey, roleBookConfig, roleGlobalConfig]);
+  // L210: give every role a stable lyric-tag colour once. Assignment is random
+  // but persisted on the character's `color` field, so a book keeps the same
+  // colours across sessions and devices. Only empty keys are filled, so a
+  // reader's existing choices are never overwritten. Guarded by signature-free
+  // deps (the tables' identity), so it runs once per config change, not per
+  // render; changing `color` does not change roleVoiceSignature, so playback
+  // caches are untouched.
+  const updateCharacter = useTTSRoleStore((state) => state.updateCharacter);
+  useEffect(() => {
+    if (!roleEnabled) return;
+    try {
+      const { tables } = getActiveRoleVoiceConfig(bookKey);
+      for (const table of tables) {
+        if (!table.characters.some((character) => !character.color)) continue;
+        const patch = assignLyricColorKeys(table.characters);
+        for (const [id, color] of Object.entries(patch)) {
+          updateCharacter(envConfig, table.id, id, { color });
+        }
+      }
+    } catch {
+      // The store is not wired in every surface (tests, failed settings load);
+      // colouring is cosmetic and must never break the sheet.
+    }
+  }, [roleEnabled, bookKey, roleBookConfig, roleGlobalConfig, envConfig, updateCharacter]);
   // Re-read when the loop changes or the sheet moves to another section.
   const loopRange = useMemo(
     () => (loopState === 'off' ? null : onGetLyricLoopRange()),
@@ -1127,7 +1172,10 @@ const TTSPlayerSheet = ({
               fill={resize.sized}
               fontSize={lyricFontSize}
               lines={lyrics.lines}
+              fragments={lyrics.fragments}
+              roleColorKeys={roleColorKeys}
               activeIndex={lyrics.activeIndex}
+              activeMark={lyrics.activeMark}
               loopRange={loopRange}
               buffering={buffering}
               isEink={isEink}

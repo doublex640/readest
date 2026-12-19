@@ -16,6 +16,7 @@ import {
   splitSSMLByEngine,
   truncateSSMLAfterMark,
 } from '@/utils/ssml';
+import { buildLyricFragments } from '@/utils/lyricFragments';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { startInNextText } from '@/utils/cfi';
 import { Overlayer } from 'foliate-js/overlayer.js';
@@ -428,6 +429,14 @@ export class TTSController extends EventTarget {
   // The mark dispatchSpeakMark last set on the live TTS, so a look-ahead that
   // steps the TTS can put the sentence being read back (#6850).
   #lastSetMark: { name: string; range: Range } | null = null;
+  // LOCAL CUSTOMIZATION (2026-12-19): the current spoken mark's name (may be a
+  // split fragment like "1~1"). The lyric sheet polls this through
+  // getCurrentLyricMark() to highlight the exact fragment being read, without
+  // touching the sentence-index APIs used by seek/page/loop.
+  #currentLyricMarkName = '';
+  // The current spoken fragment's text, used by #getHighlighter to narrow the
+  // sentence highlight to just this run when a mark was split (name has "~").
+  #currentFragmentText = '';
   // True while the current chunk is highlighted word-by-word, with the most
   // recently highlighted word range. Lets re-highlights (e.g. on page relocate)
   // re-apply the word instead of redrawing the whole sentence over it.
@@ -1178,7 +1187,25 @@ export class TTSController extends EventTarget {
         return;
       }
       try {
-        const cfi = this.view.getCFI(index, expandRangeOverRuby(range));
+        // LOCAL CUSTOMIZATION (2026-12-19): a split attribution mark lights
+        // only its own run, not the whole sentence. Narrow the sentence range
+        // by the fragment's character offset. If the fragment text cannot be
+        // located (preprocessing changed it), keep the whole sentence rather
+        // than risk highlighting the wrong words.
+        let highlightRange = range;
+        const fragmentText = this.#currentFragmentText;
+        // Consume it once: later word-level draws through this same highlighter
+        // must see the plain range, not try to narrow it again.
+        this.#currentFragmentText = '';
+        if (fragmentText) {
+          const sentenceText = range.toString();
+          const at = sentenceText.indexOf(fragmentText);
+          if (at >= 0) {
+            const sub = getTextSubRange(range, at, at + fragmentText.length);
+            if (sub) highlightRange = sub;
+          }
+        }
+        const cfi = this.view.getCFI(index, expandRangeOverRuby(highlightRange));
         const visibleRange = this.view.resolveCFI(cfi).anchor(doc);
         // A stale range (re-applied after a relocate that changed the section
         // content) resolves to nothing in the current doc; overlayer.add would
@@ -2032,7 +2059,12 @@ export class TTSController extends EventTarget {
 
   // The sentences of the section now playing, as display lines. Section-scoped
   // exactly like the scrubber: one chapter is one lyric sheet.
-  async getLyrics(): Promise<{ sectionIndex: number; sheet: number; lines: string[] } | null> {
+  async getLyrics(): Promise<{
+    sectionIndex: number;
+    sheet: number;
+    lines: string[];
+    fragments?: ReturnType<typeof buildLyricFragments>;
+  } | null> {
     if (!this.supportsLyrics()) return null;
     const narration = this.#narratedSection;
     // With a media clock the SectionTimeline is the source, exactly as before.
@@ -2050,7 +2082,24 @@ export class TTSController extends EventTarget {
     if (!sentences) sentences = await this.#ensureLyricSentences();
     if (!sentences || sentences.length === 0) return null;
     const lines = sentences.map((sentence) => normalizeLyricText(sentence?.text ?? ''));
-    return { sectionIndex: this.#ttsSectionIndex, sheet: this.#ttsDocSheet, lines };
+    // LOCAL CUSTOMIZATION (2026-12-19): multi-role lyric sheet. When a book's
+    // multi-role casting is on, getRoleVoices() carries its tables; split every
+    // line into the same speaker/narration runs playback will voice, so the
+    // sheet can label them. With casting off the tables are empty, fragments
+    // stays undefined and every consumer keeps the original sentence-level UI.
+    const tables = this.getRoleVoices?.()?.tables ?? [];
+    let fragments: ReturnType<typeof buildLyricFragments> | undefined;
+    if (tables.length) {
+      // Real foliate mark names keep the fragments aligned with the marks the
+      // sound engine reports, so the sheet can highlight the exact run read.
+      const timeline = this.#sectionTimeline;
+      const markNames =
+        timeline && this.#timelineSectionIndex === this.#ttsSectionIndex
+          ? Array.from({ length: lines.length }, (_, i) => timeline.sentenceAt(i)?.markName ?? '')
+          : (sentences as { markName?: string }[]).map((sentence) => sentence.markName ?? '');
+      fragments = buildLyricFragments(lines, tables, this.ttsLang || 'en', markNames);
+    }
+    return { sectionIndex: this.#ttsSectionIndex, sheet: this.#ttsDocSheet, lines, fragments };
   }
 
   // Ordinal of the sentence now sounding, or -1 while nothing is located —
@@ -2079,6 +2128,14 @@ export class TTSController extends EventTarget {
       return this.#lyricOfTimelineIndex(this.#currentLyricSentenceIndex);
     }
     return -1;
+  }
+
+  // The mark currently being spoken, e.g. "1", "1~1" for a split attribution.
+  // The lyric sheet matches this against its fragment mark names to highlight
+  // the exact run; it never changes the sentence-index contract of the other
+  // lyric APIs.
+  getCurrentLyricMark(): string {
+    return this.#currentLyricMarkName;
   }
 
   // Playing, but nothing audible for a while: synthesis, network, decode, or
@@ -4198,6 +4255,10 @@ export class TTSController extends EventTarget {
     this.#resetSpeakWords();
     // A recording can mark single words, but the notification names the sentence.
     const sentence = mark && this.#narratedSection?.sentenceByMark(mark.name);
+    this.#currentLyricMarkName = mark?.name ?? '';
+    // Only split marks (name "N~k") narrow the highlight; a plain sentence mark
+    // keeps the whole-sentence highlight, so this is cleared for those.
+    this.#currentFragmentText = mark && mark.name.includes('~') ? String(mark.text || '') : '';
     this.dispatchEvent(
       new CustomEvent('tts-speak-mark', {
         detail: sentence ? { ...mark, text: sentence.text } : mark || { text: '' },
@@ -4219,6 +4280,9 @@ export class TTSController extends EventTarget {
         const highlightName = mark.originName ?? mark.name;
         const range = this.#getTts()?.setMark(highlightName);
         this.#suppressMarkHighlight = false;
+        // In word mode the highlighter short-circuited above; drop the fragment
+        // hint so a subsequent word draw never narrows its own range.
+        this.#currentFragmentText = '';
         if (range) this.#lastSetMark = { name: highlightName, range };
         this.#speakWordsArmed = !!range;
         if (wordMode && range) {

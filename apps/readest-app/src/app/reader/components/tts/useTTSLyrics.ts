@@ -1,9 +1,18 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { eventDispatcher } from '@/utils/event';
+import type { LyricLineFragments } from '@/utils/lyricFragments';
 
 // `sheet` names the document the lines come from: a section read in chunks
 // has one sheet per chunk, under the same section index.
-export type TTSLyrics = { sectionIndex: number; sheet?: number; lines: string[] };
+// `fragments` is present only when multi-role reading is on for the book; it
+// carries the per-line speaker/narration split for the lyric sheet. When it is
+// absent every consumer keeps the original sentence-level behaviour.
+export type TTSLyrics = {
+  sectionIndex: number;
+  sheet?: number;
+  lines: string[];
+  fragments?: LyricLineFragments[];
+};
 
 // The spoken line moves on sentence boundaries and 'tts-position' delivers
 // those, so this poll is only a backstop for a position event missed while the
@@ -26,6 +35,7 @@ type UseTTSLyricsOptions = {
   enabled: boolean;
   onGetLyrics: () => Promise<TTSLyrics | null>;
   onGetActiveIndex: () => number;
+  onGetActiveMark?: () => string;
 };
 
 // Section transcript + live position for the Read Aloud lyric view (#5755).
@@ -37,10 +47,15 @@ export const useTTSLyrics = ({
   enabled,
   onGetLyrics,
   onGetActiveIndex,
+  onGetActiveMark,
 }: UseTTSLyricsOptions) => {
   const [lyrics, setLyrics] = useState<TTSLyrics | null>(null);
   const [unavailable, setUnavailable] = useState(false);
   const [activeIndex, setActiveIndex] = useState(-1);
+  // The spoken mark name (e.g. "12~1") tells the lyric sheet which FRAGMENT is
+  // sounding, not just which sentence. Polled with the same timer as the index
+  // and only when a getter is supplied, so single-role sessions pay nothing.
+  const [activeMark, setActiveMark] = useState('');
   const loadingRef = useRef(false);
   const reloadWantedRef = useRef(false);
 
@@ -66,7 +81,11 @@ export const useTTSLyrics = ({
             next &&
             prev.sectionIndex === next.sectionIndex &&
             prev.sheet === next.sheet &&
-            prev.lines.length === next.lines.length
+            prev.lines.length === next.lines.length &&
+            // A multi-role toggle changes only the fragments, not the lines;
+            // without this the new labels would be dropped and the sheet would
+            // keep the old (possibly empty) split.
+            !!prev.fragments === !!next.fragments
               ? prev
               : usable
                 ? next
@@ -96,7 +115,11 @@ export const useTTSLyrics = ({
   const refreshState = useCallback(() => {
     const next = onGetActiveIndex();
     setActiveIndex((prev) => (prev === next ? prev : next));
-  }, [onGetActiveIndex]);
+    if (onGetActiveMark) {
+      const mark = onGetActiveMark();
+      setActiveMark((prev) => (prev === mark ? prev : mark));
+    }
+  }, [onGetActiveIndex, onGetActiveMark]);
 
   const sectionIndex = lyrics?.sectionIndex;
   const sheet = lyrics?.sheet;
@@ -124,5 +147,11 @@ export const useTTSLyrics = ({
     };
   }, [bookKey, enabled, refreshState, loadLyrics, sectionIndex, sheet]);
 
-  return { lines: lyrics?.lines ?? NO_LINES, unavailable, activeIndex };
+  return {
+    lines: lyrics?.lines ?? NO_LINES,
+    fragments: lyrics?.fragments,
+    unavailable,
+    activeIndex,
+    activeMark,
+  };
 };

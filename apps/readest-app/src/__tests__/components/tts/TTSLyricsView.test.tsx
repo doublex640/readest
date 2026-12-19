@@ -312,4 +312,74 @@ describe('TTSLyricsView', () => {
     expect(screen.queryByLabelText('Play')).toBeNull();
     expect(scroller().scrollTo).toHaveBeenLastCalledWith(expect.objectContaining({ top: 20 }));
   });
+
+  // L210: multi-role fragment rendering. Only active when the caller supplies
+  // a fragment split; with casting off the original sentence path is unchanged.
+  const fragLines = ['“胡说，”', '弗农姨父说，', '“他们好多人都疯了。”'];
+  const fragSplit = [
+    {
+      fragments: [
+        {
+          text: fragLines[0],
+          speaker: '弗农姨父',
+          roleId: 'c-vnon',
+          isNarration: false,
+          continuation: false,
+          markName: '1',
+        },
+      ],
+    },
+    {
+      fragments: [
+        {
+          text: fragLines[1],
+          speaker: '',
+          roleId: '',
+          isNarration: true,
+          continuation: false,
+          markName: '1~1',
+        },
+      ],
+    },
+    {
+      fragments: [
+        {
+          text: fragLines[2],
+          speaker: '弗农姨父',
+          roleId: 'c-vnon',
+          isNarration: false,
+          continuation: true,
+          markName: '1~2',
+        },
+      ],
+    },
+  ] as unknown as React.ComponentProps<typeof TTSLyricsView>['fragments'];
+
+  test('renders speaker and narration tags per fragment in multi-role mode', () => {
+    renderView({ lines: fragLines, fragments: fragSplit, roleColorKeys: { 'c-vnon': 'red' } });
+    expect(screen.getByText('弗农姨父')).toBeTruthy();
+    expect(screen.getByText('旁白')).toBeTruthy();
+    for (const text of fragLines) expect(screen.getByText(text)).toBeTruthy();
+  });
+
+  test('lights only the sounding fragment and bolds its text', () => {
+    renderView({
+      lines: fragLines,
+      fragments: fragSplit,
+      roleColorKeys: { 'c-vnon': 'red' },
+      activeIndex: 1,
+      activeMark: '1~1',
+    });
+    // The narration run is the sounding one: its text is bold.
+    const narrText = screen.getByText('弗农姨父说，');
+    expect(narrText.className).toContain('font-semibold');
+    const firstText = screen.getByText('“胡说，”');
+    expect(firstText.className).not.toContain('font-semibold');
+  });
+
+  test('no fragments keeps the original sentence-only rendering', () => {
+    renderView({ lines, fragments: undefined });
+    for (const line of lines) expect(screen.getByText(line)).toBeTruthy();
+    expect(screen.queryByText('旁白')).toBeNull();
+  });
 });
