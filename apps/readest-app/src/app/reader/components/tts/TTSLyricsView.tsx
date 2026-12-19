@@ -91,6 +91,10 @@ const TTSLyricsView = ({
   // reflows.
   const centersRef = useRef<number[]>([]);
   const heightsRef = useRef<number[]>([]);
+  // When a sentence is split into fragments, the sounding run's own centre is
+  // the follow target (not the whole line's), so it lands in the middle of the
+  // window instead of near the top of a tall multi-fragment line.
+  const soundingCenterRef = useRef<number | null>(null);
   const seekingRef = useRef(false);
   // Whether the view has parked on the spoken line since it opened.
   const followedRef = useRef(false);
@@ -121,6 +125,9 @@ const TTSLyricsView = ({
       centers.push(node.offsetTop + node.offsetHeight / 2);
       heights.push(node.offsetHeight);
     });
+    // The sounding fragment (marked by the render) is the true follow target.
+    const sounding = el.querySelector<HTMLElement>('[data-fragment-sounding="true"]');
+    soundingCenterRef.current = sounding ? sounding.offsetTop + sounding.offsetHeight / 2 : null;
     const moved =
       centers.length !== centersRef.current.length ||
       centers.some((center, i) => center !== centersRef.current[i]);
@@ -135,7 +142,7 @@ const TTSLyricsView = ({
     // Fragment rows are taller (a tag line above the text); when the split
     // arrives or changes, the measured centres must be recomputed or the
     // follow scroll parks the spoken line using stale single-line geometry.
-  }, [lines, fragments, halfHeight, fontSize, measure]);
+  }, [lines, fragments, activeMark, halfHeight, fontSize, measure]);
 
   // Watch the content box, not just the viewport: a narrower window re-wraps
   // every sentence and moves every centre, while the scroller's own height —
@@ -160,12 +167,15 @@ const TTSLyricsView = ({
     // Nothing to aim at until the lines have been measured: scrolling on the
     // pre-measure pass would just land at zero.
     if (centersRef.current.length !== lines.length) return;
-    const top = lyricScrollTopFor(
-      centersRef.current,
-      heightsRef.current,
-      activeIndex,
-      el.clientHeight,
-    );
+    // A split sentence's sounding run takes precedence: centre it, not the
+    // whole (tall) line, so the highlighted words sit mid-window like the
+    // single-line original. Fall back to the sentence line when no fragment
+    // is marked (single-role, or mark not matched yet).
+    const soundingCenter = soundingCenterRef.current;
+    const top =
+      soundingCenter !== null
+        ? Math.max(soundingCenter - el.clientHeight / 2, 0)
+        : lyricScrollTopFor(centersRef.current, heightsRef.current, activeIndex, el.clientHeight);
     // Glide between neighbouring sentences the way a music player does, but
     // land the first move and any long one outright: opening the player, or
     // jumping chapters, should show the spoken line at once, not a scroll
@@ -179,7 +189,7 @@ const TTSLyricsView = ({
     if (distance < 1) return;
     const instant = opening || distance > el.clientHeight * 2 || isEink;
     el.scrollTo?.({ top, behavior: instant ? 'auto' : 'smooth' });
-  }, [activeIndex, seekIndex, pending, isEink, geometry, halfHeight, lines]);
+  }, [activeIndex, activeMark, fragments, seekIndex, pending, isEink, geometry, halfHeight, lines]);
 
   const clearIdleTimer = () => {
     if (idleTimerRef.current) clearTimeout(idleTimerRef.current);
@@ -309,9 +319,10 @@ const TTSLyricsView = ({
                 // round a five-row sentence reads as clutter.
                 index === activeIndex
                   ? useFragments
-                    ? // Fragment view: weight is decided per run; the line only
-                      // gets a soft bed so the reader sees which sentence is up.
-                      'not-eink:bg-base-200/60 eink-bordered'
+                    ? // Fragment view: the bed is drawn on the SOUNDING RUN
+                      // only. Tinting the whole line would light every run of
+                      // a split sentence at once ("好几句一起高亮").
+                      'eink-bordered'
                     : 'text-base-content not-eink:bg-base-200 eink-bordered font-semibold'
                   : index === rowIndex
                     ? 'text-base-content/70'
@@ -330,7 +341,16 @@ const TTSLyricsView = ({
                     const sounding =
                       index === activeIndex && !!activeMark && fragment.markName === activeMark;
                     return (
-                      <div key={fragmentIndex} className='mb-1 last:mb-0'>
+                      <div
+                        key={fragmentIndex}
+                        className={clsx(
+                          'mb-1 rounded-lg last:mb-0',
+                          // Only the run being read gets the bed + padding;
+                          // others stay flat so a split sentence does not look
+                          // like several lines highlighted at once.
+                          sounding && 'not-eink:bg-base-200/70 px-2 -mx-2',
+                        )}
+                      >
                         {fragment.continuation && !fragment.isNarration ? (
                           // Continued dialogue by the same speaker: a faint dot
                           // in the tag gutter, brightened while it is sounding.
@@ -358,6 +378,11 @@ const TTSLyricsView = ({
                           </div>
                         )}
                         <div
+                          // Anchor for the follow scroll: a sentence can be
+                          // split into several fragment rows, so centring the
+                          // whole line leaves the sounding run near the top.
+                          data-lyric-fragment={fragment.markName}
+                          data-fragment-sounding={sounding ? 'true' : undefined}
                           className={clsx(
                             'text-center leading-snug',
                             sounding ? 'text-base-content font-semibold' : 'text-base-content/40',
