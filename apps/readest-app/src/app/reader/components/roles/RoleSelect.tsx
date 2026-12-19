@@ -60,11 +60,18 @@ type Placement = {
 
 const GAP = 4;
 const EDGE = 8;
+// L209: no extra strip above the system navigation bar. The safe-area inset
+// already ends where the bar starts; an 8px margin on top of it read as more
+// reserved space than the settings page below it.
+const BOTTOM_EDGE = 0;
 const LIST_PADDING = 6;
 const ITEM_HEIGHT = 36;
 const MIN_DOWN_PX = 132;
 const MAX_HEIGHT_PX = 320;
 const MIN_LIST_WIDTH = 160;
+// A list option carries the check mark, its gap, horizontal padding, the
+// list's own padding and the border around the widest label.
+const OPTION_CHROME = 16 + 8 + 20 + 12 + 2 + 4;
 
 const WRAPPER_PRESET: Record<RoleSelectVariant, string> = {
   row: 'flex max-w-[60%] min-w-0 items-center',
@@ -114,6 +121,8 @@ const RoleSelect: React.FC<RoleSelectProps> = ({
   const wrapRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const listRef = useRef<HTMLDivElement>(null);
+  const optionsRef = useRef(options);
+  optionsRef.current = options;
   const listId = useId();
 
   const selectedLabel = useMemo(
@@ -135,17 +144,42 @@ const RoleSelect: React.FC<RoleSelectProps> = ({
     const insetLeft = Math.max(0, safeAreaInsets?.left || 0);
     const insetRight = Math.max(0, safeAreaInsets?.right || 0);
     const insetBottom = Math.max(0, safeAreaInsets?.bottom || 0);
+    const currentOptions = optionsRef.current;
     // The system navigation bar sits inside the layout viewport under
     // edge-to-edge; nothing may be placed below this line.
-    const bottomLimit = viewportH - insetBottom;
-    const spaceBelow = bottomLimit - rect.bottom - GAP - EDGE;
+    const bottomLimit = viewportH - insetBottom - BOTTOM_EDGE;
+    const spaceBelow = bottomLimit - rect.bottom - GAP;
     const spaceAbove = rect.top - GAP - EDGE;
-    const wanted = Math.min(MAX_HEIGHT_PX, options.length * ITEM_HEIGHT + LIST_PADDING);
+    const wanted = Math.min(MAX_HEIGHT_PX, currentOptions.length * ITEM_HEIGHT + LIST_PADDING);
     const openUp = spaceBelow < Math.min(wanted, MIN_DOWN_PX) && spaceAbove > spaceBelow;
     const available = openUp ? spaceAbove : spaceBelow;
     const minLeft = EDGE + insetLeft;
     const maxWidth = Math.max(0, viewportW - insetLeft - insetRight - EDGE * 2);
-    const width = Math.min(maxWidth, Math.max(rect.width, MIN_LIST_WIDTH));
+    // L209: size the list to its longest entry so voice names are not cut off
+    // to the trigger's narrow label. Measure with the label's own font; when
+    // canvas is unavailable (happy-dom tests) the old floor width stays.
+    let maxLabelWidth = 0;
+    try {
+      const label = trigger.querySelector<HTMLElement>('span[aria-hidden="true"]');
+      const style = getComputedStyle(label ?? trigger);
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (ctx) {
+        // The trigger label is text-xs (12px) on the inline picker while list
+        // options are text-sm (14px); scale by that ratio so the measured
+        // width matches the larger option text (and any root font scaling).
+        const labelPx = parseFloat(style.fontSize) || (variant === 'row' ? 14 : 12);
+        const optionPx = variant === 'row' ? labelPx : labelPx * (14 / 12);
+        ctx.font = `${optionPx}px ${style.fontFamily || 'sans-serif'}`;
+        for (const option of currentOptions) {
+          const measured = ctx.measureText(option.label).width;
+          if (Number.isFinite(measured)) maxLabelWidth = Math.max(maxLabelWidth, measured);
+        }
+      }
+    } catch {
+      maxLabelWidth = 0;
+    }
+    const contentWidth = maxLabelWidth > 0 ? Math.ceil(maxLabelWidth + OPTION_CHROME) : 0;
+    const width = Math.min(maxWidth, Math.max(rect.width, MIN_LIST_WIDTH, contentWidth));
     const preferredLeft = align === 'end' ? rect.right - width : rect.left;
     const maxLeft = Math.max(minLeft, viewportW - insetRight - EDGE - width);
     const left = Math.min(Math.max(minLeft, preferredLeft), maxLeft);
@@ -155,7 +189,7 @@ const RoleSelect: React.FC<RoleSelectProps> = ({
       maxHeight: Math.max(0, Math.min(wanted, available)),
       ...(openUp ? { bottom: viewportH - rect.top + GAP } : { top: rect.bottom + GAP }),
     });
-  }, [align, options.length, safeAreaInsets]);
+  }, [align, options.length, safeAreaInsets, variant]);
 
   useLayoutEffect(() => {
     if (open) place();

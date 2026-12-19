@@ -87,7 +87,7 @@ describe('RoleSelect safe-area placement (L208)', () => {
     expect(list.style.maxHeight).toBe('320px');
     const listTop = parseFloat(list.style.top);
     const listBottom = listTop + parseFloat(list.style.maxHeight);
-    expect(listBottom).toBeLessThanOrEqual(800 - 48 - 8);
+    expect(listBottom).toBeLessThanOrEqual(800 - 48);
   });
 
   it('flips above a trigger near the bottom, leaving the nav bar clear', () => {
@@ -99,7 +99,7 @@ describe('RoleSelect safe-area placement (L208)', () => {
     expect(list.style.bottom).toBe('104px'); // 800 - 700 + 4 gap
     expect(list.style.maxHeight).toBe('320px');
     const listBottom = 800 - parseFloat(list.style.bottom);
-    expect(listBottom).toBeLessThanOrEqual(800 - 48 - 8);
+    expect(listBottom).toBeLessThanOrEqual(800 - 48);
   });
 
   it('caps the list to the room below when that side is only partly free', () => {
@@ -107,10 +107,10 @@ describe('RoleSelect safe-area placement (L208)', () => {
     const { trigger } = renderSelect(rectOf(10, 500, 100, 36));
     const list = openList(trigger);
 
-    // space below = 752 - 536 - 4 - 8 = 204
+    // L209: no extra 8px margin above the nav bar; space below = 752 - 536 - 4 = 212.
     expect(list.style.top).toBe('540px');
-    expect(list.style.maxHeight).toBe('204px');
-    expect(540 + 204).toBeLessThanOrEqual(800 - 48);
+    expect(list.style.maxHeight).toBe('212px');
+    expect(540 + 212).toBeLessThanOrEqual(800 - 48);
   });
 
   it('pads the usable viewport with the live safe-area inset', () => {
@@ -195,5 +195,40 @@ describe('RoleSelect interactions (L208)', () => {
     expect(backdrop).toBeTruthy();
     fireEvent.click(backdrop!);
     expect(screen.queryByRole('listbox')).toBeNull();
+  });
+});
+
+describe('RoleSelect list width fits its labels (L209)', () => {
+  const mockMeasure = (charWidth: number) =>
+    vi.spyOn(HTMLCanvasElement.prototype, 'getContext').mockReturnValue({
+      font: '',
+      measureText: (text: string) => ({ width: text.length * charWidth }),
+    } as unknown as CanvasRenderingContext2D);
+
+  it('widens the narrow trigger list so voice names are not clipped', () => {
+    setViewport(400, 800);
+    mockMeasure(10);
+    const longLabel = '度老崔·亲和男声（4154·112） · 百度 TTS';
+    const { trigger } = renderSelect(rectOf(10, 100, 100, 36), {
+      options: [
+        { value: 'v1', label: '海绵小宝 · 豆包 TTS' },
+        { value: 'v2', label: longLabel },
+      ],
+    });
+    const list = openList(trigger);
+    const expected = Math.max(100, 160, Math.ceil(longLabel.length * 10 + 62));
+    expect(list.style.width).toBe(`${expected}px`);
+    // Still aligned to the trigger's end and inside the viewport.
+    expect(parseFloat(list.style.left) + expected).toBeLessThanOrEqual(400 - 8);
+  });
+
+  it('caps the widened list to the viewport width', () => {
+    setViewport(400, 800);
+    mockMeasure(30);
+    const { trigger } = renderSelect(rectOf(10, 100, 100, 36), {
+      options: [{ value: 'v1', label: 'A'.repeat(40) }],
+    });
+    const list = openList(trigger);
+    expect(list.style.width).toBe('384px'); // 400 - 8 * 2
   });
 });

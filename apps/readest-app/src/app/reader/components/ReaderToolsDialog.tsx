@@ -825,7 +825,11 @@ const ReaderToolsDialog: React.FC = () => {
             // — the four tabs went away with it. Pin the column to the sheet's
             // remaining height on every viewport; OverlayScrollbars owns the
             // scroll and the tab strip stays frozen at the top.
-            mode === 'roles' && 'h-full min-h-0 overflow-hidden sm:h-[68vh]',
+            // L209: the Dialog already pads the bottom by the full navigation
+            // inset; the 16px p-4 below the tab body was extra empty strip
+            // above the bar. Let the scroll area run to the safe-area line on
+            // phones (desktop keeps its p-6).
+            mode === 'roles' && 'h-full min-h-0 overflow-hidden pb-0 sm:h-[68vh] sm:pb-6',
           )}
         >
           {mode === 'replace' && (

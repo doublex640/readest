@@ -77,4 +77,12 @@ describe('RoleVoiceSelect layout', () => {
     expect(screen.getByRole('listbox', { name: 'Voice' })).toBeTruthy();
     expect(screen.getAllByRole('option')).toHaveLength(2);
   });
+
+  it('opens the list wide enough to show the whole voice name (L209)', () => {
+    const { button } = renderPicker(800);
+    fireEvent.click(button);
+    const option = screen.getAllByRole('option')[0]!;
+    const label = option.querySelector('span') as HTMLElement;
+    expect(label.scrollWidth).toBeLessThanOrEqual(label.clientWidth + 1);
+  });
 });
