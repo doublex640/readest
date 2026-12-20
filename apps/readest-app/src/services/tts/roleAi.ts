@@ -1422,6 +1422,82 @@ export async function aiDetectSpeakers(
   for (let start = 0; start < paragraphs.length; start += perRequest) {
     await runBatch(paragraphs.slice(start, start + perRequest), start);
   }
+
+  // L215: narrow-context repair for dialogue the model skipped. A large single
+  // request (the UI allows up to 300 paragraphs per call) makes the local model
+  // silently drop hard paragraphs: on 对话测试-哈利波特 at batch=100 it returned
+  // empty arrays for the pronoun-reference lines (para 29/36/42) in 3 of 6 runs,
+  // while batch=20 and a 3-paragraph re-ask answered them 6/6 and 5/5. Re-ask
+  // ONLY the paragraphs that still hold unattributed dialogue, with one
+  // neighbour each side, and fill nulls — never overwrite an existing answer.
+  // Best effort: any failure leaves the original nulls, so this cannot make a
+  // pass worse. Capped so a pathological book cannot trigger hundreds of calls.
+  const repairLimit = 16;
+  const missed = paragraphs
+    .map((text, index) => ({ text, index }))
+    .filter(({ text }) => {
+      const cores = speakerBlockTexts(text);
+      if (!cores.length) return false;
+      const answer = entries[speakerParagraphKey(text)];
+      return !answer || answer.length < cores.length || answer.some((name) => !name);
+    })
+    .slice(0, repairLimit);
+
+  for (const { text: target, index } of missed) {
+    if (signal?.aborted) break;
+    const from = Math.max(0, index - 1);
+    const to = Math.min(paragraphs.length - 1, index + 1);
+    const texts = paragraphs.slice(from, to + 1);
+    const localIndex = index - from;
+    const numbered = texts.map((t, order) => `${order}|${t}`).join('\n');
+    const gate = roleAbort(timeoutMs, signal);
+    let raw: string;
+    try {
+      const result = await generateText({
+        model: provider.getModel(),
+        system,
+        prompt: numbered,
+        temperature: 0,
+        providerOptions,
+        abortSignal: gate.signal,
+      });
+      raw = result.text;
+    } catch {
+      continue;
+    } finally {
+      gate.dispose();
+    }
+    let parsed: Record<number, SpeakerAnswers>;
+    try {
+      parsed = alignSpeakerAnswers(texts, parseSpeakers(raw));
+    } catch {
+      continue;
+    }
+    const fresh = parsed[localIndex];
+    if (!fresh) continue;
+    const key = speakerParagraphKey(target);
+    const stored = entries[key] ?? [];
+    const cores = speakerBlockTexts(target);
+    const answers = attributeAnswersToCast(
+      speakerAnswersOf(target, fresh, tables, lang),
+      tables,
+      lang,
+    );
+    let changed = false;
+    const merged = cores.map((_, i) => {
+      const existing = stored[i];
+      if (existing) return existing;
+      const candidate = answers[i];
+      if (candidate) changed = true;
+      return candidate ?? null;
+    });
+    if (!changed) continue;
+    entries[key] = merged;
+    // The block index is a fallback for paragraphs whose spoken text hashes
+    // differently; keep it in sync so playback resolves the same answer.
+    blocks.push(...speakerBlocksFor(target, merged));
+  }
+
   onProgress?.(paragraphs.length, paragraphs.length);
   return { entries, blocks, roles: mergeSuggestions([roles]), answered };
 }
