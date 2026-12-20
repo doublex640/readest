@@ -440,9 +440,17 @@ const FoliateViewer: React.FC<{
     if (!event) return;
     const detail = event.detail;
     const pageInfo = pageInfoAt(detail.location, viewRef.current?.renderer.atEnd || false);
+    // L211: at the very start, a scrolled-mode CFI anchors mid-first-line, so
+    // reopening restores a clipped first line. Persist an empty location there
+    // so the open path takes `goToFraction(0)` (exact scrollTop=0) instead of
+    // re-anchoring on that text node. Empty is falsy and is already the
+    // "no progress yet" state every sync and UI consumer expects; the real
+    // Range is still committed below, so annotations keep their exact anchor.
+    const atStart = viewRef.current?.renderer.atStart ?? false;
+    const locationToSave = atStart ? '' : detail.cfi;
     setProgress(
       bookKey,
-      detail.cfi,
+      locationToSave,
       detail.tocItem,
       detail.pageItem,
       detail.section,
