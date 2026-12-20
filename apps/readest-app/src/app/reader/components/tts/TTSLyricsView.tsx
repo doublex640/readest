@@ -23,6 +23,21 @@ const PAGE_LOOKUP_DEBOUNCE_MS = 150;
 // Inline style for a speaker/narration tag. Sounding runs use the bright pair
 // (narration: white), idle runs the dark pair (narration: grey). A dialogue run
 // with no resolved role falls back to a neutral pill rather than a wrong name.
+// Read the sounding run's centre in the scroller's content-space coordinate,
+// at the moment the follow scroll runs. The run is nested inside a positioned
+// [data-lyric-line], so its own offsetTop is relative to that line — the line's
+// offset must be added to match the centres measured for whole lines. Reading
+// it live (rather than caching it at measure time) keeps it correct when the
+// spoken sentence advances but the mark name does not (foliate restarts mark
+// names per paragraph), which would otherwise leave a stale anchor and stop
+// the sheet following the voice.
+const readSoundingCenter = (el: HTMLElement): number | null => {
+  const sounding = el.querySelector<HTMLElement>('[data-fragment-sounding="true"]');
+  if (!sounding) return null;
+  const line = sounding.closest<HTMLElement>('[data-lyric-line]');
+  return sounding.offsetTop + sounding.offsetHeight / 2 + (line ? line.offsetTop : 0);
+};
+
 const fragmentTagStyle = (
   fragment: LyricFragment,
   sounding: boolean,
@@ -91,10 +106,6 @@ const TTSLyricsView = ({
   // reflows.
   const centersRef = useRef<number[]>([]);
   const heightsRef = useRef<number[]>([]);
-  // When a sentence is split into fragments, the sounding run's own centre is
-  // the follow target (not the whole line's), so it lands in the middle of the
-  // window instead of near the top of a tall multi-fragment line.
-  const soundingCenterRef = useRef<number | null>(null);
   const seekingRef = useRef(false);
   // Whether the view has parked on the spoken line since it opened.
   const followedRef = useRef(false);
@@ -125,19 +136,6 @@ const TTSLyricsView = ({
       centers.push(node.offsetTop + node.offsetHeight / 2);
       heights.push(node.offsetHeight);
     });
-    // The sounding fragment (marked by the render) is the true follow target.
-    // It lives INSIDE a positioned [data-lyric-line], so its offsetTop is
-    // relative to that line, not to the scroller. Add the line's own offset
-    // (the same content-space coordinate centersRef uses); otherwise the
-    // follow target collapses to a few pixels and the sheet never scrolls.
-    const sounding = el.querySelector<HTMLElement>('[data-fragment-sounding="true"]');
-    if (sounding) {
-      const line = sounding.closest<HTMLElement>('[data-lyric-line]');
-      const lineOffset = line ? line.offsetTop : 0;
-      soundingCenterRef.current = sounding.offsetTop + sounding.offsetHeight / 2 + lineOffset;
-    } else {
-      soundingCenterRef.current = null;
-    }
     const moved =
       centers.length !== centersRef.current.length ||
       centers.some((center, i) => center !== centersRef.current[i]);
@@ -181,7 +179,7 @@ const TTSLyricsView = ({
     // whole (tall) line, so the highlighted words sit mid-window like the
     // single-line original. Fall back to the sentence line when no fragment
     // is marked (single-role, or mark not matched yet).
-    const soundingCenter = soundingCenterRef.current;
+    const soundingCenter = readSoundingCenter(el);
     const top =
       soundingCenter !== null
         ? Math.max(soundingCenter - el.clientHeight / 2, 0)

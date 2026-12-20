@@ -461,4 +461,51 @@ describe('TTSLyricsView', () => {
       expect.objectContaining({ top: 110, behavior: 'smooth' }),
     );
   });
+
+  test('follow anchor tracks the spoken line even when the mark name repeats', () => {
+    // foliate restarts mark names per paragraph. When the voice advances to the
+    // next paragraph the mark name can stay "0" while activeIndex moves. The
+    // anchor must be read live from the DOM (not cached at measure time), or
+    // the sheet keeps following the previous paragraph's position and never
+    // scrolls to the line actually being read.
+    const twoLines = ['“别胡说八道了，”', '“坐火车去巫师。”'];
+    const sameMark = [
+      {
+        fragments: [
+          {
+            text: twoLines[0],
+            speaker: '弗农姨父',
+            roleId: 'c-vnon',
+            isNarration: false,
+            continuation: false,
+            markName: '0',
+          },
+        ],
+      },
+      {
+        fragments: [
+          {
+            text: twoLines[1],
+            speaker: '哈利',
+            roleId: 'c-harry',
+            isNarration: false,
+            continuation: false,
+            markName: '0',
+          },
+        ],
+      },
+    ] as unknown as React.ComponentProps<typeof TTSLyricsView>['fragments'];
+    const props = { ...defaults, lines: twoLines, fragments: sameMark, activeMark: '0' };
+    const { rerender } = render(<TTSLyricsView {...props} activeIndex={0} />);
+    // Both lines carry mark name "0"; only activeIndex decides which is lit.
+    // Move to line 1 with the SAME mark name — live anchor must follow to 70.
+    rerender(<TTSLyricsView {...props} activeIndex={1} />);
+    // line offset 140 + sounding 20 + half row 10 = 170; viewport 200 -> top 70.
+    expect(scroller().scrollTo).toHaveBeenLastCalledWith(
+      expect.objectContaining({ top: 70, behavior: 'smooth' }),
+    );
+    // The second line must be the bold/sounding one.
+    expect(screen.getByText(twoLines[1]!).className).toContain('font-semibold');
+    expect(screen.getByText(twoLines[0]!).className).not.toContain('font-semibold');
+  });
 });
