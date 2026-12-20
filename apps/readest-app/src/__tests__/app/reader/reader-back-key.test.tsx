@@ -34,7 +34,10 @@ vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ onUpdateInsets: vi.fn() 
 vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: false }) }));
 vi.mock('@/hooks/useScreenWakeLock', () => ({ useScreenWakeLock: vi.fn() }));
 vi.mock('@/app/reader/hooks/useScreenBrightness', () => ({ useScreenBrightness: vi.fn() }));
-vi.mock('@/hooks/useTransferQueue', () => ({ useTransferQueue: vi.fn() }));
+vi.mock('@/hooks/useTransferQueue', () => ({
+  useTransferQueue: vi.fn(),
+  useTransferManager: vi.fn(),
+}));
 vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: vi.fn() }));
 vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: h.settings }),
@@ -73,7 +76,10 @@ vi.mock('@/store/notebookStore', () => ({
 vi.mock('@/styles/fonts', () => ({ mountAdditionalFonts: vi.fn() }));
 vi.mock('@/utils/open', () => ({ interceptWindowOpen: vi.fn() }));
 vi.mock('@/utils/time', () => ({ initDayjs: vi.fn() }));
-vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => false }));
+vi.mock('@/services/environment', () => ({
+  isTauriAppPlatform: () => false,
+  getAPIBaseUrl: () => '/api',
+}));
 vi.mock('@/utils/bridge', () => ({
   getSysFontsList: vi.fn(),
   setSystemUIVisibility: h.setSystemUIVisibility,
