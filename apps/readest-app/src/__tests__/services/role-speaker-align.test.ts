@@ -264,6 +264,16 @@ describe('speakerAnswersOf', () => {
     expect(out).toEqual([null]);
   });
 
+  // L218: 对话测试-射雕英雄传 paragraph 9 (UI index): the quote introduces its
+  // own speaker mid-sentence as 「小人张十五，…」. The comma after the name made
+  // the vocative veto drop the model's correct answer to 未识别.
+  test('a self-naming inside a quote is not a vocative', () => {
+    const single =
+      '“可是那金兵占了我大宋天下，杀人放火，奸淫掳掠，无恶不作，却又不见他遭到什么报应。只怪我大宋官家不争气，我中国本来兵多将广，可是一见到金兵到来，便远远地逃之夭夭，只剩下老百姓遭殃。好似那叶三姐一家的惨祸。江北之地，实是成千成万，便如家常便饭一般。诸君住在江南，当真是在天堂里了，怕只怕金兵何日到来。正是：宁作太平犬，莫为乱世人。小人张十五，今日路经贵地，服侍众位听客这一段说话，叫作《叶三姐节烈记》。话本说彻，权作散场。”';
+    const out = speakerAnswersOf(single, ['张十五'], [cast], 'zh');
+    expect(out).toEqual(['张十五']);
+  });
+
   test('a monologue that names nobody else keeps its answer', () => {
     const monologue = '“俺只知道自己姓郭。”“旁的事一概不晓。”';
     const out = speakerAnswersOf(monologue, ['郭啸天', '郭啸天'], [cast], 'zh');

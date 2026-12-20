@@ -1141,6 +1141,15 @@ const vocativeTargetOf = (
           // 「张先生，你可是从北方来吗？」 — the name sits early and the quote is
           // addressed to him. Callers run the self-introduction rule first, so a
           // 「我郭啸天…」 never reaches here.
+          // L218: a name that follows a first-person self-reference is the
+          // speaker naming himself (「小人张十五，今日路经贵地…」), never a
+          // vocative. The self-introduction regex does not cover 「小人X」, so
+          // without this check the comma after the name vetoed the model's
+          // correct answer and left the line 未识别.
+          const before = block.slice(Math.max(0, at - 3), at);
+          if (/(?:小人|在下|本人|小可|老朽|区区|老夫|老身|妾身|小女子|我|俺|咱)$/.test(before)) {
+            continue;
+          }
           if (at <= 6) return primary;
           // LOCAL CUSTOMIZATION (L165): a vocative also lands at the END of a line
           // (「我想他真的走了吧，邓布利多？」) or before a reporting clause
