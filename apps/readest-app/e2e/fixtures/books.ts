@@ -42,3 +42,10 @@ export const ADAPTIVE_EPUB = path.join(fixturesDir, 'books/orientation-bilingual
  * before it was exported here, which is why they failed to load.)
  */
 export const VERTICAL_EPUB = path.join(fixturesDir, 'books/vertical-rl.epub');
+
+/**
+ * A 2 KB zh-Hant EPUB set in `writing-mode: vertical-rl`, with one chapter:
+ * corner quotes nested (`#nested`), corner quotes in a span (`#corner`) and
+ * curly quotes (`#curly`), the passages of #8873.
+ */
+export const VERTICAL_QUOTES_EPUB = path.join(fixturesDir, 'books/vertical-quotes.epub');

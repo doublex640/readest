@@ -4,7 +4,9 @@ import { useEnv } from '@/context/EnvContext';
 import { useLibraryStore } from '@/store/libraryStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { getActiveFileSyncBackends } from '@/services/sync/cloudSyncProvider';
+import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { isAbsEbook } from '@/utils/audiobook';
+import { isBookOrbitSyncedBook } from '@/services/bookorbit/librarySync';
 
 /**
  * Whether a third-party file mirror (WebDAV / Google Drive / S3 / OneDrive) is
@@ -39,14 +41,16 @@ export const useMakeBookAvailable = ({
 
   return useCallback(
     async (book: Book) => {
-      if (isAbsEbook(book)) return true;
+      // Neither has a file to fetch. The stamps below would also make a feed's
+      // custom cover look uploaded (#9096).
+      if (isAbsEbook(book) || isFeedBook(book)) return true;
       // A book with no cloud copy has nothing to fetch; the callers already
       // handle the case where such a book's local file is gone. `uploadedAt` is
       // not the whole story for a file backend: it is stamped by the sync engine,
       // so a row it has not reconciled yet (or one poisoned by a pre-#5087
       // client, #5265) can be sitting on the mirror without carrying the stamp.
       // Ask the mirror before giving up on it.
-      if (!book.uploadedAt && !hasFileSyncMirror()) return true;
+      if (!book.uploadedAt && !hasFileSyncMirror() && !isBookOrbitSyncedBook(book)) return true;
       // The row's `downloadedAt` is not proof that the file is still here: a
       // "Remove from Device Only" evicts the file, and an in-place original can
       // be moved or deleted behind our back. Probe, and re-fetch from the cloud

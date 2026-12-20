@@ -267,18 +267,41 @@ describe('Paginator multi-view architecture (browser)', () => {
       }
     });
 
-    it('does not add the legacy 100ms lock delay to a native paper commit', async () => {
-      await setupAt(book.sections!.findIndex((s) => s.linear !== 'no'));
-      await paginator.next();
+    it('takes a turn asked for as soon as the last one has painted', async () => {
+      await setupAt(book.sections!.findIndex((s) => s.linear !== 'no' && s.size > 5000));
       await waitForFillComplete(paginator);
-      const timer = vi.spyOn(globalThis, 'setTimeout');
-      try {
-        paginator.setAttribute('data-native-paper-commit', '');
-        await paginator.prev();
-        expect(timer.mock.calls.filter(([, delay]) => delay === 100)).toHaveLength(0);
-      } finally {
-        timer.mockRestore();
+      const fractions: number[] = [];
+      paginator.addEventListener('relocate', ((e: CustomEvent) => {
+        fractions.push(e.detail.fraction);
+      }) as EventListener);
+      const first = paginator.next();
+      await vi.waitUntil(() => fractions.length === 1);
+      await new Promise(requestAnimationFrame);
+      await Promise.all([first, paginator.next()]);
+      expect(new Set(fractions).size).toBe(2);
+    });
+
+    // Scrolled mode had the same 100 ms lock after each turn (#8934).
+    it('turns once for each press 33 ms apart in scrolled mode', async () => {
+      paginator = createPaginator(400);
+      paginator.open(book);
+      paginator.setAttribute('flow', 'scrolled');
+      const index = book.sections!.findIndex((s) => s.linear !== 'no' && s.size > 15000);
+      const stabilized = waitForStabilized(paginator);
+      await paginator.goTo({ index });
+      await stabilized;
+      await waitForFillComplete(paginator);
+      const { start, size } = paginator;
+      expect(paginator.viewSize / size, 'pages in the section').toBeGreaterThan(6);
+
+      const turns: Promise<void>[] = [];
+      for (let i = 0; i < 5; i++) {
+        turns.push(paginator.next());
+        await new Promise((r) => setTimeout(r, 33));
       }
+      await Promise.all(turns);
+      expect(paginator.primaryIndex).toBe(index);
+      expect(Math.round((paginator.start - start) / size), 'pages turned').toBe(5);
     });
 
     it.each([
@@ -779,24 +802,62 @@ describe('Paginator multi-view architecture (browser)', () => {
         swipe.scrollBy(-back[0], -back[1]);
       };
 
+      // A turn can outrun the next section's load onto its blank placeholder.
+      // The page relocates once the section renders, at its first page: with
+      // two columns that can be the spread before, beside the end of the
+      // section before. A turn made on the placeholder meanwhile stays put
+      // (foliate-js#202). So turn on once the page has relocated, as a reader
+      // turns on once it shows, and turn again when it was held or put back.
+      let relocates = 0;
+      paginator.addEventListener('relocate', () => relocates++);
       let last = at();
       for (let i = 0; i < 300 && loaded().includes(first); i++) {
+        const count = relocates;
         await paginator.next();
+        if (paginator.atEnd) break; // book end
+        await vi.waitFor(
+          () => expect(relocates, 'the page relocates once it renders').toBeGreaterThan(count),
+          { timeout: 5000 },
+        );
         const now = at();
-        if (now.index === last.index && now.page === last.page) break; // book end
+        if (now.index === last.index && now.page === last.page) continue;
         expectOneTurn(last, now, 1);
         expectDragFollows();
         last = now;
       }
       expect(loaded()).not.toContain(first);
 
+      // readest#8748: the sections released are loaded again ahead of the
+      // page, so turning back into one is a page turn, not a navigation, and
+      // a swipe on a section's first page still follows the finger.
+      const reasons: string[] = [];
+      paginator.addEventListener('relocate', (e) => {
+        reasons.push((e as CustomEvent<{ reason: string }>).detail.reason);
+      });
       for (let i = 0; i < 300 && paginator.primaryIndex > first; i++) {
         await paginator.prev();
         const now = at();
         expectOneTurn(last, now, -1);
+        // Nothing is before the book's first page (sample-alice's cover).
+        if (!paginator.atStart) {
+          // A turn can outrun the load of the section before those loaded,
+          // onto their first page, where a swipe has nothing to drag in yet
+          // and its release waits for that load (readest#8798). Once it is
+          // in, the page is past its pages.
+          await vi.waitFor(
+            () =>
+              expect(
+                Math.abs(paginator.containerPosition),
+                'the section before is loaded',
+              ).toBeGreaterThan(0),
+            { timeout: 5000 },
+          );
+          expectDragFollows();
+        }
         last = now;
       }
       expect(paginator.primaryIndex).toBe(first);
+      expect(reasons).not.toContain('navigation');
     };
 
     it.each([2, 1])(
@@ -814,6 +875,49 @@ describe('Paginator multi-view architecture (browser)', () => {
         turnAwayAndBack(makeBook(writingMode, dir), columns, [...back]),
       90000,
     );
+
+    // readest#8748: opened partway, the section before the one opened is
+    // loaded too, and the first turn back is a page turn onto its last page.
+    it.each([
+      2, 1,
+    ])('turns back from the section a book opened at (%i columns)', async (columns) => {
+      paginator = createPaginator();
+      paginator.setAttribute('max-column-count', String(columns));
+      paginator.open(book);
+      const linear = book
+        .sections!.map((s, i) => (s.linear !== 'no' ? i : -1))
+        .filter((i) => i >= 0);
+      const index = linear[Math.floor(linear.length / 2)]!;
+      const stabilized = waitForStabilized(paginator);
+      await paginator.goTo({ index, anchor: 0 });
+      await stabilized;
+      await waitForFillComplete(paginator);
+      expect(paginator.getContents().map((c) => c.index)).toContain(
+        linear[linear.indexOf(index) - 1],
+      );
+      // The section went in before the page without moving it, not even
+      // by a column of a spread
+      expect(paginator.primaryIndex).toBe(index);
+      expect(paginator.start).toBe(0);
+      // A restyle reflows every section, those loaded before it too: the
+      // page stays the section's first, on its side of a spread
+      for (const size of [17, 19, 21]) {
+        paginator.setStyles!(`html, body { font-size: ${size}px !important; }`);
+        await new Promise((r) => setTimeout(r, 600));
+        expect(paginator.primaryIndex).toBe(index);
+        expect(paginator.start).toBe(0);
+      }
+
+      const reasons: string[] = [];
+      paginator.addEventListener('relocate', (e) => {
+        reasons.push((e as CustomEvent<{ reason: string }>).detail.reason);
+      });
+      const position = paginator.containerPosition;
+      await paginator.prev();
+      expect(paginator.primaryIndex).toBe(linear[linear.indexOf(index) - 1]);
+      expect(paginator.containerPosition).toBe(position - paginator.size);
+      expect(reasons).not.toContain('navigation');
+    }, 30000);
   });
 
   describe('Adjacent section lifecycle', () => {

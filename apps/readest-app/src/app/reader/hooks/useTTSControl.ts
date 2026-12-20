@@ -94,7 +94,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   const _ = useTranslation();
   const { appService, envConfig } = useEnv();
   const { user } = useAuth();
-  const { isDarkMode } = useThemeStore();
+  const { isDarkMode, themeCode } = useThemeStore();
   const getBookData = useBookDataStore((s) => s.getBookData);
   const getView = useReaderStore((s) => s.getView);
   const getProgress = useReaderStore((s) => s.getProgress);
@@ -645,7 +645,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           followSentenceAcrossPages(followRange);
         }
       } else {
-        followInScrolledView(view, range, viewSettings, jump);
+        followInScrolledView(view, range, viewSettings, jump, ttsController.followsWords);
       }
     };
 
@@ -873,7 +873,9 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       // The voice's own page: the one named as shown can be another.
       const doc = contents.find((x) => x.index === index)?.doc;
       const range = doc && anchor(doc);
-      if (range && isRendered(range)) followInScrolledView(view, range, viewSettings, true);
+      if (range && isRendered(range)) {
+        followInScrolledView(view, range, viewSettings, true, ttsController.followsWords);
+      }
     });
     observer.observe(renderer);
     return () => observer.disconnect();
@@ -1075,6 +1077,23 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
       ttsControllerRef.current.setHighlightGranularity(viewSettings.ttsHighlightGranularity);
     }
   }, [viewSettings?.ttsHighlightGranularity]);
+
+  // The mask is painted in the page's color, which these settings change.
+  useEffect(() => {
+    ttsController?.setHideTextAhead(!!viewSettings?.ttsHideTextAhead, {
+      maskColor: themeCode?.bg,
+    });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [
+    ttsController,
+    viewSettings?.ttsHideTextAhead,
+    viewSettings?.overrideColor,
+    viewSettings?.invertImgColorInDark,
+    viewSettings?.applyThemeToPDF,
+    viewSettings?.contrast,
+    themeCode?.bg,
+    isDarkMode,
+  ]);
 
   // Keyed on the controller too, so a new or adopted session picks it up.
   useEffect(() => {
@@ -1290,6 +1309,11 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
               )
             : bookData.book.primaryLanguage;
         ttsController.sentenceTint = !viewSettings.isEink;
+        // Registered at mount: read the theme as it is now.
+        const theme = useThemeStore.getState();
+        ttsController.setHideTextAhead(!!viewSettings.ttsHideTextAhead, {
+          maskColor: theme.themeCode?.bg,
+        });
         ttsController.updateHighlightOptions(
           getTTSHighlightOptions(
             viewSettings.ttsHighlightOptions,

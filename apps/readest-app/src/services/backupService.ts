@@ -107,6 +107,17 @@ export const BACKUP_SETTINGS_BLACKLIST = [
   // The refresh token lives in the OS keychain; the label is meaningless on
   // another device and would show "connected" without a token.
   'baiduPan.accountLabel',
+  'dropbox.deviceId',
+  'dropbox.lastSyncedAt',
+  'dropbox.providerSelectedAt',
+  // Sign-ins kept in this device's keychain (or the web tab), never in a
+  // backup: restored on, the provider reads as connected and can't sync.
+  'googleDrive.enabled',
+  'googleDrive.accountLabel',
+  'onedrive.enabled',
+  'onedrive.accountLabel',
+  'dropbox.enabled',
+  'dropbox.accountLabel',
   'readestCloud.disabledAt',
   // Transient runtime state — book keys may not exist post-restore; screen
   // brightness is live device state.
@@ -210,7 +221,7 @@ export const BACKUP_SETTINGS_CREDENTIAL_FIELDS = [
  * address, or for the same entry when it has no address (DeepL).
  */
 const BACKUP_SETTINGS_LIST_CREDENTIALS = [
-  { list: 'opdsCatalogs', address: 'url', credentials: ['username', 'password'] },
+  { list: 'opdsCatalogs', address: 'url', credentials: ['username', 'password', 'accessToken'] },
   {
     list: 'absServers',
     address: 'url',
@@ -266,6 +277,7 @@ export function sanitizeSettingsForBackup(
         const {
           username: _username,
           password: _password,
+          accessToken: _accessToken,
           customHeaders: _customHeaders,
           ...rest
         } = catalog;
@@ -322,8 +334,9 @@ const deepMerge = (
 
 /**
  * Merge a restored settings snapshot onto the current device settings.
- * Blacklisted fields are absent from the snapshot, so the current
- * device's values for them are preserved. Neither input is mutated.
+ * The current device keeps its values for blacklisted fields, which a
+ * backup made before a field was blacklisted still carries. Neither input
+ * is mutated.
  */
 export function mergeRestoredSettings(
   current: SystemSettings,
@@ -331,6 +344,7 @@ export function mergeRestoredSettings(
 ): SystemSettings {
   const base = structuredClone(current) as unknown as Record<string, unknown>;
   const source = structuredClone(backup) as unknown as Record<string, unknown>;
+  for (const path of BACKUP_SETTINGS_BLACKLIST) deletePath(source, path);
   for (const { connection, credentials } of BACKUP_SETTINGS_SERVER_CREDENTIALS) {
     // Blank ones belong to an account the backup was made without.
     const restored = credentials.some((path) => getPath(source, path));
@@ -420,7 +434,8 @@ export interface RevivedBook {
  * but soft-deleted in the current library — see issue #4098.
  *
  * Their files were just re-extracted, so `downloadedAt` / `coverDownloadedAt`
- * are taken from the backup record (the local deletion had cleared them).
+ * are taken from the backup record (the local deletion had cleared them), as
+ * is a reading status a purge had cleared.
  *
  * `updatedAt` is bumped so the restore out-ranks the cloud's deletion
  * tombstone in the next sync's last-writer-wins merge. A single uniform
@@ -447,6 +462,13 @@ export function reviveRestoredBooks(revived: RevivedBook[], now: number = Date.n
     book.syncedAt = null;
     book.downloadedAt = backup.downloadedAt ?? book.downloadedAt ?? now;
     book.coverDownloadedAt = backup.coverDownloadedAt ?? book.coverDownloadedAt ?? now;
+    // A purge (the only delete that nulls the progress) also cleared the
+    // status, stamped ahead of the backup's. Stamp it ahead of the purge, or
+    // the next sync clears it again.
+    if (book.progress === null && !book.readingStatus && backup.readingStatus) {
+      book.readingStatus = backup.readingStatus;
+      book.readingStatusUpdatedAt = Math.max(now, (book.readingStatusUpdatedAt ?? 0) + 1);
+    }
   }
 }
 
@@ -911,9 +933,8 @@ export async function restoreFromBackupZip(
     ));
   }
 
-  // Restore global settings if the backup carries them. Blacklisted
-  // fields are absent from the snapshot, so the current device keeps
-  // its own values for those after the deep merge.
+  // Restore global settings if the backup carries them. The current
+  // device keeps its own values for blacklisted fields.
   let settingsRestored = false;
   const settingsEntry = fileEntries.find((e) => e.filename === SETTINGS_BACKUP_FILENAME);
   if (settingsEntry) {

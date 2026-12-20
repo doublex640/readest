@@ -20,7 +20,12 @@ import { isDialogueHighlightActive } from './dialogueHighlight';
 import { readStoredAmbientIsDarkMode } from './ambientLight';
 import { INLINE_FORMATTING_SELECTOR } from './inlineTags';
 import { getOSPlatform } from './misc';
-import { getDarkMonochromeFilter, WHITE_TRANSPARENCY_FILTER } from './imageBackground';
+import {
+  getDarkMonochromeFilter,
+  INVERTED_TEXT_LIFT_FILTER,
+  mountInvertedTextLiftFilter,
+  WHITE_TRANSPARENCY_FILTER,
+} from './imageBackground';
 import { classifyAndTagStandaloneDiagrams } from './imageClassifier';
 import {
   LINK_HIT_AREA_CLASS,
@@ -129,6 +134,20 @@ const getFontStyles = (
 ) => {
   const families = buildFontFamilyLists(serif, sansSerif, monospace, defaultCJKFont);
   const defaultFontFamily = defaultFont.toLowerCase() === 'serif' ? '--serif' : '--sans-serif';
+  // Linux fonts such as DejaVu Sans carry black-and-white glyphs for emoji like
+  // 😭, and Chromium draws them in place of the color emoji font when the font
+  // stack reaches them first (#8690). `unicode` makes it skip fonts without
+  // color glyphs for characters that default to emoji presentation. Other
+  // platforms don't get it: it also draws a few text-default emoji (✌ ☝ ✍) as
+  // text, which Chromium draws in color otherwise. Providers sets it on the UI.
+  // It goes on every element with !important because a book's font or
+  // font-variant shorthand resets it (InDesign writes font-variant: normal into
+  // every paragraph style). The layer makes it win over the book's own
+  // !important shorthands too, whatever their specificity.
+  const emojiPresentation =
+    getOSPlatform() === 'linux'
+      ? '@layer emoji-presentation { * { font-variant-emoji: unicode !important; } }'
+      : '';
   // Normalize publisher body-copy sizes (the Readium CSS element set) so the
   // configured font size applies even when the book sets explicit sizes on its
   // paragraphs (#5420). Opt-in via "Override Book Font" since it also flattens
@@ -165,6 +184,7 @@ const getFontStyles = (
     :where(html) {
       font-family: var(${defaultFontFamily}) ${overrideFont ? '!important' : ''};
     }
+    ${emojiPresentation}
     /* higher specificity than ebook built-in font styles */
     html body {
       ${overrideFont ? `font-family: var(${defaultFontFamily}) !important;` : ''}
@@ -1908,21 +1928,6 @@ export const transformStylesheet = (
     if (!length) return token;
     const axis = length[2]!.toLowerCase();
     const unit = (axis === 'vw' ? vw : vh) / 100;
-    // LOCAL CUSTOMIZATION (L192): on a vertical book an authored percentage
-    // padding (e.g. body { padding-top: 20% }) resolves against the inline size,
-    // i.e. the page height *after* the reader's top/bottom margins — foliate-js
-    // exposes exactly that as `--available-height` on the document root. `vh`
-    // used to resolve against view.clientHeight, margins included, so raising
-    // the top margin shrank the 20% band but not a 17vh marginal note and the
-    // two overlapped. Anchor vh to the same variable so the authored ratio
-    // holds at every margin. Horizontal books are untouched: there the two
-    // units live on different axes and there is no ratio to preserve. The
-    // fallback is the full reader height, for the frames before the paginator
-    // has published the variable; at-rule conditions cannot read variables and
-    // keep their resolved px value.
-    if (axis === 'vh' && vertical && !inCondition) {
-      return `calc(${length[1]}*var(--available-height,${vh})*0.01px)`;
-    }
     return inCondition
       ? `${Number(length[1]) * unit}px`
       : `calc(${length[1]}*var(--readest-${axis},${unit}px))`;
@@ -2114,12 +2119,25 @@ export const applyEinkModeAttribute = (document: Document, isEink: boolean) => {
 };
 
 // The reading area's size, for the vw/vh lengths transformStylesheet rewrites.
-export const applyViewportUnits = (document: Document, width: number, height: number) => {
+// In a vertical section a percentage padding resolves against the page height
+// after the reader's top and bottom margins, which the paginator keeps in
+// `--available-height`; vh follows it there, so a book that mixes the two
+// keeps its proportions at every margin (#8734). The section's own direction
+// decides: a vertical book can hold horizontal sections.
+export const applyViewportUnits = (
+  document: Document,
+  width: number,
+  height: number,
+  vertical: boolean,
+) => {
   // A section document can briefly have no root while the reader remounts.
   const root = document.documentElement as HTMLElement | null;
   if (!root || width <= 0 || height <= 0) return;
   root.style.setProperty('--readest-vw', `${width / 100}px`);
-  root.style.setProperty('--readest-vh', `${height / 100}px`);
+  root.style.setProperty(
+    '--readest-vh',
+    vertical ? `calc(var(--available-height, ${height}) * 0.01px)` : `${height / 100}px`,
+  );
 };
 
 /**
@@ -3007,13 +3025,20 @@ export const applyImageStyle = (document: Document, isDarkMode = false, isFixedL
       // also inside a calc() (serialized as e.g. `calc(30% - 1px)`).
       const width = img.computedStyleMap?.().get('width');
       const percentSized = !!width && width.toString().includes('%');
-      inlineWithText = (hasTextSiblings || isGaiji) && !percentSized;
+      // A picture the book makes a block or floats is never on the line of
+      // the text beside it in the markup (#8807).
+      const style = win.getComputedStyle(img);
+      const float = style.getPropertyValue('float');
+      const onTextLine =
+        (style.display === '' || style.display.startsWith('inline')) &&
+        (float === '' || float === 'none');
+      inlineWithText = ((hasTextSiblings && onTextLine) || isGaiji) && !percentSized;
       if (inlineWithText) {
         // Only supply Readest's baseline default when the book leaves
         // vertical-align at its initial value; an author-set value (e.g. a CJK
         // glyph-substitution image nudged with `vertical-align: -0.15em`) must
         // win. Empty string covers environments that report unset props as ''.
-        const valign = win.getComputedStyle(img).verticalAlign;
+        const valign = style.verticalAlign;
         keepBaseline = valign === '' || valign === 'baseline';
         // The div block rule keeps to what has-text-siblings meant before #7437
         // widened it: a text node in the parent and no <br>.
@@ -3105,6 +3130,19 @@ export const applyImageStyle = (document: Document, isDarkMode = false, isFixedL
         !node.parentElement?.closest('title, desc, metadata, style, script');
     }
     if (!hasText) images[0]!.classList.add('lone-image');
+  }
+  // A picture page can wrap its image in an svg with preserveAspectRatio="none":
+  // calibre's cover page (a 100%-wide svg whose height the page caps) or a
+  // Duokan full-bleed page (an svg as large as the page tile). "none" stretches
+  // the picture to that box (#8689), so an svg that only wraps a picture draws
+  // it at the picture's own shape. An svg beside text keeps the book's value.
+  const svg = document.body?.querySelector('svg.lone-image[preserveAspectRatio^="none"]');
+  if (!svg || isFixedLayout) return;
+  const drawn = Array.from(svg.children).filter(
+    (el) => !['title', 'desc', 'metadata'].includes(el.localName),
+  );
+  if (drawn.length === 1 && drawn[0]!.localName === 'image') {
+    svg.setAttribute('preserveAspectRatio', 'xMidYMid meet');
   }
 };
 
@@ -3235,6 +3273,10 @@ export const applyFixedlayoutStyles = (
   // hue-rotate flips the hues back, so a blue link stays blue
   if (isDarkMode && invertImgColorInDark && !isThemedPDF) {
     imgFilters.push('invert(100%) hue-rotate(180deg)');
+    if (format === 'PDF') {
+      mountInvertedTextLiftFilter(document);
+      imgFilters.push(INVERTED_TEXT_LIFT_FILTER);
+    }
   }
   if (contrast !== 100) imgFilters.push(`contrast(${contrast}%)`);
   const imgFilter = imgFilters.length ? `filter: ${imgFilters.join(' ')};` : '';

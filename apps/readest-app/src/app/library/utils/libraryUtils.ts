@@ -1,5 +1,7 @@
+import { isBookOrbitSyncedBook } from '@/services/bookorbit/librarySync';
 import { Book, BooksGroup, ReadingStatus } from '@/types/book';
 import {
+  CalibreGroupByType,
   LibraryGroupByType,
   LibrarySecondarySortByType,
   LibrarySortByType,
@@ -16,15 +18,16 @@ import {
   isCurrentlyReadingBook,
   isLastNameFirst,
 } from '@/utils/book';
-import { matchesFieldedQuery, parseFieldedQuery } from './fieldedQuery';
-import { getBookshelfField, textList } from '@/services/bookshelves/fields';
+import { matchesFieldedQuery, parseFieldedQuery, regexMatcher } from './fieldedQuery';
+import { calibreFieldKind, getBookshelfField, textList } from '@/services/bookshelves/fields';
 import { code6392to6391, normalizedLangCode } from '@/utils/lang';
 import { md5Fingerprint } from '@/utils/md5';
 import type { TranslationFunc } from '@/hooks/useTranslation';
 import { getUserLang, stubTranslation as _ } from '@/utils/misc';
-import { SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
+import { SHOW_UNREAD_STATUS_BADGE, SIZE_PER_LOC, SIZE_PER_TIME_UNIT } from '@/services/constants';
 import { isFeedBook } from '@/services/rss/feedBookUrl';
 import { isAbsOfflineCapable, isAudiobook } from '@/utils/audiobook';
+import type { CalibreCustomColumn } from '@/libs/document';
 
 // Only these pick which view is shown; sort, view and search update it in place.
 const NAVIGATION_PARAMS = ['group', 'shelf', 'groupBy'];
@@ -142,6 +145,9 @@ export const resolveEffectiveSecondarySort = (
   return 'none';
 };
 
+export const isCalibreGroupBy = (groupBy: string): groupBy is CalibreGroupByType =>
+  groupBy.startsWith('calibre:') && groupBy.length > 'calibre:'.length;
+
 /**
  * Safely cast a query parameter to LibraryGroupByType with fallback.
  * Returns the value if valid, otherwise returns the fallback.
@@ -150,7 +156,10 @@ export const ensureLibraryGroupByType = (
   value: string | null | undefined,
   fallback: LibraryGroupByType,
 ): LibraryGroupByType => {
-  if (value && VALID_GROUP_BY_TYPES.includes(value as LibraryGroupByType)) {
+  if (
+    value &&
+    (VALID_GROUP_BY_TYPES.includes(value as LibraryGroupByType) || isCalibreGroupBy(value))
+  ) {
     return value as LibraryGroupByType;
   }
   return fallback;
@@ -280,13 +289,14 @@ export const selectAbsOfflineBooks = (
  * copy to download again.
  */
 export const canRemoveFromDeviceOnly = (book: Book): boolean =>
-  (!!book.downloadedAt && !!book.uploadedAt) || !!book.absDownloadedAt;
+  (!!book.downloadedAt && (!!book.uploadedAt || isBookOrbitSyncedBook(book))) ||
+  !!book.absDownloadedAt;
 
 // Calibre custom column names and values, flattened for searching (#4811).
 const getCalibreColumnsText = (item: Book) =>
-  (item.metadata?.calibreColumns ?? [])
-    .map(({ name, value }) => `${name} ${Array.isArray(value) ? value.join(' ') : value}`)
-    .join(' ');
+  item.metadata?.calibreColumns
+    ?.map(({ name, value }) => `${name} ${Array.isArray(value) ? value.join(' ') : value}`)
+    .join(' ') ?? '';
 
 const normalizeValues = (values: string[]): string[] => [
   ...new Set(values.map((value) => value.trim()).filter(Boolean)),
@@ -297,6 +307,31 @@ export const getBookSubjects = (book: Book): string[] => {
 };
 
 export const getBookTags = (book: Book): string[] => normalizeValues(book.tags ?? []);
+
+// Short text values name groups; long comments, numbers, dates and yes/no don't.
+const isGroupableCalibreColumn = ({ datatype, value }: CalibreCustomColumn) =>
+  datatype !== 'comments' && ['text', 'collection'].includes(calibreFieldKind(datatype, value));
+
+const getCalibreGroupValues = (book: Book, groupBy: CalibreGroupByType): string[] => {
+  const label = groupBy.slice('calibre:'.length);
+  const column = book.metadata?.calibreColumns?.find((c) => c.label === label);
+  return column && isGroupableCalibreColumn(column) ? normalizeValues(textList(column.value)) : [];
+};
+
+/** The library's Calibre columns that books can be grouped by, sorted by name (#8706). */
+export const getCalibreGroupColumns = (
+  books: Book[],
+): { value: CalibreGroupByType; label: string }[] => {
+  const columns = new Map<CalibreGroupByType, string>();
+  for (const book of books) {
+    if (book.deletedAt) continue;
+    for (const column of book.metadata?.calibreColumns ?? [])
+      if (isGroupableCalibreColumn(column)) columns.set(`calibre:${column.label}`, column.name);
+  }
+  return [...columns]
+    .map(([value, label]) => ({ value, label }))
+    .sort((a, b) => a.label.localeCompare(b.label));
+};
 
 export const getLibraryTags = (books: Book[]): string[] =>
   normalizeValues(books.filter((book) => !book.deletedAt).flatMap(getBookTags)).sort((a, b) =>
@@ -336,7 +371,9 @@ export const applyBookTagEdits = (
   });
 
 const getBookValuesText = (book: Book): string =>
-  [...getBookTags(book), ...getBookSubjects(book)].join(' ');
+  book.tags?.length || book.metadata?.subject
+    ? [...getBookTags(book), ...getBookSubjects(book)].join(' ')
+    : '';
 
 const present = (...values: (string | undefined | null)[]): string[] =>
   values.filter((value): value is string => !!value);
@@ -426,45 +463,22 @@ const getBookFieldValues = (book: Book, field: string | null): string[] => {
  * plain search below.
  */
 export const createBookFilter = (queryTerm: string | null) => {
-  const fielded = queryTerm ? parseFieldedQuery(queryTerm) : null;
-  if (!fielded) return createPlainBookFilter(queryTerm);
-  return (item: Book): boolean =>
-    !item.deletedAt && matchesFieldedQuery(fielded, (field) => getBookFieldValues(item, field));
-};
-
-const createPlainBookFilter = (queryTerm: string | null) => (item: Book) => {
-  if (!queryTerm) return true;
-  if (item.deletedAt) return false;
-  let searchTerm: RegExp;
-  try {
-    searchTerm = new RegExp(queryTerm, 'i');
-  } catch {
-    const lowerQuery = queryTerm.toLowerCase();
-    const title = formatTitle(item.title).toLowerCase();
-    const authors = formatAuthors(item.author).toLowerCase();
-
-    return (
-      title.includes(lowerQuery) ||
-      authors.includes(lowerQuery) ||
-      item.format.toLowerCase().includes(lowerQuery) ||
-      (item.groupName && item.groupName.toLowerCase().includes(lowerQuery)) ||
-      (item.metadata?.description &&
-        item.metadata.description.toLowerCase().includes(lowerQuery)) ||
-      getBookValuesText(item).toLowerCase().includes(lowerQuery) ||
-      getCalibreColumnsText(item).toLowerCase().includes(lowerQuery)
-    );
+  if (!queryTerm) return () => true;
+  const fielded = parseFieldedQuery(queryTerm);
+  if (fielded) {
+    return (item: Book) =>
+      !item.deletedAt && matchesFieldedQuery(fielded, (field) => getBookFieldValues(item, field));
   }
-  const title = formatTitle(item.title);
-  const authors = formatAuthors(item.author);
-  return (
-    searchTerm.test(title) ||
-    searchTerm.test(authors) ||
-    searchTerm.test(item.format) ||
-    (item.groupName && searchTerm.test(item.groupName)) ||
-    (item.metadata?.description && searchTerm.test(item.metadata?.description)) ||
-    searchTerm.test(getBookValuesText(item)) ||
-    searchTerm.test(getCalibreColumnsText(item))
-  );
+  const matches = regexMatcher(queryTerm);
+  return (item: Book) =>
+    !item.deletedAt &&
+    (matches(formatTitle(item.title)) ||
+      matches(formatAuthors(item.author)) ||
+      matches(item.format) ||
+      (item.groupName && matches(item.groupName)) ||
+      (item.metadata?.description && matches(item.metadata.description)) ||
+      matches(getBookValuesText(item)) ||
+      matches(getCalibreColumnsText(item)));
 };
 
 /**
@@ -485,6 +499,19 @@ export const getProgressPercentage = (book: Book): number | null => {
   if (book.progress[1] === 1) return 100;
   const percentage = Math.round((book.progress[0] / book.progress[1]) * 100);
   return Math.max(0, Math.min(100, percentage));
+};
+
+/**
+ * Whether ReadingProgress shows anything for a book: a page count, the
+ * Finished or On hold badge, the Unread badge when it is on, or a progress
+ * percentage. Follows the same branches as ReadingProgress.
+ */
+export const showsReadingProgress = (book: Book, pageCount?: number): boolean => {
+  if (pageCount) return true;
+  if (book.readingStatus === 'finished' || book.readingStatus === 'abandoned') return true;
+  if (book.readingStatus === 'unread') return SHOW_UNREAD_STATUS_BADGE;
+  const percentage = getProgressPercentage(book);
+  return percentage !== null && !Number.isNaN(percentage);
 };
 
 export const getTimeRemainingMinutes = (
@@ -901,6 +928,10 @@ export const createBookGroups = (
     );
   }
 
+  if (isCalibreGroupBy(groupBy)) {
+    return createValueGroups(activeBooks, groupBy, (book) => getCalibreGroupValues(book, groupBy));
+  }
+
   // 'group' mode is handled separately by generateBookshelfItems
   return activeBooks;
 };
@@ -987,7 +1018,7 @@ const createAuthorGroups = (books: Book[]): (Book | BooksGroup)[] => {
 
 const createValueGroups = (
   books: Book[],
-  namespace: 'tag' | 'subject' | 'status',
+  namespace: 'tag' | 'subject' | 'status' | CalibreGroupByType,
   getValues: (book: Book) => string[],
   /**
    * Maps an internal value to a translation *key*. Supply this only for
@@ -1329,7 +1360,7 @@ export const pickFresherReadingStatus = (
 type CoverFields = Pick<Book, 'coverHash' | 'coverUpdatedAt'>;
 type CoverSyncFields = Pick<
   Book,
-  'coverHash' | 'coverUpdatedAt' | 'coverDownloadedAt' | 'deletedAt' | 'uploadedAt'
+  'coverHash' | 'coverUpdatedAt' | 'coverDownloadedAt' | 'deletedAt' | 'uploadedAt' | 'url'
 >;
 
 const coverMs = (t?: number | null) => t ?? 0;
@@ -1349,7 +1380,12 @@ const coverMs = (t?: number | null) => t ?? 0;
  *    copy before its own push lands.
  */
 export const needsCoverRefresh = (local: CoverSyncFields, synced: CoverSyncFields): boolean => {
-  if (synced.deletedAt || !synced.uploadedAt) return false;
+  if (synced.deletedAt) return false;
+  if (!synced.uploadedAt) {
+    // A feed can have a custom cover in storage without a book file (#9096).
+    if (!isFeedBook(synced) || !synced.coverHash) return false;
+    if (coverMs(local.coverUpdatedAt) > coverMs(synced.coverUpdatedAt)) return false;
+  }
   if (!local.coverDownloadedAt) return true; // first download
   if (!synced.coverHash) return false; // nothing to compare (legacy book)
   if (coverMs(synced.coverUpdatedAt) <= coverMs(local.coverUpdatedAt)) return false;
@@ -1424,7 +1460,8 @@ export const getBookContextMenuItemIds = (
   // share dialog uploads before it can hand out a link (issue #5307).
   if (!isFeedBook(book)) {
     if (book.uploadedAt && !book.downloadedAt) ids.push('download');
-    if (!book.uploadedAt && book.downloadedAt) ids.push('upload');
+    // A BookOrbit book stays out of cloud storage: the server holds the file.
+    if (!book.uploadedAt && book.downloadedAt && !isBookOrbitSyncedBook(book)) ids.push('upload');
     // Share is offered for any local-or-uploaded book; the dialog uploads first
     // if the book hasn't been pushed yet.
     if (book.downloadedAt || book.uploadedAt) ids.push('share');

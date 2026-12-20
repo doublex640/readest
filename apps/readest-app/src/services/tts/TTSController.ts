@@ -40,6 +40,7 @@ import {
 } from './speakerMap';
 import type { RoleVoiceSource } from './roleStore';
 import { expandRangeOverRuby } from '@/utils/ruby';
+import { applyAheadMask, clearAheadMask } from '@/utils/aheadMask';
 import { getTextFromRange } from '@/utils/sel';
 import { WebSpeechClient } from './WebSpeechClient';
 import { NativeTTSClient } from './NativeTTSClient';
@@ -321,6 +322,11 @@ export class TTSController extends EventTarget {
   // map yet (a seek, or a section read from the middle): the chain then starts
   // from the end state of the paragraph read just before it.
   #roleChainLast: string | null = null;
+  // Hide Text Ahead of Highlight: an opaque mask over the unread text.
+  #hideTextAhead = false;
+  #aheadMaskColor = '#ffffff';
+  // The spoken sentence as drawn on the page, which word masks stay within.
+  #aheadSentence: Range | null = null;
   #loopA: TTSLoopPoint | null = null;
   #loopB: TTSLoopPoint | null = null;
   // The A-B span as narration clips, for the section it was resolved in.
@@ -422,6 +428,9 @@ export class TTSController extends EventTarget {
   // successful dispatchSpeakMark, populated by prepareSpeakWords when a TTS
   // client has word-boundary metadata for the chunk.
   #speakWordsArmed = false;
+  // Whether the current sentence was marked in word mode, so that its words
+  // reveal it one by one.
+  #markInWordMode = false;
   #speakWordBaseRange: Range | null = null;
   #speakWordOffsets: (TTSWordOffset | null)[] = [];
   #speakWordRanges: (Range | null | undefined)[] = [];
@@ -447,6 +456,8 @@ export class TTSController extends EventTarget {
   // highlight at the sentence level even then. Sentence highlighting is assumed
   // supported by every client, so 'word' falls back to it automatically.
   #highlightGranularity: TTSHighlightGranularity = 'word';
+  // Whether the marked sentence's audio has words (see followsWords).
+  #markHasWords = true;
 
   #state: TTSState = 'stopped';
   // A pause can land before the client is audible (initialisation or the
@@ -642,6 +653,9 @@ export class TTSController extends EventTarget {
   //     See #5561. Only for PAUSED_KEEP_ALIVE_MS, though: the tone keeps the
   //     audio output open, so a session left paused stopped the device from
   //     sleeping (#7546). Play from the app still resumes after that.
+  //
+  // The tone itself sounds only while the page is hidden and the media service
+  // can't resume the native player on its own (startAudioKeepAlive, #8708).
   #syncAudioKeepAlive() {
     clearTimeout(this.#pausedKeepAliveTimer);
     const directSpeak = this.ttsClient.getCapabilities().mediaClock === false;
@@ -1012,10 +1026,10 @@ export class TTSController extends EventTarget {
     };
   }
 
-  // Streamed like ABS, but the tracks cannot be handed to a media element as
-  // URLs at all: BookOrbit marks its audio
-  // `Cross-Origin-Resource-Policy: same-origin`, so `loadTrack` fetches each
-  // one natively and the composite plays it from a blob.
+  // Streamed like ABS through the media proxy, or on iOS by the native
+  // player. A media element cannot be handed BookOrbit's own URLs at all
+  // (`Cross-Origin-Resource-Policy: same-origin`), so on the web `loadTrack`
+  // fetches each track natively and the composite plays it from a blob.
   #bookOrbitStream(source: PairedAudiobookBookOrbitSource) {
     return {
       resolveTracks: async () =>
@@ -1184,6 +1198,11 @@ export class TTSController extends EventTarget {
       if (!content) return;
       const { doc, index, overlayer } = content;
       if (!doc || index === undefined || index !== this.#ttsSectionIndex) {
+        // The view is away from the spoken section: no highlight to draw, but
+        // what it shows is still masked by where reading is.
+        if (this.#hideTextAhead && this.#ttsSectionIndex >= 0) {
+          this.#applyAheadMask(range, this.#ttsSectionIndex);
+        }
         return;
       }
       try {
@@ -1212,12 +1231,23 @@ export class TTSController extends EventTarget {
         // then dereference a null range. Skip instead.
         if (!visibleRange) return;
         const { style, color } = this.options;
+        if (this.#hideTextAhead) {
+          this.#applyAheadMask(
+            visibleRange,
+            index,
+            this.#wordHighlightActive ? this.#aheadSentence : null,
+          );
+        }
         overlayer?.remove(HIGHLIGHT_KEY);
         overlayer?.add(HIGHLIGHT_KEY, visibleRange, Overlayer[style], { color });
       } catch (e) {
         console.error('Failed to highlight range', e);
       }
     };
+  }
+
+  #applyAheadMask(anchor: Range, sectionIndex: number, sentenceRange: Range | null = null) {
+    applyAheadMask(this.view, anchor, sectionIndex, this.#aheadMaskColor, { sentenceRange });
   }
 
   // Clear the TTS highlight from EVERY live view, not just the primary one.
@@ -1241,6 +1271,24 @@ export class TTSController extends EventTarget {
 
   setHighlightGranularity(granularity: TTSHighlightGranularity) {
     this.#highlightGranularity = granularity;
+  }
+
+  // Whether the marked sentence is followed on word by word. A custom voice can
+  // send no words: a sentence is taken to have them until its audio says.
+  get followsWords(): boolean {
+    return (
+      this.ttsClient.getCapabilities().wordBoundaries &&
+      this.#highlightGranularity === 'word' &&
+      this.#markHasWords
+    );
+  }
+
+  setHideTextAhead(enabled: boolean, { maskColor }: { maskColor?: string } = {}) {
+    this.#hideTextAhead = enabled;
+    if (maskColor) this.#aheadMaskColor = maskColor;
+    if (!this.#attached) return;
+    if (enabled) this.reapplyCurrentHighlight();
+    else clearAheadMask(this.view);
   }
 
   // The user's enabled custom TTS services, read live; set before init().
@@ -2587,7 +2635,18 @@ export class TTSController extends EventTarget {
       return false;
     }
 
-    return await this.#initTTSForSection(nextIndex);
+    if (!(await this.#initTTSForSection(nextIndex))) return false;
+    // Until its first sentence is marked, all of the new section is unread.
+    // Narration may have stepped past nextIndex to a narrated section.
+    const index = this.#ttsSectionIndex;
+    const doc = this.#hideTextAhead ? this.#getLiveSectionDoc(index) : undefined;
+    const root = doc?.body ?? doc?.documentElement;
+    if (doc && root) {
+      const start = doc.createRange();
+      start.setStart(root, 0);
+      this.#applyAheadMask(start, index);
+    }
+    return true;
   }
 
   async #initTTSForPrevSection(): Promise<boolean> {
@@ -4254,14 +4313,16 @@ export class TTSController extends EventTarget {
     // clients that know it. Pinned to the timeline before the anchor snapshot.
     chunkDurationSec?: number,
     startingPlayback = false,
-    // LOCAL CUSTOMIZATION: whether THIS chunk really carries word boundaries.
+    // LOCAL CUSTOMIZATION: whether THIS chunk really carries word boundaries
+    // (upstream: whether the marked sentence's audio has words to follow).
     // Imported plugins advertise wordBoundaries but send none; they must not
     // be mistaken for a word-driven engine that follows pages per word.
-    hasWordBoundaries = false,
+    hasWords = true,
   ): { sectionIndex: number; ordinal: number } | null {
     // Where the audible sentence sits in the section manifest, for the cache.
     let located: { sectionIndex: number; ordinal: number } | null = null;
     this.#resetSpeakWords();
+    this.#markHasWords = hasWords;
     // A recording can mark single words, but the notification names the sentence.
     const sentence = mark && this.#narratedSection?.sentenceByMark(mark.name);
     this.#currentLyricMarkName = mark?.name ?? '';
@@ -4294,6 +4355,7 @@ export class TTSController extends EventTarget {
         this.#currentFragmentText = '';
         if (range) this.#lastSetMark = { name: highlightName, range };
         this.#speakWordsArmed = !!range;
+        this.#markInWordMode = wordMode;
         if (wordMode && range) {
           // The previous sentence's last word is no longer sounding.
           this.#getSpeakingContent()?.overlayer?.remove(HIGHLIGHT_KEY);
@@ -4368,7 +4430,7 @@ export class TTSController extends EventTarget {
         // they fall back to sentence mode and need the timer to turn on time.
         this.dispatchEvent(
           new CustomEvent('tts-highlight-mark', {
-            detail: { cfi, sentenceCfi, sentenceFollow: !(wordMode && hasWordBoundaries) },
+            detail: { cfi, sentenceCfi, sentenceFollow: !(wordMode && hasWords) },
           }),
         );
         this.#dispatchPosition(cfi, 'sentence', startingPlayback ? playbackRange : undefined);
@@ -4395,12 +4457,31 @@ export class TTSController extends EventTarget {
     const content = this.#getSpeakingContent();
     const overlayer = content?.overlayer;
     overlayer?.remove(SENTENCE_KEY);
-    if (!this.sentenceTint || !content?.doc || content.index !== this.#ttsSectionIndex) return;
+    if (!(this.sentenceTint || this.#hideTextAhead)) return;
+    // Once a word is lit the word highlight moves the mask; until then a
+    // sentence marked in word mode is still all unread.
+    const maskUnread = (sentence: Range, index: number) => {
+      if (!this.#hideTextAhead || (this.#wordHighlightActive && this.#lastSpeakWordRange)) return;
+      const anchor = sentence.cloneRange();
+      if (this.#markInWordMode) anchor.collapse(true);
+      this.#applyAheadMask(anchor, index, sentence);
+    };
+    if (!content?.doc || content.index !== this.#ttsSectionIndex) {
+      // As in the highlighter: the view is away from the spoken section, and
+      // what it shows is still masked by where reading is.
+      if (content && this.#ttsSectionIndex >= 0) maskUnread(range, this.#ttsSectionIndex);
+      return;
+    }
     try {
       const cfi = this.view.getCFI(content.index, expandRangeOverRuby(range));
       const visibleRange = this.view.resolveCFI(cfi).anchor(content.doc);
       if (!visibleRange) return;
-      overlayer?.add(SENTENCE_KEY, visibleRange, drawSentenceTint, { color: this.options.color });
+      this.#aheadSentence = visibleRange;
+      if (this.sentenceTint) {
+        overlayer?.add(SENTENCE_KEY, visibleRange, drawSentenceTint, { color: this.options.color });
+      }
+      // Drawn over the tint, as each word's mask is.
+      maskUnread(visibleRange, content.index);
     } catch (e) {
       console.error('Failed to tint sentence', e);
     }
@@ -4417,20 +4498,26 @@ export class TTSController extends EventTarget {
       this.#getHighlighter()(this.#lastSpeakWordRange.cloneRange());
       return;
     }
-    // Word mode during playback: between a sentence's mark and its first word
-    // boundary only the sentence tint shows; re-drawing the full sentence here
-    // is exactly the flash word mode suppresses at setMark. Paused/stopped
-    // states keep the sentence re-draw (navigation UX), and so does a sentence
-    // the voice reported no words for: prepareSpeakWords drew it in full.
+    // Word mode: between a sentence's mark and its first word boundary only the
+    // sentence tint shows; re-drawing the full sentence here is exactly the
+    // flash word mode suppresses at setMark. Paused, it is still all that
+    // marks the sentence (after Next, or a pause before the first word), so a
+    // page turn or a scroll must not swap it for the full highlight, nor keep
+    // one drawn before a switch from sentence mode. Without the tint (e-ink), a
+    // paused sentence is drawn in full, and so is a sentence the voice
+    // reported no words for: prepareSpeakWords drew it so.
     if (
-      this.state === 'playing' &&
+      (this.state === 'playing' || this.sentenceTint) &&
       this.ttsClient.getCapabilities().wordBoundaries &&
       this.#highlightGranularity === 'word'
     ) {
       const range = this.#getCurrentPlaybackRange();
       if (range) this.#drawSentenceTint(range);
       const wordless = this.#speakWordBaseRange && !this.#wordHighlightActive;
-      if (!wordless) return;
+      if (!wordless) {
+        this.#getSpeakingContent()?.overlayer?.remove(HIGHLIGHT_KEY);
+        return;
+      }
     }
     const range = this.#getCurrentPlaybackRange();
     if (range) this.#getHighlighter()(range.cloneRange());
@@ -4617,6 +4704,7 @@ export class TTSController extends EventTarget {
     // and highlights on the shared view alone.
     const ownsView = !this.view.tts || this.view.tts === this.#tts;
     if (ownsView) this.#clearAllHighlights();
+    if (ownsView && this.#attached) clearAheadMask(this.view);
     this.#ttsSectionIndex = -1;
     this.#sectionTimeline = null;
     this.#timelineSectionIndex = -1;

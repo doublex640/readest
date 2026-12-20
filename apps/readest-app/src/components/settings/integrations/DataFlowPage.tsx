@@ -14,6 +14,7 @@ import {
   RiCloudFill,
   RiCloudLine,
   RiDatabase2Line,
+  RiDropboxLine,
   RiFileList3Line,
   RiGoogleLine,
   RiHeadphoneLine,
@@ -77,6 +78,7 @@ const ICONS: Record<ConnectorId, React.ElementType> = {
   s3: RiDatabase2Line,
   onedrive: RiMicrosoftLine,
   icloud: RiAppleLine,
+  dropbox: RiDropboxLine,
 };
 
 const HEALTH_ICONS = { ok: RiCheckLine, failed: RiAlertLine, unknown: RiSubtractLine };

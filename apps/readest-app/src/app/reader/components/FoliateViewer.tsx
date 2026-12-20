@@ -28,6 +28,7 @@ import BrightnessOverlay from './BrightnessOverlay';
 import { usePagination, viewPagination } from '../hooks/usePagination';
 import { useFoliateEvents } from '../hooks/useFoliateEvents';
 import { useScrollbarInsets } from '../hooks/useScrollbarInsets';
+import { useFormFields } from '../hooks/useFormFields';
 import { useProgressSync } from '../hooks/useProgressSync';
 import { useABSProgressSync } from '../hooks/useABSProgressSync';
 import { useProgressAutoSave } from '../hooks/useProgressAutoSave';
@@ -77,6 +78,7 @@ import { mountDarkMonochromeFilter, mountWhiteTransparencyFilter } from '@/utils
 import { layoutWarichu, relayoutWarichu } from '@/utils/warichu';
 import { refreshSectionGlosses, whenSelectionClears } from '@/app/reader/utils/wordlensSection';
 import { keepScrolledPosition } from '@/app/reader/utils/keepScrolledPosition';
+import { getFixedLayoutDocs } from '@/app/reader/utils/fixedLayoutDocs';
 import { useVocabularyStore } from '@/store/vocabularyStore';
 import { vocabularyLang } from '@/services/vocabulary/entry';
 import { initVocabularySync } from '@/services/vocabulary/vocabularySync';
@@ -93,6 +95,7 @@ import {
   handleClick,
   handleClickCapture,
   handleWheel,
+  preventBrowserZoom,
   handleTouchStart,
   handleTouchMove,
   handleTouchEnd,
@@ -129,6 +132,7 @@ import { collectDocumentImages, DocumentImage } from '../utils/documentImages';
 import { footerReservesBand } from '../utils/footerBand';
 import { getVerticalChromeReserve } from '../utils/verticalChrome';
 import { showTransientHighlight } from '../utils/transientHighlight';
+import { keepPageBg } from '@/utils/aheadMask';
 import { handleA11yNavigation } from '@/utils/a11y';
 import { isCJKLang } from '@/utils/lang';
 import { getLocale } from '@/utils/misc';
@@ -440,17 +444,9 @@ const FoliateViewer: React.FC<{
     if (!event) return;
     const detail = event.detail;
     const pageInfo = pageInfoAt(detail.location, viewRef.current?.renderer.atEnd || false);
-    // L211: at the very start, a scrolled-mode CFI anchors mid-first-line, so
-    // reopening restores a clipped first line. Persist an empty location there
-    // so the open path takes `goToFraction(0)` (exact scrollTop=0) instead of
-    // re-anchoring on that text node. Empty is falsy and is already the
-    // "no progress yet" state every sync and UI consumer expects; the real
-    // Range is still committed below, so annotations keep their exact anchor.
-    const atStart = viewRef.current?.renderer.atStart ?? false;
-    const locationToSave = atStart ? '' : detail.cfi;
     setProgress(
       bookKey,
-      locationToSave,
+      detail.cfi,
       detail.tocItem,
       detail.pageItem,
       detail.section,
@@ -631,7 +627,10 @@ const FoliateViewer: React.FC<{
           invalidateChapterScreens();
           if (entry && !getBookData(bookKey)?.isFixedLayout) {
             const { width, height } = entry.contentRect;
-            for (const { doc } of el.renderer.getContents()) applyViewportUnits(doc, width, height);
+            for (const { doc } of el.renderer.getContents()) {
+              const vertical = !!doc.body && getDirection(doc).vertical;
+              applyViewportUnits(doc, width, height, vertical);
+            }
           }
           if (isLandscapeBox(el) === landscape) return;
           landscape = !landscape;
@@ -771,7 +770,7 @@ const FoliateViewer: React.FC<{
 
       if (!bookData?.isFixedLayout) {
         const view = viewRef.current;
-        if (view) applyViewportUnits(detail.doc, view.clientWidth, view.clientHeight);
+        if (view) applyViewportUnits(detail.doc, view.clientWidth, view.clientHeight, newVertical);
         mountAdditionalFonts(detail.doc, isCJKLang(bookData.book?.primaryLanguage));
       }
 
@@ -837,6 +836,8 @@ const FoliateViewer: React.FC<{
       if (viewSettings.allowScript && isTauriAppPlatform()) {
         evalInlineScripts(detail.doc);
       }
+      // After what those scripts do in a promise, before the paginator takes the color.
+      queueMicrotask(() => keepPageBg(detail.doc));
 
       // only call on load if we have highlighting turned on.
       if (viewSettings.codeHighlighting) {
@@ -894,6 +895,9 @@ const FoliateViewer: React.FC<{
           ),
         );
         detail.doc.addEventListener('wheel', handleWheel.bind(null, bookKey));
+        if (bookData?.isFixedLayout) {
+          detail.doc.addEventListener('wheel', preventBrowserZoom, { passive: false });
+        }
         detail.doc.addEventListener('touchstart', handleTouchStart.bind(null, bookKey));
         detail.doc.addEventListener('touchmove', handleTouchMove.bind(null, bookKey), {
           passive: false,
@@ -1180,6 +1184,8 @@ const FoliateViewer: React.FC<{
 
   useCapturedTurn(bookKey, viewRef);
 
+  useFormFields(bookKey, viewRef.current);
+
   useFoliateEvents(viewRef.current, {
     onLoad: docLoadHandler,
     onStabilized: stabilizedHandler,
@@ -1335,6 +1341,19 @@ const FoliateViewer: React.FC<{
             setViewSettings(bookKey, settings);
           }, 200);
         });
+        // Zoom beside the pages too, and over scrolled pages that take no input
+        // while they move.
+        view.addEventListener(
+          'wheel',
+          (event) => {
+            preventBrowserZoom(event);
+            if (event.ctrlKey) handleWheel(bookKey, event);
+          },
+          { passive: false },
+        );
+        // The edge swipes work over those pages too (#9042).
+        registerBrightnessListeners(view.renderer);
+        registerSpeedListeners(view.renderer);
         view.renderer.setAttribute('zoom', viewSettings.zoomMode);
         view.renderer.setAttribute('spread', rendererLayout.spreadMode);
         // The saved zoom holds its glyph size from the box it was saved in.
@@ -1692,26 +1711,20 @@ const FoliateViewer: React.FC<{
     footnotePopupShown,
   ]);
 
-  // Android (#5427): useTextSelector keeps the system selection toolbar
-  // natively suppressed while reader text is selected. If the reader closes
-  // with a live selection, no selectionchange fires to lift the flag — reset
-  // it here so selection menus elsewhere in the app are not muted.
-  useEffect(() => {
-    if (!appService?.isAndroidApp) return;
-    return () => {
-      setSelectionSuppressed({ target: 'menu', suppressed: false }).catch(() => {});
-    };
-  }, [appService?.isAndroidApp]);
-
   useEffect(() => {
     if (viewRef.current && viewRef.current.renderer) {
       const renderer = viewRef.current.renderer;
       const viewSettings = getViewSettings(bookKey)!;
       const pageSettings = getPageViewSettings(viewSettings);
       viewRef.current.renderer.setStyles?.(getStyles(viewSettings, undefined, getLoadedFonts()));
-      const docs = viewRef.current.renderer.getContents();
-      docs.forEach(({ doc }) => {
-        if (bookDoc.rendition?.layout === 'pre-paginated') {
+      const isFixedLayout = bookDoc.rendition?.layout === 'pre-paginated';
+      const docs = isFixedLayout
+        ? getFixedLayoutDocs(renderer)
+        : renderer.getContents().map(({ doc }) => doc);
+      // A section still loading has no body yet; its load handler stamps it.
+      docs.forEach((doc) => {
+        if (!doc.body) return;
+        if (isFixedLayout) {
           applyFixedlayoutStyles(doc, pageSettings, undefined, bookData?.book?.format);
         }
         applyThemeModeClass(doc, isDarkMode);

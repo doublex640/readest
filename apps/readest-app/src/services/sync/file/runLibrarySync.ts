@@ -16,6 +16,8 @@ import { useFileSyncStore } from '@/store/fileSyncStore';
 import { useCustomFontStore } from '@/store/customFontStore';
 import { isWebAppPlatform } from '@/services/environment';
 import { hasValidWebDriveToken } from '@/services/sync/providers/gdrive/auth/webTokenStore';
+import { hasValidWebDropboxToken } from '@/services/sync/providers/dropbox/webAuthCodeFlow';
+import { hasValidWebOneDriveToken } from '@/services/sync/providers/onedrive/webAuthCodeFlow';
 import { isICloudSupportedPlatform } from '@/services/sync/providers/icloud/buildICloudProvider';
 import {
   getActiveFileSyncBackends,
@@ -68,6 +70,9 @@ export interface FileLibrarySyncPassOptions {
  */
 export const canBackendRun = (kind: FileSyncBackendKind): boolean => {
   if (kind === 'gdrive' && isWebAppPlatform() && !hasValidWebDriveToken()) return false;
+  // Web Dropbox and OneDrive keep their tokens in sessionStorage, so a new tab has none.
+  if (kind === 'dropbox' && isWebAppPlatform() && !hasValidWebDropboxToken()) return false;
+  if (kind === 'onedrive' && isWebAppPlatform() && !hasValidWebOneDriveToken()) return false;
   if (kind === 'icloud' && !isICloudSupportedPlatform()) return false;
   return true;
 };

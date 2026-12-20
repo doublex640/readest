@@ -90,7 +90,8 @@ export function buildStatusPropagationRow(
 /**
  * Field-level last-writer-wins for a books row's cover: return the
  * {cover_hash, cover_updated_at} with the newer cover_updated_at (ties →
- * client). NULL timestamp = epoch 0. A cover edit shares the row with
+ * client). An omitted cover is not a removal, even if the server cover has
+ * no timestamp either. NULL timestamp = epoch 0. A cover edit shares the row with
  * page-turn progress, so this lets the cover survive even when the whole row
  * is decided the other way by updated_at — the same #4634 hazard the
  * reading_status merge addresses (issue #4544).
@@ -99,7 +100,8 @@ export function resolveCoverMerge(
   client: Pick<DBBook, 'cover_hash' | 'cover_updated_at'>,
   server: Pick<DBBook, 'cover_hash' | 'cover_updated_at'>,
 ): Pick<DBBook, 'cover_hash' | 'cover_updated_at'> {
-  return ms(client.cover_updated_at) >= ms(server.cover_updated_at)
+  return (client.cover_hash || client.cover_updated_at) &&
+    ms(client.cover_updated_at) >= ms(server.cover_updated_at)
     ? { cover_hash: client.cover_hash, cover_updated_at: client.cover_updated_at }
     : { cover_hash: server.cover_hash, cover_updated_at: server.cover_updated_at };
 }
@@ -124,12 +126,17 @@ export function resolvePageCountMerge(
  * after clients shipped: older apps and the KOReader plugin never send them,
  * and a bulk upsert writes every column any row in the batch names, as NULL
  * for a row without it. An explicit null still clears one. New text means the
- * range moved, so the anchor of the old range goes with it.
+ * range moved, so the anchor of the old range goes with it. KOReader sends a
+ * PDF note with neither cfi nor xpointer, only its page and text; with an
+ * xpointer, the apps find the cfi again from that.
  */
 export function keepOmittedNoteColumns(client: DBBookNote, server: DBBookNote): DBBookNote {
-  const keptAnchor = client.text === server.text ? server.crosspoint : null;
+  const sameText = client.text === server.text;
+  const keptAnchor = sameText ? server.crosspoint : null;
+  const keptCfi = sameText && !client.xpointer0 ? server.cfi : undefined;
   return {
     ...client,
+    cfi: client.cfi === undefined ? keptCfi : client.cfi,
     global: client.global === undefined ? server.global : client.global,
     ink: client.ink === undefined ? server.ink : client.ink,
     crosspoint: client.crosspoint === undefined ? keptAnchor : client.crosspoint,
@@ -935,7 +942,13 @@ export async function POST(req: NextRequest) {
             (dbRec as DBBookConfig).tts_packs;
           // A pack-only seed must not outrank the reader's saved position.
           // Keep it just above epoch so the initial since=0 pull includes it.
-          dbRec.updated_at = new Date(packOnly ? 1 : Date.now()).toISOString();
+          // A book row keeps the device's stamp (never later than now): the
+          // device merges this reply over its copy by updated_at, and a
+          // server stamp outranked an upload that finished during the push.
+          // Book pulls key on synced_at, so peers still get the row.
+          const now = Date.now();
+          const stamp = table === 'books' ? Math.min(ms(dbRec.updated_at) || now, now) : now;
+          dbRec.updated_at = new Date(packOnly ? 1 : stamp).toISOString();
           toInsert.push(dbRec);
         } else {
           const clientUpdatedAt = dbRec.updated_at ? new Date(dbRec.updated_at).getTime() : 0;

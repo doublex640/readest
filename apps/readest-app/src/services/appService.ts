@@ -27,6 +27,7 @@ import { broadcastGlobalSettings } from '@/utils/settingsSync';
 import { buildAbsEbookUrl, isAbsEbook, parseAbsFilePath } from '@/utils/audiobook';
 import { isStoragePermissionError, requestStoragePermission } from '@/utils/permission';
 import { ProgressHandler } from '@/utils/transfer';
+import { clearRsvpPosition } from '@/services/rsvp/persistence';
 import { CustomTextureInfo } from '@/styles/textures';
 import { CustomFont, CustomFontInfo } from '@/styles/fonts';
 import type { ImportedDictionary } from './dictionaries/types';
@@ -44,6 +45,8 @@ import {
   saveFeeds as saveFeedsToDisk,
 } from '@/services/rss/feedPersistence';
 import type { RssFeed } from '@/types/rss';
+
+export type SaveFileOptions = Parameters<AppService['saveFile']>[2];
 
 export abstract class BaseAppService implements AppService {
   osPlatform: OsPlatform = getOSPlatform();
@@ -96,12 +99,7 @@ export abstract class BaseAppService implements AppService {
   abstract saveFile(
     filename: string,
     content: string | ArrayBuffer | null,
-    options?: {
-      filePath?: string;
-      mimeType?: string;
-      share?: boolean;
-      sharePosition?: { x: number; y: number; preferredEdge?: 'top' | 'bottom' | 'left' | 'right' };
-    },
+    options?: SaveFileOptions,
   ): Promise<boolean>;
   abstract saveImageToGallery(
     filename: string,
@@ -450,6 +448,12 @@ export abstract class BaseAppService implements AppService {
     }
     await CloudSvc.deleteBook(this.fs, book, deleteAction);
     if (deleteAction === 'cloud') return;
+    if (deleteAction === 'purge' && this.hasWindow) {
+      const { broadcastBookPurge } = await import('@/store/bookDataStore');
+      void broadcastBookPurge(book.hash).catch((err) =>
+        console.warn('Failed to send a book purge to other windows', err),
+      );
+    }
     ttsCleanup ??= await loadTTSCleanup();
 
     // Keep cleanup at the shared local-deletion boundary so library actions,
@@ -468,6 +472,12 @@ export abstract class BaseAppService implements AppService {
     // Only purge drops the X-Ray: it costs tokens to make again, so the other
     // deletes keep it, as they keep the book's progress and notes.
     if (deleteAction === 'purge') {
+      try {
+        // Kept in localStorage, outside the book's folder.
+        clearRsvpPosition(book.hash);
+      } catch (err) {
+        console.warn('Failed to clear the Speed Reading position of a purged book', err);
+      }
       try {
         // A book closed while its X-Ray updates keeps updating, here or in
         // its own reader window.
@@ -611,13 +621,7 @@ export abstract class BaseAppService implements AppService {
   }
 
   async exportBook(book: Book): Promise<boolean> {
-    return BookSvc.exportBook(
-      this.fs,
-      book,
-      this.resolveFilePath.bind(this),
-      this.copyFile.bind(this),
-      this.saveFile.bind(this),
-    );
+    return BookSvc.exportBook(this.fs, book, this);
   }
 
   async refreshBookMetadata(book: Book): Promise<boolean> {
@@ -686,7 +690,11 @@ export abstract class BaseAppService implements AppService {
   }
 
   async loadLibraryBooks(): Promise<Book[]> {
-    return LibrarySvc.loadLibraryBooks(this.fs, this.generateCoverImageUrl.bind(this));
+    // Native cover URLs are paths. Web covers require a file read, so views load them on demand.
+    return LibrarySvc.loadLibraryBooks(
+      this.fs,
+      this.appPlatform === 'web' ? undefined : this.getCoverImageUrl,
+    );
   }
 
   requestCoverThumbnail(_book: Book): void {

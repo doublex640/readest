@@ -63,6 +63,8 @@ import app.tauri.annotation.TauriPlugin
 import app.tauri.plugin.JSObject
 import app.tauri.plugin.JSArray
 import app.tauri.plugin.Plugin
+import app.tauri.plugin.PluginHandle
+import app.tauri.plugin.PluginManager
 import app.tauri.plugin.Invoke
 import app.tauri.PermissionState
 import org.json.JSONArray
@@ -339,6 +341,8 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     private var navBarVisibleRequested = false
     private val implementation = NativeBridge()
     private var webViewRef: WebView? = null
+    // A recreated activity still has the intent that launched the app.
+    private var launchIntentHandled = false
     private val billingManager by lazy {
         BillingManager(activity)
     }
@@ -427,6 +431,7 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         pluginScope.cancel()
         activity.application.unregisterActivityLifecycleCallbacks(lifecycleCallbacks)
         instance = null
+        destroyedHandle = handle
     }
 
     companion object {
@@ -444,6 +449,28 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         private var pendingFilePickerData: Intent? = null
         private var instance: NativeBridgePlugin? = null
         fun getInstance(): NativeBridgePlugin? = instance
+        private var destroyedHandle: PluginHandle? = null
+
+        /**
+         * Tauri creates its plugins once per process, but Android can recreate
+         * the activity in it (a system font size change, #9019), and this plugin
+         * would go on working on the destroyed one. Put a new plugin in its
+         * place; Tauri loads it with the new activity's WebView. A [recreated]
+         * activity still has the intent the destroyed one handled; a new one
+         * brings its own.
+         */
+        fun replaceDestroyed(activity: Activity, recreated: Boolean) {
+            val handle = destroyedHandle ?: return
+            destroyedHandle = null
+            val plugin = NativeBridgePlugin(activity)
+            plugin.launchIntentHandled = recreated
+            // A book to open that the destroyed page hadn't taken yet.
+            val destroyed = handle.instance as NativeBridgePlugin
+            synchronized(destroyed.pendingEventsLock) {
+                plugin.pendingEvents.putAll(destroyed.pendingEvents)
+            }
+            PluginManager.load(null, handle.name, plugin, handle.config)
+        }
 
         /** Asks a running app to publish a just-configured widget's snapshot. */
         fun notifyWidgetConfigured() {
@@ -464,13 +491,18 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     override fun load(webView: WebView) {
         instance = this
         webViewRef = webView
-        webView.setOnTouchListener { _, event -> nativePaper?.touch(event); false }
+        webView.setOnTouchListener { _, event ->
+            nativePaper?.touch(event)
+            penController.onViewTouch(event)
+            false
+        }
         super.load(webView)
+        addPageFileWriter(webView, pluginScope)
         inputManager = activity.getSystemService(Context.INPUT_SERVICE) as? InputManager
         gamepadConnected = hasConnectedGamepad()
         inputManager?.registerInputDeviceListener(gamepadInputListener, null)
         activity.application.registerActivityLifecycleCallbacks(lifecycleCallbacks)
-        handleIntent(activity.intent)
+        if (!launchIntentHandled) handleIntent(activity.intent)
         pendingFilePickerData?.let { data ->
             pendingFilePickerData = null
             emitFilePickerResult(data)
@@ -710,20 +742,8 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 val r = JSObject()
                 try {
                     val uri = Uri.parse(args.uri ?: "")
-                    val dst = File(args.dst ?: "")
-                    val inputStream = activity.contentResolver.openInputStream(uri)
-
-                    if (inputStream != null) {
-                        dst.outputStream().use { output ->
-                            inputStream.use { input ->
-                                input.copyTo(output)
-                            }
-                        }
-                        r.put("success", true)
-                    } else {
-                        r.put("success", false)
-                        r.put("error", "Failed to open input stream from URI")
-                    }
+                    copyUriToFile(activity.contentResolver, uri, File(args.dst ?: ""))
+                    r.put("success", true)
                 } catch (e: Exception) {
                     r.put("success", false)
                     r.put("error", e.message)
@@ -2821,6 +2841,17 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         var height: Double = 0.0
         var strokeWidth: Double = 1.0
         var strokeColor: String = "#000000"
+        var marker: Boolean = false
+        var erasing: Boolean = false
+        var excludes: List<PenRectArgs> = emptyList()
+    }
+
+    @InvokeArg
+    class PenRectArgs {
+        var left: Double = 0.0
+        var top: Double = 0.0
+        var width: Double = 0.0
+        var height: Double = 0.0
     }
 
     /** Region and stroke width arrive in CSS px; the pen SDK works in view px. */
@@ -2843,8 +2874,20 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                     (args.width * density).toFloat(),
                     (args.height * density).toFloat(),
                 ),
-                (args.strokeWidth * density).toFloat(),
-                color,
+                PenStyle(
+                    widthPx = (args.strokeWidth * density).toFloat(),
+                    color = color,
+                    marker = args.marker,
+                    erasing = args.erasing,
+                    excludes = args.excludes.map {
+                        PenRegion(
+                            (it.left * density).toFloat(),
+                            (it.top * density).toFloat(),
+                            (it.width * density).toFloat(),
+                            (it.height * density).toFloat(),
+                        )
+                    },
+                ),
             ) { points, kind -> emitPenBatch(points, kind, density) }
             invoke.resolve()
         }

@@ -40,11 +40,13 @@ vi.mock('@/store/settingsStore', () => ({
   useSettingsStore: () => ({ settings: h.settings }),
 }));
 vi.mock('@/store/readerStore', () => {
-  const state = {
+  // Upstream #9007 reads hoveredBookKey live from getState (a controller's B
+  // outside Android); local Back handling reads it through the hook.
+  const state = () => ({
     hoveredBookKey: h.hoveredBookKey,
     setHoveredBookKey: h.setHoveredBookKey,
-  };
-  return { useReaderStore: () => state };
+  });
+  return { useReaderStore: Object.assign(state, { getState: state }) };
 });
 // Only `getState()` is read (the reader does not render from these stores), so
 // the mock stands in for the store object itself, not the hook.
@@ -93,10 +95,13 @@ import { useThemeStore } from '@/store/themeStore';
 const closeReader = vi.fn((event: CustomEvent) => {
   (event.detail as { onClose?: () => void }).onClose?.();
 });
+const goToLibrary = vi.fn();
 
 beforeEach(() => {
   useThemeStore.setState({ systemUIAlwaysHidden: false, isIPhoneDuo: false });
+  h.appService.isAndroidApp = true;
   h.back.mockClear();
+  goToLibrary.mockClear();
   h.setHoveredBookKey.mockClear();
   h.hoveredBookKey = '';
   h.setSideBarVisible.mockClear();
@@ -105,17 +110,27 @@ beforeEach(() => {
   h.notebook = { visible: false, pinned: false };
   closeReader.mockClear();
   eventDispatcher.on('close-reader', closeReader);
+  eventDispatcher.on('go-to-library', goToLibrary);
 });
 
 afterEach(() => {
   cleanup();
   eventDispatcher.off('close-reader', closeReader);
+  eventDispatcher.off('go-to-library', goToLibrary);
   delete window.onNativeKeyDown;
 });
 
 const pressBack = async () => {
   await act(async () => {
     window.onNativeKeyDown?.('Back', 4);
+  });
+};
+
+// The reader's listener also answers the controller's B outside Android
+// (#9007): the test harness dispatches the same event the key bridge does.
+const pressNativeBack = async () => {
+  await act(async () => {
+    eventDispatcher.dispatchSync('native-key-down', { keyName: 'Back' });
   });
 };
 
@@ -202,5 +217,31 @@ describe('Reader Android Back key — side panels', () => {
     expect(h.setSideBarVisible).not.toHaveBeenCalled();
     expect(closeReader).toHaveBeenCalledTimes(1);
     expect(h.back).toHaveBeenCalledTimes(1);
+  });
+});
+
+describe('Reader Back outside Android (controller B, #9007)', () => {
+  it('hides the toolbar first', async () => {
+    h.appService.isAndroidApp = false;
+    h.hoveredBookKey = 'book-1';
+    render(<Reader />);
+    await act(async () => {});
+
+    await pressNativeBack();
+
+    expect(h.setHoveredBookKey).toHaveBeenCalledWith('');
+    expect(goToLibrary).not.toHaveBeenCalled();
+    expect(closeReader).not.toHaveBeenCalled();
+  });
+
+  it('goes to the library the way the toolbar does', async () => {
+    h.appService.isAndroidApp = false;
+    render(<Reader />);
+    await act(async () => {});
+
+    await pressNativeBack();
+
+    expect(goToLibrary).toHaveBeenCalledTimes(1);
+    expect(closeReader).not.toHaveBeenCalled();
   });
 });

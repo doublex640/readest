@@ -21,7 +21,7 @@ export type CloudSyncProviderKind = 'readest' | FileSyncBackendKind;
 /** Settings slice key for a third-party backend kind. */
 export const settingsKeyForBackend = (
   kind: FileSyncBackendKind,
-): 'nutstore' | 'baiduPan' | 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' =>
+): 'nutstore' | 'baiduPan' | 'webdav' | 'googleDrive' | 's3' | 'onedrive' | 'icloud' | 'dropbox' =>
   kind === 'gdrive' ? 'googleDrive' : kind === 'baidu' ? 'baiduPan' : kind;
 
 /** Providers whose saved connection the Integrations page can Forget (#7799). */
@@ -69,13 +69,15 @@ export const cloudProviderDisplayName = (kind: CloudSyncProviderKind): string =>
               ? 'OneDrive'
               : kind === 'icloud'
                 ? 'iCloud'
-                : 'Readest Cloud';
+                : kind === 'dropbox'
+                  ? 'Dropbox'
+                  : 'Readest Cloud';
 
 /**
  * The third-party backends the user has switched on, in a STABLE order that
  * every loop, list, and sync pass in the app relies on. Nutstore leads so the
- * sync order matches the Integrations list (Readest Cloud → Nutstore → Drive →
- * WebDAV → S3 → OneDrive → iCloud).
+ * sync order matches the Integrations list (Readest Cloud → Nutstore → Baidu
+ * → WebDAV → Drive → S3 → OneDrive → iCloud → Dropbox).
  */
 export const getEnabledFileSyncBackends = (
   settings: SystemSettings | null | undefined,
@@ -88,6 +90,7 @@ export const getEnabledFileSyncBackends = (
   if (settings?.s3?.enabled) enabled.push('s3');
   if (settings?.onedrive?.enabled) enabled.push('onedrive');
   if (settings?.icloud?.enabled) enabled.push('icloud');
+  if (settings?.dropbox?.enabled) enabled.push('dropbox');
   return enabled;
 };
 
@@ -217,7 +220,7 @@ export const getCachedCustomizationPurchased = (): boolean => cachedCustomizatio
 export interface CloudSyncGate {
   /** Readest Cloud syncs the library channels (rows, progress, notes, files). */
   readest: boolean;
-  /** Third-party backends the user switched on, in the fixed nutstore/webdav/gdrive/s3/onedrive/icloud order. */
+  /** Third-party backends the user switched on, in the fixed nutstore/baidu/webdav/gdrive/s3/onedrive/icloud/dropbox order. */
   backends: FileSyncBackendKind[];
   /**
    * True when at least one enabled third-party backend is blocked by the plan.
@@ -336,6 +339,12 @@ export const applySyncBooksAutoEnable = (settings: SystemSettings): boolean => {
       case 'icloud':
         if (settings.icloud && !settings.icloud.syncBooks) {
           settings.icloud = { ...settings.icloud, syncBooks: true };
+          changed = true;
+        }
+        break;
+      case 'dropbox':
+        if (settings.dropbox && !settings.dropbox.syncBooks) {
+          settings.dropbox = { ...settings.dropbox, syncBooks: true };
           changed = true;
         }
         break;

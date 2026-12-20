@@ -1,5 +1,6 @@
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import { isTauriAppPlatform } from '@/services/environment';
+import { bufferBody } from '@/services/sync/providers/bufferedFetch';
 import { buildWebDavProxyUrl, isNutstoreDavUrl, WEBDAV_METHOD_HEADER } from './webProxy';
 
 /**
@@ -206,6 +207,9 @@ const timeoutForMethod = (method: string): number =>
  * `fetch` with an AbortController deadline. On expiry the request is aborted
  * and a plain 'Request timed out' error is thrown — call sites wrap it into
  * the WebDAVRequestError taxonomy as a NETWORK failure.
+ *
+ * On Tauri the body is then read in full (see `bufferBody`), after the
+ * deadline, so the deadline still bounds only the wait for headers.
  */
 const fetchWithTimeout = async (
   fetchFn: ReturnType<typeof getFetch>,
@@ -215,15 +219,17 @@ const fetchWithTimeout = async (
 ): Promise<Response> => {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), timeoutMs);
+  let response: Response;
   const { url: requestUrl, init: requestInit } = prepareWebProxyRequest(url, init);
   try {
-    return await fetchFn(requestUrl, { ...requestInit, signal: controller.signal });
+    response = await fetchFn(requestUrl, { ...requestInit, signal: controller.signal });
   } catch (e) {
     if (controller.signal.aborted) throw new Error('Request timed out');
     throw e;
   } finally {
     clearTimeout(timer);
   }
+  return isTauriAppPlatform() ? bufferBody(response) : response;
 };
 
 /**
