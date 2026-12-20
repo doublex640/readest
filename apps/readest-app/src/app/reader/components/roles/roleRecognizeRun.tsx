@@ -48,7 +48,8 @@ import { readChapterParagraphs, voicesForLang } from './roleUi';
 // narration had no fallback — so the user had to click four more things before
 // anything could be heard. This runner does all of it, in this order:
 //   ① confirm — what changes, what it costs, that the switch goes on
-//   ② top up 旁白 / 通用对白, so the section is audible at once
+//   ② top up 旁白 (generic dialogue is left as the user set it), so the
+//      section is audible at once
 //   ③ recognise the cast, fill genders, attribute dialogue in this section
 //   ④ assign voices (hand-picked ones protected)
 //   ⑤ keep reading the rest of the book in the background — visible, stoppable

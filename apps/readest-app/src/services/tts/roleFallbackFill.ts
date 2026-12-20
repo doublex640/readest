@@ -1,7 +1,10 @@
-// LOCAL CUSTOMIZATION (not upstream): 「AI 识别」 tops up the two playback
-// fallbacks the reader hears on every page — 旁白 (narration) and 通用对白
-// (dialogue with no known speaker) — so a recognised book is audible the moment
-// the pass ends instead of having its narration read by the engine default.
+// LOCAL CUSTOMIZATION (not upstream): 「AI 识别」 tops up the narration
+// fallback the reader hears on every non-dialogue sentence — 旁白 — so a
+// recognised book is audible the moment the pass ends instead of having its
+// narration read by the engine default. 通用对白 is deliberately NOT filled
+// (L217): it exists for dialogue the cast could not cover, and silently
+// picking an arbitrary engine voice for it surprised users who had left that
+// bucket empty on purpose.
 //
 // Two rules keep it from fighting the user:
 //   • a group they switched off (`groupEnabled[lang|category] === false`) is
@@ -32,7 +35,10 @@ export interface FallbackFillPlan {
   skipped: FallbackFillSkip[];
 }
 
-const FALLBACKS: TTSRolePoolCategory[] = ['narrator', 'dialogue'];
+// L217: only narration is topped up. Generic dialogue stays exactly as the
+// user left it — an empty bucket means playback falls back to the gender
+// default / engine voice, not to a voice nobody chose.
+const FALLBACKS: TTSRolePoolCategory[] = ['narrator'];
 
 const langCodeOf = (value: string): string =>
   String(value || '')
@@ -85,10 +91,8 @@ export const planFallbackFill = (options: {
     }
     if (hasEnabledFallback(pool, category, code)) continue;
     // 旁白 reads every non-dialogue sentence, so a male voice is the safer
-    // default for the books this ships for; the generic dialogue bucket takes
-    // whatever is left, and the two never share a voice.
-    const preferred =
-      category === 'narrator' ? candidates.filter((item) => item.gender === 'male') : [];
+    // default for the books this ships for.
+    const preferred = candidates.filter((item) => item.gender === 'male');
     const picked =
       preferred.find((item) => !taken.has(item.voiceUri)) ??
       candidates.find((item) => !taken.has(item.voiceUri));
