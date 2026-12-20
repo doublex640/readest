@@ -53,6 +53,36 @@ const nameEvidenceCount = (haystack: string, needle: string): number => {
 // real; they are kept per character id across every section, not only the open
 // chapter (the review page's `hits` covers just that chapter and is a render
 // snapshot that can be stale while a one-stop run is still in flight).
+/**
+ * L216: one count per quoted dialogue block, resolved the same way the
+ * 「逐句核对」 list resolves it. `countChapterRoleHits` counts *sentences* — a
+ * long quote split into three by the segmenter becomes 3 there but 1 row in the
+ * review, so the card badge and the review disagreed. Use this for the badge:
+ * entries and manual fixes are authoritative, the block index is the fallback
+ * for a paragraph whose spoken text hashes differently.
+ */
+export const speakerBlockCountOf = (
+  table: TTSRoleTable | null | undefined,
+  lang?: string,
+): Map<string, number> => {
+  const counts = new Map<string, number>();
+  const map = table?.speakerMap;
+  if (!table || !map) return counts;
+  const bump = (name: string | null | undefined) => {
+    const found = findCharacterByName(name, [table], lang);
+    if (!found) return;
+    const id = found.character.id;
+    counts.set(id, (counts.get(id) ?? 0) + 1);
+  };
+  for (const list of Object.values(map.entries ?? {})) {
+    for (const name of list ?? []) bump(name);
+  }
+  for (const fixes of Object.values(map.manual ?? {})) {
+    for (const name of Object.values(fixes ?? {})) bump(name);
+  }
+  return counts;
+};
+
 export const speakerEvidenceOf = (
   table: TTSRoleTable | null | undefined,
   lang?: string,

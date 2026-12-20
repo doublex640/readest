@@ -828,12 +828,16 @@ export const pickPoolMatch = (
   age: string,
 ): TTSRolePoolItem | undefined => {
   if (gender) {
-    const sameSex = candidates.filter((item) => item.gender === gender);
+    const sameSex = candidates.filter((item) => poolItemGender(item) === gender);
     if (age) {
       const sameAge = sameSex.find((item) => normalizeVoiceAge(item.age) === age);
       if (sameAge) return sameAge;
     }
     if (sameSex.length) return sameSex[0];
+    // L216: a known-sex role must never fall through to a voice of the other
+    // sex. That is how 海格 (male) ended up with 热心阿姨 once the male voices
+    // were taken. Leave the row unassigned instead — the shortfall is reported.
+    return undefined;
   }
   // Unknown sex (a role nobody judged): an age match is still better than the
   // first free entry, which is what this used to return unconditionally.

@@ -13,6 +13,7 @@ import {
   stripQuotedWordsForBlocks,
 } from './speakerMap';
 import { isGenericAddress, sanitizeAliases } from './roleAliases';
+import { groundedSpeakerOf } from './roleNameGrounding';
 import { normalizeRoleAge } from './voiceAge';
 import {
   isOccupationLabel,
@@ -1401,7 +1402,7 @@ export async function aiDetectSpeakers(
         speakerAnswersOf(text, names, tables, lang),
         tables,
         lang,
-      );
+      ).map((name) => groundedSpeakerOf(text, name, tables ?? []));
       entries[speakerParagraphKey(text)] = answers;
       blocks.push(...speakerBlocksFor(text, answers));
       // A name this paragraph introduced about itself, and the cast has never
@@ -1482,7 +1483,7 @@ export async function aiDetectSpeakers(
       speakerAnswersOf(target, fresh, tables, lang),
       tables,
       lang,
-    );
+    ).map((name) => groundedSpeakerOf(target, name, tables ?? []));
     let changed = false;
     const merged = cores.map((_, i) => {
       const existing = stored[i];

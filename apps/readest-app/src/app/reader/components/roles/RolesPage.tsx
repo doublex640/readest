@@ -48,6 +48,7 @@ import {
   localSuspectNamesOf,
   planCleanupCandidates,
   readingCharactersOf,
+  speakerBlockCountOf,
   speakerEvidenceOf,
   zeroDialogueIdsOf,
 } from '@/services/tts/roleCleanup';
@@ -76,7 +77,6 @@ import {
   GenderMark,
   computeChapterRoleHits,
   uniqueVoiceLabels,
-  useChapterRoleHits,
   useRoleVoiceMeta,
   voicesForLang,
   voiceOptionValue,
@@ -254,14 +254,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
     () => listRoleTables(store.globalConfig.tables),
     [store.globalConfig.tables],
   );
-  const activeTables = useMemo(() => {
-    const hash = bookHashOf(bookKey);
-    return tables.filter(
-      (table) =>
-        table.enabled !== false && (bookHashOf(table.bookKey) === hash || table.scope === 'global'),
-    );
-  }, [tables, bookKey]);
-  const hits = useChapterRoleHits(bookKey, activeTables, lang);
   // No-dialogue cards (when the speaker pass has produced answers) are kept
   // in the table but sorted last, labelled, and excluded from reading counts.
   const zeroByTable = useMemo(() => {
@@ -1803,6 +1795,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
         const isGlobal = table.scope === 'global' && table.enabled !== false;
         const isOpen = !!expanded[table.id];
         const zeroIds = zeroByTable.get(table.id) ?? new Set<string>();
+        // L216: the badge counts quoted dialogue blocks, the same unit the
+        // 「逐句核对」 list counts. The old `hits.byRole` counted sentences, so
+        // one long quote split into three read as 3 here and 1 in the review.
+        const blockCounts = speakerBlockCountOf(table, lang);
         const orderedCharacters = charactersWithDialogueFirst(table.characters, zeroIds);
         // L203: search filters only what is rendered; selection/all logic keeps
         // using the full `orderedCharacters` so a query never changes what is
@@ -2135,15 +2131,15 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                       {_('No dialogue')}
                                     </span>
                                   )}
-                                  {hits.byRole.get(character.id) ? (
+                                  {blockCounts.get(character.id) ? (
                                     <span
                                       className='badge badge-sm badge-ghost eink-bordered shrink-0'
                                       title={_(
-                                        'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
+                                        'Quoted dialogue lines the AI speaker pass attributed in this book.',
                                       )}
                                     >
                                       {_('{{count}} sentences', {
-                                        count: hits.byRole.get(character.id),
+                                        count: blockCounts.get(character.id),
                                       })}
                                     </span>
                                   ) : null}

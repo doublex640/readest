@@ -19,8 +19,10 @@ import {
   assignRoleVoices,
   isPoolGroupEnabled,
   isProtectedVoice,
+  poolItemGender,
   voiceForLang,
   voiceLang,
+  voiceMatchesGender,
 } from './roleStore';
 
 export interface VoiceAssignment {
@@ -209,8 +211,12 @@ export const planVoiceAssignments = async (
             character.aliases.map((alias) => answers[alias]).find((hit) => !!hit);
           if (!voice) continue;
           if (avoidRepeat && used.has(voice.voiceUri)) continue;
-          const hit = candidateById.has(`${voice.engineId}|${voice.voiceUri}`);
-          if (!hit) continue;
+          const candidate = candidateById.get(`${voice.engineId}|${voice.voiceUri}`);
+          if (!candidate) continue;
+          // L216: the model may answer a female voice for a male role. Gender
+          // is known from the `/gender` pass, so the rule is authoritative —
+          // drop a crossed pick and let the rule pass fill that row instead.
+          if (!voiceMatchesGender(poolItemGender(candidate), character.gender)) continue;
           const slot = table.characters.find((item) => item.id === character.id);
           if (!slot) continue;
           slot.voiceByLang[code] = { ...voice, source: 'ai' };
