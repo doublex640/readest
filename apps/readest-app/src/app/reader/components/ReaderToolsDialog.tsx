@@ -43,6 +43,7 @@ import AssignmentPage from './roles/AssignmentPage';
 import { DialogueReviewPanel, type DialogueFocus } from './roles/DialogueReviewDrawer';
 import PromptPage from './roles/PromptPage';
 import { bookLangOf } from './roles/roleUi';
+import type { RolePromptKind } from '@/services/tts/roleAi';
 
 // LOCAL CUSTOMIZATION (not upstream): the reader's own tool pages.
 //
@@ -519,6 +520,10 @@ const ReaderToolsDialog: React.FC = () => {
   const [mode, setMode] = useState<ReaderToolsMode>('replace');
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
   const [rolesTab, setRolesTab] = useState<RolesTab>('characters');
+  // The prompts page's second-level tab. Kept here, next to rolesTab/rolesExpanded,
+  // so switching between the four roles tabs (which unmounts PromptPage) does not
+  // forget which prompt pane was open. A fresh dialog open starts at 'create'.
+  const [promptKind, setPromptKind] = useState<RolePromptKind>('create');
   // L175: each of the four roles tabs keeps its own scroll position while the
   // dialog is open. Switching away saves the current tab's scrollTop, switching
   // back restores it. Both a fresh open and a reopen start every tab at the top
@@ -543,6 +548,7 @@ const ReaderToolsDialog: React.FC = () => {
     if (isOpen && !wasOpenRef.current) {
       setRolesExpanded({});
       tabScrollRef.current = {};
+      setPromptKind('create');
     }
     wasOpenRef.current = isOpen;
   }, [isOpen]);
@@ -915,7 +921,13 @@ const ReaderToolsDialog: React.FC = () => {
                     onOpenReview={() => setRolesSubView('review')}
                   />
                 )}
-                {rolesTab === 'prompts' && <PromptPage bookKey={sideBarBookKey} />}
+                {rolesTab === 'prompts' && (
+                  <PromptPage
+                    bookKey={sideBarBookKey}
+                    kind={promptKind}
+                    onKindChange={setPromptKind}
+                  />
+                )}
               </OverlayScrollbarsComponent>
             </>
           )}

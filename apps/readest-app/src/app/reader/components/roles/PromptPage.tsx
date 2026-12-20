@@ -51,9 +51,11 @@ const FIELD_OF: Record<RolePromptKind, keyof AISettings> = {
 
 interface PromptPageProps {
   bookKey: string | null;
+  kind: RolePromptKind;
+  onKindChange: (kind: RolePromptKind) => void;
 }
 
-const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
+const PromptPage: React.FC<PromptPageProps> = ({ bookKey, kind, onKindChange }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const bookPrompt = useTTSRoleStore((state) => state.bookConfig.bookPrompt ?? '');
@@ -80,7 +82,6 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
     bookKey ? (state.booksData[bookKey]?.book?.title ?? '') : '',
   );
 
-  const [kind, setKind] = useState<RolePromptKind>('speaker');
   const [draft, setDraft] = useState('');
   const [schemeName, setSchemeName] = useState('');
   const [bookDraft, setBookDraft] = useState('');
@@ -301,7 +302,7 @@ const PromptPage: React.FC<PromptPageProps> = ({ bookKey }) => {
               'btn btn-sm h-8 rounded-lg px-3 text-xs font-normal',
               tab.kind === kind ? 'btn-contrast' : 'btn-ghost border-base-300 border',
             )}
-            onClick={() => setKind(tab.kind)}
+            onClick={() => onKindChange(tab.kind)}
           >
             {_(tab.labelKey)}
           </button>
