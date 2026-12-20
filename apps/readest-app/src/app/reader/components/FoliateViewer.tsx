@@ -464,6 +464,21 @@ const FoliateViewer: React.FC<{
       ? getLockedPanX(viewRef.current, getViewSettings(bookKey))
       : undefined;
     if (panX !== undefined && panX !== getConfig(bookKey)?.panX) setConfig(bookKey, { panX });
+    // L213: keep the exact scroll fraction alongside the CFI. In scrolled mode
+    // the CFI anchors at the first character past the viewport edge; a partly
+    // cut top line makes that a line into the text, so reopening by CFI drifts
+    // forward. The fraction maps back to the identical scrollTop (measured
+    // delta 0), so the open path uses it and keeps the CFI untouched for
+    // annotations, sync and TTS. Device-local like panX.
+    if (getViewState(bookKey)?.isPrimary && getViewSettings(bookKey)?.scrolled) {
+      const fraction = detail.fraction;
+      if (Number.isFinite(fraction) && fraction >= 0 && fraction <= 1) {
+        const existing = getConfig(bookKey)?.scrollFraction;
+        if (existing === undefined || Math.abs(existing - fraction) > 1e-6) {
+          setConfig(bookKey, { scrollFraction: fraction });
+        }
+      }
+    }
     // Stable page numbers (the default) keep the byte-grid pair and need no
     // measurements; only the screen-counted readout samples chapters.
     if (getViewSettings(bookKey)?.stablePageNumbers !== false) return;
@@ -1355,6 +1370,24 @@ const FoliateViewer: React.FC<{
       const lastLocation = overrideLocation ?? config.location;
       if (lastLocation) {
         await view.init({ lastLocation });
+        // L213: in scrolled mode a CFI re-anchors on the first character past
+        // the viewport edge; when the top line was partly cut on close that
+        // character is a line into the text, so `init` lands one line too far.
+        // The saved exact fraction maps back to the identical scrollTop. Apply
+        // it right after init, before the first paint commits progress, so the
+        // reopen lands pixel-exact. Deep links (`?cfi=`) keep their CFI target
+        // and are never overridden by the stored reading fraction.
+        const savedFraction = config.scrollFraction;
+        if (
+          !overrideLocation &&
+          viewSettings.scrolled &&
+          typeof savedFraction === 'number' &&
+          Number.isFinite(savedFraction) &&
+          savedFraction >= 0 &&
+          savedFraction <= 1
+        ) {
+          await view.goToFraction(savedFraction);
+        }
       } else {
         await view.goToFraction(0);
       }

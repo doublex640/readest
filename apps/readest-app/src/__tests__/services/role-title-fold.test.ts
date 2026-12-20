@@ -2,8 +2,10 @@ import { describe, expect, it } from 'vitest';
 import type { TTSRoleCharacter, TTSRoleTable } from '@/types/book';
 import {
   isOccupationLabel,
+  parseTitleMappingAnswer,
   planTitleFolds,
   remapSpeakerMapFolds,
+  titleMappingExcerpt,
 } from '@/services/tts/roleTitleFold';
 
 const character = (name: string, id = name): TTSRoleCharacter => ({
@@ -77,5 +79,37 @@ describe('remapSpeakerMapFolds', () => {
     expect(out.entries['k']).toEqual(['泰德', null]);
     expect(out.blocks![0]!.speaker).toBe('泰德');
     expect(out.manual!['k']![0]).toBe('泰德');
+  });
+});
+
+describe('L214 targeted title mapping', () => {
+  it('builds an excerpt from title hits plus one paragraph of context each side', () => {
+    const paras = ['p0', 'p1', '新闻播音员说', '气象播音员说', 'p4', 'p5'];
+    const { text } = titleMappingExcerpt(paras, ['新闻播音员', '气象播音员']);
+    expect(text).toContain('1|p1');
+    expect(text).toContain('2|新闻播音员说');
+    expect(text).toContain('3|气象播音员说');
+    expect(text).toContain('4|p4');
+    expect(text).not.toContain('p0');
+    expect(text).not.toContain('p5');
+  });
+
+  it('parses the AI map and only accepts names that are real cards', () => {
+    const tables = [table([character('新闻播音员'), character('泰德'), character('吉姆·麦古')])];
+    const raw = '{"map":{"新闻播音员":"泰德","气象播音员":"吉姆·麦古"}}';
+    expect(parseTitleMappingAnswer(raw, ['新闻播音员', '气象播音员'], tables)).toEqual([
+      { from: '新闻播音员', to: '泰德' },
+      { from: '气象播音员', to: '吉姆·麦古' },
+    ]);
+  });
+
+  it('rejects null, unknown names and malformed replies', () => {
+    const tables = [table([character('新闻播音员'), character('泰德')])];
+    const raw = '{"map":{"新闻播音员":"一个不存在的名字"}}';
+    expect(parseTitleMappingAnswer(raw, ['新闻播音员'], tables)).toEqual([]);
+    expect(parseTitleMappingAnswer('not json', ['新闻播音员'], tables)).toEqual([]);
+    expect(parseTitleMappingAnswer('{"map":{"新闻播音员":null}}', ['新闻播音员'], tables)).toEqual(
+      [],
+    );
   });
 });

@@ -22,6 +22,76 @@ export interface TitleFold {
 }
 
 /**
+ * L214: the per-paragraph speaker pass often answers an occupational label
+ * verbatim (measured 3/3 on 哈利波特 para 34 even with a full-book cast hint),
+ * so L212's answer-based fold cannot resolve it. A short, targeted second
+ * question — "which of these known names is each title?" over just the
+ * title-mentioning paragraphs and their neighbours — resolves both labels 5/5
+ * on the same model. The AI supplies the mapping; this module only builds the
+ * prompt and parses the answer, so no local rule guesses who handed the mic to
+ * whom. Everything else in this file stays deterministic.
+ */
+export const TITLE_MAP_SYSTEM_PROMPT = `你是小说角色识别专家。给出正文片段和一个"身份通称"列表，判断片段里每个通称指的是哪位具体人物。
+
+规则：
+1. 只用片段正文和角色表里的姓名推断，不要凭空造名字
+2. 若通称就是这个人唯一已知的称呼、正文没有出现他的姓名，回答 null
+3. 线索包括：对白里称呼对方的名字、把话筒/发言交给某人、"噢，X"这类称呼、紧邻段落的说话人标签交接
+4. 只返回 JSON：{"map":{"通称":"姓名或null"}}`;
+
+/** The paragraphs sent to the title-mapping question: each hit plus one neighbour each side. */
+export const titleMappingExcerpt = (
+  paragraphs: readonly string[],
+  labels: readonly string[],
+): { text: string; indexOf: (paragraph: string) => number } => {
+  const hits = new Set<number>();
+  paragraphs.forEach((paragraph, index) => {
+    if (labels.some((label) => paragraph.includes(label))) {
+      for (let i = Math.max(0, index - 1); i <= Math.min(paragraphs.length - 1, index + 1); i++)
+        hits.add(i);
+    }
+  });
+  const indexes = [...hits].sort((a, b) => a - b);
+  const byText = new Map<string, number>();
+  const lines = indexes.map((i) => {
+    const text = String(paragraphs[i] ?? '');
+    byText.set(text, i);
+    return `${i}|${text}`;
+  });
+  return { text: lines.join('\n'), indexOf: (paragraph) => byText.get(paragraph) ?? -1 };
+};
+
+/** Parse {"map":{title:name}} into a fold plan; only names already in `tables` count. */
+export const parseTitleMappingAnswer = (
+  raw: string,
+  labels: readonly string[],
+  tables: readonly TTSRoleTable[],
+): TitleFold[] => {
+  const start = String(raw ?? '').indexOf('{');
+  const end = String(raw ?? '').lastIndexOf('}');
+  if (start < 0 || end <= start) return [];
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(String(raw).slice(start, end + 1));
+  } catch {
+    return [];
+  }
+  const map = (parsed as { map?: unknown })?.map;
+  if (!map || typeof map !== 'object') return [];
+  const folds: TitleFold[] = [];
+  for (const label of labels) {
+    const value = (map as Record<string, unknown>)[label];
+    const answer = String(value ?? '').trim();
+    if (!answer || answer === 'null' || labels.includes(answer)) continue;
+    const owner = findCharacterByName(answer, tables);
+    const person = owner?.character.name;
+    if (!person || labels.includes(person)) continue;
+    folds.push({ from: label, to: person });
+  }
+  return folds;
+};
+
+/**
  * An occupational label is a title, not a person. A surname + title
  * (「麦格教授」) and a descriptive designation (「披紫罗兰色斗篷的人」) are
  * both real cards and are deliberately left alone.

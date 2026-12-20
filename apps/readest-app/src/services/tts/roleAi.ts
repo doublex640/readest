@@ -14,7 +14,12 @@ import {
 } from './speakerMap';
 import { isGenericAddress, sanitizeAliases } from './roleAliases';
 import { normalizeRoleAge } from './voiceAge';
-import { isOccupationLabel } from './roleTitleFold';
+import {
+  isOccupationLabel,
+  parseTitleMappingAnswer,
+  TITLE_MAP_SYSTEM_PROMPT,
+  titleMappingExcerpt,
+} from './roleTitleFold';
 
 // LOCAL CUSTOMIZATION (not upstream): "create characters with AI" — the first
 // AI feature of the multi-role narration page. It asks the configured model
@@ -1478,6 +1483,48 @@ const askRoleAi = async (
     throw err;
   } finally {
     gate.dispose();
+  }
+};
+
+/**
+ * L214: ask the model directly which named person each occupational label is.
+ * The per-paragraph speaker pass cannot be trusted to answer with the name
+ * (measured 3/3 「新闻播音员」 on 哈利波特 para 34), but a short targeted
+ * question over the title paragraphs plus their neighbours answers both labels
+ * 5/5. Only the AI supplies the mapping; roleTitleFold does the deterministic
+ * bookkeeping. Returns [] when the AI is unavailable or the reply is unusable,
+ * so the existing answer-based fold remains the fallback and nothing regresses.
+ */
+export const aiMapOccupationTitles = async (options: {
+  aiSettings: AISettings;
+  paragraphs: string[];
+  labels: string[];
+  tables: readonly TTSRoleTable[];
+  bookPrompt?: string;
+  timeoutMs?: number;
+  signal?: AbortSignal;
+}): Promise<import('./roleTitleFold').TitleFold[]> => {
+  const { aiSettings, paragraphs, labels, tables, bookPrompt, timeoutMs, signal } = options;
+  if (!labels.length || !tables.length) return [];
+  const { text } = titleMappingExcerpt(paragraphs, labels);
+  if (!text) return [];
+  const names = [
+    ...new Set(tables.flatMap((t) => t.characters.map((c) => c.name).filter(Boolean))),
+  ].filter((name) => !labels.includes(name));
+  if (!names.length) return [];
+  const prompt = `正文片段：\n${text}\n\n角色表已有姓名：${names.join('、')}\n\n身份通称：${labels.join('、')}`;
+  try {
+    const raw = await askRoleAi(
+      aiSettings,
+      `${TITLE_MAP_SYSTEM_PROMPT}${bookPrompt ? `\n\n本书线索：${bookPrompt}` : ''}`,
+      prompt,
+      timeoutMs,
+      signal,
+    );
+    return parseTitleMappingAnswer(raw, labels, tables);
+  } catch (err) {
+    if ((err as Error)?.name === 'AbortError') throw err;
+    return [];
   }
 };
 

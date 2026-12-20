@@ -28,6 +28,7 @@ import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import {
   aiDetectSpeakers,
   AiUnavailableError,
+  aiMapOccupationTitles,
   aiUsable,
   roleMaxCharactersOf,
   type AiCharacterSuggestion,
@@ -41,7 +42,7 @@ import { paragraphsOfBody, hasQuotedDialogue, sectionSignature } from './chapter
 import { transformTTSSectionDocument } from './transformDoc';
 import { isSameCharacterName } from './roleNames';
 import { isCharacterNameInText } from './roleNameGrounding';
-import { planTitleFolds, remapSpeakerMapFolds } from './roleTitleFold';
+import { isOccupationLabel, planTitleFolds, remapSpeakerMapFolds } from './roleTitleFold';
 
 export type { RoleScanProgress };
 
@@ -426,12 +427,38 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       const foldStore = useTTSRoleStore.getState();
       const liveForFold = tableOf(tableId);
       if (liveForFold) {
-        const folds = planTitleFolds(
-          activeRoleTables(foldStore.globalConfig.tables, bookKey),
-          paragraphs,
-          detected.entries,
-          speakerParagraphKey,
-        );
+        const foldTables = activeRoleTables(foldStore.globalConfig.tables, bookKey);
+        const folds = planTitleFolds(foldTables, paragraphs, detected.entries, speakerParagraphKey);
+        // L214: the speaker pass often answers the label verbatim (3/3 on
+        // 新闻播音员), leaving the answer-based fold nothing to work with.
+        // Ask one short targeted question over just the title paragraphs and
+        // their neighbours; the AI supplies the name, local code does the
+        // bookkeeping. Only labels still present as cards are asked about, and
+        // any failure leaves the existing fold/fallback untouched.
+        const foldedLabels = new Set(folds.map((fold) => fold.from));
+        const labelsToAsk = [
+          ...new Set(
+            liveForFold.characters
+              .map((item) => String(item.name || '').trim())
+              .filter((name) => name && isOccupationLabel(name) && !foldedLabels.has(name)),
+          ),
+        ];
+        if (labelsToAsk.length && aiReady && aiSettings) {
+          const mapped = await aiMapOccupationTitles({
+            aiSettings,
+            paragraphs,
+            labels: labelsToAsk,
+            tables: foldTables,
+            bookPrompt: foldStore.userPromptOf('speaker'),
+            signal: controller.signal,
+          });
+          for (const fold of mapped) {
+            if (!foldedLabels.has(fold.from)) {
+              foldedLabels.add(fold.from);
+              folds.push(fold);
+            }
+          }
+        }
         for (const fold of folds) {
           const person = liveForFold.characters.find((item) => item.name === fold.to);
           const titleCard = liveForFold.characters.find((item) => item.name === fold.from);
