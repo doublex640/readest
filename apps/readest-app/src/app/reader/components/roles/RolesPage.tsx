@@ -1911,10 +1911,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
               {/* Forces the second line on phones; invisible and absent on sm+. */}
               <span aria-hidden='true' className='order-2 w-full shrink-0 sm:hidden' />
               <div className='order-3 flex min-w-0 items-center gap-1.5 sm:order-1'>
-                {/* L215: the badge is the card count. The old `readingCount`
-                    subtracted zero-dialogue cards as soon as the speaker map
-                    became complete, so 「识别说话人」 appeared to delete cards
-                    (16 → 8) even though every card was still in the table. */}
+                {/* L215: the badge is the card count. The old reading-only
+                    count subtracted zero-dialogue cards as soon as the speaker
+                    map became complete, so 「识别说话人」 appeared to delete
+                    cards (16 → 8) even though every card was still in the table. */}
                 <span className='text-base-content/50 shrink-0 text-xs'>
                   {_('{{count}} characters', { count: table.characters.length })}
                 </span>
