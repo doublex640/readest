@@ -1,0 +1,136 @@
+// LOCAL CUSTOMIZATION (L212): deterministic post-processing of the speaker
+// pass. When a person's real name is known, an occupational label (「新闻播音员」
+// / 「气象播音员」) is not a separate character and must never own a line: the
+// label is a *title* of the named person, and every sentence the model filed
+// under the title belongs to that person.
+//
+// The mapping is NOT guessed by local rules ("把话筒交给X" is not parsed here).
+// The evidence is the model's own per-paragraph answer: for a paragraph whose
+// narration calls the speaker by a title, the model answered a real name.
+// This module only does the deterministic bookkeeping around that answer —
+// build a title→person map, then hand the caller a concrete plan to apply.
+//
+// Kept free of store I/O so it can be unit-tested with fixture data.
+
+import type { TTSRoleSpeakerMap, TTSRoleTable } from '@/types/book';
+import { findCharacterByName } from './speakerMap';
+
+/** A title card `from` is folded into the named card `to`. */
+export interface TitleFold {
+  from: string;
+  to: string;
+}
+
+/**
+ * An occupational label is a title, not a person. A surname + title
+ * (「麦格教授」) and a descriptive designation (「披紫罗兰色斗篷的人」) are
+ * both real cards and are deliberately left alone.
+ */
+const OCCUPATION_LABEL =
+  /^(?:气象|新闻|广播|电视|现场|特约|驻外|当地|附近|一位|那个)?(?:播音员|观察者|报道员|记者|编辑|向导|服务员|管理员|发言人|主持人|解说员|摄影师|裁判员|售货员|售票员|驾驶员|飞行员|船员|侍者|仆人|守卫|卫兵)$/u;
+
+export const isOccupationLabel = (name: string): boolean =>
+  OCCUPATION_LABEL.test(String(name || '').trim());
+
+/**
+ * Build the fold plan from three deterministic inputs:
+ *  - `tables`: the current cast (after the speaker pass may have added cards);
+ *  - `paragraphs`: this section's paragraph text;
+ *  - `answers`: the speaker pass's per-paragraph answer arrays, keyed by
+ *    `speakerParagraphKey(paragraph)`.
+ *
+ * For each occupation-label card, look at every paragraph that both mentions
+ * the label and carries a model answer naming a different, already-known
+ * person. The most frequent such name wins. A label with no such evidence is
+ * left as-is (the book never revealed a name — the label is the only handle).
+ */
+export const planTitleFolds = (
+  tables: readonly TTSRoleTable[],
+  paragraphs: readonly string[],
+  answers: Readonly<Record<string, readonly (string | null)[]>>,
+  paragraphKeyOf: (paragraph: string) => string,
+): TitleFold[] => {
+  const labels = new Set<string>();
+  for (const table of tables) {
+    for (const character of table.characters) {
+      const name = String(character.name || '').trim();
+      if (isOccupationLabel(name)) labels.add(name);
+    }
+  }
+  if (!labels.size) return [];
+
+  const votes = new Map<string, Map<string, number>>();
+  paragraphs.forEach((paragraph) => {
+    const text = String(paragraph || '');
+    if (!labels.size || !text) return;
+    const found = [...labels].filter((label) => text.includes(label));
+    if (!found.length) return;
+    const list = answers[paragraphKeyOf(text)] ?? [];
+    for (const name of list) {
+      const answer = String(name || '').trim();
+      if (!answer || labels.has(answer)) continue;
+      // The answer must point at a real card: no hallucinated name may fold a
+      // title away. `findCharacterByName` also resolves existing aliases, so a
+      // model answer using a nickname still lands on the owning card.
+      const owner = findCharacterByName(answer, tables);
+      const person = owner?.character.name;
+      if (!person || labels.has(person)) continue;
+      for (const label of found) {
+        let tally = votes.get(label);
+        if (!tally) votes.set(label, (tally = new Map()));
+        tally.set(person, (tally.get(person) || 0) + 1);
+      }
+    }
+  });
+
+  const folds: TitleFold[] = [];
+  for (const [label, tally] of votes) {
+    const ranked = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
+    if (ranked[0]) folds.push({ from: label, to: ranked[0][0] });
+  }
+  return folds;
+};
+
+/**
+ * Apply the plan to an in-memory speaker map: every reference to a folded
+ * title becomes the owning person's name. `alignSpeakerMapToCast` in the store
+ * then does the usual grounding write. Pure — returns a new map.
+ */
+export const remapSpeakerMapFolds = (
+  map: TTSRoleSpeakerMap | undefined,
+  folds: readonly TitleFold[],
+): TTSRoleSpeakerMap | undefined => {
+  if (!map || !folds.length) return map;
+  const byName = new Map(folds.map((fold) => [fold.from, fold.to]));
+  const replace = (value: string | null): string | null => {
+    const name = String(value ?? '').trim();
+    return name ? (byName.get(name) ?? name) : null;
+  };
+  const entries: Record<string, (string | null)[]> = {};
+  for (const [key, list] of Object.entries(map.entries ?? {})) {
+    entries[key] = (list ?? []).map(replace);
+  }
+  const blocks = (map.blocks ?? []).map((block) => ({
+    core: block.core,
+    speaker: replace(block.speaker) ?? '',
+  }));
+  const manual: Record<string, Record<number, string>> = {};
+  for (const [key, fixes] of Object.entries(map.manual ?? {})) {
+    const next: Record<number, string> = {};
+    for (const [index, value] of Object.entries(fixes)) {
+      const name = replace(value);
+      if (name) next[Number(index)] = name;
+    }
+    manual[key] = next;
+  }
+  return {
+    savedAt: map.savedAt,
+    entries,
+    blocks,
+    ...(Object.keys(manual).length ? { manual } : {}),
+    // blocks/manual are optional on the stored type; keep the returned shape
+    // total so callers can assign without a guard.
+    ...(map.model ? { model: map.model } : {}),
+    ...(map.complete === true ? { complete: true } : {}),
+  };
+};

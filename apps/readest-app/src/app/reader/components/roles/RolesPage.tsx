@@ -574,6 +574,17 @@ const RolesPage: React.FC<RolesPageProps> = ({
       // section); without AI — or if the call fails — the local rule scanner
       // is the fallback.
       await extractCharactersInto(table);
+      // L212: 「提取角色」 now includes the silent cleanup pass the one-stop
+      // flow runs right after extraction (step ②). The standalone 「角色清洗」
+      // button is unchanged — it still shows a proposal for confirmation.
+      // Re-read the live table: extraction just added cards to it.
+      const live = useTTSRoleStore
+        .getState()
+        .globalConfig.tables?.find((item) => item.id === table.id);
+      if (live?.characters.length) {
+        setSinglePhase(_('Cleaning characters…'));
+        await handleCleanup(live, { silent: true });
+      }
     } catch (err) {
       toast(
         'error',

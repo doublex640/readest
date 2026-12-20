@@ -14,6 +14,7 @@ import {
 } from './speakerMap';
 import { isGenericAddress, sanitizeAliases } from './roleAliases';
 import { normalizeRoleAge } from './voiceAge';
+import { isOccupationLabel } from './roleTitleFold';
 
 // LOCAL CUSTOMIZATION (not upstream): "create characters with AI" — the first
 // AI feature of the multi-role narration page. It asks the configured model
@@ -681,6 +682,12 @@ const speakerCastHint = (tables: readonly TTSRoleTable[] | undefined): string =>
     for (const character of table.characters) {
       const name = String(character.name || '').trim();
       if (!name) continue;
+      // L212: an occupational label is a title, not a person. Do not offer it
+      // as an answer choice — measured on 哈利波特 the model answers the real
+      // name (泰德 / 吉姆·麦古) 3/3 when the title card is absent from the hint,
+      // but 1/3 falls back to the title when it is listed. The fold service
+      // then deterministically merges the leftover title card into the person.
+      if (isOccupationLabel(name)) continue;
       const labels = [...(character.aliases ?? []), ...(character.titleLabels ?? [])]
         .map((label) => String(label || '').trim())
         .filter((label, index, all) => label && label !== name && all.indexOf(label) === index);

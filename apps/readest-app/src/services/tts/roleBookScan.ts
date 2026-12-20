@@ -36,11 +36,12 @@ import { detectSpeakersByRules } from './roleDetect';
 import { sanitizeAliases } from './roleAliases';
 import { waitForForegroundAi } from './roleAiLock';
 import { activeRoleTables } from './roleStore';
-import { replaceChapterSpeakerAnswers } from './speakerMap';
+import { replaceChapterSpeakerAnswers, speakerParagraphKey } from './speakerMap';
 import { paragraphsOfBody, hasQuotedDialogue, sectionSignature } from './chapterText';
 import { transformTTSSectionDocument } from './transformDoc';
 import { isSameCharacterName } from './roleNames';
 import { isCharacterNameInText } from './roleNameGrounding';
+import { planTitleFolds, remapSpeakerMapFolds } from './roleTitleFold';
 
 export type { RoleScanProgress };
 
@@ -417,6 +418,43 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       summary.capped += adopted.capped;
       progress.created += adopted.created;
       progress.capped += adopted.capped;
+
+      // L212: fold occupational labels into the named card the model actually
+      // answered for that paragraph. The evidence is the AI answer itself —
+      // no local "把话筒交给X" guessing. Runs after adoptRoles so the named
+      // card exists, before pending is written so stored answers use the name.
+      const foldStore = useTTSRoleStore.getState();
+      const liveForFold = tableOf(tableId);
+      if (liveForFold) {
+        const folds = planTitleFolds(
+          activeRoleTables(foldStore.globalConfig.tables, bookKey),
+          paragraphs,
+          detected.entries,
+          speakerParagraphKey,
+        );
+        for (const fold of folds) {
+          const person = liveForFold.characters.find((item) => item.name === fold.to);
+          const titleCard = liveForFold.characters.find((item) => item.name === fold.from);
+          if (!person) continue;
+          const titles = [...new Set([...(person.titleLabels ?? []), fold.from])].filter(
+            (label) => label && label !== person.name,
+          );
+          if (titles.length !== (person.titleLabels ?? []).length) {
+            foldStore.updateCharacter(envConfig, tableId, person.id, { titleLabels: titles });
+          }
+          if (titleCard) foldStore.removeCharacter(envConfig, tableId, titleCard.id);
+        }
+        if (folds.length) {
+          const remapped = remapSpeakerMapFolds(
+            { savedAt: 0, entries: detected.entries, blocks: detected.blocks },
+            folds,
+          );
+          if (remapped) {
+            detected.entries = remapped.entries;
+            detected.blocks = remapped.blocks ?? detected.blocks;
+          }
+        }
+      }
 
       summary.scanned += 1;
       summary.answered += answered;
