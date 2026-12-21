@@ -71,18 +71,17 @@ describe('HP7 ch1: correct attributions survive the answer post-processing', () 
     }
   });
 
-  it('a vocative at the end of a line is not recorded as the speaker', () => {
+  it('L219: a non-empty AI answer at the end of a line is kept', () => {
     const text = cases[1]!.text;
-    expect(speakerAnswersOf(text, ['邓布利多'], [cast], 'zh').map(name)).toEqual(['-']);
+    expect(speakerAnswersOf(text, ['邓布利多'], [cast], 'zh').map(name)).toEqual(['邓布利多']);
   });
 
-  it('a quoted address at the start of a line is still vetoed (no regression)', () => {
-    // Old cast: 张先生 is an alias of 张十五; addressing him cannot make him speak.
+  it('L219: a non-empty AI answer naming the addressed person is kept', () => {
     const other = createRoleTable('other');
     const z = createRoleCharacter('张十五');
     z.aliases = ['张先生'];
     other.characters.push(z);
     const out = speakerAnswersOf('“张先生，你可是从北方来吗？”', ['张十五'], [other], 'zh');
-    expect(out).toEqual([null]);
+    expect(out).toEqual(['张十五']);
   });
 });

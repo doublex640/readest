@@ -1075,104 +1075,6 @@ export const selfIntroSpeaker = (
 };
 
 /**
- * 「一段里所有人都是同一个说话人」是模型最容易失手的地方，而且这种失手不会
- * 只错一句：整段都挂在同一个人名下，播放时整段都是他的声音。
- *
- * Two shapes produce it, and both are treated the same way here:
- *   • one name came back for a paragraph that holds several quotes
- *     (`speakerBlocksFor` would otherwise fan it out to every block);
- *   • the same name came back three or more times in a row.
- *
- * The answer is only distrusted when the paragraph also names somebody else the
- * cast knows — a real monologue mentions nobody but its speaker, so it keeps its
- * answer. When it is distrusted, everything that cannot be proven is dropped
- * instead of guessed: the reader then shows 「未识别」 for those lines, which the
- * user can fix with one tap, rather than playing them in the wrong voice.
- */
-const speakerAnswerIsBlanket = (
-  paragraph: string,
-  answers: SpeakerAnswers,
-  tables: readonly TTSRoleTable[] | undefined,
-): boolean => {
-  const named = answers.filter((answer): answer is string => Boolean(answer && answer.trim()));
-  if (!named.length) return false;
-  const cores = speakerBlockTexts(paragraph);
-  const singleNameFannedOut = answers.length === 1 && cores.length > 1;
-  const sameNameAgainAndAgain = new Set(named).size === 1 && named.length >= 3;
-  if (!singleNameFannedOut && !sameNameAgainAndAgain) return false;
-  const only = named[0]!;
-  // Somebody else in the same paragraph — named by the cast, or introducing
-  // himself in a quote the cast has not met yet. Either way the paragraph holds
-  // more than one speaker, so one name cannot own all of it.
-  for (const core of cores) {
-    const intro = selfIntroSpeaker(core, undefined, undefined);
-    if (intro && intro !== only) return true;
-  }
-  for (const table of tables ?? []) {
-    for (const character of table.characters) {
-      const name = String(character.name || '').trim();
-      if (name.length >= 2 && name !== only && paragraph.includes(name)) return true;
-    }
-  }
-  return false;
-};
-
-/** 对白里点名称呼的那个人是听话人，不可能是开口的人。 */
-const vocativeTargetOf = (
-  block: string,
-  tables: readonly TTSRoleTable[] | undefined,
-): string | null => {
-  for (const table of tables ?? []) {
-    for (const character of table.characters) {
-      const primary = String(character.name || '').trim();
-      if (primary.length < 2) continue;
-      // The quote calls the character by name or by an alias the cast already
-      // knows (`张先生` for 张十五), and says nothing about itself.
-      const names = [
-        primary,
-        ...(character.aliases ?? []).map((alias) => String(alias || '').trim()),
-      ];
-      for (const name of names) {
-        if (name.length < 2) continue;
-        for (let from = 0; ; ) {
-          const at = block.indexOf(name, from);
-          if (at < 0) break;
-          from = at + name.length;
-          // 「张先生，你可是从北方来吗？」 — the name sits early and the quote is
-          // addressed to him. Callers run the self-introduction rule first, so a
-          // 「我郭啸天…」 never reaches here.
-          // L218: a name that follows a first-person self-reference is the
-          // speaker naming himself (「小人张十五，今日路经贵地…」), never a
-          // vocative. The self-introduction regex does not cover 「小人X」, so
-          // without this check the comma after the name vetoed the model's
-          // correct answer and left the line 未识别.
-          const before = block.slice(Math.max(0, at - 3), at);
-          if (/(?:小人|在下|本人|小可|老朽|区区|老夫|老身|妾身|小女子|我|俺|咱)$/.test(before)) {
-            continue;
-          }
-          if (at <= 6) return primary;
-          // LOCAL CUSTOMIZATION (L165): a vocative also lands at the END of a line
-          // (「我想他真的走了吧，邓布利多？」) or before a reporting clause
-          // (「…伏地魔，」麦格教授打了个寒战). A name immediately followed by a
-          // comma or question/exclamation mark is being addressed — not the one
-          // speaking. This only ever vetoes an answer that named that same
-          // addressee, so a third person merely mentioned mid-sentence
-          // (「庞弗雷女士说她喜欢我的新耳套」) is left to the model.
-          const rest = block.slice(at + name.length);
-          if (/^[，,？?！!]/u.test(rest)) return primary;
-        }
-      }
-    }
-  }
-  return null;
-};
-
-/**
- * The answer the paragraph is stored with: self-introductions win their own
- * block, a blanket answer is reduced to what the text actually states, and a
- * quote that addresses somebody is never recorded as that person speaking.
- */
-/**
  * Between two adjacent quotes, a speech verb whose subject is left out keeps the
  * subject of the clause before it: 射雕 has
  * `那大汉笑道：“…俺姓郭，名叫郭啸天。”指着身旁…汉子道：“这位是杨铁心杨兄弟。”`
@@ -1261,51 +1163,54 @@ export const speakerAnswersOf = (
   const usableTags = ranges.length === cores.length ? tagged : new Map<number, string>();
   const proven = provenSpeakers(paragraph, cores, ranges, usableTags, tables, lang);
 
-  const base: SpeakerAnswers = cores.map((_, index) => answers[index] ?? null);
-  for (const [index, name] of usableTags) {
-    if (index < base.length) base[index] = name;
-  }
-  // LOCAL CUSTOMIZATION (L164): a pronoun tag between two quotes (「没有，」她厉声
-  // 说「怎么了？」) points back at the SAME speaker. When the model answered the
-  // two halves with two different names, `provenSpeakers` cannot repair it: both
-  // halves have no named tag, so its carry loop never runs. Join them at the
-  // answer layer instead — one speech broken by its own tag keeps one voice.
-  // Only when the two scans agree on block count, so indices stay aligned.
+  // LOCAL CUSTOMIZATION (L219): the model's non-empty answer is authoritative
+  // for its block. Local rules (self-intro, tags, pronoun-tag carry, single-name
+  // fan-out) only fill blocks the model left empty; they never veto, blank or
+  // replace a real AI answer. This covers the one-stop flow and every standalone
+  // button because all of them go through aiDetectSpeakers.
+  const raw: SpeakerAnswers = cores.map((_, index) => {
+    const answer = answers[index];
+    return answer && answer.trim() ? answer : null;
+  });
+  const base: SpeakerAnswers = raw.slice();
+  // L164: a pronoun tag between two quotes (「没有，」她厉声说「怎么了？」) keeps
+  // the same speaker. Only fills an empty block (L219); two real AI answers stay.
   if (ranges.length === cores.length) {
     for (let index = 1; index < base.length; index += 1) {
+      if (base[index]) continue;
       const previous = base[index - 1] ?? null;
       if (!previous) continue;
       if (!continuesPrevious(paragraph, ranges[index - 1]!, ranges[index]!, tables)) continue;
       base[index] = previous;
     }
   }
-  // Judge the blanket shape on the model's own answer, before any per-block
-  // repair: block 4 of 射雕 carries a self-introduction, so after the repair the
-  // answers no longer all match and the check would miss a fanned-out run.
-  const blanket = speakerAnswerIsBlanket(paragraph, base, tables);
-  // LOCAL CUSTOMIZATION (L170): a model answering a multi-quote paragraph with a
-  // SINGLE name means 「every quote here is this person」 — e.g. 麦格's three
-  // speeches split by 「她猛地把头转向…窗口。」, or 邓布利多's two split by
-  // 「麦格教授打了个寒战，可邓布利多在掰…雪糕」. `base` only carried it to the
-  // first block, so the rest stayed null and fell back to the generic voice —
-  // the recurring 「我都听见了…」/「要是我们还继续…」 complaint. When exactly one
-  // name came back and nothing proves a second speaker (blanket is false), that
-  // name owns every still-unattributed quote. A fanned-out SAME name three or
-  // more times (射雕's six 张十五) never reaches here as a single name.
-  const modelNamed = answers.filter((a): a is string => Boolean(a && a.trim()));
+  // LOCAL CUSTOMIZATION (L170): a model answering a multi-quote paragraph with
+  // a SINGLE name leaves the other blocks empty; that name fills only those
+  // empty slots (L219: a non-empty answer is never replaced).
+  const modelNamed = raw.filter((a): a is string => Boolean(a));
   const fannedSingle = modelNamed.length === 1 && cores.length > 1 ? modelNamed[0]! : null;
 
-  return cores.map((core, index) => {
+  const filled = cores.map((_, index) => {
+    if (raw[index]) return raw[index];
     const certain = proven[index];
     if (certain) return certain;
-    // The model fanned one name across the whole paragraph, so its answer for
-    // this quote is worth nothing; leave it unattributed instead of guessing.
-    if (blanket) return null;
-    const answer = base[index] ?? fannedSingle;
-    const addressed = vocativeTargetOf(core, tables);
-    if (addressed && answer === addressed) return null;
-    return answer;
+    return base[index] ?? fannedSingle ?? null;
   });
+  return attributeAnswersToCast(filled, tables, lang);
+};
+
+// L219: an AI answer that resolves to a cast card is final. The grounding guard
+// only gets a say for a name the cast does not know (for example a descriptive
+// designation the cast pass has not created yet).
+const keepSpeakerAnswer = (
+  text: string,
+  name: string | null,
+  tables: readonly TTSRoleTable[] | undefined,
+  lang: string | undefined,
+): string | null => {
+  if (!name) return null;
+  if (tables?.length && findCharacterByName(name, tables, lang)) return name;
+  return groundedSpeakerOf(text, name, tables ?? []);
 };
 
 /**
@@ -1411,7 +1316,7 @@ export async function aiDetectSpeakers(
         speakerAnswersOf(text, names, tables, lang),
         tables,
         lang,
-      ).map((name) => groundedSpeakerOf(text, name, tables ?? []));
+      ).map((name) => keepSpeakerAnswer(text, name, tables, lang));
       entries[speakerParagraphKey(text)] = answers;
       blocks.push(...speakerBlocksFor(text, answers));
       // A name this paragraph introduced about itself, and the cast has never
@@ -1492,7 +1397,7 @@ export async function aiDetectSpeakers(
       speakerAnswersOf(target, fresh, tables, lang),
       tables,
       lang,
-    ).map((name) => groundedSpeakerOf(target, name, tables ?? []));
+    ).map((name) => keepSpeakerAnswer(target, name, tables, lang));
     let changed = false;
     const merged = cores.map((_, i) => {
       const existing = stored[i];

@@ -251,17 +251,15 @@ describe('speakerAnswersOf', () => {
     '“素不相识，怎敢叨扰？”“喝上三杯，那便相识了。俺姓郭，名叫郭啸天。”' +
     '“这位是杨铁心杨兄弟。适才俺二人听先生说唱叶三姐节烈记，果然是说得好。”';
 
-  test('a blanket answer is cut down to what the text states', () => {
+  test('L219: every non-empty AI answer is kept, even when it repeats', () => {
     const answers = ['张十五', '张十五', '张十五', '张十五', '张十五', '张十五'];
-    const out = speakerAnswersOf(PARAGRAPH, answers, [cast], 'zh');
-    expect(out.length).toBe(6);
-    expect(out.filter(Boolean)).toEqual(['郭啸天']);
+    expect(speakerAnswersOf(PARAGRAPH, answers, [cast], 'zh')).toEqual(answers);
   });
 
-  test('a quote that addresses somebody is not recorded as that person', () => {
+  test('L219: an AI answer naming the addressed person is kept', () => {
     const single = '“张先生，你可是从北方来吗？”';
     const out = speakerAnswersOf(single, ['张十五'], [cast], 'zh');
-    expect(out).toEqual([null]);
+    expect(out).toEqual(['张十五']);
   });
 
   // L218: 对话测试-射雕英雄传 paragraph 9 (UI index): the quote introduces its
@@ -272,6 +270,15 @@ describe('speakerAnswersOf', () => {
       '“可是那金兵占了我大宋天下，杀人放火，奸淫掳掠，无恶不作，却又不见他遭到什么报应。只怪我大宋官家不争气，我中国本来兵多将广，可是一见到金兵到来，便远远地逃之夭夭，只剩下老百姓遭殃。好似那叶三姐一家的惨祸。江北之地，实是成千成万，便如家常便饭一般。诸君住在江南，当真是在天堂里了，怕只怕金兵何日到来。正是：宁作太平犬，莫为乱世人。小人张十五，今日路经贵地，服侍众位听客这一段说话，叫作《叶三姐节烈记》。话本说彻，权作散场。”';
     const out = speakerAnswersOf(single, ['张十五'], [cast], 'zh');
     expect(out).toEqual(['张十五']);
+  });
+
+  test('L219: a non-empty AI answer wins over an explicit tag or self-intro', () => {
+    const tagged = '“你好吗？”张十五说。';
+    const selfIntro = '“俺姓郭，名叫郭啸天。”';
+    // Local rules would name 张十五 from the tag and 郭啸天 from the intro;
+    // the model's non-empty answers are kept instead.
+    expect(speakerAnswersOf(tagged, ['郭啸天'], [cast], 'zh')).toEqual(['郭啸天']);
+    expect(speakerAnswersOf(selfIntro, ['张十五'], [cast], 'zh')).toEqual(['张十五']);
   });
 
   test('a monologue that names nobody else keeps its answer', () => {
@@ -292,9 +299,12 @@ describe('speakerAnswersOf', () => {
 
   test('a pronoun tag between two quotes keeps one speaker', () => {
     const paragraph = '“没有，”她厉声说，“怎么了？”';
+    // Only an empty answer is filled from the previous quote (L219); two real
+    // AI answers are kept as given.
+    expect(speakerAnswersOf(paragraph, ['莉娅', null], [pronouns], 'zh')).toEqual(['莉娅', '莉娅']);
     expect(speakerAnswersOf(paragraph, ['莉娅', '汤姆'], [pronouns], 'zh')).toEqual([
       '莉娅',
-      '莉娅',
+      '汤姆',
     ]);
   });
 
@@ -324,15 +334,14 @@ describe('speakerAnswersOf without the introduced name in the cast', () => {
     '“张先生，你可是从北方来吗？”那人道，“正是。”“小弟做东，请先生去饮上三杯如何？”' +
     '“素不相识，怎敢叨扰？”“喝上三杯，那便相识了。俺姓郭，名叫郭啸天。”';
 
-  test('the introduced name is enough to distrust the blanket answer', () => {
+  test('L219: only the unanswered block is filled from the introduced name', () => {
     const out = speakerAnswersOf(
       PARAGRAPH,
       ['张十五', '张十五', '张十五', '张十五'],
       [zhangOnly],
       'zh',
     );
-    expect(out.length).toBe(5);
-    expect(out.filter(Boolean)).toEqual(['郭啸天']);
+    expect(out).toEqual(['张十五', '张十五', '张十五', '张十五', '郭啸天']);
   });
 });
 
@@ -373,18 +382,8 @@ describe('对话测试-射鵰英雄传 第 10 段（真实原文）', () => {
     expect(speakerAnswersOf(PARA, TRUE_ANSWERS, [cast], 'zh')).toEqual(TRUE_ANSWERS);
   });
 
-  test('a fanned-out answer never puts a wrong name on a quote', () => {
-    const out = speakerAnswersOf(
-      PARA,
-      TRUE_ANSWERS.map(() => '张十五'),
-      [cast],
-      'zh',
-    );
-    expect(out).toHaveLength(7);
-    out.forEach((name, index) => {
-      if (name) expect(name).toBe(TRUE_ANSWERS[index]);
-    });
-    // Tags, the self-introduction and the elided-subject tag carry five.
-    expect(out.filter(Boolean)).toEqual(['张十五', '张十五', '郭啸天', '郭啸天', '张十五']);
+  test('L219: every non-empty AI answer is kept verbatim', () => {
+    const all = TRUE_ANSWERS.map(() => '张十五');
+    expect(speakerAnswersOf(PARA, all, [cast], 'zh')).toEqual(all);
   });
 });
