@@ -64,7 +64,9 @@ const EDGE = 8;
 // already ends where the bar starts; an 8px margin on top of it read as more
 // reserved space than the settings page below it.
 const BOTTOM_EDGE = 0;
-const LIST_PADDING = 6;
+// The list is p-1.5 (6px on each side), so the vertical chrome is 12px.
+// Sizing with only 6px made a list that fits still scroll by a few pixels.
+const LIST_PADDING = 12;
 const ITEM_HEIGHT = 36;
 const MIN_DOWN_PX = 132;
 const MAX_HEIGHT_PX = 320;

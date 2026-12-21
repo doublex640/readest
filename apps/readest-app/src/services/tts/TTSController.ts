@@ -31,7 +31,7 @@ import {
   TTSVoicesGroup,
 } from './types';
 import { createTTSNodeFilter } from './nodeFilter';
-import { createRoleDetectCarry, detectRolesInParagraph } from './roleDetect';
+import { createRoleDetectCarry, detectRolesInParagraph, type RoleDetectCarry } from './roleDetect';
 import {
   applySpeakerAnswers,
   applySpeakerBlocks,
@@ -317,7 +317,19 @@ export class TTSController extends EventTarget {
   // the previous paragraph's open quote. Keying by the paragraph's own SSML
   // keeps the answer independent of how many times the paragraph is resolved —
   // a preload and the read that follows it both land on the same entry.
-  #roleQuoteChain = new Map<string, { enter: string | null; end: string | null }>();
+  // L224: `endSpeaker`/`endBlock` carry the owner of a quote that is still open
+  // at the paragraph break. Without them the verses of a cross-paragraph speech
+  // keep the open quote but lose its speaker and fall to the generic dialogue
+  // bucket. Keyed by the paragraph's own SSML like the quote state itself.
+  #roleQuoteChain = new Map<
+    string,
+    {
+      enter: string | null;
+      end: string | null;
+      endSpeaker: RoleDetectCarry['openSpeaker'];
+      endBlock: number;
+    }
+  >();
   // The paragraph resolved last, for the case where the follower is not in the
   // map yet (a seek, or a section read from the middle): the chain then starts
   // from the end state of the paragraph read just before it.
@@ -3050,12 +3062,22 @@ export class TTSController extends EventTarget {
     // from its own SSML when it has been resolved before, else from the
     // paragraph resolved just before it.
     const chain = this.#roleQuoteChain.get(authored);
+    // Prefer this paragraph's own stored entry, else the paragraph resolved
+    // just before it (a seek or a mid-section read). L224: restore the quote
+    // OWNER alongside the open flag, or a cross-paragraph verse tail has no
+    // speaker to inherit and drops to the generic dialogue bucket.
+    const previous =
+      chain ?? (this.#roleChainLast ? this.#roleQuoteChain.get(this.#roleChainLast) : undefined);
     const carry = createRoleDetectCarry();
     carry.open = chain
       ? chain.enter
       : this.#roleChainLast
         ? (this.#roleQuoteChain.get(this.#roleChainLast)?.end ?? null)
         : null;
+    if (previous) {
+      carry.openSpeaker = previous.endSpeaker;
+      carry.openBlock = previous.endBlock;
+    }
     this.#roleChainLast = authored;
 
     const cached = this.#roleVoiceCache.get(ssml);
@@ -3086,7 +3108,12 @@ export class TTSController extends EventTarget {
     );
     this.#roleChainLast = authored;
     if (this.#roleQuoteChain.size > 400) this.#roleQuoteChain.clear();
-    this.#roleQuoteChain.set(authored, { enter: enterQuote, end: carry.open });
+    this.#roleQuoteChain.set(authored, {
+      enter: enterQuote,
+      end: carry.open,
+      endSpeaker: carry.openSpeaker,
+      endBlock: carry.openBlock,
+    });
     // LOCAL CUSTOMIZATION: the paragraph key compares the whole paragraph, and
     // the two sides are not the same text — the roles page reads the raw DOM
     // (inline commentary included) while this SSML has had annotations stripped.
@@ -3821,13 +3848,18 @@ export class TTSController extends EventTarget {
     if (!isPlaying) this.state = 'backward-paused';
 
     const tts = this.#getTts();
-    // Mark navigation needs a current paragraph. resume() positions a fresh
-    // iterator without resetting an existing position; empty sections return no SSML.
-    const ssml = byMark
-      ? tts?.resume()
-        ? tts.prevMark(!isPlaying)
-        : undefined
-      : tts?.prev(!isPlaying);
+    // L224: the "previous sentence" button steps by sentence on the
+    // narration-driven iterator (the lyric sheet's line), falling back to the
+    // par-level prevMark for foliate's own TTS. Both need resume() to place a
+    // fresh iterator without discarding the current position.
+    const resumed = tts?.resume();
+    const stepPrevSentence = (): string | undefined => {
+      if (tts && 'prevSentence' in tts && typeof tts.prevSentence === 'function') {
+        return tts.prevSentence(!isPlaying);
+      }
+      return tts?.prevMark(!isPlaying);
+    };
+    const ssml = byMark ? (resumed ? stepPrevSentence() : undefined) : tts?.prev(!isPlaying);
     if (!ssml) {
       await this.#handleNavigationWithoutSSML(
         () => this.#initTTSForPrevSection(),

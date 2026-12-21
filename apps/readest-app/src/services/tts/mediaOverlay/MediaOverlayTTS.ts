@@ -147,6 +147,26 @@ export class MediaOverlayTTS {
     return this.#enter(this.#blockIndex - 1, prevBlock.at(-1)!.markName, paused);
   }
 
+  // L224: the "previous sentence" transport button steps by SENTENCE, not by
+  // par. A spoken sentence can be split into several pars (mark "12~1", "12~2"
+  // ...), and prevMark() would step inside the current sentence or land on the
+  // last par of the previous one — neither matches the line the lyric sheet
+  // highlights. Resolve the current par's sentence, then enter the first par
+  // of the previous sentence, which is exactly the line the user sees.
+  prevSentence(paused?: boolean): string | undefined {
+    if (!this.#lastMark) return this.prevMark(paused);
+    const parIndex = Number(this.#lastMark);
+    const current = this.#section.sentenceIndexOf(parIndex);
+    if (current < 0) return this.prevMark(paused);
+    const previous = current - 1;
+    if (previous < 0) return undefined;
+    const firstPar = this.#section.sentences[previous]?.firstPar;
+    if (firstPar === undefined) return this.prevMark(paused);
+    const target = this.#section.pars[firstPar];
+    if (!target) return this.prevMark(paused);
+    return this.#enter(target.blockIndex, target.markName, paused);
+  }
+
   // Called as each clip becomes audible. Returns the live range (not a clone),
   // as foliate does, because the controller round-trips it through a CFI and
   // matches it against the timeline.

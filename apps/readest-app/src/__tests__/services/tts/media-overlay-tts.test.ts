@@ -125,6 +125,22 @@ describe('MediaOverlayTTS', () => {
     expect(marksOf(tts.prevMark())).toEqual(['2']);
   });
 
+  test('prevSentence() steps to the first par of the previous sentence, not the previous par', () => {
+    const tts = makeTTS();
+    tts.start();
+    tts.next();
+    tts.setMark('3'); // the second sentence; prevMark would land on par '2'
+    expect(marksOf(tts.prevSentence())).toEqual(['0', '1', '2']);
+    expect(marksOf(tts.resume())).toEqual(['0', '1', '2']);
+  });
+
+  test('prevSentence() on the first sentence yields nothing', () => {
+    const tts = makeTTS();
+    tts.start();
+    tts.setMark('1');
+    expect(tts.prevSentence()).toBeUndefined();
+  });
+
   test('setMark() highlights the par range and returns it', () => {
     const tts = makeTTS();
     tts.start();

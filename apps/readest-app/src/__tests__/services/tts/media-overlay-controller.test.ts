@@ -1088,8 +1088,12 @@ describe('word-timed narration', () => {
 
     titles.length = 0;
     controller.state = 'paused';
+    // L224: "previous" is now a sentence-level step — from the second line it
+    // lands on the first line, not on an intermediate word-par of the second.
+    // The point of this test stays the same: the announced mark carries its
+    // whole sentence, never a bare word.
     await controller.backward(true);
-    expect(titles.filter(Boolean)).toEqual(['Mr. Hale saw it.']);
+    expect(titles.filter(Boolean)).toEqual(['The fox ran home.']);
   });
 
   test('a transcript line plays from its first word', async () => {
