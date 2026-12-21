@@ -2126,7 +2126,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                           return (
                             <div
                               key={character.id}
-                              className='border-base-300/60 px-3 py-2 last:border-b-0'
+                              className='border-base-300/60 border-b px-3 py-2 last:border-b-0'
                             >
                               {!isEditing ? (
                                 // LOCAL CUSTOMIZATION: compact card — name (+ age)
