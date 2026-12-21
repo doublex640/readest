@@ -9,7 +9,8 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: {} }),
+  useSettingsStore: (select?: (s: { settings: object }) => unknown) =>
+    select ? select({ settings: {} }) : { settings: {} },
 }));
 
 const appService = vi.hoisted(() => ({ isMobile: false }));
@@ -24,29 +25,31 @@ const readerState = vi.hoisted(() => ({
 }));
 const setHoveredBookKey = vi.hoisted(() => vi.fn());
 vi.mock('@/store/readerStore', () => {
+  const state = () => ({
+    hoveredBookKey: readerState.hoveredBookKey,
+    setHoveredBookKey,
+    bottomBarTab: '',
+    setBottomBarTab: vi.fn(),
+    getView: () =>
+      readerState.pointerDoc
+        ? {
+            renderer: {
+              getContents: () => [{ doc: { body: { style: { cursor: 'pointer' } } } }],
+            },
+            // See footer-bar-dir: the hover hook subscribes on the view.
+            addEventListener: () => {},
+            removeEventListener: () => {},
+            annotationHovered: false,
+          }
+        : null,
+    getViewState: () => null,
+    getProgress: () => null,
+    getViewSettings: () => readerState.viewSettings,
+    viewStates: {},
+  });
   const useReaderStore = Object.assign(
-    () => ({
-      hoveredBookKey: readerState.hoveredBookKey,
-      setHoveredBookKey,
-      bottomBarTab: '',
-      setBottomBarTab: vi.fn(),
-      getView: () =>
-        readerState.pointerDoc
-          ? {
-              renderer: {
-                getContents: () => [{ doc: { body: { style: { cursor: 'pointer' } } } }],
-              },
-              // See footer-bar-dir: the hover hook subscribes on the view.
-              addEventListener: () => {},
-              removeEventListener: () => {},
-              annotationHovered: false,
-            }
-          : null,
-      getViewState: () => null,
-      getProgress: () => null,
-      getViewSettings: () => readerState.viewSettings,
-    }),
-    { getState: () => ({ hoveredBookKey: readerState.hoveredBookKey }) },
+    (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+    { getState: state },
   );
   return { useReaderStore };
 });
@@ -57,13 +60,19 @@ vi.mock('@/store/bookDataStore', () => ({
     getBookData: () => null,
   })),
 }));
-vi.mock('@/store/sidebarStore', () => ({
-  useSidebarStore: () => ({
+vi.mock('@/store/sidebarStore', () => {
+  const state = () => ({
     isSideBarVisible: false,
     isSideBarPinned: false,
     setSideBarVisible: vi.fn(),
-  }),
-}));
+  });
+  return {
+    useSidebarStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
 vi.mock('@/store/deviceStore', () => ({
   useDeviceControlStore: () => ({
     acquireBackKeyInterception: vi.fn(),

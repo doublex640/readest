@@ -1167,17 +1167,6 @@ export interface BookConfig {
   metaHash?: string;
   progress?: [number, number]; // [current pagenum, total pagenum], 1-based page number
   location?: string; // CFI of the current location
-  /**
-   * L213: the exact reading fraction saved alongside `location` in scrolled
-   * mode. A CFI re-anchors on the first character past the viewport edge; when
-   * the top line is partly scrolled off that character is one line into the
-   * text, so restoring by CFI lands a line too far (measured +11px at
-   * scrollTop 40, +25px at 120). The fraction round-trips pixel-exact
-   * (goToFraction → getSection → scrollTo), so scrolled reopen prefers it.
-   * Device-local like panX: it depends on this screen's size and layout, and
-   * sync keeps sharing `location` only.
-   */
-  scrollFraction?: number;
   xpointer?: string; // XPointer of the current location (for Koreader interoperability)
   booknotes?: BookNote[];
   rsvpPosition?: { cfi: string; wordText: string };

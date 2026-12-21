@@ -4430,7 +4430,12 @@ export class TTSController extends EventTarget {
         // they fall back to sentence mode and need the timer to turn on time.
         this.dispatchEvent(
           new CustomEvent('tts-highlight-mark', {
-            detail: { cfi, sentenceCfi, sentenceFollow: !(wordMode && hasWords) },
+            detail: {
+              cfi,
+              sentenceCfi,
+              range,
+              sentenceFollow: !(wordMode && hasWords),
+            },
           }),
         );
         this.#dispatchPosition(cfi, 'sentence', startingPlayback ? playbackRange : undefined);

@@ -16,6 +16,10 @@ const h = vi.hoisted(() => ({
   hoveredBookKey: '',
   appService: { isMobileApp: true, isIOSApp: true, isAndroidApp: false },
   settings: { alwaysShowStatusBar: false, alwaysShowNavigationBar: false },
+  store: <T,>(state: () => T) =>
+    Object.assign((select?: (s: T) => unknown) => (select ? select(state()) : state()), {
+      getState: state,
+    }),
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn() }) }));
@@ -27,10 +31,10 @@ vi.mock('@/app/reader/hooks/useScreenBrightness', () => ({ useScreenBrightness: 
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: vi.fn() }));
 vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: vi.fn() }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: h.settings }),
+  useSettingsStore: (select: (s: object) => unknown) => select({ settings: h.settings }),
 }));
 vi.mock('@/store/readerStore', () => ({
-  useReaderStore: () => ({ hoveredBookKey: h.hoveredBookKey }),
+  useReaderStore: (select: (s: object) => unknown) => select({ hoveredBookKey: h.hoveredBookKey }),
 }));
 vi.mock('@/store/sidebarStore', () => ({
   useSidebarStore: () => ({ getIsSideBarVisible: () => false }),
@@ -39,15 +43,18 @@ vi.mock('@/store/notebookStore', () => ({
   useNotebookStore: () => ({ getIsNotebookVisible: () => false }),
 }));
 vi.mock('@/store/deviceStore', () => ({
-  useDeviceControlStore: () => ({
+  useDeviceControlStore: h.store(() => ({
     acquireBackKeyInterception: vi.fn(),
     releaseBackKeyInterception: vi.fn(),
-  }),
+  })),
 }));
 vi.mock('@/styles/fonts', () => ({ mountAdditionalFonts: vi.fn() }));
 vi.mock('@/utils/open', () => ({ interceptWindowOpen: vi.fn() }));
 vi.mock('@/utils/time', () => ({ initDayjs: vi.fn() }));
-vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => false }));
+vi.mock('@/services/environment', () => ({
+  isTauriAppPlatform: () => false,
+  getAPIBaseUrl: () => '/api',
+}));
 vi.mock('@/utils/bridge', () => ({
   getSysFontsList: vi.fn(),
   setSystemUIVisibility: h.setSystemUIVisibility,

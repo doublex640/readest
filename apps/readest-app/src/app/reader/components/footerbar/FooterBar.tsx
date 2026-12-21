@@ -13,6 +13,8 @@ import { useSpatialNavigation } from '@/app/reader/hooks/useSpatialNavigation';
 import { useWindowFocusRestore } from '@/app/reader/hooks/useWindowFocusRestore';
 import { getBookProgress, useReaderProgressStore } from '@/store/readerProgressStore';
 import { useReaderStore } from '@/store/readerStore';
+import { useBookViewState } from '@/app/reader/hooks/useBookViewState';
+import { useFirstPageShown } from '@/app/reader/hooks/useFirstPageShown';
 import { useSidebarStore } from '@/store/sidebarStore';
 import { useSettingsStore } from '@/store/settingsStore';
 import { useBookDataStore } from '@/store/bookDataStore';
@@ -63,10 +65,21 @@ const FooterBar: React.FC<FooterBarProps> = ({
   const setConfig = useBookDataStore((s) => s.setConfig);
   const isFixedLayout = useBookDataStore((s) => !!s.getBookData(bookKey)?.isFixedLayout);
   const sections = useBookDataStore((s) => s.getBookData(bookKey)?.bookDoc?.sections);
-  const { hoveredBookKey, setHoveredBookKey, bottomBarTab, setBottomBarTab } = useReaderStore();
-  const { getView, getViewState, getViewSettings } = useReaderStore();
-  const { isSideBarVisible, isSideBarPinned, setSideBarVisible } = useSidebarStore();
-  const { settings } = useSettingsStore();
+  // Selected, not whole stores: an opening book updates the reader store many times, and this
+  // re-renders with its panels and buttons. It follows its book's view state (settings, the view).
+  const hoveredBookKey = useReaderStore((s) => s.hoveredBookKey);
+  const setHoveredBookKey = useReaderStore((s) => s.setHoveredBookKey);
+  const bottomBarTab = useReaderStore((s) => s.bottomBarTab);
+  const setBottomBarTab = useReaderStore((s) => s.setBottomBarTab);
+  const getView = useReaderStore((s) => s.getView);
+  const getViewState = useReaderStore((s) => s.getViewState);
+  const getViewSettings = useReaderStore((s) => s.getViewSettings);
+  useBookViewState(bookKey);
+  const firstPageShown = useFirstPageShown(bookKey);
+  const isSideBarVisible = useSidebarStore((s) => s.isSideBarVisible);
+  const isSideBarPinned = useSidebarStore((s) => s.isSideBarPinned);
+  const setSideBarVisible = useSidebarStore((s) => s.setSideBarVisible);
+  const settings = useSettingsStore((s) => s.settings);
 
   const view = getView(bookKey);
   const viewState = getViewState(bookKey);
@@ -87,6 +100,9 @@ const FooterBar: React.FC<FooterBarProps> = ({
 
   const actionTab = hoveredBookKey === bookKey ? bottomBarTab : '';
   const isVisible = hoveredBookKey === bookKey;
+  // The hidden footer builds its bars and panels once the book's first page is on screen, so they
+  // don't hold the page back (or at once if shown before that).
+  const showTools = firstPageShown || isVisible;
 
   // Settings ▸ Behavior ▸ Animation ▸ System Animation. Off (the default),
   // the bar snaps in and out with no transition so it lands together with
@@ -160,11 +176,11 @@ const FooterBar: React.FC<FooterBarProps> = ({
   );
 
   const handleGoPrevPage = useCallback(() => {
-    view?.renderer.prev();
+    view?.renderer.prev(undefined, { discrete: true });
   }, [view]);
 
   const handleGoNextPage = useCallback(() => {
-    view?.renderer.next();
+    view?.renderer.next(undefined, { discrete: true });
   }, [view]);
 
   const handleGoPrevSection = useCallback(() => {
@@ -414,8 +430,12 @@ const FooterBar: React.FC<FooterBarProps> = ({
         }
         onMouseLeave={() => window.innerWidth >= 640 && setHoveredBookKey('')}
       >
-        <MobileFooterBar {...commonProps} />
-        <DesktopFooterBar {...commonProps} />
+        {showTools && (
+          <>
+            <MobileFooterBar {...commonProps} />
+            <DesktopFooterBar {...commonProps} />
+          </>
+        )}
       </div>
       {isVisible && needHorizontalScroll && (
         <div

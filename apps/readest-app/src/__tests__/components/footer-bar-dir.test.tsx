@@ -29,7 +29,8 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (s: string) => s,
 }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: {} }),
+  useSettingsStore: (select?: (s: { settings: object }) => unknown) =>
+    select ? select({ settings: {} }) : { settings: {} },
 }));
 
 vi.mock('@/app/reader/hooks/useSpatialNavigation', () => ({
@@ -40,8 +41,8 @@ vi.mock('@/app/reader/hooks/useWindowFocusRestore', () => ({
   useWindowFocusRestore: () => () => false,
 }));
 
-vi.mock('@/store/readerStore', () => ({
-  useReaderStore: () => ({
+vi.mock('@/store/readerStore', () => {
+  const state = () => ({
     hoveredBookKey: '',
     setHoveredBookKey: () => {},
     bottomBarTab: '',
@@ -57,8 +58,15 @@ vi.mock('@/store/readerStore', () => ({
     }),
     getViewState: () => null,
     getViewSettings: () => mocks.settings,
-  }),
-}));
+    viewStates: {},
+  });
+  return {
+    useReaderStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
 
 vi.mock('@/store/readerProgressStore', () => ({
   useReaderProgressStore: () => null,
@@ -68,13 +76,19 @@ vi.mock('@/store/readerProgressStore', () => ({
   }),
 }));
 
-vi.mock('@/store/sidebarStore', () => ({
-  useSidebarStore: () => ({
+vi.mock('@/store/sidebarStore', () => {
+  const state = () => ({
     isSideBarVisible: false,
     isSideBarPinned: false,
     setSideBarVisible: () => {},
-  }),
-}));
+  });
+  return {
+    useSidebarStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
 
 vi.mock('@/store/bookDataStore', () => ({
   useBookDataStore: (selector: (s: object) => unknown) =>

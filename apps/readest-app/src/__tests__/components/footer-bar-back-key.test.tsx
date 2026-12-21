@@ -19,13 +19,14 @@ vi.mock('@/hooks/useTranslation', () => ({
   useTranslation: () => (key: string) => key,
 }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: {} }),
+  useSettingsStore: (select?: (s: { settings: object }) => unknown) =>
+    select ? select({ settings: {} }) : { settings: {} },
 }));
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: { isMobile: true, isAndroidApp: true } }),
 }));
-vi.mock('@/store/readerStore', () => ({
-  useReaderStore: () => ({
+vi.mock('@/store/readerStore', () => {
+  const state = () => ({
     hoveredBookKey: 'book-1',
     setHoveredBookKey,
     bottomBarTab: '',
@@ -34,18 +35,37 @@ vi.mock('@/store/readerStore', () => ({
     getViewState: () => null,
     getProgress: () => null,
     getViewSettings: () => null,
-  }),
-}));
-vi.mock('@/store/bookDataStore', () => ({
-  useBookDataStore: () => ({ getConfig: () => null, setConfig: vi.fn(), getBookData: () => null }),
-}));
-vi.mock('@/store/sidebarStore', () => ({
-  useSidebarStore: () => ({
+    viewStates: {},
+  });
+  return {
+    useReaderStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
+vi.mock('@/store/bookDataStore', () => {
+  const state = () => ({ getConfig: () => null, setConfig: vi.fn(), getBookData: () => null });
+  return {
+    useBookDataStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
+vi.mock('@/store/sidebarStore', () => {
+  const state = () => ({
     isSideBarVisible: false,
     isSideBarPinned: false,
     setSideBarVisible: vi.fn(),
-  }),
-}));
+  });
+  return {
+    useSidebarStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: (select: (s: { isIPhoneDuo: boolean }) => unknown) =>
     select({ isIPhoneDuo: false }),

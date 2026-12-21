@@ -1,3 +1,5 @@
+// @vitest-environment happy-dom
+import { StrictMode, useEffect } from 'react';
 import { act, cleanup, render } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
@@ -18,20 +20,37 @@ const h = vi.hoisted(() => ({
   back: vi.fn(),
   setHoveredBookKey: vi.fn(),
   hoveredBookKey: '',
-  appService: { isMobileApp: true, isAndroidApp: true, isIOSApp: false },
-  settings: { alwaysShowStatusBar: false, alwaysShowNavigationBar: true },
+  appService: {
+    isMobileApp: true,
+    isAndroidApp: true,
+    isIOSApp: false,
+    appPlatform: 'tauri',
+    hasSafeAreaInset: false,
+    hasRoundedWindow: false,
+  },
+  settings: {
+    alwaysShowStatusBar: false,
+    alwaysShowNavigationBar: true,
+    globalReadSettings: {},
+  },
   interceptKeys: vi.fn(),
   setSystemUIVisibility: vi.fn(() => Promise.resolve({ success: true })),
   setSideBarVisible: vi.fn(),
   setNotebookVisible: vi.fn(),
   sidebar: { visible: false, pinned: false },
   notebook: { visible: false, pinned: false },
+  settingsDialog: null as (() => () => void) | null,
+  // A store read by a selector, whole, or through getState.
+  store: <T,>(state: () => T) =>
+    Object.assign((select?: (s: T) => unknown) => (select ? select(state()) : state()), {
+      getState: state,
+    }),
 }));
 
-vi.mock('next/navigation', () => ({ useRouter: () => ({ back: h.back }) }));
+vi.mock('next/navigation', () => ({ useRouter: () => ({ back: h.back, replace: vi.fn() }) }));
 vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: h.appService }) }));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ onUpdateInsets: vi.fn() }) }));
-vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: false }) }));
+vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: true }) }));
 vi.mock('@/hooks/useScreenWakeLock', () => ({ useScreenWakeLock: vi.fn() }));
 vi.mock('@/app/reader/hooks/useScreenBrightness', () => ({ useScreenBrightness: vi.fn() }));
 vi.mock('@/hooks/useTransferQueue', () => ({
@@ -40,38 +59,34 @@ vi.mock('@/hooks/useTransferQueue', () => ({
 }));
 vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: vi.fn() }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: h.settings }),
+  useSettingsStore: h.store(() => ({ settings: h.settings })),
 }));
-vi.mock('@/store/readerStore', () => {
-  // Upstream #9007 reads hoveredBookKey live from getState (a controller's B
-  // outside Android); local Back handling reads it through the hook.
-  const state = () => ({
+vi.mock('@/store/readerStore', () => ({
+  useReaderStore: h.store(() => ({
     hoveredBookKey: h.hoveredBookKey,
     setHoveredBookKey: h.setHoveredBookKey,
-  });
-  return { useReaderStore: Object.assign(state, { getState: state }) };
-});
-// Only `getState()` is read (the reader does not render from these stores), so
-// the mock stands in for the store object itself, not the hook.
+  })),
+}));
 vi.mock('@/store/sidebarStore', () => ({
-  useSidebarStore: {
-    getState: () => ({
-      isSideBarVisible: h.sidebar.visible,
-      isSideBarPinned: h.sidebar.pinned,
-      getIsSideBarVisible: () => h.sidebar.visible,
-      setSideBarVisible: h.setSideBarVisible,
-    }),
-  },
+  useSidebarStore: h.store(() => ({
+    isSideBarVisible: h.sidebar.visible,
+    isSideBarPinned: h.sidebar.pinned,
+    sideBarBookKey: null,
+    getIsSideBarVisible: () => h.sidebar.visible,
+    setSideBarVisible: h.setSideBarVisible,
+    getSearchNavState: () => ({ searchResults: [], searchNavActivated: false }),
+    getBooknotesNavState: () => ({ activeBooknoteType: null }),
+    clearSearch: vi.fn(),
+    clearBooknotesNav: vi.fn(),
+  })),
 }));
 vi.mock('@/store/notebookStore', () => ({
-  useNotebookStore: {
-    getState: () => ({
-      isNotebookVisible: h.notebook.visible,
-      isNotebookPinned: h.notebook.pinned,
-      getIsNotebookVisible: () => h.notebook.visible,
-      setNotebookVisible: h.setNotebookVisible,
-    }),
-  },
+  useNotebookStore: h.store(() => ({
+    isNotebookVisible: h.notebook.visible,
+    isNotebookPinned: h.notebook.pinned,
+    getIsNotebookVisible: () => h.notebook.visible,
+    setNotebookVisible: h.setNotebookVisible,
+  })),
 }));
 vi.mock('@/styles/fonts', () => ({ mountAdditionalFonts: vi.fn() }));
 vi.mock('@/utils/open', () => ({ interceptWindowOpen: vi.fn() }));
@@ -88,11 +103,19 @@ vi.mock('@/utils/bridge', () => ({
   setScreenBrightness: vi.fn(() => Promise.resolve()),
 }));
 vi.mock('@/components/AboutWindow', () => ({ AboutWindow: () => null }));
+vi.mock('@/components/stats/ReadingStatsDialog', () => ({ default: () => null }));
+vi.mock('@/components/vocabulary/VocabularyDialog', () => ({ VocabularyDialog: () => null }));
 vi.mock('@/components/KeyboardShortcutsHelp', () => ({ KeyboardShortcutsHelp: () => null }));
 vi.mock('@/components/UpdaterWindow', () => ({ UpdaterWindow: () => null }));
 vi.mock('@/components/Toast', () => ({ Toast: () => null }));
 vi.mock('@/app/reader/components/ProofreadRules', () => ({ ProofreadRulesManager: () => null }));
-vi.mock('@/app/reader/components/ReaderContent', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/ReaderToolsDialog', () => ({ default: () => null }));
+vi.mock('@/app/reader/components/ReaderContent', () => ({
+  default: () => {
+    useEffect(() => h.settingsDialog?.(), []);
+    return null;
+  },
+}));
 
 import Reader from '@/app/reader/components/Reader';
 import { eventDispatcher } from '@/utils/event';
@@ -114,6 +137,7 @@ beforeEach(() => {
   h.setNotebookVisible.mockClear();
   h.sidebar = { visible: false, pinned: false };
   h.notebook = { visible: false, pinned: false };
+  h.settingsDialog = null;
   closeReader.mockClear();
   eventDispatcher.on('close-reader', closeReader);
   eventDispatcher.on('go-to-library', goToLibrary);
@@ -132,12 +156,14 @@ const pressBack = async () => {
   });
 };
 
-// The reader's listener also answers the controller's B outside Android
-// (#9007): the test harness dispatches the same event the key bridge does.
+// The reader's listener answers the controller's B outside Android (#9007):
+// dispatch the same event the key bridge does.
 const pressNativeBack = async () => {
+  let taken = false;
   await act(async () => {
-    eventDispatcher.dispatchSync('native-key-down', { keyName: 'Back' });
+    taken = eventDispatcher.dispatchSync('native-key-down', { keyName: 'Back' });
   });
+  return taken;
 };
 
 describe('Reader Android Back key', () => {
@@ -233,7 +259,7 @@ describe('Reader Back outside Android (controller B, #9007)', () => {
     render(<Reader />);
     await act(async () => {});
 
-    await pressNativeBack();
+    expect(await pressNativeBack()).toBe(true);
 
     expect(h.setHoveredBookKey).toHaveBeenCalledWith('');
     expect(goToLibrary).not.toHaveBeenCalled();
@@ -245,9 +271,58 @@ describe('Reader Back outside Android (controller B, #9007)', () => {
     render(<Reader />);
     await act(async () => {});
 
-    await pressNativeBack();
+    expect(await pressNativeBack()).toBe(true);
 
     expect(goToLibrary).toHaveBeenCalledTimes(1);
     expect(closeReader).not.toHaveBeenCalled();
+  });
+
+  // The newest listener runs first, so the reader must keep its place: opening
+  // the sidebar under an open menu must not put the reader ahead of the menu.
+  it('leaves Back to a menu opened before the sidebar changed', async () => {
+    h.appService.isAndroidApp = false;
+    const { rerender } = render(<Reader />);
+    await act(async () => {});
+    const closeMenu = vi.fn(() => true);
+    eventDispatcher.onSync('native-key-down', closeMenu);
+    h.sidebar = { visible: true, pinned: false };
+    rerender(<Reader />);
+    h.sidebar = { visible: false, pinned: false };
+    rerender(<Reader />);
+
+    expect(await pressNativeBack()).toBe(true);
+    eventDispatcher.offSync('native-key-down', closeMenu);
+    expect(closeMenu).toHaveBeenCalledOnce();
+    expect(goToLibrary).not.toHaveBeenCalled();
+  });
+
+  // Settings stays open across leaving the reader and coming back, and then
+  // mounts together with it.
+  it.each([
+    ['', undefined],
+    [' under StrictMode', StrictMode],
+  ])('leaves Back to a dialog mounted with the reader%s', async (_name, wrapper) => {
+    h.appService.isAndroidApp = false;
+    const closeDialog = vi.fn(() => true);
+    h.settingsDialog = () => {
+      eventDispatcher.onSync('native-key-down', closeDialog);
+      return () => eventDispatcher.offSync('native-key-down', closeDialog);
+    };
+    render(<Reader />, { wrapper });
+    await act(async () => {});
+
+    expect(await pressNativeBack()).toBe(true);
+    expect(closeDialog).toHaveBeenCalledOnce();
+    expect(goToLibrary).not.toHaveBeenCalled();
+  });
+
+  it('keeps closing the reader through history on Android', async () => {
+    h.appService.isAndroidApp = true;
+    render(<Reader />);
+    await act(async () => {});
+
+    expect(await pressNativeBack()).toBe(true);
+    expect(closeReader).toHaveBeenCalledOnce();
+    expect(goToLibrary).not.toHaveBeenCalled();
   });
 });

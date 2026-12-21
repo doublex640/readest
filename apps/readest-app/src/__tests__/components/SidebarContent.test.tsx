@@ -14,6 +14,8 @@ const h = vi.hoisted(() => ({
   safeAreaInsets: { top: 0, right: 0, bottom: 0, left: 0 },
   settings: { aiSettings: { enabled: false }, systemAnimation: false },
   viewSettings: { isEink: false },
+  // The tabs whose module has been evaluated
+  loaded: new Set<string>(),
 }));
 
 vi.mock('@/store/readerStore', () => ({
@@ -59,11 +61,17 @@ vi.mock('@/app/reader/components/sidebar/TOCView', () => ({
 }));
 
 vi.mock('@/app/reader/components/sidebar/BooknoteView', () => ({
-  default: ({ type }: { type: string }) => <div>{type} content</div>,
+  default: ({ type }: { type: string }) => {
+    h.loaded.add('BooknoteView');
+    return <div>{type} content</div>;
+  },
 }));
 
 vi.mock('@/app/reader/components/sidebar/ChatHistoryView', () => ({
-  default: () => <div>history content</div>,
+  default: () => {
+    h.loaded.add('ChatHistoryView');
+    return <div>history content</div>;
+  },
 }));
 
 vi.mock('@/app/reader/components/sidebar/TabNavigation', () => ({
@@ -88,6 +96,12 @@ vi.mock('@/app/reader/components/sidebar/TabNavigation', () => ({
 
 import SidebarContent from '@/app/reader/components/sidebar/Content';
 
+const settleTabs = async () => {
+  await act(async () => {
+    await vi.dynamicImportSettled();
+  });
+};
+
 describe('SidebarContent tab switching', () => {
   beforeEach(() => {
     vi.useFakeTimers();
@@ -96,6 +110,7 @@ describe('SidebarContent tab switching', () => {
     h.safeAreaInsets = { top: 0, right: 0, bottom: 0, left: 0 };
     h.settings = { aiSettings: { enabled: false }, systemAnimation: false };
     h.viewSettings = { isEink: false };
+    h.loaded.clear();
     vi.clearAllMocks();
   });
 
@@ -104,7 +119,7 @@ describe('SidebarContent tab switching', () => {
     vi.useRealTimers();
   });
 
-  test('swaps the tab content immediately and persists the choice', () => {
+  test('swaps the tab content immediately and persists the choice', async () => {
     const { container } = render(
       <SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />,
     );
@@ -113,22 +128,39 @@ describe('SidebarContent tab switching', () => {
     expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
 
     fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
-
-    // No fade-out, no delayed swap: the new list is on screen in the same commit.
-    expect(screen.getByText('annotation content')).toBeTruthy();
-    expect(screen.queryByText('toc content')).toBeNull();
-    expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
+    // The tab choice is committed without waiting for a transition.
     expect(h.setConfig).toHaveBeenCalledOnce();
     expect(h.setConfig).toHaveBeenCalledWith('book-1', {
       viewSettings: { sideBarTab: 'annotations' },
     });
+    await settleTabs();
+
+    // No fade-out, no delayed swap: the new list is on screen once its code loads.
+    expect(screen.getByText('annotation content')).toBeTruthy();
+    expect(screen.queryByText('toc content')).toBeNull();
+    expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
   });
 
-  test('keeps the latest tab when two are chosen in a row', () => {
+  // The notes tab brings the Markdown and math renderers; the contents tab doesn't need them.
+  test('loads the other tabs only when one is first shown', async () => {
+    render(<SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />);
+    expect(screen.getByText('toc content')).toBeTruthy();
+    expect(h.loaded.has('BooknoteView')).toBe(false);
+    expect(h.loaded.has('ChatHistoryView')).toBe(false);
+
+    fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+    await settleTabs();
+    expect(h.loaded.has('BooknoteView')).toBe(true);
+    expect(screen.getByText('annotation content')).toBeTruthy();
+  });
+
+  test('keeps the latest tab when two are chosen in a row', async () => {
     render(<SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />);
 
     fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+    await settleTabs();
     fireEvent.click(screen.getByRole('button', { name: 'bookmarks tab' }));
+    await settleTabs();
 
     expect(screen.getByText('bookmark content')).toBeTruthy();
     expect(h.setConfig).toHaveBeenLastCalledWith('book-1', {
@@ -136,21 +168,23 @@ describe('SidebarContent tab switching', () => {
     });
   });
 
-  test('follows a tab chosen externally', () => {
+  test('follows a tab chosen externally', async () => {
     const props = { bookDoc: { toc: [] } as never, sideBarBookKey: 'book-1' };
     const { rerender } = render(<SidebarContent {...props} />);
 
     fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+    await settleTabs();
     h.setConfig.mockClear();
     h.config.viewSettings.sideBarTab = 'bookmarks';
     rerender(<SidebarContent {...props} />);
+    await settleTabs();
 
     expect(screen.getByText('bookmark content')).toBeTruthy();
     // Adopting an external choice must not write it back to the config.
     expect(h.setConfig).not.toHaveBeenCalled();
   });
 
-  test('cross-fades the panel when system animation is on', () => {
+  test('cross-fades the panel when system animation is on', async () => {
     h.settings.systemAnimation = true;
     const { container } = render(
       <SidebarContent bookDoc={{ toc: [] } as never} sideBarBookKey='book-1' />,
@@ -163,14 +197,17 @@ describe('SidebarContent tab switching', () => {
     expect(container.querySelector('.scroll-container')?.className).toContain('opacity-0');
     expect(h.setConfig).not.toHaveBeenCalled();
 
-    act(() => vi.advanceTimersByTime(300));
+    await act(async () => {
+      vi.advanceTimersByTime(300);
+      await vi.dynamicImportSettled();
+    });
 
     expect(screen.getByText('annotation content')).toBeTruthy();
     expect(container.querySelector('.scroll-container')?.className).toContain('opacity-100');
     expect(h.setConfig).toHaveBeenCalledOnce();
   });
 
-  test('collapses a pending fade when system animation is turned off', () => {
+  test('collapses a pending fade when system animation is turned off', async () => {
     h.settings.systemAnimation = true;
     const props = { bookDoc: { toc: [] } as never, sideBarBookKey: 'book-1' };
     const { container, rerender } = render(<SidebarContent {...props} />);
@@ -182,6 +219,7 @@ describe('SidebarContent tab switching', () => {
     act(() => {
       rerender(<SidebarContent {...props} />);
     });
+    await settleTabs();
 
     // The timer that would have swapped targetTab is gone; the panel must not
     // be left on the old list at opacity 0.
@@ -189,7 +227,7 @@ describe('SidebarContent tab switching', () => {
     expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');
   });
 
-  test('never fades on an e-ink screen, even with system animation on', () => {
+  test('never fades on an e-ink screen, even with system animation on', async () => {
     h.settings.systemAnimation = true;
     h.viewSettings = { isEink: true };
     const { container } = render(
@@ -197,6 +235,7 @@ describe('SidebarContent tab switching', () => {
     );
 
     fireEvent.click(screen.getByRole('button', { name: 'annotations tab' }));
+    await settleTabs();
 
     expect(screen.getByText('annotation content')).toBeTruthy();
     expect(container.querySelector('.scroll-container')?.className).not.toContain('opacity-0');

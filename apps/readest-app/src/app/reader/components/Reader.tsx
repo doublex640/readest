@@ -59,9 +59,12 @@ Z-Index Layering Guide:
 const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   const router = useRouter();
   const { appService } = useEnv();
-  const { settings } = useSettingsStore();
+  // Only what the page renders or reacts to: it renders the whole reader, so a change to a book's
+  // view state or to the sidebar must not re-render it (an opening book changes them many times).
+  const settings = useSettingsStore((s) => s.settings);
   const { libraryLoaded } = useLibrary();
-  const { hoveredBookKey } = useReaderStore();
+  const hoveredBookKey = useReaderStore((s) => s.hoveredBookKey);
+  const isRoundedWindow = useThemeStore((s) => s.isRoundedWindow);
 
   // This route is only meaningful with book ids in the Tauri shell. On the
   // web, a bare `/reader` (typed in the address bar or a stale bookmark) has
@@ -75,10 +78,6 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
     if (new URLSearchParams(window.location.search).get('ids')) return;
     router.replace('/');
   }, [appService?.appPlatform, router]);
-
-  const { showSystemUI, dismissSystemUI } = useThemeStore();
-  const { acquireBackKeyInterception, releaseBackKeyInterception } = useDeviceControlStore();
-  const { isDarkMode, systemUIAlwaysHidden, isRoundedWindow } = useThemeStore();
 
   const { onUpdateInsets } = useTheme({
     systemUIVisible: settings.alwaysShowStatusBar,
@@ -186,11 +185,12 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
 
   useEffect(() => {
     if (!appService?.isAndroidApp) return;
+    const { acquireBackKeyInterception, releaseBackKeyInterception } =
+      useDeviceControlStore.getState();
     acquireBackKeyInterception();
     return () => {
       releaseBackKeyInterception();
     };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [appService?.isAndroidApp]);
 
   // Back comes from Android's Back key and, everywhere, a controller's B. The
@@ -211,6 +211,8 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   // visibly lagged the toolbar.
   useLayoutEffect(() => {
     if (!appService?.isMobileApp) return;
+    const { isDarkMode, systemUIAlwaysHidden, showSystemUI, dismissSystemUI } =
+      useThemeStore.getState();
     const systemUIVisible = !!hoveredBookKey || settings.alwaysShowStatusBar;
     const visible = !!(systemUIVisible && !systemUIAlwaysHidden);
     // This effect runs on every toolbar toggle and would otherwise overwrite

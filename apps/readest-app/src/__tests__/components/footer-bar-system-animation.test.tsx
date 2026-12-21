@@ -10,8 +10,8 @@ vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: { isMobile
 const setHoveredBookKey = vi.hoisted(() => vi.fn());
 const settingsMock = vi.hoisted(() => ({ systemAnimation: false }));
 const stateMock = vi.hoisted(() => ({ hovered: true }));
-vi.mock('@/store/readerStore', () => ({
-  useReaderStore: () => ({
+vi.mock('@/store/readerStore', () => {
+  const state = () => ({
     hoveredBookKey: stateMock.hovered ? 'book-1' : '',
     setHoveredBookKey,
     bottomBarTab: '',
@@ -20,8 +20,15 @@ vi.mock('@/store/readerStore', () => ({
     getViewState: () => null,
     getProgress: () => null,
     getViewSettings: () => null,
-  }),
-}));
+    viewStates: {},
+  });
+  return {
+    useReaderStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
 vi.mock('@/store/bookDataStore', () => ({
   ...bookDataStoreHooks(() => ({
     getConfig: () => null,
@@ -29,15 +36,24 @@ vi.mock('@/store/bookDataStore', () => ({
     getBookData: () => null,
   })),
 }));
-vi.mock('@/store/sidebarStore', () => ({
-  useSidebarStore: () => ({
+vi.mock('@/store/sidebarStore', () => {
+  const state = () => ({
     isSideBarVisible: false,
     isSideBarPinned: false,
     setSideBarVisible: vi.fn(),
-  }),
-}));
+  });
+  return {
+    useSidebarStore: Object.assign(
+      (select?: (s: ReturnType<typeof state>) => unknown) => (select ? select(state()) : state()),
+      { getState: state },
+    ),
+  };
+});
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: { systemAnimation: settingsMock.systemAnimation } }),
+  useSettingsStore: (select?: (s: { settings: object }) => unknown) => {
+    const state = { settings: { systemAnimation: settingsMock.systemAnimation } };
+    return select ? select(state) : state;
+  },
 }));
 vi.mock('@/store/themeStore', () => ({
   useThemeStore: (select: (s: { isIPhoneDuo: boolean }) => unknown) =>

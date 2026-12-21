@@ -1,6 +1,8 @@
+import type { ViewSettings } from '@/types/book';
 import type { FoliateView } from '@/types/view';
 import { Overlayer } from 'foliate-js/overlayer.js';
 import { SENTENCE_CONTAINER, getSentenceBounds } from '@/utils/sentence';
+import { getAnnotationOverlayColor } from './annotatorUtil';
 
 // resolveNavigation's anchor is typed as returning a Range, but for hash
 // hrefs foliate resolves to the target Element (and 0 for section-only
@@ -52,6 +54,9 @@ export interface TransientHighlightOptions {
    * hits need this (their anchors are tiny); a booknote does not.
    */
   expandToSentence?: boolean;
+  /** The book's e-ink flags, passed as view settings by footnote/search jumps. */
+  isEink?: boolean;
+  isColorEink?: boolean;
 }
 
 // Cross-chapter jumps mount a fresh section, and a big book can take well over
@@ -145,11 +150,17 @@ const getTargetHighlight = async (
 // the sentence around it carries the cue; a booknote already spans the passage
 // the reader marked, so it flashes exactly that range instead
 // (`expandToSentence: false`, LOCAL CUSTOMIZATION for the sidebar list).
+// Footnote/search callers pass the book's view settings so a B&W e-ink screen
+// gets the inversion-mask color instead of gray.
 export const showTransientHighlight = async (
   view: TransientHighlightView,
   target: string,
-  { durationMs = 4000, expandToSentence = true }: TransientHighlightOptions = {},
+  options: TransientHighlightOptions | Pick<ViewSettings, 'isEink' | 'isColorEink'> | null = {},
 ) => {
+  const opts = (options ?? {}) as TransientHighlightOptions;
+  const { durationMs = 4000, expandToSentence = true } = opts;
+  const isEink = !!(options && 'isEink' in options && options.isEink);
+  const isColorEink = !!(options && 'isColorEink' in options && options.isColorEink);
   const generation = (flashGenerations.get(view) ?? 0) + 1;
   flashGenerations.set(view, generation);
   const highlight = await getTargetHighlight(view, target, expandToSentence);
@@ -159,7 +170,11 @@ export const showTransientHighlight = async (
   if (!highlight) return null;
   const { overlayer, range } = highlight;
   clearActiveFlash(view);
-  overlayer.add(HIGHLIGHT_KEY, range, Overlayer.highlight, { color: HIGHLIGHT_COLOR });
+  const color = getAnnotationOverlayColor('highlight', HIGHLIGHT_COLOR, {
+    isBwEink: isEink && !isColorEink,
+    isDarkMode: false, // a highlight's fill is the same in both themes
+  });
+  overlayer.add(HIGHLIGHT_KEY, range, Overlayer.highlight, { color });
   const timer = setTimeout(() => {
     if (activeFlashes.get(view)?.timer !== timer) return;
     activeFlashes.delete(view);

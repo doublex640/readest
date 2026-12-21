@@ -97,6 +97,15 @@ export interface ClosableFile extends File {
   close(): Promise<void>;
 }
 
+/** Read a whole file and release the native handle it may hold (#9135). */
+export async function readAndClose(file: File): Promise<ArrayBuffer> {
+  try {
+    return await file.arrayBuffer();
+  } finally {
+    await (file as ClosableFile).close?.();
+  }
+}
+
 export class NativeFile extends File implements ClosableFile {
   #handle: FileHandle | null = null;
   #fp: string;
@@ -118,10 +127,16 @@ export class NativeFile extends File implements ClosableFile {
   }
 
   async open() {
-    this.#handle = await open(this.#fp, this.#baseDir ? { baseDir: this.#baseDir } : undefined);
-    const stats = await this.#handle.stat();
-    this.#size = stats.size;
-    this.#lastModified = stats.mtime ? stats.mtime.getTime() : Date.now();
+    const handle = await open(this.#fp, this.#baseDir ? { baseDir: this.#baseDir } : undefined);
+    try {
+      const stats = await handle.stat();
+      this.#size = stats.size;
+      this.#lastModified = stats.mtime ? stats.mtime.getTime() : Date.now();
+    } catch (error) {
+      await handle.close().catch(console.warn);
+      throw error;
+    }
+    this.#handle = handle;
     return this;
   }
 
