@@ -87,6 +87,12 @@ describe('speakerSystemPrompt', () => {
     expect(rules).toHaveLength(12);
     expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('敬语');
     expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('不要因为上一处判了某人');
+    // L220: the tag-split case must produce one array item PER quote, even when
+    // the same person speaks both halves.
+    expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('被「某某说/道」标签隔开');
+    expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('有几个开引号就写几项');
+    expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('"0": ["张先生","张先生"]');
+    expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('示例（同一人被标签隔开的两处对白');
     // Rule 12: a speaker described by an occupation/identity label is answered
     // by their personal name when the context reveals it.
     expect(AI_SPEAKER_SYSTEM_PROMPT).toContain('说话人要用具体姓名回答');
