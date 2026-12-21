@@ -34,6 +34,8 @@ export interface ShortageState {
   plan: VoiceAssignPlan;
   tables: TTSRoleTable[];
   overwrite: boolean;
+  /** Per-language plans, so 补齐 can top each language's own short bands up. */
+  perLang: { lang: string; plan: VoiceAssignPlan }[];
 }
 
 export interface VoiceAssignRun {
@@ -86,13 +88,59 @@ const emitShortage = () => {
   for (const listener of shortageListeners) listener();
 };
 
+// Merge one plan per language into a single plan for the dialog/toast. The
+// per-language breakdown is kept on ShortageState so 补齐 can fill each pool
+// with its own language's voices.
+const mergePlans = (plans: VoiceAssignPlan[]): VoiceAssignPlan => {
+  const missing = { female: 0, male: 0, unknown: 0 };
+  const missingByAge: Record<string, number> = {};
+  let aiApplied = 0;
+  let ruleApplied = 0;
+  let unassigned = 0;
+  let kept = 0;
+  let usedAi = false;
+  let reason: string | undefined;
+  for (const plan of plans) {
+    aiApplied += plan.aiApplied;
+    ruleApplied += plan.ruleApplied;
+    unassigned += plan.unassigned;
+    kept += plan.kept;
+    usedAi ||= plan.usedAi;
+    reason ||= plan.reason;
+    missing.female += plan.missing.female;
+    missing.male += plan.missing.male;
+    missing.unknown += plan.missing.unknown;
+    for (const [key, count] of Object.entries(plan.missingByAge)) {
+      missingByAge[key] = (missingByAge[key] ?? 0) + count;
+    }
+  }
+  return {
+    entries: plans.flatMap((plan) => plan.entries),
+    aiApplied,
+    ruleApplied,
+    unassigned,
+    missing,
+    missingByAge,
+    kept,
+    usedAi,
+    ...(reason ? { reason } : {}),
+  };
+};
+
 export const useVoiceAssign = (options: {
-  lang: string;
+  lang?: string;
+  langs?: string[];
   groups: TTSVoicesGroup[] | null;
 }): VoiceAssignRun => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
-  const { lang, groups } = options;
+  // `langs` (assignment page, all languages) wins; a single `lang` keeps the
+  // character-card entry point working on that one language.
+  const langs = React.useMemo(
+    () => (options.langs?.length ? options.langs : [options.lang ?? '']),
+    [options.langs, options.lang],
+  );
+  const { groups } = options;
   const shortage = React.useSyncExternalStore(
     subscribeShortage,
     getShortageSnapshot,
@@ -104,20 +152,29 @@ export const useVoiceAssign = (options: {
   const setBusy = useTTSRoleStore((state) => state.setAssignBusy);
 
   const planOnce = React.useCallback(
-    (tables: TTSRoleTable[], overwrite: boolean) => {
+    async (tables: TTSRoleTable[], overwrite: boolean) => {
       const state = useTTSRoleStore.getState();
-      return planVoiceAssignments({
-        tables,
-        pool: state.globalConfig.pool ?? [],
-        lang,
-        avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
-        groupEnabled: state.globalConfig.groupEnabled,
-        aiSettings: useSettingsStore.getState().settings?.aiSettings,
-        bookPrompt: state.userPromptOf('voice'),
-        overwrite,
-      });
+      // One pass per language, each scoped to that language's pool, then one
+      // merged plan for the toast/dialog. The per-language plans are kept for
+      // 补齐 so each pool tops up only its own missing bands.
+      const perLang = await Promise.all(
+        langs.map(async (lang) => ({
+          lang,
+          plan: await planVoiceAssignments({
+            tables,
+            pool: state.globalConfig.pool ?? [],
+            lang,
+            avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
+            groupEnabled: state.globalConfig.groupEnabled,
+            aiSettings: useSettingsStore.getState().settings?.aiSettings,
+            bookPrompt: state.userPromptOf('voice'),
+            overwrite,
+          }),
+        })),
+      );
+      return { plan: mergePlans(perLang.map((item) => item.plan)), perLang };
     },
-    [lang],
+    [langs],
   );
 
   const apply = React.useCallback(
@@ -134,7 +191,7 @@ export const useVoiceAssign = (options: {
       setBusy(true);
       try {
         const overwrite = runOptions?.overwrite === true;
-        const plan = await planOnce(tables, overwrite);
+        const { plan, perLang } = await planOnce(tables, overwrite);
         const avoidRepeat = useTTSRoleStore.getState().globalConfig.allowRepeatVoices !== true;
         // Repeating allowed means the rule pass can reuse a voice, so a
         // shortfall is impossible and there is nothing to ask about.
@@ -144,7 +201,7 @@ export const useVoiceAssign = (options: {
           // the promise below resolves only after the answer arrives.
           setBusy(false);
           const choice = await new Promise<'fill' | 'keep' | 'cancel'>((resolve) => {
-            activeShortage = { plan, tables, overwrite };
+            activeShortage = { plan, tables, overwrite, perLang };
             pendingChoice = resolve;
             emitShortage();
           });
@@ -162,27 +219,32 @@ export const useVoiceAssign = (options: {
             .map((table) => state.globalConfig.tables?.find((item) => item.id === table.id))
             .filter((table): table is TTSRoleTable => !!table);
           const targetTables = liveTables.length ? liveTables : tables;
-          const voices = voicesForLang(groups, lang).filter((item) => !item.group.disabled);
-          const filled = fillMissingBuckets({
-            lang,
-            needs: plan.missingByAge,
-            pool: state.globalConfig.pool ?? [],
-            voices: voices.map((item) => ({
-              engineId: item.engineId,
-              voiceUri: item.voice.id,
-              name: item.voice.name,
-              gender: item.voice.gender,
-              age: voiceAgeOf(item.engineId, item.voice.id),
-            })),
-            groupEnabled: state.globalConfig.groupEnabled,
-          });
-          if (filled.reason === 'unsupported-lang') {
-            toast('warning', _('Random fill is only supported for the Chinese pool'));
-            apply(plan);
-            return true;
+          // Top up each language with only that language's voices.
+          const addedAll: import('@/types/book').TTSRolePoolItem[] = [];
+          let runningPool = state.globalConfig.pool ?? [];
+          for (const { lang: code, plan: langPlan } of perLang) {
+            if (langPlan.unassigned <= 0) continue;
+            const voices = voicesForLang(groups, code).filter((item) => !item.group.disabled);
+            const filled = fillMissingBuckets({
+              lang: code,
+              needs: langPlan.missingByAge,
+              pool: runningPool,
+              voices: voices.map((item) => ({
+                engineId: item.engineId,
+                voiceUri: item.voice.id,
+                name: item.voice.name,
+                gender: item.voice.gender,
+                age: voiceAgeOf(item.engineId, item.voice.id),
+              })),
+              groupEnabled: state.globalConfig.groupEnabled,
+            });
+            for (const entry of filled.added) {
+              addedAll.push(entry);
+              runningPool = [...runningPool, entry];
+            }
           }
-          if (filled.added.length) state.addPoolItems(envConfig, filled.added);
-          const next = await planOnce(targetTables, overwrite);
+          if (addedAll.length) state.addPoolItems(envConfig, addedAll);
+          const { plan: next } = await planOnce(targetTables, overwrite);
           apply(next);
           // Honest report when the engines had no voice for a short band: the
           // rows are written as-is (empty rows read with the generic voice), but
@@ -211,7 +273,7 @@ export const useVoiceAssign = (options: {
         setBusy(false);
       }
     },
-    [busy, planOnce, apply, envConfig, groups, lang, _],
+    [busy, planOnce, apply, envConfig, groups, _],
   );
 
   const resolve = React.useCallback((choice: 'fill' | 'keep' | 'cancel') => {

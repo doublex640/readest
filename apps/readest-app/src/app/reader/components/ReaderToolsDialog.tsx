@@ -904,20 +904,13 @@ const ReaderToolsDialog: React.FC = () => {
                   />
                 )}
                 {rolesTab === 'pool' && (
-                  <VoicePoolPage
-                    lang={lang}
-                    groups={groups}
-                    languages={languages}
-                    onLangChange={setLang}
-                  />
+                  <VoicePoolPage lang={lang} groups={groups} languages={languages} />
                 )}
                 {rolesTab === 'assignment' && (
                   <AssignmentPage
                     bookKey={sideBarBookKey}
                     lang={lang}
                     groups={groups}
-                    languages={languages}
-                    onLangChange={setLang}
                     onOpenReview={() => setRolesSubView('review')}
                   />
                 )}

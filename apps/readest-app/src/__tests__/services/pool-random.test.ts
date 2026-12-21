@@ -84,10 +84,17 @@ describe('randomFillPool', () => {
     expect(result.short[0]).toMatch(/\(1\/2\)/);
   });
 
-  it('refuses a language the age catalog does not cover', () => {
-    const result = randomFillPool({ lang: 'en', target: 2, pool: [], voices });
-    expect(result.reason).toBe('unsupported-lang');
-    expect(result.added).toHaveLength(0);
+  it('fills a language the age catalog does not cover, by gender only', () => {
+    // English voices carry no age tag: the pool fills one gender-only bucket
+    // each instead of refusing the language as it used to.
+    const englishVoices = [
+      { engineId: 'edge-tts', voiceUri: 'en-f', name: 'en-f', gender: 'female' },
+      { engineId: 'edge-tts', voiceUri: 'en-m', name: 'en-m', gender: 'male' },
+    ];
+    const result = randomFillPool({ lang: 'en', target: 1, pool: [], voices: englishVoices });
+    expect(result.reason).toBeUndefined();
+    expect(result.added.map((item) => item.voiceUri).sort()).toEqual(['en-f', 'en-m']);
+    expect(result.added.every((item) => item.lang === 'en' && !item.age)).toBe(true);
   });
 
   it('leaves a disabled candidate group alone', () => {
@@ -162,14 +169,19 @@ describe('fillMissingBuckets', () => {
     expect(result.short[0]).toContain('未知');
   });
 
-  it('refuses a language the age catalog does not cover', () => {
+  it('fills a non-Chinese language by gender-only bucket', () => {
+    const englishVoices = [
+      { engineId: 'edge-tts', voiceUri: 'en-f', name: 'en-f', gender: 'female' },
+      { engineId: 'edge-tts', voiceUri: 'en-m', name: 'en-m', gender: 'male' },
+    ];
     const result = fillMissingBuckets({
       lang: 'en',
-      needs: { 'female|child': 1 },
+      needs: { 'female|': 1 },
       pool: [],
-      voices,
+      voices: englishVoices,
     });
-    expect(result.reason).toBe('unsupported-lang');
-    expect(result.added).toHaveLength(0);
+    expect(result.added.map((item) => item.voiceUri)).toEqual(['en-f']);
+    expect(result.added[0]!.lang).toBe('en');
+    expect(result.added[0]!.age).toBeUndefined();
   });
 });

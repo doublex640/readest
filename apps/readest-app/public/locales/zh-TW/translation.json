@@ -3616,5 +3616,7 @@
   "Not a person’s name (speech fragment)": "不是人名（對白片段）",
   "New": "新建",
   "Save as": "另存為",
-  "Saved “{{name}}”, then created an empty scheme": "已儲存「{{name}}」，並新建空方案"
+  "Saved “{{name}}”, then created an empty scheme": "已儲存「{{name}}」，並新建空方案",
+  "In the voice pool (all languages)": "聲音池（所有語言）",
+  "Tops every language up to the configured count from the enabled engines": "從已啟用引擎為每種語言補齊至設定數量"
 }

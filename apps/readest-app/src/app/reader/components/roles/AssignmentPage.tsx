@@ -7,6 +7,7 @@ import type { TTSRolePoolItem, TTSRoleVoice } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import {
   bookHashOf,
+  characterLangOf,
   poolFallbackVoice,
   voiceForLang,
   voiceLang,
@@ -15,17 +16,16 @@ import {
 import { zeroDialogueIdsOf } from '@/services/tts/roleCleanup';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
-import { BoxedList, SettingsRow } from '@/components/settings/primitives';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
-import RoleSelect from './RoleSelect';
 import { useChapterDialogue } from './DialogueReviewDrawer';
 import {
   GenderMark,
   ROLE_FALLBACK_ROWS,
+  flattenVoices,
+  groupCharactersByLang,
   langLabel,
   useChapterRoleHits,
   useRoleVoiceMeta,
-  voicesForLang,
   voiceOptionValue,
   RoleVoicePreviewButton,
   RoleVoiceSelect,
@@ -51,20 +51,11 @@ interface AssignmentPageProps {
   bookKey: string | null;
   lang: string;
   groups: TTSVoicesGroup[] | null;
-  languages: string[];
-  onLangChange: (lang: string) => void;
   /** Opens the 「分配表 › 逐句核对」 sub-page (owned by the tools dialog). */
   onOpenReview?: () => void;
 }
 
-const AssignmentPage: React.FC<AssignmentPageProps> = ({
-  bookKey,
-  lang,
-  groups,
-  languages,
-  onLangChange,
-  onOpenReview,
-}) => {
+const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, onOpenReview }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const {
@@ -107,17 +98,17 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
       : table.characters;
   }, [table, lang]);
   const hits = useChapterRoleHits(currentBookKey, tables, lang);
-  const voices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
-  // Same precomputation as the pool page: one Set for the page instead of a
-  // `some` per row (and another inside the preview button).
+  // Every voice the engines offer, across all languages. The page no longer
+  // scopes itself to one language: characters are grouped by their own.
+  const voices = useMemo(() => flattenVoices(groups), [groups]);
+  // One Set for the page instead of a `some` per row (and another inside the
+  // preview button).
   const installedKeys = useMemo(
     () => new Set(voices.map((item) => `${item.engineId}\u0000${item.voice.id}`)),
     [voices],
   );
   const preview = useRoleVoicePreview(lang);
-  // One description for every voice on this page — the rows, the picker and
-  // the fallback list all print name · engine · language · style · strength,
-  // so two same-named voices never read as two identical rows.
+  // Name · engine · language · style · strength for every row.
   const voiceMeta = useRoleVoiceMeta(groups, lang);
 
   // LOCAL CUSTOMIZATION: search the assignment table. Matches a character by
@@ -130,7 +121,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
     const rows = readingCharacters;
     if (!normalizedQuery) return rows;
     return rows.filter((character) => {
-      const voice = voiceForLang(character, lang);
+      const voice = voiceForLang(character, characterLangOf(character, lang));
       const voiceName = (globalConfig.pool ?? []).find(
         (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
       )?.name;
@@ -149,7 +140,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   const voiceOnlyMatch = useMemo(() => {
     if (!normalizedQuery || !table) return false;
     return readingCharacters.some((character) => {
-      const voice = voiceForLang(character, lang);
+      const voice = voiceForLang(character, characterLangOf(character, lang));
       const voiceName = (globalConfig.pool ?? []).find(
         (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
       )?.name;
@@ -164,34 +155,69 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
     });
   }, [readingCharacters, normalizedQuery, lang, globalConfig.pool, voiceMeta, _]);
 
-  // Same bucket rule as the pool page: an entry without a stored language
-  // falls back to the language its voice id resolves to, so older entries do
-  // not vanish from the pickers once the page is scoped to one language.
-  const langCode = lang.split('-')[0]!;
-  const poolForLang: TTSRolePoolItem[] = (globalConfig.pool ?? []).filter(
-    (item) => (item.lang || voiceLang(item)) === langCode,
-  );
-  // Candidates first (what assignment draws from), then everything else the
-  // user put in the pool for this language.
-  const candidates = [
-    ...poolForLang.filter((item) => item.category === 'female' || item.category === 'male'),
-    ...poolForLang.filter((item) => item.category !== 'female' && item.category !== 'male'),
-  ].filter((item) => item.enabled !== false && item.voiceUri);
+  // Split the visible rows into language groups while keeping dialogue-first
+  // order inside each group.
+  const matchedGroups = useMemo(() => groupCharactersByLang(matched, lang), [matched, lang]);
 
-  // One enabled list per fallback bucket, in pool order — the same entries
-  // `poolFallbackVoice` reads, grouped so each row's picker can offer its own
-  // bucket. Picking one promotes it (see `promotePoolFallback`) instead of the
-  // silent "first entry wins" rule.
-  const fallbackCandidates = useMemo(() => {
+  // LOCAL CUSTOMIZATION: candidates are bucketed by language, so a 中文 role
+  // only ever offers 中文 voices and an English role only English ones. An
+  // entry with no stored language falls back to the language its id resolves.
+  const poolByLang = useMemo(() => {
     const map = new Map<string, TTSRolePoolItem[]>();
-    for (const item of poolForLang) {
-      if (item.enabled === false || !item.voiceUri) continue;
-      const list = map.get(item.category) ?? [];
+    for (const item of globalConfig.pool ?? []) {
+      const code = item.lang || voiceLang(item);
+      const list = map.get(code) ?? [];
       list.push(item);
-      map.set(item.category, list);
+      map.set(code, list);
     }
     return map;
-  }, [poolForLang]);
+  }, [globalConfig.pool]);
+
+  // Every language either a speaking role or a pool voice uses. Bulk assign
+  // and clear run once per language, each scoped to its own candidate pool.
+  const langs = useMemo(() => {
+    const set = new Set<string>();
+    for (const character of readingCharacters) set.add(characterLangOf(character, lang));
+    for (const code of poolByLang.keys()) set.add(code);
+    if (set.size === 0) set.add(lang.split('-')[0] || 'zh');
+    return [...set];
+  }, [readingCharacters, poolByLang, lang]);
+
+  const fallbackLangs = useMemo(
+    () => [...langs].sort((a, b) => (a === 'zh' ? -1 : b === 'zh' ? 1 : a.localeCompare(b))),
+    [langs],
+  );
+
+  // Candidates first (what assignment draws from), then everything else in
+  // that language's pool.
+  const candidatesByLang = useMemo(() => {
+    const map = new Map<string, TTSRolePoolItem[]>();
+    for (const [code, items] of poolByLang) {
+      const ordered = [
+        ...items.filter((item) => item.category === 'female' || item.category === 'male'),
+        ...items.filter((item) => item.category !== 'female' && item.category !== 'male'),
+      ].filter((item) => item.enabled !== false && item.voiceUri);
+      map.set(code, ordered);
+    }
+    return map;
+  }, [poolByLang]);
+  const candidatesOf = (code: string): TTSRolePoolItem[] => candidatesByLang.get(code) ?? [];
+
+  // Enabled entries per fallback bucket, per language, in pool order.
+  const fallbackByLang = useMemo(() => {
+    const outer = new Map<string, Map<string, TTSRolePoolItem[]>>();
+    for (const [code, items] of poolByLang) {
+      const map = new Map<string, TTSRolePoolItem[]>();
+      for (const item of items) {
+        if (item.enabled === false || !item.voiceUri) continue;
+        const list = map.get(item.category) ?? [];
+        list.push(item);
+        map.set(item.category, list);
+      }
+      outer.set(code, map);
+    }
+    return outer;
+  }, [poolByLang]);
 
   const toast = (type: 'success' | 'warning' | 'error', message: string) =>
     eventDispatcher.dispatch('toast', { type, message, timeout: 3000 });
@@ -203,8 +229,14 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
   // does, so it belongs next to that button rather than among the pool's own
   // settings. Off = the pool rule never hands one voice to two characters.
   const allowRepeat = globalConfig.allowRepeatVoices === true;
-  const assign = useVoiceAssign({ lang, groups });
+  const assign = useVoiceAssign({ langs, groups });
   const assignBusy = assign.busy;
+
+  // 「清除音色」 now clears every language's slot on the table's characters.
+  const handleClear = () => {
+    for (const code of langs) clearVoices(envConfig, table?.id ?? '', code);
+    toast('success', _('Cleared every character voice'));
+  };
 
   // 「批量分配音色」: one pass over every character table this book owns, AI first
   // and the pool rule filling the rest. A hand-picked voice is left alone unless
@@ -290,13 +322,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
               <MdShuffle className='h-4 w-4' />
               {assignBusy ? _('Assigning voices…') : _('Batch Assign Voices')}
             </button>
-            <button
-              className='btn btn-ghost btn-sm h-9 gap-1.5 px-3'
-              onClick={() => {
-                clearVoices(envConfig, table.id, lang);
-                toast('success', _('Cleared every character voice'));
-              }}
-            >
+            <button className='btn btn-ghost btn-sm h-9 gap-1.5 px-3' onClick={handleClear}>
               <MdCleaningServices className='h-4 w-4' />
               {_('Clear Voices')}
             </button>
@@ -353,73 +379,212 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
             </div>
           )}
 
-          {/* The whole page is scoped to one language: the table below shows
-              that language's voices, and both bulk actions edit its slots. */}
-          <BoxedList title={_('Language')}>
-            <SettingsRow label={_('Language')}>
-              <RoleSelect
-                variant='row'
-                value={langCode}
-                ariaLabel={_('Language')}
-                onChange={onLangChange}
-                options={languages.map((code) => ({
-                  value: code,
-                  label: langLabel(code) || code,
-                }))}
-              />
-            </SettingsRow>
-          </BoxedList>
-
-          <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 divide-y rounded-lg border'>
-            {matched.length === 0 && normalizedQuery && (
-              <div className='text-base-content/60 p-4 text-center text-sm'>
-                {_('No characters match this search.')}
+          {/* LOCAL CUSTOMIZATION: all languages on one page, grouped by the
+              character's language (中文 first). Each group's picker only offers
+              that language's voices. */}
+          {matchedGroups.map((group) => (
+            <div key={group.lang}>
+              <div className='border-base-300/60 bg-base-200/40 text-base-content/60 sticky top-0 z-[1] flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-medium'>
+                <span>{group.label}</span>
+                <span className='badge badge-sm badge-ghost h-4 px-1.5 text-[10px]'>
+                  {group.characters.length}
+                </span>
               </div>
-            )}
-            {matched.map((character) => {
-              const voice = voiceForLang(character, lang);
-              const voiceName = (globalConfig.pool ?? []).find(
-                (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
-              )?.name;
-              const inPool = candidates.some(
-                (item) => item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
+              <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 divide-y rounded-lg border'>
+                {group.characters.length === 0 && normalizedQuery && (
+                  <div className='text-base-content/60 p-4 text-center text-sm'>
+                    {_('No characters match this search.')}
+                  </div>
+                )}
+                {group.characters.map((character) => {
+                  const charLang = characterLangOf(character, lang);
+                  const voice = voiceForLang(character, charLang);
+                  const voiceName = (globalConfig.pool ?? []).find(
+                    (item) =>
+                      item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
+                  )?.name;
+                  const charCandidates = candidatesOf(charLang);
+                  const inPool = charCandidates.some(
+                    (item) =>
+                      item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
+                  );
+                  // A voice that left the pool is still the one this character
+                  // reads with, so it stays in the picker — selectable — instead of
+                  // leaving the control blank. Re-picking it must not clear the
+                  // slot, which is why the resolution goes through `picks` rather
+                  // than through the pool candidates.
+                  const outsidePool = !!voice?.voiceUri && !inPool;
+                  // LOCAL CUSTOMIZATION: the picker only offers voices matching the
+                  // character's gender — the same rule the character table uses.
+                  // The currently assigned voice stays in the list even when it no
+                  // longer matches, so an existing assignment never renders as a
+                  // blank/unselectable value — same protection as `outsidePool`.
+                  const eligible = voicesForCharacter(charCandidates, character.gender ?? '');
+                  const eligibleKeys = new Set(
+                    eligible.map((item) => `${item.engineId}\u0000${item.voiceUri}`),
+                  );
+                  const currentKey = voiceOptionValue(voice);
+                  const currentIneligible = !!currentKey && !eligibleKeys.has(currentKey);
+                  const entries: { value: string; voice: TTSRoleVoice | null; name?: string }[] = [
+                    ...(outsidePool || currentIneligible
+                      ? [{ value: voiceOptionValue(voice), voice, name: voiceName }]
+                      : []),
+                    { value: '', voice: null },
+                    ...eligible.map((item) => ({
+                      value: `${item.engineId}\u0000${item.voiceUri}`,
+                      voice: {
+                        engineId: item.engineId,
+                        voiceUri: item.voiceUri,
+                        ...(item.style ? { style: item.style } : {}),
+                        ...(item.styleDegree ? { styleDegree: item.styleDegree } : {}),
+                      } as TTSRoleVoice,
+                      name: item.name,
+                    })),
+                  ];
+                  // A pool can hold two voices with one name (豆包 ships two
+                  // 威严老爷); the ones that would print the same line state their
+                  // style so the picker shows what actually differs.
+                  const labels = uniqueVoiceLabels(entries, (entry, detailed) =>
+                    entry.voice
+                      ? voiceMeta(entry.voice, {
+                          voiceName: entry.name,
+                          label: _,
+                          compact: true,
+                          showDefaultStyle: detailed,
+                        })
+                      : _('None'),
+                  );
+                  const picks = entries.map((entry, index) => ({
+                    ...entry,
+                    label: labels[index]!,
+                  }));
+                  // LOCAL CUSTOMIZATION: two rows on narrow screens (identity on
+                  // row 1, voice picker spanning row 2) so neither the name nor the
+                  // voice label gets squeezed to a single glyph. Wide screens keep
+                  // the original single-line rhythm via `sm:flex`.
+                  return (
+                    <div
+                      key={character.id}
+                      className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex sm:gap-3'
+                    >
+                      <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
+                        <GenderMark gender={character.gender} label={_} />
+                        {/* LOCAL CUSTOMIZATION: same 12px as the character table,
+                        the voice pool and the fallback categories — the name is
+                        the row's label, not a heading. */}
+                        <span className='min-w-0 truncate text-xs font-medium'>
+                          {character.name}
+                        </span>
+                        {hits.byRole.get(character.id) ? (
+                          <span
+                            className='badge badge-sm badge-ghost eink-bordered shrink-0'
+                            title={_(
+                              'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
+                            )}
+                          >
+                            {_('{{count}} sentences', { count: hits.byRole.get(character.id) })}
+                          </span>
+                        ) : null}
+                      </div>
+                      {/* Preview sits at the trailing edge of row 1 on phones, and
+                      at the very end of the line on desktop. */}
+                      <div className='justify-self-end sm:order-last'>
+                        <RoleVoicePreviewButton
+                          engineId={voice?.engineId ?? ''}
+                          voiceUri={voice?.voiceUri ?? ''}
+                          voices={voices}
+                          preview={preview}
+                          label={_}
+                          installed={
+                            !!voice?.voiceUri &&
+                            installedKeys.has(
+                              `${voice.engineId ?? ''}\u0000${voice.voiceUri ?? ''}`,
+                            )
+                          }
+                          owner={character.id}
+                          playing={preview.statusOfKey(
+                            voice?.engineId ?? '',
+                            voice?.voiceUri ?? '',
+                            character.id,
+                          )}
+                          disabledReason={
+                            voice?.voiceUri ? undefined : _('No voice assigned, cannot preview')
+                          }
+                        />
+                      </div>
+                      {/* LOCAL CUSTOMIZATION: 「语音」 owns column 1 on phones, so
+                      its start no longer drifts with the voice label. The
+                      picker sits right-aligned in column 2 and is allowed to
+                      truncate before the chevron instead of covering it. */}
+                      <div className='col-span-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 sm:col-span-1 sm:flex sm:justify-end'>
+                        <span className='text-base-content/55 shrink-0 text-xs sm:hidden'>
+                          {_('Voice')}
+                        </span>
+                        <div className='flex min-w-0 items-center justify-end gap-2'>
+                          {outsidePool && (
+                            <span
+                              className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
+                              title={_('Outside the pool for this language')}
+                            />
+                          )}
+                          <RoleVoiceSelect
+                            className='min-w-0'
+                            selectClassName='text-xs!'
+                            value={voiceOptionValue(voice)}
+                            label={_}
+                            onChange={(next) => {
+                              const picked = picks.find((item) => item.value === next);
+                              setCharacterVoice(
+                                envConfig,
+                                table.id,
+                                character.id,
+                                charLang,
+                                picked?.voice ?? null,
+                              );
+                            }}
+                            options={picks}
+                          />
+                        </div>
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
+            </div>
+          ))}
+        </>
+      )}
+
+      <div className='text-base-content/60 px-1 text-xs'>{_('Fallback voices')}</div>
+      {/* LOCAL CUSTOMIZATION: fallback buckets are per language — playback
+          still resolves them by the text's language. 中文 first, then others. */}
+      {fallbackLangs.map((fallbackLang) => (
+        <div key={fallbackLang}>
+          <div className='border-base-300/60 bg-base-200/40 text-base-content/60 flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-medium'>
+            {langLabel(fallbackLang) || fallbackLang}
+          </div>
+          <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 divide-y rounded-lg border'>
+            {ROLE_FALLBACK_ROWS.map((row) => {
+              const item = poolFallbackVoice(
+                globalConfig.pool ?? [],
+                globalConfig.groupEnabled,
+                row.category,
+                fallbackLang,
               );
-              // A voice that left the pool is still the one this character
-              // reads with, so it stays in the picker — selectable — instead of
-              // leaving the control blank. Re-picking it must not clear the
-              // slot, which is why the resolution goes through `picks` rather
-              // than through the pool candidates.
-              const outsidePool = !!voice?.voiceUri && !inPool;
-              // LOCAL CUSTOMIZATION: the picker only offers voices matching the
-              // character's gender — the same rule the character table uses.
-              // The currently assigned voice stays in the list even when it no
-              // longer matches, so an existing assignment never renders as a
-              // blank/unselectable value — same protection as `outsidePool`.
-              const eligible = voicesForCharacter(candidates, character.gender ?? '');
-              const eligibleKeys = new Set(
-                eligible.map((item) => `${item.engineId}\u0000${item.voiceUri}`),
-              );
-              const currentKey = voiceOptionValue(voice);
-              const currentIneligible = !!currentKey && !eligibleKeys.has(currentKey);
+              const bucket = fallbackByLang.get(fallbackLang)?.get(row.category) ?? [];
               const entries: { value: string; voice: TTSRoleVoice | null; name?: string }[] = [
-                ...(outsidePool || currentIneligible
-                  ? [{ value: voiceOptionValue(voice), voice, name: voiceName }]
-                  : []),
                 { value: '', voice: null },
-                ...eligible.map((item) => ({
-                  value: `${item.engineId}\u0000${item.voiceUri}`,
+                ...bucket.map((entry) => ({
+                  value: `${entry.engineId}\u0000${entry.voiceUri}`,
                   voice: {
-                    engineId: item.engineId,
-                    voiceUri: item.voiceUri,
-                    ...(item.style ? { style: item.style } : {}),
-                    ...(item.styleDegree ? { styleDegree: item.styleDegree } : {}),
+                    engineId: entry.engineId,
+                    voiceUri: entry.voiceUri,
+                    ...(entry.style ? { style: entry.style } : {}),
+                    ...(entry.styleDegree ? { styleDegree: entry.styleDegree } : {}),
                   } as TTSRoleVoice,
-                  name: item.name,
+                  name: entry.name,
                 })),
               ];
-              // A pool can hold two voices with one name (豆包 ships two
-              // 威严老爷); the ones that would print the same line state their
-              // style so the picker shows what actually differs.
               const labels = uniqueVoiceLabels(entries, (entry, detailed) =>
                 entry.voice
                   ? voiceMeta(entry.voice, {
@@ -428,199 +593,62 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({
                       compact: true,
                       showDefaultStyle: detailed,
                     })
-                  : _('None'),
+                  : _('Not set'),
               );
-              const picks = entries.map((entry, index) => ({
-                ...entry,
-                label: labels[index]!,
-              }));
-              // LOCAL CUSTOMIZATION: two rows on narrow screens (identity on
-              // row 1, voice picker spanning row 2) so neither the name nor the
-              // voice label gets squeezed to a single glyph. Wide screens keep
-              // the original single-line rhythm via `sm:flex`.
+              const picks = entries.map((entry, index) => ({ ...entry, label: labels[index]! }));
               return (
-                <div
-                  key={character.id}
-                  className='grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 px-3 py-2 sm:flex sm:gap-3'
-                >
-                  <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
-                    <GenderMark gender={character.gender} label={_} />
-                    {/* LOCAL CUSTOMIZATION: same 12px as the character table,
-                        the voice pool and the fallback categories — the name is
-                        the row's label, not a heading. */}
-                    <span className='min-w-0 truncate text-xs font-medium'>{character.name}</span>
-                    {hits.byRole.get(character.id) ? (
-                      <span
-                        className='badge badge-sm badge-ghost eink-bordered shrink-0'
-                        title={_(
-                          'Sentences the AI speaker pass attributed in this chapter. Lines it left unanswered count by rule matching.',
-                        )}
-                      >
-                        {_('{{count}} sentences', { count: hits.byRole.get(character.id) })}
-                      </span>
-                    ) : null}
-                  </div>
-                  {/* Preview sits at the trailing edge of row 1 on phones, and
-                      at the very end of the line on desktop. */}
-                  <div className='justify-self-end sm:order-last'>
+                <div key={row.category} className='flex items-center gap-2 px-3 py-2'>
+                  <div className='shrink-0 text-xs whitespace-nowrap'>{_(row.label)}</div>
+                  <div className='ms-auto flex min-w-0 items-center justify-end gap-1.5'>
+                    <RoleVoiceSelect
+                      className='min-w-0'
+                      selectClassName='text-xs!'
+                      value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
+                      label={_}
+                      onChange={(next) => {
+                        const picked = bucket.find(
+                          (entry) => `${entry.engineId}\u0000${entry.voiceUri}` === next,
+                        );
+                        if (picked) {
+                          promotePoolFallback(
+                            envConfig,
+                            row.category,
+                            fallbackLang,
+                            picked.engineId,
+                            picked.voiceUri,
+                          );
+                        }
+                      }}
+                      options={picks}
+                    />
                     <RoleVoicePreviewButton
-                      engineId={voice?.engineId ?? ''}
-                      voiceUri={voice?.voiceUri ?? ''}
+                      engineId={item?.engineId ?? ''}
+                      voiceUri={item?.voiceUri ?? ''}
                       voices={voices}
                       preview={preview}
                       label={_}
+                      className='h-7 w-7 shrink-0'
                       installed={
-                        !!voice?.voiceUri &&
-                        installedKeys.has(`${voice.engineId ?? ''}\u0000${voice.voiceUri ?? ''}`)
+                        !!item?.voiceUri &&
+                        installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
                       }
-                      owner={character.id}
+                      owner={row.category}
                       playing={preview.statusOfKey(
-                        voice?.engineId ?? '',
-                        voice?.voiceUri ?? '',
-                        character.id,
+                        item?.engineId ?? '',
+                        item?.voiceUri ?? '',
+                        row.category,
                       )}
                       disabledReason={
-                        voice?.voiceUri ? undefined : _('No voice assigned, cannot preview')
+                        item?.voiceUri ? undefined : _('No voice assigned, cannot preview')
                       }
                     />
-                  </div>
-                  {/* LOCAL CUSTOMIZATION: 「语音」 owns column 1 on phones, so
-                      its start no longer drifts with the voice label. The
-                      picker sits right-aligned in column 2 and is allowed to
-                      truncate before the chevron instead of covering it. */}
-                  <div className='col-span-2 grid min-w-0 grid-cols-[auto_minmax(0,1fr)] items-center gap-x-2 sm:col-span-1 sm:flex sm:justify-end'>
-                    <span className='text-base-content/55 shrink-0 text-xs sm:hidden'>
-                      {_('Voice')}
-                    </span>
-                    <div className='flex min-w-0 items-center justify-end gap-2'>
-                      {outsidePool && (
-                        <span
-                          className='bg-warning h-1.5 w-1.5 shrink-0 rounded-full'
-                          title={_('Outside the pool for this language')}
-                        />
-                      )}
-                      <RoleVoiceSelect
-                        className='min-w-0'
-                        selectClassName='text-xs!'
-                        value={voiceOptionValue(voice)}
-                        label={_}
-                        onChange={(next) => {
-                          const picked = picks.find((item) => item.value === next);
-                          setCharacterVoice(
-                            envConfig,
-                            table.id,
-                            character.id,
-                            lang,
-                            picked?.voice ?? null,
-                          );
-                        }}
-                        options={picks}
-                      />
-                    </div>
                   </div>
                 </div>
               );
             })}
           </div>
-        </>
-      )}
-
-      <div className='text-base-content/60 px-1 text-xs'>{_('Fallback voices')}</div>
-      <div className='bg-base-100 border-base-300 eink-bordered divide-base-300/60 divide-y rounded-lg border'>
-        {ROLE_FALLBACK_ROWS.map((row) => {
-          const item = poolFallbackVoice(
-            globalConfig.pool ?? [],
-            globalConfig.groupEnabled,
-            row.category,
-            lang,
-          );
-          // The same picker the character rows use — chromeless, right-aligned,
-          // `field-sizing` so the label hugs its text — over the bucket's own
-          // entries. Duplicate names (豆包 ships two 威严老爷) state their style,
-          // exactly like the pickers above.
-          const bucket = fallbackCandidates.get(row.category) ?? [];
-          const entries: { value: string; voice: TTSRoleVoice | null; name?: string }[] = [
-            { value: '', voice: null },
-            ...bucket.map((entry) => ({
-              value: `${entry.engineId}\u0000${entry.voiceUri}`,
-              voice: {
-                engineId: entry.engineId,
-                voiceUri: entry.voiceUri,
-                ...(entry.style ? { style: entry.style } : {}),
-                ...(entry.styleDegree ? { styleDegree: entry.styleDegree } : {}),
-              } as TTSRoleVoice,
-              name: entry.name,
-            })),
-          ];
-          const labels = uniqueVoiceLabels(entries, (entry, detailed) =>
-            entry.voice
-              ? voiceMeta(entry.voice, {
-                  voiceName: entry.name,
-                  label: _,
-                  compact: true,
-                  showDefaultStyle: detailed,
-                })
-              : _('Not set'),
-          );
-          const picks = entries.map((entry, index) => ({ ...entry, label: labels[index]! }));
-          // LOCAL CUSTOMIZATION: one line at every width — category on the
-          // left, then the voice picker and its preview at the trailing edge.
-          // The phone-only two-row split left a band of empty space above the
-          // picker; the picker still truncates before the chevron when the row
-          // cannot hold the whole name.
-          return (
-            <div key={row.category} className='flex items-center gap-2 px-3 py-2'>
-              <div className='shrink-0 text-xs whitespace-nowrap'>{_(row.label)}</div>
-              <div className='ms-auto flex min-w-0 items-center justify-end gap-1.5'>
-                <RoleVoiceSelect
-                  className='min-w-0'
-                  selectClassName='text-xs!'
-                  value={item ? `${item.engineId}\u0000${item.voiceUri}` : ''}
-                  label={_}
-                  onChange={(next) => {
-                    const picked = bucket.find(
-                      (entry) => `${entry.engineId}\u0000${entry.voiceUri}` === next,
-                    );
-                    // First enabled entry of the bucket is the one playback
-                    // speaks, so "select this one" is a bucket-local reorder.
-                    if (picked) {
-                      promotePoolFallback(
-                        envConfig,
-                        row.category,
-                        langCode,
-                        picked.engineId,
-                        picked.voiceUri,
-                      );
-                    }
-                  }}
-                  options={picks}
-                />
-                <RoleVoicePreviewButton
-                  engineId={item?.engineId ?? ''}
-                  voiceUri={item?.voiceUri ?? ''}
-                  voices={voices}
-                  preview={preview}
-                  label={_}
-                  className='h-7 w-7 shrink-0'
-                  installed={
-                    !!item?.voiceUri &&
-                    installedKeys.has(`${item.engineId ?? ''}\u0000${item.voiceUri ?? ''}`)
-                  }
-                  owner={row.category}
-                  playing={preview.statusOfKey(
-                    item?.engineId ?? '',
-                    item?.voiceUri ?? '',
-                    row.category,
-                  )}
-                  disabledReason={
-                    item?.voiceUri ? undefined : _('No voice assigned, cannot preview')
-                  }
-                />
-              </div>
-            </div>
-          );
-        })}
-      </div>
+        </div>
+      ))}
 
       {assign.shortage && (
         <AssignShortageDialog

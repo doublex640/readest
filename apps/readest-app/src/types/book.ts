@@ -634,6 +634,11 @@ export interface TTSRoleCharacter {
   age?: TTSRoleAge;
   // Palette key for the character list; empty means "pick by order".
   color?: string;
+  // LOCAL CUSTOMIZATION: the language this character reads in. Assignment is
+  // scoped to it — a 中文 character only offers 中文 voices, an English one only
+  // English voices. Empty means "follow the book's language" (new characters
+  // and AI-extracted ones), which keeps them in the book's first language group.
+  lang?: string;
   // A character speaks a language-specific voice: 云希 in Chinese, Guy in English.
   voiceByLang: Record<string, TTSRoleVoice>;
 }

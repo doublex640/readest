@@ -2,12 +2,12 @@ import clsx from 'clsx';
 import React, { useEffect, useMemo, useState } from 'react';
 import { MdPlayArrow, MdStop } from 'react-icons/md';
 import { PiSpinner } from 'react-icons/pi';
-import type { TTSRoleAge, TTSRoleTable, TTSRoleVoice } from '@/types/book';
+import type { TTSRoleAge, TTSRoleCharacter, TTSRoleTable, TTSRoleVoice } from '@/types/book';
 import type { TTSVoice, TTSVoicesGroup } from '@/services/tts/types';
 import { useVoicePreview, type VoicePreviewStatus } from '@/hooks/useVoicePreview';
 import { useReaderStore } from '@/store/readerStore';
 import { countChapterRoleHits } from '@/services/tts/roleDetect';
-import { ROLE_POOL_CATEGORIES, voiceLang } from '@/services/tts/roleStore';
+import { ROLE_POOL_CATEGORIES, characterLangOf, voiceLang } from '@/services/tts/roleStore';
 import { VOICE_AGE_LABEL } from '@/services/tts/voiceAge';
 import {
   createVoiceStyleSettings,
@@ -455,6 +455,38 @@ export const langLabel = (lang: string): string => {
   } catch {
     return code;
   }
+};
+
+// LOCAL CUSTOMIZATION: group characters by their assignment language for the
+// role / assignment pages. 中文 is always first; every other language follows
+// by language code (alphabetical); order inside a group is left untouched.
+export interface CharacterLangGroup {
+  lang: string;
+  label: string;
+  characters: TTSRoleCharacter[];
+}
+
+export const groupCharactersByLang = (
+  characters: readonly TTSRoleCharacter[],
+  fallbackLang: string,
+): CharacterLangGroup[] => {
+  const buckets = new Map<string, TTSRoleCharacter[]>();
+  for (const character of characters) {
+    const code = characterLangOf(character, fallbackLang);
+    const list = buckets.get(code) ?? [];
+    list.push(character);
+    buckets.set(code, list);
+  }
+  const codes = [...buckets.keys()].sort((a, b) => {
+    if (a === 'zh') return -1;
+    if (b === 'zh') return 1;
+    return a.localeCompare(b);
+  });
+  return codes.map((code) => ({
+    lang: code,
+    label: langLabel(code) || code,
+    characters: buckets.get(code)!,
+  }));
 };
 
 export const bookLangOf = (primary?: string): string =>

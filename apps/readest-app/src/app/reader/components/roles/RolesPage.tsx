@@ -4,7 +4,6 @@ import {
   MdAdd,
   MdAutoFixHigh,
   MdCheck,
-  MdChevronLeft,
   MdCleaningServices,
   MdDelete,
   MdEdit,
@@ -48,7 +47,6 @@ import {
   localSuspectNamesOf,
   planCleanupCandidates,
   readingCharactersOf,
-  speakerBlockCountOf,
   speakerEvidenceOf,
   zeroDialogueIdsOf,
 } from '@/services/tts/roleCleanup';
@@ -64,9 +62,11 @@ import {
   activeRoleTables,
   bookHashOf,
   bookScopeRival,
+  characterLangOf,
   listRoleTables,
   pruneTableAliases,
   voiceForLang,
+  voiceLang,
   voiceMatchesGender,
 } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
@@ -76,12 +76,13 @@ import {
   AgeBadge,
   GenderMark,
   computeChapterRoleHits,
+  flattenVoices,
+  groupCharactersByLang,
+  langLabel,
   uniqueVoiceLabels,
   useRoleVoiceMeta,
   voicesForLang,
   voiceOptionValue,
-  RoleVoicePreviewButton,
-  useRoleVoicePreview,
 } from './roleUi';
 import RoleSelect from './RoleSelect';
 import { AssignShortageDialog, useVoiceAssign } from './roleAssignRun';
@@ -376,6 +377,19 @@ const RolesPage: React.FC<RolesPageProps> = ({
   const [renameDraft, setRenameDraft] = useState('');
   const addInputRefs = useRef<Record<string, HTMLInputElement | null>>({});
 
+  // LOCAL CUSTOMIZATION: languages the device has voices for — the same list
+  // the library's voice page offers — for the character's language picker.
+  const catalogLangs = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of flattenVoices(groups)) {
+      const code = voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang });
+      if (code) set.add(code);
+    }
+    const bookCode = lang.split('-')[0];
+    if (bookCode) set.add(bookCode);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [groups, lang]);
+
   const voiceChoices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
   // Same description the pool prints — name · engine · language · style ·
   // strength — so a role row and the pool row read alike.
@@ -403,9 +417,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
   // Cleanup and its merge pass both use the cleanup step's user prompt.
   const bookPrompt = store.userPromptOf('cleanup');
 
-  // Shared per-voice preview (roles / pool / assignment all use the same sample
-  // sentence and stop button semantics).
-  const preview = useRoleVoicePreview(lang);
   // Shared assignment runner: the card's 「分配音色」 and the assignment page's
   // batch button use one implementation, including the shortage dialog.
   const assign = useVoiceAssign({ lang, groups });
@@ -1575,7 +1586,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
     if (!needle) return true;
     if (character.name.toLocaleLowerCase().includes(needle)) return true;
     if (character.aliases.some((alias) => alias.toLocaleLowerCase().includes(needle))) return true;
-    const voice = voiceForLang(character, lang);
+    const voice = voiceForLang(character, characterLangOf(character, lang));
     if (!voice) return false;
     const voiceName = store.globalConfig.pool?.find(
       (item) => item.engineId === voice.engineId && item.voiceUri === voice.voiceUri,
@@ -1798,7 +1809,6 @@ const RolesPage: React.FC<RolesPageProps> = ({
         // L216: the badge counts quoted dialogue blocks, the same unit the
         // 「逐句核对」 list counts. The old `hits.byRole` counted sentences, so
         // one long quote split into three read as 3 here and 1 in the review.
-        const blockCounts = speakerBlockCountOf(table, lang);
         const orderedCharacters = charactersWithDialogueFirst(table.characters, zeroIds);
         // L203: search filters only what is rendered; selection/all logic keeps
         // using the full `orderedCharacters` so a query never changes what is
@@ -1807,6 +1817,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
         const visibleCharacters = orderedCharacters.filter((character) =>
           characterMatches(character, query),
         );
+        // LOCAL CUSTOMIZATION: group by the character's language — 中文 first,
+        // others by code — while keeping the dialogue-first order inside each
+        // group. Search filters which cards are visible, not the grouping.
+        const characterGroups = groupCharactersByLang(visibleCharacters, lang);
         return (
           <div
             key={table.id}
@@ -2078,77 +2092,69 @@ const RolesPage: React.FC<RolesPageProps> = ({
                         {_('No characters match “{{query}}”', { query })}
                       </div>
                     )}
-                    {visibleCharacters.map((character) => {
-                      const voice = voiceForLang(character, lang);
-                      const voiceName = store.globalConfig.pool?.find(
-                        (item) =>
-                          item.engineId === voice?.engineId && item.voiceUri === voice?.voiceUri,
-                      )?.name;
-                      // LOCAL CUSTOMIZATION: the character-table picker uses the
-                      // SAME gender-only rule as the assignment table. Keep the
-                      // empty option and any currently assigned voice (even if it
-                      // no longer matches) so the select never shows a blank or
-                      // unselectable value. `voiceChoices` itself stays full for
-                      // the preview buttons.
-                      const allowedVoiceKeys = new Set(
-                        voiceChoices
-                          .filter((item) =>
-                            voiceMatchesGender(item.voice.gender ?? '', character.gender ?? ''),
-                          )
-                          .map((item) => `${item.engineId}\u0000${item.voice.id}`),
-                      );
-                      const currentVoiceKey = voiceOptionValue(voice);
-                      const voiceOptionsForRow = voiceChoiceOptions.filter(
-                        (opt) =>
-                          opt.value === '' ||
-                          allowedVoiceKeys.has(opt.value) ||
-                          opt.value === currentVoiceKey,
-                      );
-                      const isEditing = editingId === character.id;
-                      return (
-                        <div key={character.id} className='px-3 py-2'>
-                          {!isEditing ? (
-                            // LOCAL CUSTOMIZATION: two rows on narrow screens —
-                            // identity + actions on row 1, the voice/badges on
-                            // row 2 — so the name and voice never eat each
-                            // other's width. Wide screens keep one line.
-                            <div className='flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2'>
-                              <div className='min-w-0 sm:flex-1'>
-                                <div className='flex min-w-0 items-center gap-1.5'>
-                                  <GenderMark gender={character.gender} label={_} />
-                                  <span className='max-w-24 shrink-0 truncate text-xs font-medium'>
-                                    {character.name}
-                                  </span>
-                                  {/* LOCAL CUSTOMIZATION: age + sentence count sit
-                                      right after the name, not at the far end of
-                                      the row; Edit/Delete are pushed to the tail. */}
-                                  <AgeBadge age={character.age} label={_} />
-                                  {zeroIds.has(character.id) && (
-                                    <span
-                                      className='badge badge-ghost eink-bordered text-base-content/50 shrink-0 text-[10px] font-normal'
-                                      title={_('No dialogue')}
-                                    >
-                                      {_('No dialogue')}
-                                    </span>
-                                  )}
-                                  {blockCounts.get(character.id) ? (
-                                    <span
-                                      className='badge badge-sm badge-ghost eink-bordered shrink-0'
-                                      title={_(
-                                        'Quoted dialogue lines the AI speaker pass attributed in this book.',
-                                      )}
-                                    >
-                                      {_('{{count}} sentences', {
-                                        count: blockCounts.get(character.id),
-                                      })}
-                                    </span>
-                                  ) : null}
-                                  {/* L202: in selection mode the phone row's
-                                      edit/delete pair moves to the voice line
-                                      (after preview) so the order stays
-                                      preview → delete → circle. */}
-                                  {multiId !== table.id && (
-                                    <span className='ms-auto flex shrink-0 items-center gap-1 sm:hidden'>
+                    {characterGroups.map((group) => (
+                      <div key={group.lang}>
+                        <div className='border-base-300/60 bg-base-200/40 text-base-content/60 sticky top-0 z-[1] flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-medium'>
+                          <span>{group.label}</span>
+                          <span className='badge badge-sm badge-ghost h-4 px-1.5 text-[10px]'>
+                            {group.characters.length}
+                          </span>
+                        </div>
+                        {group.characters.map((character) => {
+                          const voice = voiceForLang(character, characterLangOf(character, lang));
+                          // LOCAL CUSTOMIZATION: the character-table picker uses the
+                          // SAME gender-only rule as the assignment table. Keep the
+                          // empty option and any currently assigned voice (even if it
+                          // no longer matches) so the select never shows a blank or
+                          // unselectable value. `voiceChoices` itself stays full for
+                          // the preview buttons.
+                          const allowedVoiceKeys = new Set(
+                            voiceChoices
+                              .filter((item) =>
+                                voiceMatchesGender(item.voice.gender ?? '', character.gender ?? ''),
+                              )
+                              .map((item) => `${item.engineId}\u0000${item.voice.id}`),
+                          );
+                          const currentVoiceKey = voiceOptionValue(voice);
+                          const voiceOptionsForRow = voiceChoiceOptions.filter(
+                            (opt) =>
+                              opt.value === '' ||
+                              allowedVoiceKeys.has(opt.value) ||
+                              opt.value === currentVoiceKey,
+                          );
+                          const isEditing = editingId === character.id;
+                          return (
+                            <div key={character.id} className='px-3 py-2'>
+                              {!isEditing ? (
+                                // LOCAL CUSTOMIZATION: compact card — name (+ age)
+                                // on row 1, aliases on row 2. Voice, sentence count
+                                // and preview were removed: all assignment now
+                                // happens on the 分配表 page. Edit / Delete stay.
+                                <div className='flex items-start justify-between gap-2'>
+                                  <div className='min-w-0 flex-1'>
+                                    <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                                      <GenderMark gender={character.gender} label={_} />
+                                      <span className='max-w-full shrink-0 truncate text-xs font-medium'>
+                                        {character.name}
+                                      </span>
+                                      <AgeBadge age={character.age} label={_} />
+                                    </div>
+                                    {character.aliases.length > 0 && (
+                                      <div className='text-base-content/55 mt-1 flex min-w-0 flex-wrap gap-1'>
+                                        {character.aliases.map((alias) => (
+                                          <span
+                                            key={alias}
+                                            className='badge badge-sm badge-ghost eink-bordered max-w-full shrink-0 text-[10px] font-normal'
+                                            title={alias}
+                                          >
+                                            <span className='truncate'>{alias}</span>
+                                          </span>
+                                        ))}
+                                      </div>
+                                    )}
+                                  </div>
+                                  <span className='flex shrink-0 items-center gap-1'>
+                                    {multiId !== table.id && (
                                       <button
                                         className='btn btn-ghost btn-sm h-8 w-8 p-0'
                                         aria-label={_('Edit')}
@@ -2160,276 +2166,204 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                       >
                                         <MdEdit className='h-4 w-4' />
                                       </button>
-                                      <button
-                                        className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
-                                        aria-label={_('Delete')}
-                                        title={_('Delete')}
-                                        onClick={() =>
-                                          setConfirmDeleteCharacter({
-                                            tableId: table.id,
-                                            characterId: character.id,
-                                          })
-                                        }
-                                      >
-                                        <MdDelete className='h-4 w-4' />
-                                      </button>
-                                    </span>
-                                  )}
-                                </div>
-                                {/* Voice on its own row on phones; folded back
-                                    onto the name line on desktop. */}
-                                <div className='flex min-w-0 items-center gap-1.5'>
-                                  <span
-                                    className={clsx(
-                                      'min-w-0 flex-1 truncate text-xs sm:flex-none',
-                                      voice?.voiceUri
-                                        ? 'text-base-content/55'
-                                        : 'text-base-content/40',
                                     )}
-                                  >
-                                    {voice?.voiceUri
-                                      ? voiceMeta(voice, { voiceName, label: _ })
-                                      : _('No voice assigned')}
-                                  </span>
-                                  {voice?.voiceUri && (
-                                    <span className='shrink-0 sm:hidden'>
-                                      <RoleVoicePreviewButton
-                                        engineId={voice.engineId}
-                                        voiceUri={voice.voiceUri}
-                                        voices={voiceChoices}
-                                        preview={preview}
-                                        label={_}
-                                        owner={character.id}
-                                      />
-                                    </span>
-                                  )}
-                                  {multiId === table.id && (
-                                    <span className='ms-auto flex shrink-0 items-center gap-1 sm:hidden'>
-                                      <button
-                                        className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
-                                        aria-label={_('Delete')}
-                                        title={_('Delete')}
-                                        onClick={() =>
-                                          setConfirmDeleteCharacter({
-                                            tableId: table.id,
-                                            characterId: character.id,
-                                          })
-                                        }
-                                      >
-                                        <MdDelete className='h-4 w-4' />
-                                      </button>
-                                      {selectCircle(character)}
-                                    </span>
-                                  )}
-                                </div>
-                                {character.aliases.length > 0 && (
-                                  <div className='mt-1 flex min-w-0 flex-wrap gap-1'>
-                                    {character.aliases.map((alias) => (
-                                      <span
-                                        key={alias}
-                                        className='badge badge-sm badge-ghost eink-bordered max-w-full shrink-0 text-[10px] font-normal'
-                                        title={alias}
-                                      >
-                                        <span className='truncate'>{alias}</span>
-                                      </span>
-                                    ))}
-                                  </div>
-                                )}
-                              </div>
-                              {voice?.voiceUri && (
-                                <span className='hidden sm:inline-flex'>
-                                  <RoleVoicePreviewButton
-                                    engineId={voice.engineId}
-                                    voiceUri={voice.voiceUri}
-                                    voices={voiceChoices}
-                                    preview={preview}
-                                    label={_}
-                                    owner={character.id}
-                                  />
-                                </span>
-                              )}
-                              {/* L202: desktop stays one line — preview (above)
-                                  then delete then the selection circle. Edit is
-                                  hidden in selection mode, not replaced. */}
-                              <span className='hidden shrink-0 items-center gap-1 sm:flex'>
-                                {multiId !== table.id && (
-                                  <button
-                                    className='btn btn-ghost btn-sm h-8 w-8 p-0'
-                                    aria-label={_('Edit')}
-                                    title={_('Edit')}
-                                    onClick={() => {
-                                      setEditingId(character.id);
-                                      setAliasDraft('');
-                                    }}
-                                  >
-                                    <MdEdit className='h-4 w-4' />
-                                  </button>
-                                )}
-                                <button
-                                  className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
-                                  aria-label={_('Delete')}
-                                  title={_('Delete')}
-                                  onClick={() =>
-                                    setConfirmDeleteCharacter({
-                                      tableId: table.id,
-                                      characterId: character.id,
-                                    })
-                                  }
-                                >
-                                  <MdDelete className='h-4 w-4' />
-                                </button>
-                                {multiId === table.id && selectCircle(character)}
-                              </span>
-                            </div>
-                          ) : (
-                            <div className='flex flex-col gap-2.5'>
-                              <SettingsRow label={_('Name')} className='pe-0 py-1'>
-                                <SettingsInput
-                                  value={character.name}
-                                  onChange={(event) =>
-                                    updateCharacter(envConfig, table.id, character.id, {
-                                      name: event.target.value,
-                                    })
-                                  }
-                                />
-                              </SettingsRow>
-                              <SettingsRow label={_('Gender')} className='pe-0 py-1'>
-                                <RoleSelect
-                                  variant='row'
-                                  value={character.gender || ''}
-                                  ariaLabel={_('Gender')}
-                                  onChange={(value) =>
-                                    updateCharacter(envConfig, table.id, character.id, {
-                                      gender: value as TTSRoleCharacter['gender'],
-                                    })
-                                  }
-                                  options={[
-                                    { value: '', label: _('Unknown') },
-                                    { value: 'female', label: _('Female') },
-                                    { value: 'male', label: _('Male') },
-                                  ]}
-                                />
-                              </SettingsRow>
-                              <SettingsRow label={_('Age')} className='pe-0 py-1'>
-                                <RoleSelect
-                                  variant='row'
-                                  value={character.age || ''}
-                                  ariaLabel={_('Age')}
-                                  onChange={(value) =>
-                                    updateCharacter(envConfig, table.id, character.id, {
-                                      age: value as TTSRoleAge,
-                                    })
-                                  }
-                                  options={[
-                                    { value: '', label: _('Unknown') },
-                                    ...VOICE_AGES.filter(Boolean).map((age) => ({
-                                      value: age,
-                                      label: _(VOICE_AGE_LABEL[age]!),
-                                    })),
-                                  ]}
-                                />
-                              </SettingsRow>
-                              <SettingsRow label={_('Voice')} className='pe-0 py-1'>
-                                <RoleSelect
-                                  variant='row'
-                                  value={voiceOptionValue(voice)}
-                                  ariaLabel={_('Voice')}
-                                  onChange={(value) => {
-                                    const picked = voiceChoices.find(
-                                      (item) => `${item.engineId}\u0000${item.voice.id}` === value,
-                                    );
-                                    // Carry the voice's current style with the
-                                    // pick: without it the row cannot show what
-                                    // separates this voice from a same-named one.
-                                    const saved = picked
-                                      ? styleSettings.getOptions(picked.voice.id)
-                                      : null;
-                                    setCharacterVoice(
-                                      envConfig,
-                                      table.id,
-                                      character.id,
-                                      lang,
-                                      picked
-                                        ? {
-                                            engineId: picked.engineId,
-                                            voiceUri: picked.voice.id,
-                                            ...(saved?.style ? { style: saved.style } : {}),
-                                            ...(saved?.styleDegree
-                                              ? { styleDegree: saved.styleDegree }
-                                              : {}),
-                                          }
-                                        : null,
-                                    );
-                                  }}
-                                  options={voiceOptionsForRow}
-                                />
-                              </SettingsRow>
-                              <div className='flex gap-2'>
-                                <SettingsInput
-                                  className='max-w-none! flex-1'
-                                  placeholder={_('Add alias')}
-                                  value={aliasDraft}
-                                  onChange={(event) => setAliasDraft(event.target.value)}
-                                  onKeyDown={(event) => {
-                                    if (event.key === 'Enter') {
-                                      const name = aliasDraft.trim();
-                                      if (!name) return;
-                                      updateCharacter(envConfig, table.id, character.id, {
-                                        aliases: [...character.aliases, name],
-                                      });
-                                      setAliasDraft('');
-                                    }
-                                  }}
-                                />
-                                <button
-                                  className='btn btn-ghost btn-sm h-9'
-                                  onClick={() => {
-                                    const name = aliasDraft.trim();
-                                    if (!name) return;
-                                    updateCharacter(envConfig, table.id, character.id, {
-                                      aliases: [...character.aliases, name],
-                                    });
-                                    setAliasDraft('');
-                                  }}
-                                >
-                                  {_('Add')}
-                                </button>
-                              </div>
-                              {character.aliases.length > 0 && (
-                                <div className='flex flex-wrap gap-1.5'>
-                                  {character.aliases.map((alias) => (
                                     <button
-                                      key={alias}
-                                      className='badge badge-sm badge-ghost eink-bordered gap-1'
+                                      className='btn btn-ghost btn-sm h-8 w-8 p-0 text-error'
+                                      aria-label={_('Delete')}
+                                      title={_('Delete')}
                                       onClick={() =>
-                                        updateCharacter(envConfig, table.id, character.id, {
-                                          aliases: character.aliases.filter(
-                                            (item) => item !== alias,
-                                          ),
+                                        setConfirmDeleteCharacter({
+                                          tableId: table.id,
+                                          characterId: character.id,
                                         })
                                       }
                                     >
-                                      {alias}
-                                      <span className='text-base-content/50'>×</span>
+                                      <MdDelete className='h-4 w-4' />
                                     </button>
-                                  ))}
+                                    {multiId === table.id && selectCircle(character)}
+                                  </span>
+                                </div>
+                              ) : (
+                                <div className='flex flex-col gap-2.5'>
+                                  <SettingsRow label={_('Name')} className='pe-0 py-1'>
+                                    <SettingsInput
+                                      value={character.name}
+                                      onChange={(event) =>
+                                        updateCharacter(envConfig, table.id, character.id, {
+                                          name: event.target.value,
+                                        })
+                                      }
+                                    />
+                                  </SettingsRow>
+                                  <SettingsRow label={_('Gender')} className='pe-0 py-1'>
+                                    <RoleSelect
+                                      variant='row'
+                                      value={character.gender || ''}
+                                      ariaLabel={_('Gender')}
+                                      onChange={(value) =>
+                                        updateCharacter(envConfig, table.id, character.id, {
+                                          gender: value as TTSRoleCharacter['gender'],
+                                        })
+                                      }
+                                      options={[
+                                        { value: '', label: _('Unknown') },
+                                        { value: 'female', label: _('Female') },
+                                        { value: 'male', label: _('Male') },
+                                      ]}
+                                    />
+                                  </SettingsRow>
+                                  <SettingsRow label={_('Age')} className='pe-0 py-1'>
+                                    <RoleSelect
+                                      variant='row'
+                                      value={character.age || ''}
+                                      ariaLabel={_('Age')}
+                                      onChange={(value) =>
+                                        updateCharacter(envConfig, table.id, character.id, {
+                                          age: value as TTSRoleAge,
+                                        })
+                                      }
+                                      options={[
+                                        { value: '', label: _('Unknown') },
+                                        ...VOICE_AGES.filter(Boolean).map((age) => ({
+                                          value: age,
+                                          label: _(VOICE_AGE_LABEL[age]!),
+                                        })),
+                                      ]}
+                                    />
+                                  </SettingsRow>
+                                  {/* LOCAL CUSTOMIZATION: the character's language
+                                  decides which pool voices it may be assigned.
+                                  New / AI cards carry none and follow the book. */}
+                                  <SettingsRow label={_('Language')} className='pe-0 py-1'>
+                                    <RoleSelect
+                                      variant='row'
+                                      value={characterLangOf(character, lang)}
+                                      ariaLabel={_('Language')}
+                                      onChange={(value) =>
+                                        updateCharacter(envConfig, table.id, character.id, {
+                                          lang: value,
+                                        })
+                                      }
+                                      options={catalogLangs.map((code) => ({
+                                        value: code,
+                                        label: langLabel(code) || code,
+                                      }))}
+                                    />
+                                  </SettingsRow>
+                                  <SettingsRow label={_('Voice')} className='pe-0 py-1'>
+                                    <RoleSelect
+                                      variant='row'
+                                      value={voiceOptionValue(voice)}
+                                      ariaLabel={_('Voice')}
+                                      onChange={(value) => {
+                                        const picked = voiceChoices.find(
+                                          (item) =>
+                                            `${item.engineId}\u0000${item.voice.id}` === value,
+                                        );
+                                        // Carry the voice's current style with the
+                                        // pick: without it the row cannot show what
+                                        // separates this voice from a same-named one.
+                                        const saved = picked
+                                          ? styleSettings.getOptions(picked.voice.id)
+                                          : null;
+                                        setCharacterVoice(
+                                          envConfig,
+                                          table.id,
+                                          character.id,
+                                          characterLangOf(character, lang),
+                                          picked
+                                            ? {
+                                                engineId: picked.engineId,
+                                                voiceUri: picked.voice.id,
+                                                ...(saved?.style ? { style: saved.style } : {}),
+                                                ...(saved?.styleDegree
+                                                  ? { styleDegree: saved.styleDegree }
+                                                  : {}),
+                                              }
+                                            : null,
+                                        );
+                                      }}
+                                      options={voiceOptionsForRow}
+                                    />
+                                  </SettingsRow>
+                                  <div className='flex gap-2'>
+                                    <SettingsInput
+                                      className='max-w-none! flex-1'
+                                      placeholder={_('Add alias')}
+                                      value={aliasDraft}
+                                      onChange={(event) => setAliasDraft(event.target.value)}
+                                      onKeyDown={(event) => {
+                                        if (event.key === 'Enter') {
+                                          const name = aliasDraft.trim();
+                                          if (!name) return;
+                                          updateCharacter(envConfig, table.id, character.id, {
+                                            aliases: [...character.aliases, name],
+                                          });
+                                          setAliasDraft('');
+                                        }
+                                      }}
+                                    />
+                                    <button
+                                      className='btn btn-ghost btn-sm h-9'
+                                      onClick={() => {
+                                        const name = aliasDraft.trim();
+                                        if (!name) return;
+                                        updateCharacter(envConfig, table.id, character.id, {
+                                          aliases: [...character.aliases, name],
+                                        });
+                                        setAliasDraft('');
+                                      }}
+                                    >
+                                      {_('Add')}
+                                    </button>
+                                  </div>
+                                  {character.aliases.length > 0 && (
+                                    <div className='flex flex-wrap gap-1.5'>
+                                      {character.aliases.map((alias) => (
+                                        <button
+                                          key={alias}
+                                          className='badge badge-sm badge-ghost eink-bordered gap-1'
+                                          onClick={() =>
+                                            updateCharacter(envConfig, table.id, character.id, {
+                                              aliases: character.aliases.filter(
+                                                (item) => item !== alias,
+                                              ),
+                                            })
+                                          }
+                                        >
+                                          {alias}
+                                          <span className='text-base-content/50'>×</span>
+                                        </button>
+                                      ))}
+                                    </div>
+                                  )}
+                                  <div className='mt-2 flex justify-end gap-2'>
+                                    <button
+                                      className='btn btn-ghost btn-sm h-9'
+                                      onClick={() => {
+                                        setEditingId(null);
+                                        setAliasDraft('');
+                                      }}
+                                    >
+                                      {_('Cancel')}
+                                    </button>
+                                    <button
+                                      className='btn btn-contrast btn-sm h-9'
+                                      onClick={() => {
+                                        setEditingId(null);
+                                        setAliasDraft('');
+                                      }}
+                                    >
+                                      {_('Done')}
+                                    </button>
+                                  </div>
                                 </div>
                               )}
-                              <button
-                                className='btn btn-ghost btn-sm mt-1 h-9'
-                                onClick={() => {
-                                  setEditingId(null);
-                                  setAliasDraft('');
-                                }}
-                              >
-                                <MdChevronLeft className='h-4 w-4' />
-                                {_('Done')}
-                              </button>
                             </div>
-                          )}
-                        </div>
-                      );
-                    })}
+                          );
+                        })}
+                      </div>
+                    ))}
                   </div>
                 )}
 

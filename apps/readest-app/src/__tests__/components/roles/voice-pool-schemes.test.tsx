@@ -86,9 +86,9 @@ afterEach(() => cleanup());
 describe('pool schemes on the page', () => {
   it('asks before switching away from unsaved edits, then discards them', async () => {
     store().addPoolItems(ENV, [item('a', 'narrator'), item('b', 'narrator')]);
-    store().savePoolSchemeAs(ENV, 'zh', 'A');
+    store().savePoolSchemeAs(ENV, '', 'A');
     store().addPoolItems(ENV, [item('c', 'dialogue')]);
-    store().savePoolSchemeAs(ENV, 'zh', 'B');
+    store().savePoolSchemeAs(ENV, '', 'B');
     const idA = store().globalConfig.poolSchemes!.find((s) => s.name === 'A')!.id;
     const idB = store().globalConfig.poolSchemes!.find((s) => s.name === 'B')!.id;
     store().applyPoolScheme(ENV, idA);
@@ -111,7 +111,7 @@ describe('pool schemes on the page', () => {
 
     fireEvent.click(screen.getByText('Discard and switch'));
 
-    await waitFor(() => expect(store().globalConfig.poolSchemeByLang?.['zh']).toBe(idB));
+    await waitFor(() => expect(store().globalConfig.poolSchemeByLang?.['']).toBe(idB));
     expect(
       poolItemsForLang(store().globalConfig.pool, 'zh').map((entry) => entry.voiceUri),
     ).toEqual(['a', 'b', 'c']);
@@ -119,7 +119,7 @@ describe('pool schemes on the page', () => {
 
   it('saves the draft back into the active scheme', async () => {
     store().addPoolItems(ENV, [item('a', 'narrator')]);
-    store().savePoolSchemeAs(ENV, 'zh', 'A');
+    store().savePoolSchemeAs(ENV, '', 'A');
     store().addPoolItems(ENV, [item('b', 'female')]);
 
     renderPage();
@@ -135,8 +135,8 @@ describe('pool schemes on the page', () => {
 
   it('deletes only after the confirm dialog', async () => {
     store().addPoolItems(ENV, [item('a', 'narrator')]);
-    store().savePoolSchemeAs(ENV, 'zh', 'A');
-    const id = store().globalConfig.poolSchemeByLang!['zh']!;
+    store().savePoolSchemeAs(ENV, '', 'A');
+    const id = store().globalConfig.poolSchemeByLang!['']!;
 
     renderPage();
     fireEvent.click(screen.getByLabelText('Delete scheme'));
@@ -145,14 +145,14 @@ describe('pool schemes on the page', () => {
 
     fireEvent.click(screen.getAllByText('Delete').at(-1)!);
     await waitFor(() => expect(store().globalConfig.poolSchemes).toEqual([]));
-    expect(store().globalConfig.poolSchemeByLang?.['zh']).toBeUndefined();
+    expect(store().globalConfig.poolSchemeByLang?.['']).toBeUndefined();
     expect(id).toBeTruthy();
     expect(poolItemsForLang(store().globalConfig.pool, 'zh')).toHaveLength(1);
   });
 
   it('「New」 auto-saves a dirty active scheme before creating the new empty one', async () => {
     store().addPoolItems(ENV, [item('a', 'narrator')]);
-    store().savePoolSchemeAs(ENV, 'zh', 'A');
+    store().savePoolSchemeAs(ENV, '', 'A');
     store().addPoolItems(ENV, [item('b', 'female')]);
 
     renderPage();
@@ -170,7 +170,7 @@ describe('pool schemes on the page', () => {
     const b = schemes.find((scheme) => scheme.name === 'B')!;
     expect(a.items.map((entry) => entry.voiceUri)).toEqual(['a', 'b']);
     expect(b.items).toEqual([]);
-    expect(store().globalConfig.poolSchemeByLang?.['zh']).toBe(b.id);
+    expect(store().globalConfig.poolSchemeByLang?.['']).toBe(b.id);
     expect(poolItemsForLang(store().globalConfig.pool, 'zh')).toHaveLength(0);
   });
 
@@ -191,7 +191,7 @@ describe('pool schemes on the page', () => {
     const b = schemes.find((scheme) => scheme.name === 'B')!;
     expect(copy.items.map((entry) => entry.voiceUri)).toEqual(['a']);
     expect(b.items).toEqual([]);
-    expect(store().globalConfig.poolSchemeByLang?.['zh']).toBe(b.id);
+    expect(store().globalConfig.poolSchemeByLang?.['']).toBe(b.id);
   });
 
   it('labels the save-as dialog title and button “Save as”', async () => {

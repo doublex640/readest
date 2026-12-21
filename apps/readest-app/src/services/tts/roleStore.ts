@@ -131,9 +131,19 @@ export const createRoleCharacter = (name: string, extra: Partial<TTSRoleCharacte
   aliases: [] as string[],
   gender: '' as TTSRoleGender,
   color: '',
+  ...(extra.lang ? { lang: poolLangCode(extra.lang) } : {}),
   voiceByLang: {} as Record<string, TTSRoleVoice>,
   ...extra,
 });
+
+// LOCAL CUSTOMIZATION: the language a character is assigned in. New / AI cards
+// carry no `lang`; those follow the book's language (the caller passes it as
+// `fallbackLang`). An explicit `lang` always wins. Returned as a primary code
+// so 'en-US' and 'en' share one group.
+export const characterLangOf = (
+  character: TTSRoleCharacter | null | undefined,
+  fallbackLang: string,
+): string => poolLangCode(character?.lang || '') || poolLangCode(fallbackLang);
 
 const normalizeGender = (value: unknown): TTSRoleGender =>
   value === 'male' || value === 'female' ? value : '';
@@ -258,13 +268,18 @@ export const poolLangCode = (lang: string): string =>
     .split('-')[0]!
     .toLowerCase();
 
-/** The entries of one language, in pool order — a scheme's exact shape. */
+/**
+ * The entries of one language, in pool order — a scheme's exact shape.
+ * LOCAL CUSTOMIZATION: an empty `lang` means "all languages" — the single
+ * library-wide voice scheme the pool page now uses. Every other code still
+ * returns only that language, unchanged.
+ */
 export const poolItemsForLang = (
   pool: readonly TTSRolePoolItem[] | undefined,
   lang: string,
 ): TTSRolePoolItem[] => {
   const code = poolLangCode(lang);
-  if (!code) return [];
+  if (!code) return (pool ?? []).map((item) => ({ ...item }));
   return (pool ?? [])
     .filter((item) => poolLangCode(item.lang || voiceLang(item)) === code)
     .map((item) => ({ ...item }));
@@ -377,6 +392,7 @@ export const normalizeRoleCharacter = (raw: Partial<TTSRoleCharacter>): TTSRoleC
     gender,
     ...(age ? { age } : {}),
     color: String(raw.color || ''),
+    ...(raw.lang ? { lang: poolLangCode(raw.lang) } : {}),
     voiceByLang,
   };
 };
@@ -688,9 +704,11 @@ export const migrateUserPrompts = (options: {
   return { prompts, selection };
 };
 
-// A scheme without a name, an id or a language could never be picked or
-// deleted, so it is dropped instead of rendered as a dead row. An empty
-// `items` list IS valid — 「新建空方案」 creates one on purpose.
+// A scheme without a name or an id could never be picked or deleted, so it is
+// dropped instead of rendered as a dead row. An empty `items` list IS valid —
+// 「新建空方案」 creates one on purpose. LOCAL CUSTOMIZATION: an empty `lang`
+// is a valid all-language scheme (the pool's single library-wide scheme); a
+// scheme with a language keeps the legacy per-language behaviour.
 const normalizePoolSchemes = (raw: unknown): TTSPoolScheme[] => {
   if (!Array.isArray(raw)) return [];
   const out: TTSPoolScheme[] = [];
@@ -700,16 +718,18 @@ const normalizePoolSchemes = (raw: unknown): TTSPoolScheme[] => {
     const id = String(value?.id ?? '');
     const name = String(value?.name ?? '').trim();
     const items = normalizeRolePool(value?.items);
-    const lang = poolLangCode(value?.lang || items[0]?.lang || '');
-    if (!id || !name || !lang || seen.has(id)) continue;
+    // `lang: ''` is explicit all-languages; an omitted lang on a legacy scheme
+    // falls back to its first entry's language as before.
+    const lang = value?.lang === '' ? '' : poolLangCode(value?.lang || items[0]?.lang || '');
+    if (!id || !name || seen.has(id)) continue;
     seen.add(id);
     out.push({
       id,
       name,
       lang,
-      // The scheme owns the language: an entry written before the field
-      // existed still lands in the scheme's bucket after a reload.
-      items: items.map((entry) => ({ ...entry, lang })),
+      // A per-language scheme owns its language; an all-language scheme keeps
+      // each entry's own language.
+      items: lang ? items.map((entry) => ({ ...entry, lang })) : items,
       savedAt: Number(value?.savedAt) || 0,
     });
   }
@@ -717,7 +737,8 @@ const normalizePoolSchemes = (raw: unknown): TTSPoolScheme[] => {
 };
 
 // A pointer to a missing scheme, or to one of another language, would leave the
-// picker claiming something it cannot apply.
+// picker claiming something it cannot apply. The '' key is the all-languages
+// scheme pointer.
 const normalizePoolSchemeByLang = (
   raw: unknown,
   schemes: TTSPoolScheme[],
@@ -727,7 +748,7 @@ const normalizePoolSchemeByLang = (
   for (const [key, value] of Object.entries(raw as Record<string, unknown>)) {
     const code = poolLangCode(key);
     const scheme = schemes.find((item) => item.id === String(value ?? ''));
-    if (!code || !scheme || scheme.lang !== code) continue;
+    if (!scheme || scheme.lang !== code) continue;
     out[code] = scheme.id;
   }
   return out;
@@ -1030,6 +1051,10 @@ export const mergeRoleTables = (
     }
     if (!hit.gender && character.gender) {
       hit.gender = character.gender;
+      changed = true;
+    }
+    if (!hit.lang && character.lang) {
+      hit.lang = poolLangCode(character.lang);
       changed = true;
     }
     if (!hit.color && character.color) {

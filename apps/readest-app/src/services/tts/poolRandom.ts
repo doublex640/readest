@@ -3,12 +3,12 @@
 // Ported from the reference reading plugin: it tops up each (gender × age)
 // bucket of the candidate groups to a target count by drawing at random from
 // every enabled engine, so a fresh pool is usable in one click instead of
-// adding voices one by one. Two rules are kept from the plugin, because both
-// exist for a reason:
-//   • Chinese only. The age catalog it reads covers Chinese voices; filling
-//     other languages would silently produce "candidates" without an age.
-//   • Voices with an unknown gender or age are skipped, not lumped into a
-//     bucket — a general-purpose voice dropped into 老年 would be wrong.
+// adding voices one by one.
+// LOCAL CUSTOMIZATION: every language is filled now. The age catalog covers
+// Chinese voices; where a language has no age-tagged voices the buckets fall
+// back to gender-only (age empty), so 英文 / 日文 pools still get candidates.
+// Voices with an unknown gender are skipped — a general-purpose voice dropped
+// into a gender bucket would be wrong.
 
 import type { TTSRoleAge, TTSRolePoolItem } from '@/types/book';
 import { VOICE_AGES } from './voiceAge';
@@ -70,7 +70,6 @@ const shuffle = <T>(items: T[]): T[] => {
 export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => {
   const { lang, target, pool, voices, groupEnabled } = options;
   const code = langCodeOf(lang);
-  if (code !== 'zh') return { added: [], short: [], reason: 'unsupported-lang' };
 
   const want = Math.max(1, Math.min(8, Math.round(Number(target) || 2)));
   const present = new Set(pool.map((item) => `${item.engineId}\u0000${item.voiceUri}`));
@@ -80,21 +79,25 @@ export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => 
   );
   const added: TTSRolePoolItem[] = [];
   const short: string[] = [];
+  // Age bands exist for the Chinese catalog. A language whose voices carry no
+  // age falls back to one gender-only bucket so it can still be filled.
+  const hasAges = voices.some((voice) => !!voice.age);
+  const ages: (TTSRoleAge | '')[] = hasAges ? [...VOICE_AGES] : [''];
 
   for (const gender of GENDERS) {
     const category = gender;
     if (groupEnabled?.[`${code}|${category}`] === false) continue;
-    for (const age of VOICE_AGES) {
-      if (!age) continue;
+    for (const age of ages) {
+      if (hasAges && !age) continue;
       const have = existing.filter(
-        (item) => item.category === category && item.gender === gender && item.age === age,
+        (item) => item.category === category && item.gender === gender && (item.age || '') === age,
       ).length;
       const need = want - have;
       if (need <= 0) continue;
       const available = voices.filter(
         (voice) =>
           voice.gender === gender &&
-          voice.age === age &&
+          (voice.age || '') === age &&
           !present.has(`${voice.engineId}\u0000${voice.voiceUri}`),
       );
       const picked = shuffle(available).slice(0, need);
@@ -104,7 +107,7 @@ export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => 
           voiceUri: voice.voiceUri,
           name: voice.name,
           gender,
-          age,
+          ...(age ? { age } : {}),
           lang: code,
           category,
           enabled: true,
@@ -113,7 +116,7 @@ export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => 
       }
       if (picked.length < need) {
         short.push(
-          `${gender === 'female' ? '女' : '男'}·${AGE_LABEL[age] ?? age}(${picked.length}/${need})`,
+          `${gender === 'female' ? '女' : '男'}${age ? `·${AGE_LABEL[age] ?? age}` : ''}(${picked.length}/${need})`,
         );
       }
     }
@@ -152,7 +155,6 @@ export interface MissingBucketsOptions {
 export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomResult => {
   const { lang, needs, pool, voices, groupEnabled } = options;
   const code = langCodeOf(lang);
-  if (code !== 'zh') return { added: [], short: [], reason: 'unsupported-lang' };
 
   const present = new Set(pool.map((item) => `${item.engineId}\u0000${item.voiceUri}`));
   const added: TTSRolePoolItem[] = [];
@@ -169,7 +171,9 @@ export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomRe
       short.push(`${label}(0/${need})`);
       continue;
     }
-    if (!VOICE_AGES.includes(age as (typeof VOICE_AGES)[number])) {
+    // An empty age is a valid gender-only bucket for languages whose voices
+    // carry no age tag; a non-empty age must be one of the known bands.
+    if (age && !VOICE_AGES.includes(age as (typeof VOICE_AGES)[number])) {
       short.push(`${label}(0/${need})`);
       continue;
     }
@@ -185,7 +189,7 @@ export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomRe
     const available = voices.filter(
       (voice) =>
         voice.gender === gender &&
-        voice.age === age &&
+        (voice.age || '') === age &&
         !present.has(`${voice.engineId}\u0000${voice.voiceUri}`),
     );
     const picked = shuffle(available).slice(0, need);
@@ -195,7 +199,7 @@ export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomRe
         voiceUri: voice.voiceUri,
         name: voice.name,
         gender,
-        age: age as TTSRolePoolItem['age'],
+        ...(age ? { age: age as TTSRolePoolItem['age'] } : {}),
         lang: code,
         category,
         enabled: true,

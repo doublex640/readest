@@ -1250,7 +1250,9 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
 
   updatePoolScheme: (envConfig, lang) => {
     const state = get();
-    const code = poolLangCode(lang);
+    // An empty lang means the all-languages scheme.
+    const raw = String(lang ?? '');
+    const code = raw === '' ? '' : poolLangCode(raw);
     const scheme = activePoolScheme(state.globalConfig, code);
     if (!scheme) return false;
     const items = poolItemsForLang(state.globalConfig.pool, code);
@@ -1262,11 +1264,14 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   },
 
   savePoolSchemeAs: (envConfig, lang, name) => {
-    const code = poolLangCode(lang);
+    // An empty lang means the all-languages scheme; poolItemsForLang('') is
+    // the whole pool, so this snapshot covers every language at once.
+    const raw = String(lang ?? '');
+    const code = raw === '' ? '' : poolLangCode(raw);
     const trimmed = String(name ?? '')
       .trim()
       .slice(0, 40);
-    if (!code || !trimmed) return false;
+    if (!trimmed) return false;
     const state = get();
     const schemes = state.globalConfig.poolSchemes ?? [];
     // Same language + same name is a clash: the picker could not tell the two
@@ -1287,11 +1292,13 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   },
 
   createEmptyPoolScheme: (envConfig, lang, name, options) => {
-    const code = poolLangCode(lang);
+    // Empty lang = all-languages scheme; creating an empty one clears the pool.
+    const raw = String(lang ?? '');
+    const code = raw === '' ? '' : poolLangCode(raw);
     const trimmed = String(name ?? '')
       .trim()
       .slice(0, 40);
-    if (!code || !trimmed) return false;
+    if (!trimmed) return false;
     const state = get();
     const schemes = state.globalConfig.poolSchemes ?? [];
     if (schemes.some((item) => item.lang === code && item.name === trimmed)) return false;
@@ -1316,9 +1323,11 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       items: [],
       savedAt: Date.now(),
     };
-    const pool = (state.globalConfig.pool ?? []).filter(
-      (item) => poolLangCode(item.lang || voiceLang(item)) !== code,
-    );
+    const pool = code
+      ? (state.globalConfig.pool ?? []).filter(
+          (item) => poolLangCode(item.lang || voiceLang(item)) !== code,
+        )
+      : [];
     updateGlobal(envConfig, state, set, {
       pool,
       poolSchemes: [...poolSchemes, scheme],
@@ -1331,12 +1340,17 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     const state = get();
     const scheme = (state.globalConfig.poolSchemes ?? []).find((item) => item.id === schemeId);
     if (!scheme) return false;
-    // Only this language is replaced: the entries of every other language keep
-    // their relative order, and character tables are not touched at all.
-    const others = (state.globalConfig.pool ?? []).filter(
-      (item) => poolLangCode(item.lang || voiceLang(item)) !== scheme.lang,
-    );
-    const items = scheme.items.map((item) => ({ ...item, lang: scheme.lang }));
+    // A per-language scheme replaces only that language; an all-languages
+    // scheme (lang === '') replaces the whole pool. Character tables are never
+    // touched in either case.
+    const others = scheme.lang
+      ? (state.globalConfig.pool ?? []).filter(
+          (item) => poolLangCode(item.lang || voiceLang(item)) !== scheme.lang,
+        )
+      : [];
+    const items = scheme.lang
+      ? scheme.items.map((item) => ({ ...item, lang: scheme.lang }))
+      : scheme.items.map((item) => ({ ...item }));
     updateGlobal(envConfig, state, set, {
       pool: [...others, ...items],
       poolSchemeByLang: {

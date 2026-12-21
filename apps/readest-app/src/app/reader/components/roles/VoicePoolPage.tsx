@@ -46,7 +46,8 @@ interface VoicePoolPageProps {
   lang: string;
   groups: TTSVoicesGroup[] | null;
   languages: string[];
-  onLangChange: (lang: string) => void;
+  /** Kept for callers/tests; the page no longer has a language selector. */
+  onLangChange?: (lang: string) => void;
 }
 
 // The four groups the scheme summary speaks in — the six buckets folded into
@@ -69,7 +70,7 @@ const namesOf = (items: TTSRolePoolItem[]): string => {
   return items.length > 3 ? `${names.join('、')} ${items.length - 3}+` : names.join('、');
 };
 
-const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, onLangChange }) => {
+const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }) => {
   const _ = useTranslation();
   const { envConfig } = useEnv();
   const {
@@ -91,18 +92,46 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   const [category, setCategory] = useState<TTSRolePoolCategory>('narrator');
   const [engine, setEngine] = useState('');
   const [query, setQuery] = useState('');
+  // LOCAL CUSTOMIZATION: the language picker now lives under 「引擎」 in the
+  // add-voices panel, not at the top of the page. It scopes the voice list to
+  // one language's speakers and is stamped onto every voice added from it.
+  const [addLang, setAddLang] = useState(() => poolLangCode(lang));
   // The entry whose editor is open. One at a time: the pool is edited row by
   // row and two open panels would push the list around.
   const [editing, setEditing] = useState('');
 
-  const voices = useMemo(() => voicesForLang(groups, lang), [groups, lang]);
+  // Every voice the enabled engines actually offer, across all languages.
+  // `voicesForLang(groups, '')` returns the whole catalog (empty code = all).
+  const allVoices = useMemo(() => voicesForLang(groups, ''), [groups]);
+  // The languages the device has voices for — the same universe the library's
+  // voice page offers. Derived from the catalog so a language with no voices
+  // can never be picked.
+  const catalogLangs = useMemo(() => {
+    const set = new Set<string>();
+    for (const item of allVoices) {
+      const code = voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang });
+      if (code) set.add(code);
+    }
+    if (addLang && addLang !== lang.split('-')[0]) set.add(addLang);
+    return [...set].sort((a, b) => a.localeCompare(b));
+  }, [allVoices, addLang, lang]);
+  // Voices for the language selected in the add panel. `voicesForLang`'s
+  // empty-code branch is intentionally not used here: the picker must always
+  // be scoped to a concrete language.
+  const voices = useMemo(
+    () =>
+      allVoices.filter(
+        (item) => voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) === addLang,
+      ),
+    [allVoices, addLang],
+  );
   const engines = useMemo(() => {
     const map = new Map<string, string>();
-    for (const item of voices) map.set(item.engineId, item.engineName);
+    for (const item of allVoices) map.set(item.engineId, item.engineName);
     return [...map.entries()];
-  }, [voices]);
+  }, [allVoices]);
 
-  const preview = useRoleVoicePreview(lang);
+  const preview = useRoleVoicePreview(addLang);
   const styleSettings = useMemo(createVoiceStyleSettings, []);
 
   // The fill count lives on the global config: the pool is one list for the
@@ -137,9 +166,10 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     [voices],
   );
 
-  const poolForLang = (globalConfig.pool ?? []).filter(
-    (item) => (item.lang || voiceLang(item)) === lang.split('-')[0],
-  );
+  // LOCAL CUSTOMIZATION: the pool is one list for all languages — 旁白 and
+  // 男声候选 hold Chinese and English voices side by side, each entry keeping
+  // its own `lang` so fallback at playback still resolves by text language.
+  const poolForLang = globalConfig.pool ?? [];
   // Rows of the bucket on screen only. A voice already filed under 「男声候选」
   // must still be addable to 「旁白」 — the pool keeps one row per bucket, so
   // 「已在池中」 is a per-bucket fact, not a per-language one.
@@ -150,14 +180,13 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   );
 
   // --- Voice schemes -------------------------------------------------------
-  // The pool stays the working copy: edits land there immediately and survive a
-  // reopen. A scheme is only a saved copy of this language's entries, so the
-  // page can say "these edits are not saved into 「X」 yet" without changing how
-  // editing itself works.
-  const langCode = poolLangCode(lang);
+  // LOCAL CUSTOMIZATION: one scheme now snapshots the whole pool (all
+  // languages). The pool stays the working copy: edits land there immediately
+  // and survive a reopen; a scheme is only a saved copy of every entry.
+  const langCode = '';
   const langSchemes = useMemo(
-    () => (globalConfig.poolSchemes ?? []).filter((item) => item.lang === langCode),
-    [globalConfig.poolSchemes, langCode],
+    () => (globalConfig.poolSchemes ?? []).filter((item) => item.lang === ''),
+    [globalConfig.poolSchemes],
   );
   const activeScheme = activePoolScheme(globalConfig, langCode);
   const currentItems = poolItemsForLang(globalConfig.pool, langCode);
@@ -291,7 +320,9 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
       // Carried from the reference catalog, so the pool shows an age the moment
       // a voice is added instead of asking for one first.
       age: voiceAgeOf(item.engineId, item.voice.id),
-      lang: voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || lang.split('-')[0]!,
+      // The selected add-language wins over the voice's own language tag, so
+      // numeric-id engines (讯飞 / 豆包) land in the right bucket.
+      lang: addLang,
       category,
       enabled: true,
     };
@@ -303,45 +334,57 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
   // Disabled engines are left out — their voices are still in `voices`, but a
   // disabled group is one the user switched off, not one to fill from.
   const handleRandomFill = () => {
-    const result = randomFillPool({
-      lang,
-      target: randomCount,
-      pool: globalConfig.pool ?? [],
-      voices: voices
-        .filter((item) => !item.group.disabled)
-        .map((item) => ({
+    // LOCAL CUSTOMIZATION: top up every language that has voices, each to the
+    // configured count — not just Chinese. One pass per language, pooled into
+    // a single write so the pool is updated atomically.
+    const byLang = new Map<string, typeof allVoices>();
+    for (const item of allVoices) {
+      if (item.group.disabled) continue;
+      const code = voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang });
+      if (!code) continue;
+      const list = byLang.get(code) ?? [];
+      list.push(item);
+      byLang.set(code, list);
+    }
+    const added: TTSRolePoolItem[] = [];
+    const short: string[] = [];
+    let runningPool = globalConfig.pool ?? [];
+    for (const [code, group] of byLang) {
+      const result = randomFillPool({
+        lang: code,
+        target: randomCount,
+        pool: runningPool,
+        voices: group.map((item) => ({
           engineId: item.engineId,
           voiceUri: item.voice.id,
           name: item.voice.name,
           gender: item.voice.gender,
           age: voiceAgeOf(item.engineId, item.voice.id),
         })),
-      groupEnabled: globalConfig.groupEnabled,
-    });
-    if (result.reason === 'unsupported-lang') {
-      void eventDispatcher.dispatch('toast', {
-        type: 'warning',
-        message: _('Random fill is only supported for the Chinese pool'),
-        timeout: 3000,
+        groupEnabled: globalConfig.groupEnabled,
       });
-      return;
+      for (const entry of result.added) {
+        added.push(entry);
+        runningPool = [...runningPool, entry];
+      }
+      for (const item of result.short) short.push(`${langLabel(code) || code} ${item}`);
     }
-    if (!result.added.length) {
+    if (!added.length) {
       void eventDispatcher.dispatch('toast', {
         type: 'warning',
-        message: result.short.length
-          ? _('Nothing left to draw: {{detail}}', { detail: result.short.join('、') })
+        message: short.length
+          ? _('Nothing left to draw: {{detail}}', { detail: short.join('、') })
           : _('No voice to draw from — check that its engine is enabled'),
         timeout: 4000,
       });
       return;
     }
-    addPoolItems(envConfig, result.added);
+    addPoolItems(envConfig, added);
     const addedLabel = _('Added {{count}} voices to the candidate groups', {
-      count: result.added.length,
+      count: added.length,
     });
-    const suffix = result.short.length
-      ? ` · ${_('short of target: {{detail}}', { detail: result.short.join('、') })}`
+    const suffix = short.length
+      ? ` · ${_('short of target: {{detail}}', { detail: short.join('、') })}`
       : '';
     void eventDispatcher.dispatch('toast', {
       type: 'success',
@@ -413,7 +456,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
     // Follow the entry to wherever it now lives instead of letting it vanish
     // from the visible card — the user just edited it and wants to see it.
     if (next.category !== category) setCategory(next.category);
-    if (next.lang && next.lang !== lang.split('-')[0]) onLangChange(next.lang);
+    if (next.lang && next.lang !== addLang) setAddLang(next.lang);
     void eventDispatcher.dispatch('toast', {
       type: 'success',
       message: parts.join(' · '),
@@ -431,7 +474,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         <div className='mb-2 flex flex-wrap items-center justify-between gap-2'>
           <div className='flex items-center gap-1.5 text-sm font-medium'>
             {_('Voice Scheme')}
-            <span className='text-base-content/55 text-xs'>{langLabel(langCode) || langCode}</span>
             {schemeDirty && (
               <span className='badge badge-warning badge-sm h-5 border-0 px-2 text-[0.7em]'>
                 {_('Unsaved changes')}
@@ -534,18 +576,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         )}
       </div>
 
-      <BoxedList title={_('Language')}>
-        <SettingsRow label={_('Language')}>
-          <RoleSelect
-            variant='row'
-            value={lang.split('-')[0]!}
-            ariaLabel={_('Language')}
-            onChange={onLangChange}
-            options={languages.map((code) => ({ value: code, label: langLabel(code) || code }))}
-          />
-        </SettingsRow>
-      </BoxedList>
-
       {/* LOCAL CUSTOMIZATION (not upstream): the reference plugin's bulk block —
           one switch that decides whether a voice may serve several characters,
           and 「随机新增」 with the count it tops each (gender × age) band up to.
@@ -578,7 +608,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         </SettingsRow>
         <SettingsRow
           label={_('Random fill')}
-          description={_('Chinese only: draws from the enabled engines into the candidate groups')}
+          description={_('Tops every language up to the configured count from the enabled engines')}
         >
           <button
             type='button'
@@ -626,17 +656,13 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
 
       <div className='flex flex-col gap-2'>
         <div className='text-base-content/60 px-1 text-xs'>
-          {_('In the pool for this language')} · {langLabel(lang.split('-')[0]!) || lang}
+          {_('In the voice pool (all languages)')}
         </div>
         {/* The category tabs above already select the bucket; show only that
             bucket's entries here instead of repeating all six cards. */}
         {ROLE_POOL_CATEGORIES.filter((item) => item.id === category).map((item) => {
           const entries = poolForLang.filter((entry) => entry.category === item.id);
-          const enabled = isPoolGroupEnabled(
-            globalConfig.groupEnabled,
-            lang.split('-')[0]!,
-            item.id,
-          );
+          const enabled = isPoolGroupEnabled(globalConfig.groupEnabled, addLang, item.id);
           return (
             <div
               key={item.id}
@@ -654,12 +680,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
                     className='toggle toggle-sm'
                     checked={enabled}
                     onChange={(event) =>
-                      setPoolGroupEnabled(
-                        envConfig,
-                        lang.split('-')[0]!,
-                        item.id,
-                        event.target.checked,
-                      )
+                      setPoolGroupEnabled(envConfig, addLang, item.id, event.target.checked)
                     }
                   />
                 </label>
@@ -796,6 +817,20 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
               ]}
             />
           </SettingsRow>
+          {/* LOCAL CUSTOMIZATION: language sits under Engine and scopes the
+              voice list below; the selected code is stamped onto new entries. */}
+          <SettingsRow label={_('Language')}>
+            <RoleSelect
+              variant='row'
+              value={addLang}
+              ariaLabel={_('Language')}
+              onChange={setAddLang}
+              options={catalogLangs.map((code) => ({
+                value: code,
+                label: langLabel(code) || code,
+              }))}
+            />
+          </SettingsRow>
           <SettingsRow label={_('Search')}>
             <div className='flex items-center gap-1.5'>
               <MdSearch className='text-base-content/50 h-4 w-4' />
@@ -812,7 +847,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
         {filtered.length === 0 ? (
           <div className='border-base-300 bg-base-200/30 eink-bordered rounded-lg border border-dashed p-5 text-center'>
             <p className='text-base-content/60 text-sm'>
-              {languages.length === 0 ? _('Loading voices...') : _('No voice matches this filter.')}
+              {allVoices.length === 0 ? _('Loading voices...') : _('No voice matches this filter.')}
             </p>
           </div>
         ) : (
@@ -830,7 +865,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages, 
               const style = currentStyleLabel(item);
               const voiceLanguage =
                 langLabel(voiceLang({ voiceUri: item.voice.id, lang: item.voice.lang }) || '') ||
-                langLabel(lang.split('-')[0]!);
+                langLabel(addLang);
               return (
                 <div
                   key={key}
