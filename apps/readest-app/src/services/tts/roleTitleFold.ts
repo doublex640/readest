@@ -12,7 +12,7 @@
 //
 // Kept free of store I/O so it can be unit-tested with fixture data.
 
-import type { TTSRoleSpeakerMap, TTSRoleTable } from '@/types/book';
+import type { TTSRoleCharacter, TTSRoleSpeakerMap, TTSRoleTable } from '@/types/book';
 import { findCharacterByName } from './speakerMap';
 
 /** A title card `from` is folded into the named card `to`. */
@@ -34,10 +34,11 @@ export interface TitleFold {
 export const TITLE_MAP_SYSTEM_PROMPT = `你是小说角色识别专家。给出正文片段和一个"身份通称"列表，判断片段里每个通称指的是哪位具体人物。
 
 规则：
-1. 只用片段正文和角色表里的姓名推断，不要凭空造名字
+1. 只用片段正文和片段里出现过的姓名推断，不要凭空造名字；片段正文里出现、但角色表尚未收录的真实人名也可以填
 2. 若通称就是这个人唯一已知的称呼、正文没有出现他的姓名，回答 null
 3. 线索包括：对白里称呼对方的名字、把话筒/发言交给某人、"噢，X"这类称呼、紧邻段落的说话人标签交接
-4. 只返回 JSON：{"map":{"通称":"姓名或null"}}`;
+4. 注意区分谁在称呼谁：说话人A把发言交给B（"把话筒交给B"）说明B是下一个说话的人，不是A的名字；随后下一个说话人（另一个通称）开口时对A的称呼（例如对A说"噢，X"），才是A的姓名，A的通称对应X
+5. 只返回 JSON：{"map":{"通称":"姓名或null"}}`;
 
 /** The paragraphs sent to the title-mapping question: each hit plus one neighbour each side. */
 export const titleMappingExcerpt = (
@@ -61,11 +62,19 @@ export const titleMappingExcerpt = (
   return { text: lines.join('\n'), indexOf: (paragraph) => byText.get(paragraph) ?? -1 };
 };
 
-/** Parse {"map":{title:name}} into a fold plan; only names already in `tables` count. */
+/**
+ * Parse {"map":{title:name}} into a fold plan. A name already in `tables` is
+ * used as the owning card. L222: an answer naming somebody the cast never
+ * built is accepted only when `isGrounded` proves the name occurs in the
+ * excerpt the model read — the caller then creates the card before folding, so
+ * an extraction miss cannot leave the title as a permanent character. Without
+ * `isGrounded` only known cards count, as before.
+ */
 export const parseTitleMappingAnswer = (
   raw: string,
   labels: readonly string[],
   tables: readonly TTSRoleTable[],
+  options?: { isGrounded?: (name: string) => boolean },
 ): TitleFold[] => {
   const start = String(raw ?? '').indexOf('{');
   const end = String(raw ?? '').lastIndexOf('}');
@@ -83,12 +92,68 @@ export const parseTitleMappingAnswer = (
     const value = (map as Record<string, unknown>)[label];
     const answer = String(value ?? '').trim();
     if (!answer || answer === 'null' || labels.includes(answer)) continue;
+    // A title is never another person's name: do not turn one label into
+    // another label's card.
+    if (isOccupationLabel(answer)) continue;
     const owner = findCharacterByName(answer, tables);
     const person = owner?.character.name;
-    if (!person || labels.includes(person)) continue;
-    folds.push({ from: label, to: person });
+    if (person) {
+      if (labels.includes(person)) continue;
+      folds.push({ from: label, to: person });
+      continue;
+    }
+    if (options?.isGrounded?.(answer)) folds.push({ from: label, to: answer });
   }
   return folds;
+};
+
+/** Store hooks for applying a fold plan; `characters` is re-read after each write. */
+export interface TitleFoldAdapter {
+  characters: () => readonly TTSRoleCharacter[];
+  create: (name: string) => TTSRoleCharacter | null;
+  retitle: (id: string, titles: string[]) => void;
+  remove: (id: string) => void;
+}
+
+/**
+ * L222: apply a fold plan to the table. A fold whose owner card is missing is
+ * honoured only when the name is grounded in the section text (`isGrounded`);
+ * the card is created first, then the title is recorded on it and the title
+ * card removed. Ungrounded names (a hallucinated or out-of-section answer) are
+ * skipped exactly as before. Returns the folds that really took effect.
+ */
+export const applyTitleFolds = (
+  folds: readonly TitleFold[],
+  isGrounded: (name: string) => boolean,
+  adapter: TitleFoldAdapter,
+): { applied: TitleFold[]; created: string[] } => {
+  const applied: TitleFold[] = [];
+  const created: string[] = [];
+  for (const fold of folds) {
+    const title = String(fold.from || '').trim();
+    const target = String(fold.to || '').trim();
+    if (!title || !target || title === target || isOccupationLabel(target)) continue;
+    let characters = adapter.characters();
+    let person = characters.find((item) => item.name === target);
+    if (!person) {
+      if (!isGrounded(target)) continue;
+      const made = adapter.create(target);
+      if (!made) continue;
+      created.push(target);
+      characters = adapter.characters();
+      person = characters.find((item) => item.name === target) ?? made;
+    }
+    const titles = [...new Set([...(person.titleLabels ?? []), title])].filter(
+      (label) => label && label !== person.name,
+    );
+    if (titles.length !== (person.titleLabels ?? []).length) {
+      adapter.retitle(person.id, titles);
+    }
+    const titleCard = characters.find((item) => item.name === title);
+    if (titleCard && titleCard.id !== person.id) adapter.remove(titleCard.id);
+    applied.push({ from: title, to: target });
+  }
+  return { applied, created };
 };
 
 /**

@@ -12,8 +12,8 @@ import type { RoleRunProgress, RoleRunStep } from '@/types/book';
 export const ROLE_RUN_STEPS: readonly { step: RoleRunStep; weight: number }[] = [
   { step: 'extract', weight: 30 },
   { step: 'clean', weight: 10 },
-  { step: 'gender', weight: 5 },
   { step: 'speaker', weight: 35 },
+  { step: 'gender', weight: 5 },
   { step: 'voices', weight: 20 },
 ];
 

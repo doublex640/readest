@@ -42,7 +42,12 @@ import { paragraphsOfBody, hasQuotedDialogue, sectionSignature } from './chapter
 import { transformTTSSectionDocument } from './transformDoc';
 import { isSameCharacterName } from './roleNames';
 import { isCharacterNameInText } from './roleNameGrounding';
-import { isOccupationLabel, planTitleFolds, remapSpeakerMapFolds } from './roleTitleFold';
+import {
+  applyTitleFolds,
+  isOccupationLabel,
+  planTitleFolds,
+  remapSpeakerMapFolds,
+} from './roleTitleFold';
 
 export type { RoleScanProgress };
 
@@ -459,22 +464,35 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
             }
           }
         }
-        for (const fold of folds) {
-          const person = liveForFold.characters.find((item) => item.name === fold.to);
-          const titleCard = liveForFold.characters.find((item) => item.name === fold.from);
-          if (!person) continue;
-          const titles = [...new Set([...(person.titleLabels ?? []), fold.from])].filter(
-            (label) => label && label !== person.name,
-          );
-          if (titles.length !== (person.titleLabels ?? []).length) {
-            foldStore.updateCharacter(envConfig, tableId, person.id, { titleLabels: titles });
-          }
-          if (titleCard) foldStore.removeCharacter(envConfig, tableId, titleCard.id);
-        }
-        if (folds.length) {
+        // L222: the targeted mapping can name a person the extraction pass
+        // missed (the name is in the text but no card was built); applyTitleFolds
+        // creates that card when the section text grounds the name, then folds
+        // the title into it. A cap or an ungrounded name leaves the title card
+        // alone, exactly as before.
+        const { applied } = applyTitleFolds(folds, (name) => isCharacterNameInText(name, flatten), {
+          characters: () => tableOf(tableId)?.characters ?? [],
+          create: (name) => {
+            const live = tableOf(tableId);
+            if (!live || live.characters.length >= maxCharactersOf()) {
+              summary.capped += 1;
+              progress.capped += 1;
+              return null;
+            }
+            const made = foldStore.addCharacter(envConfig, tableId, name);
+            if (made) {
+              summary.created += 1;
+              progress.created += 1;
+            }
+            return made;
+          },
+          retitle: (personId, titles) =>
+            foldStore.updateCharacter(envConfig, tableId, personId, { titleLabels: titles }),
+          remove: (id) => foldStore.removeCharacter(envConfig, tableId, id),
+        });
+        if (applied.length) {
           const remapped = remapSpeakerMapFolds(
             { savedAt: 0, entries: detected.entries, blocks: detected.blocks },
-            folds,
+            applied,
           );
           if (remapped) {
             detected.entries = remapped.entries;

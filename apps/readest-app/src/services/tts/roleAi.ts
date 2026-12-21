@@ -13,7 +13,7 @@ import {
   stripQuotedWordsForBlocks,
 } from './speakerMap';
 import { isGenericAddress, sanitizeAliases } from './roleAliases';
-import { groundedSpeakerOf } from './roleNameGrounding';
+import { groundedSpeakerOf, isCharacterNameInText } from './roleNameGrounding';
 import { normalizeRoleAge } from './voiceAge';
 import {
   isOccupationLabel,
@@ -59,10 +59,10 @@ export const AI_CREATE_SYSTEM_PROMPT = `你是小说角色识别专家。给你�
 3. 别名去重，每个角色最多 10 个
 4. sex 字段：0 表示女，1 表示男，无法判断填 null
 5. age 字段：只能填「孩子」「青年」「中年」「老年」之一。只有称谓或正文线索明确时才填（如"老头""老妇""老者"→老年，"少年""姑娘""年轻人"→青年，"孩童""小孩"→孩子）；主角年龄靠猜、没有明确线索时一律填 null，不要按常识推断
-6. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名士兵"中的具名者）也算出场
+6. 凡是正文点了名的人物都要列，不只是有台词的：只出现在叙述里的（如"某某之妻""某某之子""几名士兵"中的具名者）也算出场；对白里被直呼、被呼叫的名字同样要列，即使他不是说话人（例如「“小李，把门关上。”老师说。」里的小李也要单独列一条 role）
 7. 带「的」的领属说法（如「某人的妻子」「某人的父亲」）指的是被领属的那个人，不能当成前面那个人的别名；「某某夫妇」「某某一家」这类合称指多人，也不是其中任何一个人的别名
 8. 先逐段找出每处双引号对白是谁说的，再把说话人都列进 roles：每处有台词的说话人都要出现，不能因为说话人没有真名、只用外貌、衣着、身份、职业或群体等描述性称呼指代就省略；name 用正文中对这个说话人的称呼（去掉数量词、指示词），不要另起名字。一群人的对白要把这群人按正文的统称列为 roles 里的一个独立角色，不要拆成个人；群体统称与其中某个单独出场的个人的描述性称呼是两个不同角色，不要合并或漏掉。输出前逐一核对每处双引号对白（包括紧跟在冒号后面的引号）的说话人是否都已在 roles 里，漏了要补上
-9. 职业、职务、身份类通称（如播音员、医生、老师、司机等）可能指很多不同的人：结合上下文（谁在说、对白里在称呼谁、把发言交给谁）判断每个通称对应的姓名；同一个人只输出一条 role，name 用真实姓名，不另列通称 role，不把通称写进 aliases；对白里直呼的名字属于被称呼的另一人，不能写到说话人或第三人的别名里。只有全文始终没有给出姓名时，才用通称作主名
+9. 职业、职务、身份类通称（如播音员、医生、老师、司机等）可能指很多不同的人：结合上下文（谁在说、对白里在称呼谁、把发言交给谁）判断每个通称对应的姓名；同一个人只输出一条 role，name 用真实姓名，不另列通称 role，不把通称写进 aliases；找到真实姓名后，这个姓名本身也要单独列一条 role（即使他只在别人的对白里被叫到）；对白里直呼的名字属于被称呼的另一人，不能写到说话人或第三人的别名里。只有全文始终没有给出姓名时，才用通称作主名
 
 只返回 JSON，不要其他文字。格式：
 {"roles": [{"name": "主要名称", "aliases": ["别名1"], "sex": 1, "age": "老年"}]}`;
@@ -1508,8 +1508,10 @@ export const aiMapOccupationTitles = async (options: {
   const names = [
     ...new Set(tables.flatMap((t) => t.characters.map((c) => c.name).filter(Boolean))),
   ].filter((name) => !labels.includes(name));
-  if (!names.length) return [];
-  const prompt = `正文片段：\n${text}\n\n角色表已有姓名：${names.join('、')}\n\n身份通称：${labels.join('、')}`;
+  const castLine = names.length
+    ? `角色表已有姓名（可能不全）：${names.join('、')}`
+    : '角色表尚未收录其他姓名';
+  const prompt = `正文片段：\n${text}\n\n${castLine}\n\n身份通称：${labels.join('、')}`;
   try {
     const raw = await askRoleAi(
       aiSettings,
@@ -1518,7 +1520,11 @@ export const aiMapOccupationTitles = async (options: {
       timeoutMs,
       signal,
     );
-    return parseTitleMappingAnswer(raw, labels, tables);
+    // L222: a name the excerpt itself contains is accepted even when the cast
+    // never built its card; roleBookScan creates the card before folding.
+    return parseTitleMappingAnswer(raw, labels, tables, {
+      isGrounded: (name) => isCharacterNameInText(name, text),
+    });
   } catch (err) {
     if ((err as Error)?.name === 'AbortError') throw err;
     return [];

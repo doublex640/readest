@@ -30,6 +30,15 @@ describe('create prompt (extract characters)', () => {
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('职业、职务、身份类通称');
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('不另列通称 role');
     expect(AI_CREATE_SYSTEM_PROMPT).toContain('不把通称写进 aliases');
+    // L222: a name merely called out in somebody else's line is still an
+    // appearing character, and the resolved personal name needs its own role.
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('对白里被直呼、被呼叫的名字同样要列');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('即使他不是说话人');
+    expect(AI_CREATE_SYSTEM_PROMPT).toContain('这个姓名本身也要单独列一条 role');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('泰德');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('吉姆');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('新闻播音员');
+    expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('气象播音员');
   });
 });
 

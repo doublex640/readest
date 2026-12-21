@@ -889,7 +889,7 @@ export type RoleRunStep = 'extract' | 'clean' | 'gender' | 'speaker' | 'voices';
 
 /**
  * Unified progress of a role run (never persisted). The one-stop 「AI 识别」
- * walks extract → clean → gender → speaker → voices with fixed weights; the
+ * walks extract → clean → speaker → gender → voices with fixed weights; the
  * bar only moves forward and the caption names the current step.
  */
 export interface RoleRunProgress {

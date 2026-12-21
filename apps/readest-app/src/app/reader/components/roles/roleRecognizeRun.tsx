@@ -50,7 +50,8 @@ import { readChapterParagraphs, voicesForLang } from './roleUi';
 //   ① confirm — what changes, what it costs, that the switch goes on
 //   ② top up 旁白 (generic dialogue is left as the user set it), so the
 //      section is audible at once
-//   ③ recognise the cast, fill genders, attribute dialogue in this section
+//   ③ recognise the cast, attribute dialogue, then fill genders (cards the
+//      scan creates are covered before voices)
 //   ④ assign voices (hand-picked ones protected)
 //   ⑤ keep reading the rest of the book in the background — visible, stoppable
 
@@ -461,31 +462,10 @@ export const useRoleRecognize = (options: {
           toast('warning', stopNote());
           return;
         }
-        // ③ 判断性别 (5%): L195 dropped this from the one-stop flow; restore it
-        // so voiceless/unknown-gender cards can be matched by the voice pass.
-        const genderTable = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
-        if (genderTable) {
-          publish({ step: 'gender', detail: _('Judging genders…') });
-          try {
-            await fillGendersForBook({
-              envConfig,
-              bookKey,
-              tableId: genderTable.id,
-              phase: (text) => publish({ step: 'gender', detail: text }),
-              _,
-            });
-          } catch (err) {
-            console.warn('[roles] gender pass after recognition failed', err);
-          }
-        }
-        if (sectionStopRequested) {
-          toast('warning', stopNote());
-          return;
-        }
-        // ④ 识别说话人 (35%): the whole book, start to finish, in one
+        // ③ 识别说话人 (35%): the whole book, start to finish, in one
         // stoppable scan. The scan owns detailed section counts while this
         // step owns the bar's band; keep run state alive so the hidden pass
-        // after it (voices) never looks idle.
+        // after it (gender, voices) never looks idle.
         const table = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
         if (!table) return;
         publish({
@@ -539,6 +519,30 @@ export const useRoleRecognize = (options: {
         }
         if (sectionStopRequested || summary.stopped) return;
         if (summary.error) return;
+
+        // ④ 判断性别 (5%): L195 dropped this from the one-stop flow; restore it
+        // AFTER the speaker scan so cards that scan created (L222: a named
+        // person the extraction pass missed gets its card when the title folds)
+        // are covered too — voice assignment then sees their gender directly.
+        const genderTable = bookTableOf(useTTSRoleStore.getState().globalConfig.tables, bookKey);
+        if (genderTable) {
+          publish({ step: 'gender', detail: _('Judging genders…') });
+          try {
+            await fillGendersForBook({
+              envConfig,
+              bookKey,
+              tableId: genderTable.id,
+              phase: (text) => publish({ step: 'gender', detail: text }),
+              _,
+            });
+          } catch (err) {
+            console.warn('[roles] gender pass after recognition failed', err);
+          }
+        }
+        if (sectionStopRequested) {
+          toast('warning', stopNote());
+          return;
+        }
 
         // ⑤ 分配音色 (20%): the scan may have created new cards — re-read the
         // latest table from the store instead of using the pre-scan snapshot.

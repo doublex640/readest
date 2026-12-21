@@ -1,10 +1,12 @@
 import { describe, expect, it } from 'vitest';
 import type { TTSRoleCharacter, TTSRoleTable } from '@/types/book';
 import {
+  applyTitleFolds,
   isOccupationLabel,
   parseTitleMappingAnswer,
   planTitleFolds,
   remapSpeakerMapFolds,
+  TITLE_MAP_SYSTEM_PROMPT,
   titleMappingExcerpt,
 } from '@/services/tts/roleTitleFold';
 
@@ -83,6 +85,14 @@ describe('remapSpeakerMapFolds', () => {
 });
 
 describe('L214 targeted title mapping', () => {
+  it('prompt explains a two-title exchange names the first speaker', () => {
+    // L222: measured q6 answered null / the wrong card without this principle;
+    // with it, 10/10 answers named the first speaker's real name.
+    expect(TITLE_MAP_SYSTEM_PROMPT).toContain('注意区分谁在称呼谁');
+    expect(TITLE_MAP_SYSTEM_PROMPT).toContain('才是A的姓名，A的通称对应X');
+    expect(TITLE_MAP_SYSTEM_PROMPT).toContain('角色表尚未收录的真实人名也可以填');
+  });
+
   it('builds an excerpt from title hits plus one paragraph of context each side', () => {
     const paras = ['p0', 'p1', '新闻播音员说', '气象播音员说', 'p4', 'p5'];
     const { text } = titleMappingExcerpt(paras, ['新闻播音员', '气象播音员']);
@@ -111,5 +121,104 @@ describe('L214 targeted title mapping', () => {
     expect(parseTitleMappingAnswer('{"map":{"新闻播音员":null}}', ['新闻播音员'], tables)).toEqual(
       [],
     );
+  });
+
+  // L222: an extraction miss (the title card exists, the named person's card
+  // does not) must not drop a mapping the excerpt itself grounds.
+  it('accepts a grounded name whose card does not exist yet', () => {
+    const tables = [table([character('新闻播音员')])];
+    const raw = '{"map":{"新闻播音员":"泰德"}}';
+    expect(
+      parseTitleMappingAnswer(raw, ['新闻播音员'], tables, {
+        isGrounded: (name) => name === '泰德',
+      }),
+    ).toEqual([{ from: '新闻播音员', to: '泰德' }]);
+    expect(
+      parseTitleMappingAnswer(raw, ['新闻播音员'], tables, {
+        isGrounded: () => false,
+      }),
+    ).toEqual([]);
+  });
+
+  it('never turns one occupation label into another label card', () => {
+    const tables = [table([character('新闻播音员')])];
+    const raw = '{"map":{"新闻播音员":"气象播音员"}}';
+    expect(
+      parseTitleMappingAnswer(raw, ['新闻播音员'], tables, {
+        isGrounded: () => true,
+      }),
+    ).toEqual([]);
+  });
+});
+
+describe('applyTitleFolds (L222)', () => {
+  const adapterFor = (initial: TTSRoleCharacter[]) => {
+    let chars = initial.map((item) => ({ ...item }));
+    const removed: string[] = [];
+    return {
+      chars: () => chars,
+      removed,
+      adapter: {
+        characters: () => chars,
+        create: (name: string) => {
+          if (chars.some((item) => item.name === name)) return null;
+          const made = character(name);
+          chars = [...chars, made];
+          return made;
+        },
+        retitle: (id: string, titles: string[]) => {
+          chars = chars.map((item) =>
+            item.id === id ? { ...item, titleLabels: titles } : item,
+          ) as TTSRoleCharacter[];
+        },
+        remove: (id: string) => {
+          removed.push(id);
+          chars = chars.filter((item) => item.id !== id);
+        },
+      },
+    };
+  };
+
+  it('creates the grounded owner card, folds the title into it and removes the title card', () => {
+    const fake = adapterFor([character('新闻播音员')]);
+    const result = applyTitleFolds(
+      [{ from: '新闻播音员', to: '泰德' }],
+      (name) => name === '泰德',
+      fake.adapter,
+    );
+    expect(result).toEqual({
+      applied: [{ from: '新闻播音员', to: '泰德' }],
+      created: ['泰德'],
+    });
+    expect(fake.chars().map((item) => item.name)).toEqual(['泰德']);
+    expect(fake.chars()[0]!.titleLabels).toEqual(['新闻播音员']);
+    expect(fake.removed).toEqual(['新闻播音员']);
+  });
+
+  it('refuses to create an ungrounded name and leaves the title card alone', () => {
+    const fake = adapterFor([character('新闻播音员')]);
+    const result = applyTitleFolds(
+      [{ from: '新闻播音员', to: '霍华德' }],
+      () => false,
+      fake.adapter,
+    );
+    expect(result).toEqual({ applied: [], created: [] });
+    expect(fake.chars().map((item) => item.name)).toEqual(['新闻播音员']);
+    expect(fake.removed).toEqual([]);
+  });
+
+  it('folds into an existing card without creating anything', () => {
+    const fake = adapterFor([character('气象播音员'), character('吉姆·麦古')]);
+    const result = applyTitleFolds(
+      [{ from: '气象播音员', to: '吉姆·麦古' }],
+      () => true,
+      fake.adapter,
+    );
+    expect(result).toEqual({
+      applied: [{ from: '气象播音员', to: '吉姆·麦古' }],
+      created: [],
+    });
+    expect(fake.chars().map((item) => item.name)).toEqual(['吉姆·麦古']);
+    expect(fake.chars()[0]!.titleLabels).toEqual(['气象播音员']);
   });
 });
