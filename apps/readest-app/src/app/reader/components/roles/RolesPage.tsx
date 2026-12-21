@@ -2133,10 +2133,10 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                 <div className='flex items-start justify-between gap-2'>
                                   <div className='min-w-0 flex-1'>
                                     <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
-                                      <GenderMark gender={character.gender} label={_} />
                                       <span className='max-w-full shrink-0 truncate text-xs font-medium'>
                                         {character.name}
                                       </span>
+                                      <GenderMark gender={character.gender} label={_} />
                                       <AgeBadge age={character.age} label={_} />
                                     </div>
                                     {character.aliases.length > 0 && (
