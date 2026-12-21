@@ -30,7 +30,10 @@ beforeEach(() => {
 });
 
 describe('speaker pass and the thinking switch', () => {
-  it('sends the no-think fields when the switch is on', async () => {
+  // L226: speaker attribution is a reasoning task. On a local endpoint the
+  // no-think fields measurably degrade a thinking model's answers (merged
+  // quotes, wrong speakers), so the speaker pass leaves thinking alone there.
+  it('leaves thinking alone on a local endpoint even when the switch is on', async () => {
     await aiDetectSpeakers({
       paragraphs: ['弗农姨父哼了一声。', '“哦——弗农姨父？”'],
       aiSettings: aiSettings(true),
@@ -38,11 +41,23 @@ describe('speaker pass and the thinking switch', () => {
     });
 
     expect(generateMock).toHaveBeenCalled();
+    expect(generateMock.mock.calls[0]![0].providerOptions).toBeUndefined();
+  });
+
+  it('still sends the no-think fields on a remote endpoint when the switch is on', async () => {
+    await aiDetectSpeakers({
+      paragraphs: ['弗农姨父哼了一声。', '“哦——弗农姨父？”'],
+      aiSettings: {
+        ...aiSettings(true),
+        openrouterBaseUrl: 'https://openrouter.ai/api/v1',
+      },
+      lang: 'zh',
+    });
+
     expect(generateMock.mock.calls[0]![0].providerOptions).toEqual({
       openrouter: {
         enable_thinking: false,
         chat_template_kwargs: { enable_thinking: false },
-        reasoningEffort: 'none',
       },
     });
   });

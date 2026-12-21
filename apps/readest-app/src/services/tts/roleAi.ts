@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 import { getAIProvider } from '@/services/ai/providers';
-import { noThinkProviderOptions } from '@/services/ai/noThink';
+import { isLocalAiEndpoint, noThinkProviderOptions } from '@/services/ai/noThink';
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRoleAge, TTSRoleGender, TTSRoleTable } from '@/types/book';
 import {
@@ -1258,7 +1258,16 @@ export async function aiDetectSpeakers(
   // (llama.cpp, 19 tagged blocks), thinking off scored 19/19 twice and 18/19
   // once, the same spread as thinking on — the only recurring miss (「第几站台？」)
   // happens with either setting and is left for per-line reassignment.
-  const providerOptions = noThinkProviderOptions(aiSettings);
+  // L226: speaker attribution is a reasoning task. Forcing thinking off on a
+  // local thinking model (llama.cpp/vLLM serving Qwen3-style checkpoints)
+  // measurably degrades it: the same paragraph that scores 7/7 with thinking
+  // on returns only 6 answers (a merged quote) and mislabels the rest with
+  // `reasoningEffort: 'none'` / `chat_template_kwargs.enable_thinking: false`.
+  // Keep the user's switch for remote endpoints, but leave local endpoints'
+  // thinking alone here — the other AI tasks still honour the switch.
+  const providerOptions = isLocalAiEndpoint(aiSettings.openrouterBaseUrl)
+    ? undefined
+    : noThinkProviderOptions(aiSettings);
   const system = `${speakerSystemPrompt(aiSettings, bookPrompt)}${speakerCastHint(tables)}`;
 
   const entries: Record<string, SpeakerAnswers> = {};
