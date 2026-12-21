@@ -35,6 +35,7 @@ import { createRoleDetectCarry, detectRolesInParagraph, type RoleDetectCarry } f
 import {
   applySpeakerAnswers,
   applySpeakerBlocks,
+  ownerOfOpenQuote,
   legacySpeakerParagraphKey,
   speakerParagraphKey,
 } from './speakerMap';
@@ -2220,7 +2221,7 @@ export class TTSController extends EventTarget {
   // Start speaking at a lyric line. Unlike the scrubber's seek this always
   // plays — its only caller is the play button on the line under the reader's
   // finger, and that button means "read from here".
-  async seekToLyric(line: number): Promise<void> {
+  async seekToLyric(line: number, stayPaused = false): Promise<void> {
     this.clearSeekPreview();
     await this.initViewTTS();
     // LOCAL CUSTOMIZATION: no clock (Web TTS) → resolve the lyric line on the
@@ -2234,7 +2235,24 @@ export class TTSController extends EventTarget {
     // Same handover rule as seekToTime: a live session hands over to the
     // utterance started below, a parked one is really stopped first.
     await this.stop(this.state === 'playing');
-    await this.#resumeAt({ index, withinMediaSec: 0 }, sentence.range, true);
+    await this.#resumeAt({ index, withinMediaSec: 0 }, sentence.range, !stayPaused);
+  }
+
+  // L224: the transport's "previous/next sentence" buttons step by LYRIC LINE
+  // — the row the user sees highlighted in the lyric sheet — not by the
+  // underlying mark/par, which can be several fragments per line (a lead-in
+  // split from its quote, word-timed narration). Stepping marks used to skip
+  // the line right next to the highlight (「唱道：」 → 「几处败垣…」 instead of
+  // → 「小桃…」). Returns false when there is no lyric sheet to step through,
+  // so callers can fall back to the old mark navigation.
+  async stepLyric(delta: 1 | -1): Promise<boolean> {
+    const lyrics = await this.getLyrics();
+    if (!lyrics || lyrics.lines.length === 0) return false;
+    const current = this.getCurrentLyricIndex();
+    const target = (current < 0 ? (delta > 0 ? -1 : 0) : current) + delta;
+    if (target < 0 || target >= lyrics.lines.length) return false;
+    await this.seekToLyric(target, this.state !== 'playing');
+    return true;
   }
 
   // Where a lyric line sits in the book, for the page readout on the seek row.
@@ -3107,13 +3125,6 @@ export class TTSController extends EventTarget {
       { crossSentence: !hasAiAnswers },
     );
     this.#roleChainLast = authored;
-    if (this.#roleQuoteChain.size > 400) this.#roleQuoteChain.clear();
-    this.#roleQuoteChain.set(authored, {
-      enter: enterQuote,
-      end: carry.open,
-      endSpeaker: carry.openSpeaker,
-      endBlock: carry.openBlock,
-    });
     // LOCAL CUSTOMIZATION: the paragraph key compares the whole paragraph, and
     // the two sides are not the same text — the roles page reads the raw DOM
     // (inline commentary included) while this SSML has had annotations stripped.
@@ -3146,6 +3157,24 @@ export class TTSController extends EventTarget {
     if (speakerAnswers) {
       applySpeakerAnswers(detected, speakerAnswers, source.tables, this.ttsLang);
     }
+    // L224: the carry a detect pass produces records the speaker its LOCAL
+    // rules found — before the AI answers above are applied. For a lead-in
+    // like 「唱道：“…」 the rules see no name (唱 is not a speech verb), so
+    // carry.openSpeaker is null even though the AI just resolved the block to
+    // a character. Recompute the owner from the FINAL detected verdicts so a
+    // quote still open at the paragraph break hands its real speaker to the
+    // following paragraph, instead of dropping those lines to the generic
+    // dialogue bucket.
+    if (carry.open) {
+      carry.openSpeaker = ownerOfOpenQuote(detected, carry.openBlock);
+    }
+    if (this.#roleQuoteChain.size > 400) this.#roleQuoteChain.clear();
+    this.#roleQuoteChain.set(authored, {
+      enter: enterQuote,
+      end: carry.open,
+      endSpeaker: carry.openSpeaker,
+      endBlock: carry.openBlock,
+    });
     const voices = new Map<string, string>();
     // How many resolved sentences each engine owns. A paragraph used to be
     // spoken by ONE engine (majority wins); L94-split keeps the per-mark engine

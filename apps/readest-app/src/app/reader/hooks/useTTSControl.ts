@@ -1544,16 +1544,18 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
 
   const handleBackward = useCallback(async (byMark = false) => {
     const ttsController = ttsControllerRef.current;
-    if (ttsController) {
-      await ttsController.backward(byMark);
-    }
+    if (!ttsController) return;
+    // L224: "previous/next sentence" steps by the lyric line the user sees,
+    // not by an underlying mark/par that can be several fragments per line.
+    if (byMark && (await ttsController.stepLyric(-1))) return;
+    await ttsController.backward(byMark);
   }, []);
 
   const handleForward = useCallback(async (byMark = false) => {
     const ttsController = ttsControllerRef.current;
-    if (ttsController) {
-      await ttsController.forward(byMark);
-    }
+    if (!ttsController) return;
+    if (byMark && (await ttsController.stepLyric(1))) return;
+    await ttsController.forward(byMark);
   }, []);
 
   const handleGetLyricLoopRange = useCallback(

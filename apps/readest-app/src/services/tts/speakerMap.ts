@@ -574,6 +574,20 @@ export const findCharacterByName = (
  *
  * Sentences the local matcher decided are narration are never touched.
  */
+// L224: after AI answers are applied, find the owner of the quote block that
+// is still open at the paragraph break. detectRolesInParagraph records its own
+// rule-level owner before the AI answers land; for a lead-in like 「唱道：“…」
+// the rules see no name, so that early owner is null even though the block was
+// just resolved to a character. Recomputing from the FINAL verdicts lets the
+// next paragraph inherit the right speaker.
+export const ownerOfOpenQuote = (
+  detected: readonly DetectedRole[],
+  openBlock: number,
+): { characterId: string; tableId: string; gender: DetectedRole['gender'] } | null => {
+  const owner = detected.find((item) => item.dialogue && item.block === openBlock && item.roleId);
+  return owner ? { characterId: owner.roleId, tableId: owner.tableId, gender: owner.gender } : null;
+};
+
 export const applySpeakerAnswers = (
   detected: readonly DetectedRole[],
   answers: readonly (string | null)[] | undefined,
