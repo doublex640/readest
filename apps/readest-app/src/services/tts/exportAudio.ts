@@ -47,6 +47,64 @@ export interface ExportFormatProbe {
   durationMs: number;
 }
 
+// L223: a raw-joinable fingerprint of an engine's synthesized audio. These are
+// the fields the Rust joiner actually requires to match: format, sample rate,
+// channel count and (WAV only) bit depth. MP3 bitrate is intentionally absent —
+// join_original_core lets each slice keep its own frame header. `unknown` means
+// the engine's output was never measured; it is never silently guessed.
+export interface EngineCodecFingerprint {
+  format: 'mp3' | 'wav';
+  sampleRate: number;
+  channels: number;
+  bitsPerSample?: number;
+}
+
+// Sources are in-repo, per-engine declarations verified against real output:
+//   edge  src/libs/edgeTTS.ts:500  audio-24khz-48kbitrate-mono-mp3
+//   mstrans  plugins-src/mstrans-tts/provider.js:30  same format string
+//   doubao  plugins-src/doubao-maoxiang/provider.js:31,220  24000 / mp3
+//   xunfei  plugins-src/xunfei-tts/provider.js:15,327  PCM WAV 24 kHz mono
+//   hunyuan plugins-src/hunyuan-tts/provider.js:241,280  response rate, default 24000
+//   baidu   probed 2026-12-21: websocket JSON samplerate=16000 channel=1,
+//           first frame ff f3 38 c4 => MPEG-2 L3 / 16 kHz / 24 kbps / mono
+// readest-tts is a cloud service with no declared output format in the repo,
+// so it is deliberately left out rather than assigned a guessed rate.
+export const ENGINE_CODEC_FINGERPRINTS: Record<string, EngineCodecFingerprint> = {
+  'edge-tts': { format: 'mp3', sampleRate: 24000, channels: 1 },
+  'mstrans-tts': { format: 'mp3', sampleRate: 24000, channels: 1 },
+  'doubao-maoxiang': { format: 'mp3', sampleRate: 24000, channels: 1 },
+  'xunfei-tts': { format: 'wav', sampleRate: 24000, channels: 1, bitsPerSample: 16 },
+  'hunyuan-tts': { format: 'wav', sampleRate: 24000, channels: 1, bitsPerSample: 16 },
+  'baidu-tts': { format: 'mp3', sampleRate: 16000, channels: 1 },
+};
+
+const fingerprintKey = (f: EngineCodecFingerprint): string =>
+  `${f.format}:${f.sampleRate}:${f.channels}:${f.bitsPerSample ?? ''}`;
+
+// True when every engine in `engines` has a declared fingerprint and all of
+// them are identical. An undeclared engine (e.g. readest-tts) makes the result
+// false so the UI never offers a raw join it cannot guarantee — the 探测 button
+// exists to show measured values, not to override this decision.
+export const rawJoinableByEngine = (
+  engines: readonly string[],
+): { ok: boolean; unknown: string[]; keys: string[] } => {
+  const unknown: string[] = [];
+  const keys: string[] = [];
+  for (const engine of engines) {
+    const fp = ENGINE_CODEC_FINGERPRINTS[engine];
+    if (!fp) {
+      unknown.push(engine);
+      continue;
+    }
+    keys.push(fingerprintKey(fp));
+  }
+  return {
+    ok: unknown.length === 0 && keys.length > 0 && keys.every((key) => key === keys[0]),
+    unknown,
+    keys,
+  };
+};
+
 export interface ExportPlan {
   key: string;
   label: string;

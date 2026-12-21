@@ -10,7 +10,9 @@ import {
   detectExportFormat,
   ExportCancelledError,
   exportChapters,
+  ENGINE_CODEC_FINGERPRINTS,
   probeExportFormats,
+  rawJoinableByEngine,
   sanitizeFileSegment,
   shareExportedAudio,
   type ChapterFormatInfo,
@@ -51,11 +53,19 @@ export interface UseTTSExportResult {
   setBitrate: (bitrate: ExportBitrate) => void;
   chapterFormats: Record<string, ChapterFormatInfo>;
   originalKind: 'mp3' | 'wav' | null;
-  // True when cached selected slices mix encodings (or are not raw-joinable),
-  // so "Original" is disabled and explained.
+  // L223: decided by the declared per-engine fingerprint table, not by cached
+  // slices — so changing an assignment takes effect immediately and no TTS
+  // request is spent just to open this sheet.
   originalBlocked: boolean;
+  engineFingerprints: { engine: string; label: string }[];
+  unknownEngines: string[];
+  // Manual "探测": measures the cached slices on demand and shows the real
+  // fingerprints for comparison. It never changes `originalBlocked`.
+  probeCodecs: { engine: string; label: string }[];
+  probing: boolean;
+  runCodecProbe: () => Promise<void>;
   // True when the hook switched from Original to MP3 on its own because the
-  // selection turned out to mix encodings (shows the reason line).
+  // declared engines cannot be raw-joined (shows the reason line).
   autoFallback: boolean;
   toggleChapter: (index: number, shiftKey: boolean) => void;
   toggleAll: () => void;
@@ -88,6 +98,13 @@ export const useTTSExport = ({
   const [bitrate, setBitrateState] = useState<ExportBitrate>(DEFAULT_EXPORT_BITRATE);
   const [formatProbe, setFormatProbe] = useState<ExportFormatProbe | null>(null);
   const [autoFallback, setAutoFallback] = useState(false);
+  // L223: manual codec probe — results are display-only and never feed back
+  // into the mapping-table decision.
+  const [probeCodecs, setProbeCodecs] = useState<{ engine: string; label: string }[]>([]);
+  const [probing, setProbing] = useState(false);
+  // L223: engines actually spoken by the selected sections, resolved from the
+  // current assignment. Replaces cached-slice sniffing as the decision source.
+  const [engineSet, setEngineSet] = useState<string[]>([]);
   const formatRef = useRef<ExportFormatChoice>(format);
   formatRef.current = format;
   const getControllerRef = useRef(getController);
@@ -118,6 +135,8 @@ export const useTTSExport = ({
       setBitrateState(DEFAULT_EXPORT_BITRATE);
       setFormatProbe(null);
       setAutoFallback(false);
+      setProbeCodecs([]);
+      setProbing(false);
     }
   }, [isOpen]);
 
@@ -179,10 +198,46 @@ export const useTTSExport = ({
   const chosen = buildExportPlans(chapters, selected);
   const pendingCount = chosen.filter((plan) => statusOf(plan.chapter) !== 'complete').length;
 
-  // L191: inspect the selected chapters' cached encodings (debounced, keyed by
-  // the selection). A mixed selection turns "Original" off and switches the
-  // format to MP3 · 96 kbps with the reason line, so the user never starts a
-  // raw join that cannot exist.
+  // L223: the "Original" decision comes from the declared per-engine codec
+  // table, evaluated against the engines the selected sections actually use.
+  // No TTS request, no cache sniffing, no waiting — changing an assignment is
+  // reflected as soon as the controller resolves the sections.
+  useEffect(() => {
+    if (!isOpen || selected.size === 0) {
+      setEngineSet([]);
+      return;
+    }
+    let cancelled = false;
+    const controller = getControllerRef.current();
+    if (!controller) return;
+    // Build the section list from `chapters` + `selected` (stable refs) rather
+    // than `chosen`, which is a fresh array every render and would re-trigger
+    // this effect forever.
+    const sections: number[] = [];
+    for (const chapter of chapters) {
+      if (!selected.has(chapter.key)) continue;
+      for (let i = chapter.startSection; i < chapter.endSection; i++) sections.push(i);
+    }
+    void controller.getExportEngineSet(sections).then((engines) => {
+      if (cancelled) return;
+      const list = [...engines].sort();
+      setEngineSet(list);
+      const decision = rawJoinableByEngine(list);
+      if (!decision.ok && formatRef.current === 'original') {
+        setFormatState('mp3');
+        setAutoFallback(true);
+      } else if (decision.ok) {
+        setAutoFallback(false);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [chapters, isOpen, selected]);
+
+  // L191: cached-slice probing is kept ONLY for the chapter badges and the
+  // size estimate. It no longer decides whether "Original" is offered, so a
+  // stale slice from a previous voice can never block a now-valid raw join.
   useEffect(() => {
     if (!isOpen || !appService || selected.size === 0) {
       setFormatProbe(null);
@@ -193,16 +248,7 @@ export const useTTSExport = ({
       const controller = getControllerRef.current();
       if (!controller) return;
       void probeExportFormats(appService, controller, bookHash, chosen).then((result) => {
-        if (cancelled) return;
-        setFormatProbe(result);
-        if (result.available && !result.rawCompatible) {
-          if (formatRef.current === 'original') {
-            setFormatState('mp3');
-            setAutoFallback(true);
-          }
-        } else if (result.rawCompatible) {
-          setAutoFallback(false);
-        }
+        if (!cancelled) setFormatProbe(result);
       });
     }, 180);
     return () => {
@@ -211,7 +257,19 @@ export const useTTSExport = ({
     };
   }, [appService, bookHash, chapters, isOpen, selected]);
 
-  const originalBlocked = !!formatProbe?.available && !formatProbe.rawCompatible;
+  const engineDecision = rawJoinableByEngine(engineSet);
+  // With no engine resolved yet, keep the previous conservative behaviour:
+  // original is offered, but the export-time check still guards a bad join.
+  const originalBlocked = engineSet.length > 0 && !engineDecision.ok;
+  const engineFingerprints = engineSet.map((engine) => {
+    const fp = ENGINE_CODEC_FINGERPRINTS[engine];
+    const label = fp
+      ? `${fp.format.toUpperCase()} / ${Math.round(fp.sampleRate / 1000)} kHz / ${fp.channels}ch` +
+        (fp.bitsPerSample ? ` / ${fp.bitsPerSample}bit` : '')
+      : '规格未知';
+    return { engine, label };
+  });
+  const unknownEngines = engineDecision.unknown;
 
   const setFormat = useCallback(
     (next: ExportFormatChoice) => {
@@ -225,6 +283,36 @@ export const useTTSExport = ({
   const setBitrate = useCallback((next: ExportBitrate) => {
     setBitrateState(next);
   }, []);
+
+  const runCodecProbe = useCallback(async () => {
+    if (!isOpen || !appService || !getControllerRef.current()) return;
+    setProbing(true);
+    try {
+      const result = await probeExportFormats(
+        appService,
+        getControllerRef.current()!,
+        bookHash,
+        chosen,
+      );
+      // Display-only: group the measured chapter descriptors. Names pair with
+      // the declared engine list by position where possible; a chapter whose
+      // descriptor is null is shown as 未合成/未知.
+      const measured: { engine: string; label: string }[] = [];
+      for (const plan of chosen) {
+        const info = result.chapters[plan.key];
+        if (!info || info.kind === 'empty') continue;
+        const label = info.descriptor
+          ? `${info.kind.toUpperCase()} / ${info.descriptor}`
+          : `${info.kind.toUpperCase()} / 无法判定`;
+        // A chapter can span several engines, so label the measured row by
+        // chapter rather than pretending a 1:1 pairing with engineSet.
+        measured.push({ engine: plan.label, label });
+      }
+      setProbeCodecs(measured);
+    } finally {
+      setProbing(false);
+    }
+  }, [appService, bookHash, chosen, isOpen]);
 
   // Rough by construction: chapters never synthesized have no measured size,
   // so the per-chapter average stands in for them. Once the probe knows the
@@ -272,10 +360,11 @@ export const useTTSExport = ({
       setFormatProbe(freshProbe);
 
       let chosenFormat: ExportFormatChoice = format;
-      if (chosenFormat === 'original' && freshProbe?.available && !freshProbe.rawCompatible) {
-        // Selection turned out to mix encodings (e.g. chapters were synthesized
-        // after the UI probe ran). Fall back to the default MP3 bitrate and
-        // keep going, with the same reason line the UI shows.
+      const freshDecision = rawJoinableByEngine([...engines]);
+      if (chosenFormat === 'original' && !freshDecision.ok) {
+        // L223: the declared engines cannot be raw-joined (mixed fingerprints
+        // or an engine with no declared spec). Fall back to MP3 with the same
+        // reason line the UI shows. Cached slices are not consulted here.
         chosenFormat = 'mp3';
         setFormatState('mp3');
         setAutoFallback(true);
@@ -388,6 +477,11 @@ export const useTTSExport = ({
     chapterFormats: formatProbe?.chapters ?? {},
     originalKind: formatProbe?.originalKind ?? null,
     originalBlocked,
+    engineFingerprints,
+    unknownEngines,
+    probeCodecs,
+    probing,
+    runCodecProbe,
     autoFallback,
     toggleChapter,
     toggleAll,

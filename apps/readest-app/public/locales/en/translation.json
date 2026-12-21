@@ -541,5 +541,12 @@
   "New": "New",
   "New scheme": "New scheme",
   "Save as": "Save as",
-  "Saved “{{name}}”, then created an empty scheme": "Saved “{{name}}”, then created an empty scheme"
+  "Saved “{{name}}”, then created an empty scheme": "Saved “{{name}}”, then created an empty scheme",
+  "Exported audio plays at original speed": "Exported audio plays at original speed",
+  "Codec probe": "Codec probe",
+  "By engine table": "By engine table",
+  "Measured": "Measured",
+  "Probing…": "Probing…",
+  "Probe": "Probe",
+  "Codec unknown: {{engines}}": "Codec unknown: {{engines}}"
 }

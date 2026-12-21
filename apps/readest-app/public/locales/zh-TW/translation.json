@@ -2863,7 +2863,6 @@
   "Word, Hint and Dictionary Entry must use the same fields as in “{{name}}”": "「單字」「提示」和「詞典釋義」必須使用與「{{name}}」相同的欄位",
   "{{count}} words not sent: their profile's note type is missing from AnkiDroid or has no Word field_other": "{{count}} 個單字未傳送：AnkiDroid 中沒有其設定檔的筆記類型，或該類型沒有「單字」欄位",
   "File Name Format": "檔名格式",
-  "Original": "原始檔名",
   "Author - Title": "作者 - 書名",
   "Title - Author": "書名 - 作者",
   "File Name Format builds the name from the title and authors, like KOReader names OPDS downloads.": "「檔名格式」依照 KOReader 為 OPDS 下載檔案命名的方式，以書名和作者產生檔名。",
@@ -3618,5 +3617,13 @@
   "Save as": "另存為",
   "Saved “{{name}}”, then created an empty scheme": "已儲存「{{name}}」，並新建空方案",
   "In the voice pool (all languages)": "聲音池（所有語言）",
-  "Tops every language up to the configured count from the enabled engines": "從已啟用引擎為每種語言補齊至設定數量"
+  "Tops every language up to the configured count from the enabled engines": "從已啟用引擎為每種語言補齊至設定數量",
+  "Original": "原始編碼",
+  "Exported audio plays at original speed": "匯出音訊為原速播放",
+  "Codec probe": "編碼探測",
+  "By engine table": "按引擎規格表",
+  "Measured": "已實測",
+  "Probing…": "探測中…",
+  "Probe": "探測",
+  "Codec unknown: {{engines}}": "編碼規格未知：{{engines}}"
 }

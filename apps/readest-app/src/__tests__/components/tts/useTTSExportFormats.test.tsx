@@ -56,9 +56,9 @@ const makeDownloads = () =>
     refresh: vi.fn(),
   }) as unknown as UseTTSDownloadsResult;
 
-const makeController = () =>
+const makeController = (engines: string[] = ['edge-tts', 'xunfei-tts']) =>
   ({
-    getExportEngineSet: vi.fn(async () => new Set(['edge-tts', 'xunfei-tts'])),
+    getExportEngineSet: vi.fn(async () => new Set(engines)),
     getSectionAudioSpans: vi.fn(async (sections: number[]) => {
       const out = new Map<number, { packName: string; offset: number; length: number }[]>();
       for (const section of sections) {
@@ -70,13 +70,13 @@ const makeController = () =>
     readPackBytes: vi.fn(async () => null),
   }) as unknown as TTSController;
 
-const setup = () =>
+const setup = (engines?: string[]) =>
   renderHook(() =>
     useTTSExport({
       bookTitle: 'Book',
       bookHash: 'hash',
       downloads: makeDownloads(),
-      getController: () => makeController(),
+      getController: () => makeController(engines),
       isOpen: true,
     }),
   );
@@ -112,7 +112,7 @@ describe('useTTSExport output format probe (L191)', () => {
     expect(result.current.estimatedBytes).toBe(24000);
   });
 
-  test('uniform cached encodings keep Original available', async () => {
+  test('uniform engines keep Original available', async () => {
     invokeMock.mockImplementation(async (command: string) => {
       if (command === 'probe_audio_groups') {
         return [
@@ -122,7 +122,7 @@ describe('useTTSExport output format probe (L191)', () => {
       }
       return [];
     });
-    const { result } = setup();
+    const { result } = setup(['edge-tts', 'doubao-maoxiang']);
     act(() => result.current.toggleAll());
     await act(async () => {
       await new Promise((resolve) => setTimeout(resolve, 260));

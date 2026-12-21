@@ -59,6 +59,11 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
     chapterFormats,
     originalKind,
     originalBlocked,
+    engineFingerprints,
+    unknownEngines,
+    probeCodecs,
+    probing,
+    runCodecProbe,
     autoFallback,
     toggleChapter,
     toggleAll,
@@ -99,6 +104,12 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
   // L191: one concise line under the format/bitrate rows. Mixed selections
   // that were auto-switched to MP3 show the reason in the warning colour.
   const mixedNotice = autoFallback && originalBlocked;
+  // L223: always show the transcode target's sample rate, even when the mixed
+  // notice replaces the short format hint — so the rate is never hidden.
+  const targetSpec =
+    format === 'wav'
+      ? _('WAV has no bitrate: PCM 24 kHz · 16-bit mono (about 384 kbps)')
+      : _('CBR · 24 kHz mono');
   const formatHint =
     format === 'original'
       ? _('No re-encoding: keeps the source format and bitrate')
@@ -106,12 +117,10 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
         ? mixedNotice
           ? _(
               'Selected chapters mix encodings; cannot original-join. Switched to MP3 · {{bitrate}} kbps.',
-              {
-                bitrate,
-              },
+              { bitrate },
             )
-          : _('CBR · 24 kHz mono')
-        : _('WAV has no bitrate: PCM 24 kHz · 16-bit mono (about 384 kbps)');
+          : targetSpec
+        : targetSpec;
 
   if (exporting) {
     const phase = progress?.phase ?? 'synthesize';
@@ -329,6 +338,57 @@ const TTSExportView: React.FC<TTSExportViewProps> = ({ downloads, exporter, isEi
               ? `${_('No re-encoding: keeps the source format and bitrate')} (${originalKind.toUpperCase()})`
               : formatHint}
           </span>
+          {mixedNotice && (
+            <span className='text-base-content/60 px-0.5 text-[11px] leading-snug'>
+              {targetSpec}
+            </span>
+          )}
+          <span className='text-base-content/60 px-0.5 text-[11px] leading-snug'>
+            {_('Exported audio plays at original speed')}
+          </span>
+
+          {/* L223: declared codec table (drives the decision) plus an optional
+              on-demand measurement. The probe never overrides the table. */}
+          {engineFingerprints.length > 0 && (
+            <div className='border-base-content/10 mt-1 flex flex-col gap-1 border-t pt-2'>
+              <div className='flex items-center gap-2'>
+                <span className='text-base-content/70 text-xs'>{_('Codec probe')}</span>
+                <span className='text-base-content/55 ms-auto text-[11px]'>
+                  {probeCodecs.length > 0 ? _('Measured') : _('By engine table')}
+                </span>
+                <button
+                  type='button'
+                  disabled={probing}
+                  onClick={() => void runCodecProbe()}
+                  className='border-base-content/20 rounded-md border px-2 py-1 text-[11px] disabled:opacity-50'
+                >
+                  {probing ? _('Probing…') : _('Probe')}
+                </button>
+              </div>
+              {probeCodecs.length > 0
+                ? probeCodecs.map((row, index) => (
+                    <div
+                      key={index}
+                      className='text-base-content/60 px-0.5 text-[11px] leading-snug'
+                    >
+                      {row.engine} · {row.label}
+                    </div>
+                  ))
+                : engineFingerprints.map((row) => (
+                    <div
+                      key={row.engine}
+                      className='text-base-content/60 px-0.5 text-[11px] leading-snug'
+                    >
+                      {row.engine} · {row.label}
+                    </div>
+                  ))}
+              {unknownEngines.length > 0 && (
+                <div className='text-warning px-0.5 text-[11px] leading-snug'>
+                  {_('Codec unknown: {{engines}}', { engines: unknownEngines.join('、') })}
+                </div>
+              )}
+            </div>
+          )}
         </div>
         <span className='text-base-content/60 px-1 text-xs tabular-nums'>
           {selectedCount === 0

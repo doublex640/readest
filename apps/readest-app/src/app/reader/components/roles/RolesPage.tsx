@@ -2124,15 +2124,20 @@ const RolesPage: React.FC<RolesPageProps> = ({
                           );
                           const isEditing = editingId === character.id;
                           return (
-                            <div key={character.id} className='px-3 py-2'>
+                            <div
+                              key={character.id}
+                              className='border-base-300/60 px-3 py-2 last:border-b-0'
+                            >
                               {!isEditing ? (
                                 // LOCAL CUSTOMIZATION: compact card — name (+ age)
                                 // on row 1, aliases on row 2. Voice, sentence count
                                 // and preview were removed: all assignment now
                                 // happens on the 分配表 page. Edit / Delete stay.
+                                // The action buttons share row 1's height so they
+                                // sit beside the name even when there's no alias.
                                 <div className='flex items-start justify-between gap-2'>
                                   <div className='min-w-0 flex-1'>
-                                    <div className='flex min-w-0 flex-wrap items-center gap-1.5'>
+                                    <div className='flex h-8 min-w-0 flex-wrap items-center gap-1.5'>
                                       <span className='max-w-full shrink-0 truncate text-xs font-medium'>
                                         {character.name}
                                       </span>
@@ -2153,7 +2158,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
                                       </div>
                                     )}
                                   </div>
-                                  <span className='flex shrink-0 items-center gap-1'>
+                                  <span className='flex h-8 shrink-0 items-center gap-1'>
                                     {multiId !== table.id && (
                                       <button
                                         className='btn btn-ghost btn-sm h-8 w-8 p-0'
