@@ -11,7 +11,7 @@
 
 import type { TTSRoleTable } from '@/types/book';
 import { detectRolesInParagraph, createRoleDetectCarry } from '@/services/tts/roleDetect';
-import { applySpeakerBlocks } from '@/services/tts/speakerMap';
+import { applySpeakerBlocks, propagateSpeakersWithinBlock } from '@/services/tts/speakerMap';
 import type { SpeakerBlock } from '@/services/tts/speakerMap';
 import { parseSSMLMarks, splitQuotedAttributionMarks } from '@/utils/ssml';
 
@@ -136,6 +136,11 @@ export const buildLyricFragments = (
   if (speakerBlocks?.length) {
     applySpeakerBlocks(detected, sentences, speakerBlocks, tables, lang);
   }
+  // L227: a quote spanning a paragraph break has one owner, but only one of its
+  // runs carries a name (the other is a bare closing quote). Playback inherits
+  // the owner across the break; do the same here so the tail run is labelled
+  // with the speaker instead of showing blank. Block 0 (narration) is excluded.
+  propagateSpeakersWithinBlock(detected);
 
   // Group the flat detected array back under its source line, in mark order.
   const byLine = new Map<

@@ -6,6 +6,7 @@ import SubPageHeader from '@/components/settings/SubPageHeader';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
 import {
+  crossParagraphTailCore,
   dialogueBlockIndexOf,
   findCharacterByName,
   speakerBlockTexts,
@@ -26,6 +27,11 @@ export type DialogueRow = {
   index: number;
   core: string;
   speaker: string | null;
+  // L227: a cross-paragraph quote tail has no block of its own (the quote is
+  // ONE answer). It is listed for display/inheritance but its answer is read
+  // and written under the quote's FIRST half, so keep that slot here.
+  answerParagraph?: string;
+  answerIndex?: number;
 };
 
 export const useChapterDialogue = (
@@ -53,35 +59,59 @@ export const useChapterDialogue = (
     } catch {
       config = { enabled: false, tables: [], pool: [], groupEnabled: {} };
     }
-    const rows: DialogueRow[] = [];
-    paragraphs.forEach((paragraph, paragraphNumber) => {
-      speakerBlockTexts(paragraph).forEach((core, index) => {
-        let speaker: string | null = null;
+    // L190: a row must show a character the table actually has. Stored answers
+    // are resolved the same way playback resolves them (alias → owning card,
+    // unknown → unresolved); the old raw value let 逐句核对 display a name with
+    // no card. Shared by normal blocks and cross-paragraph tails.
+    const resolveSpeaker = (paragraph: string, index: number, core: string): string | null => {
+      let speaker: string | null = null;
+      for (const table of config.tables) {
+        const answer = speakerOfParagraphBlock(table.speakerMap, paragraph, index);
+        if (answer) {
+          speaker = answer;
+          break;
+        }
+      }
+      if (!speaker) {
         for (const table of config.tables) {
-          const answer = speakerOfParagraphBlock(table.speakerMap, paragraph, index);
-          if (answer) {
-            speaker = answer;
+          const block = table.speakerMap?.blocks?.find((item) => item.core === core);
+          if (block) {
+            speaker = block.speaker;
             break;
           }
         }
-        if (!speaker) {
-          for (const table of config.tables) {
-            const block = table.speakerMap?.blocks?.find((item) => item.core === core);
-            if (block) {
-              speaker = block.speaker;
-              break;
-            }
-          }
-        }
-        // L190: the row must show a character the table actually has. Stored
-        // answers are resolved the same way playback resolves them (alias →
-        // owning card, unknown → unresolved); the old raw value let 逐句核对
-        // display 披紫罗兰色斗篷的人 while the character list had no such card.
-        if (speaker) {
-          speaker = findCharacterByName(speaker, config.tables)?.character.name ?? null;
-        }
+      }
+      return speaker ? (findCharacterByName(speaker, config.tables)?.character.name ?? null) : null;
+    };
+
+    const rows: DialogueRow[] = [];
+    // The last real block seen — a cross-paragraph quote tail inherits it.
+    let last: { paragraph: string; index: number; speaker: string | null } | null = null;
+    paragraphs.forEach((paragraph, paragraphNumber) => {
+      const cores = speakerBlockTexts(paragraph);
+      cores.forEach((core, index) => {
+        const speaker = resolveSpeaker(paragraph, index, core);
         rows.push({ paragraph, paragraphNumber: paragraphNumber + 1, index, core, speaker });
+        last = { paragraph, index, speaker };
       });
+      // L227: a paragraph with a closing quote but no opening one is the tail
+      // of a quote opened in an earlier paragraph. `speakerBlockTexts` does not
+      // count it (one quote = one answer), so list it here with the tail text
+      // but read/write the answer under the quote's first half.
+      if (!cores.length) {
+        const tail = crossParagraphTailCore(paragraph);
+        if (tail && last) {
+          rows.push({
+            paragraph,
+            paragraphNumber: paragraphNumber + 1,
+            index: last.index,
+            core: tail,
+            speaker: resolveSpeaker(last.paragraph, last.index, tail) ?? last.speaker,
+            answerParagraph: last.paragraph,
+            answerIndex: last.index,
+          });
+        }
+      }
     });
     const names = [
       ...new Set(
@@ -177,7 +207,10 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
   );
 
   const choose = (row: DialogueRow, name: string) => {
-    reassign(envConfig, row.paragraph, row.index, name);
+    // A cross-paragraph tail has no answer slot of its own; write to the
+    // quote's first half so playback (which resolves one answer per quote)
+    // picks the corrected speaker up too.
+    reassign(envConfig, row.answerParagraph ?? row.paragraph, row.answerIndex ?? row.index, name);
     setOpenRow(null);
     setQuery('');
   };

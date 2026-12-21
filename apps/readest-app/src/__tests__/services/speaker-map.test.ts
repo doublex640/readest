@@ -5,7 +5,9 @@ import {
   alignSpeakerMapToCast,
   applySpeakerAnswers,
   applySpeakerBlocks,
+  crossParagraphTailCore,
   findCharacterByName,
+  propagateSpeakersWithinBlock,
   speakerBlocksFor,
   speakerBlockTexts,
   speakerParagraphKey,
@@ -550,5 +552,37 @@ describe('alignSpeakerMapToCast (L190)', () => {
     )!;
     expect(aligned.entries['a']).toEqual(['披紫罗兰色斗篷的人']);
     expect(aligned.blocks).toEqual([{ core: '您不用道歉。', speaker: '披紫罗兰色斗篷的人' }]);
+  });
+});
+
+describe('cross-paragraph quote tail (L227)', () => {
+  test('recognises a paragraph that only closes a quote opened earlier', () => {
+    expect(crossParagraphTailCore('第二行诗句。”')).toBe('第二行诗句。');
+    expect(crossParagraphTailCore('他说道：“第一行诗句。')).toBeNull();
+    expect(crossParagraphTailCore('普通叙述句，没有引号。')).toBeNull();
+    // A normal one-paragraph quote is already covered by speakerBlockTexts.
+    expect(crossParagraphTailCore('“完整的一句话。”')).toBeNull();
+  });
+
+  test('propagates a resolved owner to every other run of the same quote block', () => {
+    const detected = [
+      { name: '0', dialogue: false, roleId: '', tableId: '', gender: '' as const, block: 0 },
+      {
+        name: '0~1',
+        dialogue: true,
+        roleId: 'c1',
+        tableId: 't1',
+        gender: 'male' as const,
+        block: 1,
+      },
+      { name: '1', dialogue: true, roleId: '', tableId: '', gender: '' as const, block: 1 },
+      { name: '2', dialogue: true, roleId: '', tableId: '', gender: '' as const, block: 2 },
+    ] as DetectedRole[];
+    const filled = propagateSpeakersWithinBlock(detected);
+    expect(filled).toBe(1);
+    expect(detected[2]!.roleId).toBe('c1'); // same block -> inherits
+    expect(detected[2]!.tableId).toBe('t1');
+    expect(detected[3]!.roleId).toBe(''); // different block -> untouched
+    expect(detected[0]!.roleId).toBe(''); // narration block 0 -> untouched
   });
 });

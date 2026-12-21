@@ -111,4 +111,17 @@ describe('buildLyricFragments', () => {
     expect(frag.speaker).toBe('哈利');
     expect(frag.roleId).toBe('c-harry');
   });
+
+  test("labels a cross-paragraph quote tail with the first half's speaker", () => {
+    // L227: one quote split over two lines — only its first run is named by a
+    // speaker block. The tail run (bare closing quote) must inherit the name,
+    // matching the voice playback reads under the cross-paragraph carry.
+    const lines = ['他说道：“第一行诗句。', '第二行诗句。”'];
+    const blocks = [{ core: '第一行诗句。', speaker: '弗农姨父' }];
+    const result = buildLyricFragments(lines, tables, 'zh-CN', undefined, blocks);
+    const tail = result[1]!.fragments[0]!;
+    expect(tail.isNarration).toBe(false);
+    expect(tail.speaker).toBe('弗农姨父');
+    expect(tail.roleId).toBe('c-vnon');
+  });
 });

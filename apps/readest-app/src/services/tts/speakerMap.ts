@@ -109,6 +109,33 @@ const blockCore = (text: string): string =>
 export const OPEN_QUOTES = new Set(['“', '「', '"']);
 export const CLOSE_QUOTES = new Set(['”', '」']);
 
+// L227: a quote split across a paragraph break leaves its tail in a paragraph
+// that has a closing quote but no opening one. `speakerBlockTexts` correctly
+// does NOT count it as a new block (the whole quote is ONE answer, per the
+// prompt's rule 3), so the review list never showed the tail line. Detect that
+// shape so the UI can list it and inherit the speaker from the quote's first
+// half. Returns the spoken core of the tail for display; null for any normal
+// paragraph (already covered by `speakerBlockTexts`).
+export const crossParagraphTailCore = (paragraph: string): string | null => {
+  const normalized = normalizeSpokenText(stripQuotedWordsForBlocks(paragraph));
+  let hasOpen = false;
+  let closeAt = -1;
+  for (let i = 0; i < normalized.length; i += 1) {
+    const ch = normalized[i]!;
+    if (CLOSE_QUOTES.has(ch)) {
+      if (closeAt < 0) closeAt = i;
+      continue;
+    }
+    if (OPEN_QUOTES.has(ch) && !CLOSE_QUOTES.has(ch)) {
+      hasOpen = true;
+      break;
+    }
+  }
+  if (hasOpen || closeAt < 0) return null;
+  const core = blockCore(normalized.slice(0, closeAt));
+  return core.length >= 2 ? core : null;
+};
+
 // LOCAL CUSTOMIZATION (L165): a short quote that merely NAMES a word
 // (「听到“哈利”名字的事」) is not a line of dialogue. The rule scanner already
 // drops these marks (quotedWordStripped in roleDetect); the AI block splitter
@@ -586,6 +613,42 @@ export const ownerOfOpenQuote = (
 ): { characterId: string; tableId: string; gender: DetectedRole['gender'] } | null => {
   const owner = detected.find((item) => item.dialogue && item.block === openBlock && item.roleId);
   return owner ? { characterId: owner.roleId, tableId: owner.tableId, gender: owner.gender } : null;
+};
+
+// L227: a quote that spans a paragraph break is ONE speaker. The rule pass and
+// the AI answer only name one run of it (the run with a lead-in / the run the
+// model answered); the tail run — e.g. a closing quote with no name of its own —
+// ends up dialogue=true but roleId=''. Playback resolves this through the
+// cross-paragraph carry (#roleQuoteChain). The lyric sheet and the review list
+// build their own detect pass, so they need the same inheritance: copy a
+// resolved owner to every other run of the SAME block. `block` 0 is the
+// narration sentinel and is never a quote block, so it is excluded.
+export const propagateSpeakersWithinBlock = (detected: readonly DetectedRole[]): number => {
+  const ownerByBlock = new Map<
+    number,
+    { roleId: string; tableId: string; gender: DetectedRole['gender'] }
+  >();
+  for (const item of detected) {
+    if (!item.dialogue || !item.block || !item.roleId) continue;
+    if (!ownerByBlock.has(item.block)) {
+      ownerByBlock.set(item.block, {
+        roleId: item.roleId,
+        tableId: item.tableId,
+        gender: item.gender,
+      });
+    }
+  }
+  let filled = 0;
+  for (const item of detected) {
+    if (!item.dialogue || !item.block || item.roleId) continue;
+    const owner = ownerByBlock.get(item.block);
+    if (!owner) continue;
+    (item as { roleId: string }).roleId = owner.roleId;
+    (item as { tableId: string }).tableId = owner.tableId;
+    (item as { gender: DetectedRole['gender'] }).gender = owner.gender;
+    filled += 1;
+  }
+  return filled;
 };
 
 export const applySpeakerAnswers = (
