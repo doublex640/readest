@@ -2222,14 +2222,20 @@ export class TTSController extends EventTarget {
   // plays — its only caller is the play button on the line under the reader's
   // finger, and that button means "read from here".
   async seekToLyric(line: number, stayPaused = false): Promise<void> {
+    await this.#seekToSentence(this.#timelineIndexOfLyric(line), stayPaused);
+  }
+
+  // L228: locate one timeline sentence directly (a fragment / par, not a lyric
+  // line). A lyric line can hold several runs — a lead-in and its quote, or
+  // word-timed narration — so the transport's previous/next buttons must step
+  // here, then convert to a line only for the sheet readout.
+  async #seekToSentence(index: number, stayPaused = false): Promise<void> {
+    if (index < 0) return;
     this.clearSeekPreview();
     await this.initViewTTS();
-    // LOCAL CUSTOMIZATION: no clock (Web TTS) → resolve the lyric line on the
-    // estimated timeline so tapping a line still reads from there.
     const timeline = this.ttsClient.getCapabilities().mediaClock
       ? await this.ensureTimeline()
       : await this.#ensureEstimatedTimeline();
-    const index = this.#timelineIndexOfLyric(line);
     const sentence = timeline?.sentenceAt(index);
     if (!sentence) return;
     // Same handover rule as seekToTime: a live session hands over to the
@@ -2238,20 +2244,26 @@ export class TTSController extends EventTarget {
     await this.#resumeAt({ index, withinMediaSec: 0 }, sentence.range, !stayPaused);
   }
 
-  // L224: the transport's "previous/next sentence" buttons step by LYRIC LINE
-  // — the row the user sees highlighted in the lyric sheet — not by the
-  // underlying mark/par, which can be several fragments per line (a lead-in
-  // split from its quote, word-timed narration). Stepping marks used to skip
-  // the line right next to the highlight (「唱道：」 → 「几处败垣…」 instead of
-  // → 「小桃…」). Returns false when there is no lyric sheet to step through,
-  // so callers can fall back to the old mark navigation.
+  // L224/L228: the transport's "previous/next sentence" buttons step by the
+  // sounding FRAGMENT (timeline sentence / par), which is what the lyric sheet
+  // highlights. One lyric line can hold several runs — a lead-in 「指着…道：」
+  // and its quote 「这位是杨铁心…」 are two separate marks under one line — so
+  // stepping by lyric line could never land on the second run. L224 first
+  // moved mark → line; L228 fixes the other half by stepping the fragment
+  // index directly. Returns false when there is no timeline, so callers can
+  // fall back to the old mark navigation.
   async stepLyric(delta: 1 | -1): Promise<boolean> {
-    const lyrics = await this.getLyrics();
-    if (!lyrics || lyrics.lines.length === 0) return false;
-    const current = this.getCurrentLyricIndex();
+    const hasClock = this.ttsClient.getCapabilities().mediaClock;
+    const timeline = hasClock ? await this.ensureTimeline() : await this.#ensureEstimatedTimeline();
+    if (!timeline || timeline.length === 0) return false;
+    let current = hasClock ? this.#currentSentenceIndex : this.#currentLyricSentenceIndex;
+    if (current < 0) {
+      const range = this.#getCurrentPlaybackRange();
+      current = range ? timeline.indexOfRange(range) : -1;
+    }
     const target = (current < 0 ? (delta > 0 ? -1 : 0) : current) + delta;
-    if (target < 0 || target >= lyrics.lines.length) return false;
-    await this.seekToLyric(target, this.state !== 'playing');
+    if (target < 0 || target >= timeline.length) return false;
+    await this.#seekToSentence(target, this.state !== 'playing');
     return true;
   }
 

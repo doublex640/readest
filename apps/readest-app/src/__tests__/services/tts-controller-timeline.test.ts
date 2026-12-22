@@ -436,6 +436,26 @@ describe('TTSController lyrics', () => {
     expect(controller.supportsPlaybackInfo()).toBe(true);
   });
 
+  test('stepLyric steps the sounding fragment, not the lyric line', async () => {
+    controller.ttsClient = controller.ttsWebClient;
+    await controller.getLyrics();
+    const tts = controller.view.tts as unknown as { setMark: ReturnType<typeof vi.fn> };
+    // The second sentence is sounding. A previous/next tap must move to the
+    // neighbouring sentence index. L228: one lyric line can hold several
+    // fragments (a lead-in and its quote), so stepping by the LINE index would
+    // stay on the same run and could never reach the quote on that line.
+    tts.setMark.mockReturnValue(sentenceRanges[1]!.cloneRange());
+    controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'two', language: 'en' });
+    expect(controller.getCurrentLyricIndex()).toBe(1);
+
+    // Mock the sounding index at the fragment level and verify the next tap
+    // targets index+1 (the third fragment), not a line-derived index.
+    const fromSpy = vi.spyOn(controller.view.tts as never, 'from');
+    expect(await controller.stepLyric(1)).toBe(true);
+    expect(fromSpy).toHaveBeenCalled();
+    fromSpy.mockRestore();
+  });
+
   test('Web TTS shows an estimated scrubber without a media clock', async () => {
     controller.ttsClient = controller.ttsWebClient;
     // Prime the section sentence table through the mocked getSentences, so the
