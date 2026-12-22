@@ -8,7 +8,6 @@ import type { TTSVoicesGroup } from '@/services/tts/types';
 import {
   ROLE_POOL_CATEGORIES,
   activePoolScheme,
-  isPoolGroupEnabled,
   poolItemsForLang,
   poolLangCode,
   poolCategoryAcceptsGender,
@@ -18,6 +17,7 @@ import {
 } from '@/services/tts/roleStore';
 import { createVoiceStyleSettings, styleLabelsOf } from '@/services/tts/voiceStyleSettings';
 import { voiceAgeOf } from '@/services/tts/voiceAge';
+import { voiceGenderOf } from '@/services/tts/voiceGender';
 import { randomFillPool } from '@/services/tts/poolRandom';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import { eventDispatcher } from '@/utils/event';
@@ -77,10 +77,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
     globalConfig,
     addPoolItems,
     removePoolItem,
-    togglePoolItem,
     updatePoolItem,
-    setPoolGroupEnabled,
-
     setPoolRandomCount,
     updatePoolScheme,
     savePoolSchemeAs,
@@ -304,8 +301,10 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
   const addVoice = (item: FlatVoice) => {
     // The buckets carry a gender: a male voice never belongs to 「女声候选」
     // (or 「默认女声」), and the reverse. Unknown gender is let through — the
-    // catalog simply has no answer for that voice.
-    if (!poolCategoryAcceptsGender(category, item.voice.gender)) {
+    // catalog simply has no answer for that voice. L241: a catalog that left
+    // the gender blank (豆包 `BV*_streaming`) is read from the name / id.
+    const gender = voiceGenderOf(item.voice.gender, item.voice.name, item.voice.id);
+    if (!poolCategoryAcceptsGender(category, gender)) {
       toast(
         'warning',
         _('This voice cannot go into the selected group: its gender does not match'),
@@ -316,7 +315,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
       engineId: item.engineId,
       voiceUri: item.voice.id,
       name: item.voice.name,
-      gender: item.voice.gender ?? '',
+      gender,
       // Carried from the reference catalog, so the pool shows an age the moment
       // a voice is added instead of asking for one first.
       age: voiceAgeOf(item.engineId, item.voice.id),
@@ -324,7 +323,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
       // numeric-id engines (讯飞 / 豆包) land in the right bucket.
       lang: addLang,
       category,
-      enabled: true,
     };
     addPoolItems(envConfig, [poolItem]);
   };
@@ -358,10 +356,9 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
           engineId: item.engineId,
           voiceUri: item.voice.id,
           name: item.voice.name,
-          gender: item.voice.gender,
+          gender: voiceGenderOf(item.voice.gender, item.voice.name, item.voice.id),
           age: voiceAgeOf(item.engineId, item.voice.id),
         })),
-        groupEnabled: globalConfig.groupEnabled,
       });
       for (const entry of result.added) {
         added.push(entry);
@@ -662,7 +659,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
             bucket's entries here instead of repeating all six cards. */}
         {ROLE_POOL_CATEGORIES.filter((item) => item.id === category).map((item) => {
           const entries = poolForLang.filter((entry) => entry.category === item.id);
-          const enabled = isPoolGroupEnabled(globalConfig.groupEnabled, addLang, item.id);
           return (
             <div
               key={item.id}
@@ -673,17 +669,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
                   <div className='truncate text-sm font-medium'>{_(item.label)}</div>
                   <div className='text-base-content/55 truncate text-xs'>{_(item.hint)}</div>
                 </div>
-                <label className='flex shrink-0 cursor-pointer items-center gap-1.5 text-xs'>
-                  <span className='text-base-content/60'>{_('Enabled')}</span>
-                  <input
-                    type='checkbox'
-                    className='toggle toggle-sm'
-                    checked={enabled}
-                    onChange={(event) =>
-                      setPoolGroupEnabled(envConfig, addLang, item.id, event.target.checked)
-                    }
-                  />
-                </label>
               </div>
               {entries.length > 0 && (
                 <div className='divide-base-300/60 border-base-300/60 divide-y border-t'>
@@ -693,22 +678,21 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
                     return (
                       <div key={key}>
                         <div className='px-3 py-2'>
-                          {/* Same two-row shape as a role card: identity +
-                              the three actions on row 1, voice meta + the
-                              enable toggle on row 2. */}
+                          {/* Identity + the three actions on row 1, voice meta
+                              on row 2 (L241: no enable switch — delete removes
+                              an entry that is no longer wanted). */}
                           <div className='flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2'>
                             <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
                               <span className='text-base-content/45 w-4 shrink-0 text-xs'>
                                 {index + 1}
                               </span>
-                              <GenderMark gender={entry.gender} label={_} />
-                              <span className='max-w-24 shrink-0 truncate text-xs'>
-                                {entry.name}
-                              </span>
-                              {/* LOCAL CUSTOMIZATION: age hugs the voice name;
-                                  the actions (preview / edit / delete) sit at the
-                                  trailing edge of the name row, and the enable
-                                  switch drops to the meta row below it. */}
+                              {/* L241: name first, then gender mark and age badge;
+                                  the name shrinks only when the row runs out. */}
+                              <span className='min-w-0 truncate text-xs'>{entry.name}</span>
+                              <GenderMark
+                                gender={voiceGenderOf(entry.gender, entry.name, entry.voiceUri)}
+                                label={_}
+                              />
                               <AgeBadge age={entry.age} label={_} />
                               <span className='ms-auto flex shrink-0 items-center gap-1'>
                                 <RoleVoicePreviewButton
@@ -761,20 +745,6 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
                                 !!labels.degree && `${labels.degreeName} ${labels.degree}`,
                               ])}
                             </span>
-                            <input
-                              type='checkbox'
-                              className='toggle toggle-xs shrink-0'
-                              checked={entry.enabled !== false}
-                              aria-label={_('Enabled')}
-                              onChange={() =>
-                                togglePoolItem(
-                                  envConfig,
-                                  entry.engineId,
-                                  entry.voiceUri,
-                                  entry.category,
-                                )
-                              }
-                            />
                           </div>
                         </div>
                         {editing === key && (
@@ -855,7 +825,10 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
             {filtered.map((item) => {
               const key = `${item.engineId}\u0000${item.voice.id}`;
               const added = inCategory.has(key);
-              const genderBlocked = !poolCategoryAcceptsGender(category, item.voice.gender);
+              const genderBlocked = !poolCategoryAcceptsGender(
+                category,
+                voiceGenderOf(item.voice.gender, item.voice.name, item.voice.id),
+              );
               const addBlocked = added || genderBlocked;
               const addHint = genderBlocked
                 ? _('This voice cannot go into the selected group: its gender does not match')
@@ -875,9 +848,12 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
                   className='flex items-center gap-2 px-3 py-2 [contain-intrinsic-size:auto_52px] [content-visibility:auto]'
                 >
                   <div className='min-w-0 flex-1'>
-                    <div className='flex items-center gap-1.5'>
-                      <GenderMark gender={item.voice.gender} label={_} />
-                      <span className='max-w-24 shrink-0 truncate text-xs'>{item.voice.name}</span>
+                    <div className='flex min-w-0 items-center gap-1.5'>
+                      <span className='min-w-0 truncate text-xs'>{item.voice.name}</span>
+                      <GenderMark
+                        gender={voiceGenderOf(item.voice.gender, item.voice.name, item.voice.id)}
+                        label={_}
+                      />
                       <AgeBadge age={voiceAgeOf(item.engineId, item.voice.id)} label={_} />
                     </div>
                     <div className='text-base-content/55 truncate text-xs'>

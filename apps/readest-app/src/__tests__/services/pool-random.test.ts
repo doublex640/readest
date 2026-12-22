@@ -17,7 +17,6 @@ const poolItem = (over: Partial<TTSRolePoolItem>): TTSRolePoolItem => ({
   gender: 'female',
   lang: 'zh',
   category: 'female',
-  enabled: true,
   ...over,
 });
 
@@ -53,7 +52,7 @@ describe('randomFillPool', () => {
     // Candidates only, and every entry says which band it fills.
     for (const item of result.added) {
       expect(item.category).toBe(item.gender);
-      expect(item.enabled).toBe(true);
+      expect('enabled' in item).toBe(false);
       expect(item.lang).toBe('zh');
     }
   });
@@ -97,15 +96,13 @@ describe('randomFillPool', () => {
     expect(result.added.every((item) => item.lang === 'en' && !item.age)).toBe(true);
   });
 
-  it('leaves a disabled candidate group alone', () => {
-    const result = randomFillPool({
-      lang: 'zh-CN',
-      target: 1,
-      pool: [],
-      voices,
-      groupEnabled: { 'zh|male': false },
-    });
-    expect(result.added.every((item) => item.gender === 'female')).toBe(true);
+  it('reads a blank gender from the voice name and id (L241)', () => {
+    const blankVoices = [
+      { engineId: 'doubao-maoxiang', voiceUri: 'BV152_streaming', name: '傲娇阿姨', gender: '' },
+    ];
+    const result = randomFillPool({ lang: 'zh-CN', target: 1, pool: [], voices: blankVoices });
+    expect(result.added.map((item) => item.voiceUri)).toEqual(['BV152_streaming']);
+    expect(result.added[0]!.category).toBe('female');
   });
 
   it('says so when nothing can be drawn', () => {

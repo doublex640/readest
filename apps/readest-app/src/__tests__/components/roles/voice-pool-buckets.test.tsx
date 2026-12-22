@@ -40,7 +40,6 @@ const POOL: TTSRolePoolItem[] = [
     gender: 'male',
     lang: 'zh',
     category: 'male',
-    enabled: true,
   },
 ];
 
@@ -48,12 +47,10 @@ const addPoolItems = vi.hoisted(() => vi.fn());
 
 vi.mock('@/store/ttsRoleStore', () => ({
   useTTSRoleStore: () => ({
-    globalConfig: { pool: POOL, groupEnabled: {}, poolRandomCount: 2 },
+    globalConfig: { pool: POOL, poolRandomCount: 2 },
     addPoolItems,
     removePoolItem: vi.fn(),
-    togglePoolItem: vi.fn(),
     updatePoolItem: vi.fn(),
-    setPoolGroupEnabled: vi.fn(),
     setPoolRandomCount: vi.fn(),
     updatePoolScheme: vi.fn(),
     savePoolSchemeAs: vi.fn(),

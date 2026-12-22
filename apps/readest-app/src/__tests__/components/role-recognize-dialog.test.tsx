@@ -157,16 +157,13 @@ describe('RecognizeDialog', () => {
     ).toBeTruthy();
   });
 
-  it('lists the fallback voices it will add, and the groups it leaves alone', () => {
+  it('lists the fallback voices it will add, and the buckets no engine can cover', () => {
     render(
       <RecognizeDialog
         plan={plan({
           fallback: {
             items: [],
-            skipped: [
-              { category: 'narrator', reason: 'group-off' },
-              { category: 'dialogue', reason: 'no-voice' },
-            ],
+            skipped: [{ category: 'dialogue', reason: 'no-voice' }],
           },
         })}
         busy={false}
@@ -175,7 +172,6 @@ describe('RecognizeDialog', () => {
         onCancel={vi.fn()}
       />,
     );
-    expect(screen.getByText(/Narrator is switched off in the pool/)).toBeTruthy();
     expect(screen.getByText(/No enabled engine offers a voice for Generic Dialogue/)).toBeTruthy();
   });
 

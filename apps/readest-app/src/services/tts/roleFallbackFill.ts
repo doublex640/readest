@@ -6,14 +6,12 @@
 // picking an arbitrary engine voice for it surprised users who had left that
 // bucket empty on purpose.
 //
-// Two rules keep it from fighting the user:
-//   • a group they switched off (`groupEnabled[lang|category] === false`) is
-//     left alone and reported, never silently re-enabled;
-//   • nothing is drawn when the bucket already has an enabled voice, so a pick
-//     the user made by hand is never replaced.
+// One rule keeps it from fighting the user: nothing is drawn when the bucket
+// already has a voice, so a pick the user made by hand is never replaced.
+// L241: pool switches are gone, so every entry in the bucket counts.
 
 import type { TTSRolePoolCategory, TTSRolePoolItem, TTSRoleVoiceSource } from '@/types/book';
-import { isPoolGroupEnabled, voiceLang } from './roleStore';
+import { voiceLang } from './roleStore';
 
 export interface FallbackVoice {
   engineId: string;
@@ -25,7 +23,7 @@ export interface FallbackVoice {
 
 export interface FallbackFillSkip {
   category: TTSRolePoolCategory;
-  reason: 'group-off' | 'no-voice';
+  reason: 'no-voice';
 }
 
 export interface FallbackFillPlan {
@@ -46,18 +44,17 @@ const langCodeOf = (value: string): string =>
     .toLowerCase();
 
 /**
- * The two buckets are read by `poolFallbackVoice`, which only looks at entries
- * of the requested language and ignores disabled ones — so the check here has
- * to be exactly as strict, or a "filled" plan would still play silence.
+ * The bucket is read by `poolFallbackVoice`, which only looks at entries of
+ * the requested language — so the check here has to be exactly as strict, or a
+ * "filled" plan would still play silence.
  */
-const hasEnabledFallback = (
+const hasFallback = (
   pool: readonly TTSRolePoolItem[],
   category: TTSRolePoolCategory,
   code: string,
 ): boolean =>
   pool.some(
     (item) =>
-      item.enabled !== false &&
       !!item.voiceUri &&
       item.category === category &&
       langCodeOf(item.lang || voiceLang(item)) === code,
@@ -67,9 +64,8 @@ export const planFallbackFill = (options: {
   pool: readonly TTSRolePoolItem[];
   voices: readonly FallbackVoice[];
   lang: string;
-  groupEnabled?: Record<string, boolean>;
 }): FallbackFillPlan => {
-  const { pool, voices, lang, groupEnabled } = options;
+  const { pool, voices, lang } = options;
   const code = langCodeOf(lang);
   if (!code) return { items: [], skipped: [] };
 
@@ -85,11 +81,7 @@ export const planFallbackFill = (options: {
   const skipped: FallbackFillSkip[] = [];
 
   for (const category of FALLBACKS) {
-    if (!isPoolGroupEnabled(groupEnabled, code, category)) {
-      skipped.push({ category, reason: 'group-off' });
-      continue;
-    }
-    if (hasEnabledFallback(pool, category, code)) continue;
+    if (hasFallback(pool, category, code)) continue;
     // 旁白 reads every non-dialogue sentence, so a male voice is the safer
     // default for the books this ships for.
     const preferred = candidates.filter((item) => item.gender === 'male');
@@ -108,7 +100,6 @@ export const planFallbackFill = (options: {
       gender: (picked.gender as TTSRolePoolItem['gender']) ?? '',
       lang: code,
       category,
-      enabled: true,
       // Written by an automatic step, so a later pass may replace it.
       source: 'rule' as TTSRoleVoiceSource,
     });

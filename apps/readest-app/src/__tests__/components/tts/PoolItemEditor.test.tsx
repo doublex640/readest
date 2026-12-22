@@ -49,7 +49,6 @@ const baseItem = (over: Partial<TTSRolePoolItem> = {}): TTSRolePoolItem => ({
   gender: 'female',
   lang: 'zh',
   category: 'narrator',
-  enabled: true,
   ...over,
 });
 

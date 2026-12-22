@@ -508,7 +508,6 @@ describe('assignRoleVoices', () => {
       gender: 'female',
       lang: 'zh',
       category: 'female',
-      enabled: true,
     },
     {
       engineId: 'edge-tts',
@@ -517,7 +516,6 @@ describe('assignRoleVoices', () => {
       gender: 'female',
       lang: 'zh',
       category: 'female',
-      enabled: true,
     },
     {
       engineId: 'edge-tts',
@@ -526,7 +524,6 @@ describe('assignRoleVoices', () => {
       gender: 'male',
       lang: 'zh',
       category: 'male',
-      enabled: true,
     },
   ];
 
@@ -576,13 +573,19 @@ describe('pool helpers', () => {
     expect(normalized.map((entry) => entry.category).sort()).toEqual(['female', 'male']);
   });
 
-  it('reads the first enabled entry of a bucket, and honours its switch', () => {
+  it('reads the first entry of a bucket and ignores legacy enabled flags (L241)', () => {
     const pool = normalizeRolePool([
-      { engineId: 'edge-tts', voiceUri: 'a', category: 'narrator', lang: 'zh', enabled: true },
-      { engineId: 'edge-tts', voiceUri: 'b', category: 'narrator', lang: 'zh', enabled: true },
+      { engineId: 'edge-tts', voiceUri: 'a', category: 'narrator', lang: 'zh' },
+      {
+        engineId: 'edge-tts',
+        voiceUri: 'b',
+        category: 'narrator',
+        lang: 'zh',
+        enabled: false,
+      },
     ]);
-    expect(poolFallbackVoice(pool, undefined, 'narrator', 'zh')?.voiceUri).toBe('a');
-    expect(poolFallbackVoice(pool, { 'zh|narrator': false }, 'narrator', 'zh')).toBeNull();
+    expect(pool.map((entry) => 'enabled' in entry)).toEqual([false, false]);
+    expect(poolFallbackVoice(pool, 'narrator', 'zh')?.voiceUri).toBe('a');
   });
 
   it('merges tables by name without losing voices', () => {

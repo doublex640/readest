@@ -68,7 +68,6 @@ const item = (voiceUri: string, category: TTSRolePoolItem['category']): TTSRoleP
   gender: 'female',
   lang: 'zh',
   category,
-  enabled: true,
 });
 
 const renderPage = () =>
@@ -76,7 +75,7 @@ const renderPage = () =>
 
 beforeEach(() => {
   useTTSRoleStore.setState({
-    globalConfig: { enabled: true, scope: 'off', pool: [], groupEnabled: {}, tables: [] },
+    globalConfig: { enabled: true, scope: 'off', pool: [], tables: [] },
     bookKey: null,
   } as never);
 });

@@ -47,7 +47,6 @@ const poolItem = (uri: string, age = 'youth'): TTSRolePoolItem =>
     lang: 'zh-CN',
     category: 'female',
     age,
-    enabled: true,
   }) as unknown as TTSRolePoolItem;
 
 describe('v2 export/import format', () => {
@@ -55,7 +54,6 @@ describe('v2 export/import format', () => {
     const { json } = serializeRoleExport(
       [table('哈利')],
       [poolItem('zh-CN-XiaoxiaoNeural')],
-      {},
       prompts(),
     );
     const parsed = JSON.parse(json);
@@ -72,7 +70,6 @@ describe('v2 export/import format', () => {
       exportedAt: '',
       exportedBy: 'Readest',
       pool: [],
-      groupEnabled: {},
       tables: [],
     });
     const parsed = parseRoleExport(v1);
@@ -81,11 +78,11 @@ describe('v2 export/import format', () => {
   });
 
   test('system prompts: non-empty overwrites, empty is skipped', () => {
-    const { json } = serializeRoleExport([], [], {}, prompts());
+    const { json } = serializeRoleExport([], [], prompts());
     const parsed = parseRoleExport(json);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
-    const applied = applyRoleImport(parsed.payload, { tables: [], pool: [], groupEnabled: {} });
+    const applied = applyRoleImport(parsed.payload, { tables: [], pool: [] });
     expect(applied.systemPrompts).toEqual({
       create: 'CREATE-SYS',
       gender: 'GENDER-SYS',
@@ -96,13 +93,12 @@ describe('v2 export/import format', () => {
   });
 
   test('user prompts: same name in two steps stay separate; clash gets an incrementing suffix', () => {
-    const { json } = serializeRoleExport([], [], {}, prompts());
+    const { json } = serializeRoleExport([], [], prompts());
     const parsed = parseRoleExport(json);
     if (!parsed.ok) return;
     const applied = applyRoleImport(parsed.payload, {
       tables: [],
       pool: [],
-      groupEnabled: {},
       userPrompts: [
         { name: '主角表', prompt: 'local create', kind: 'create', savedAt: 0 },
         { name: '主角表', prompt: 'local speaker', kind: 'speaker', savedAt: 0 },
@@ -123,14 +119,13 @@ describe('v2 export/import format', () => {
     const { json } = serializeRoleExport(
       [table('哈利')],
       [poolItem('zh-CN-XiaoxiaoNeural')],
-      {},
       prompts(),
     );
     const parsed = parseRoleExport(json);
     if (!parsed.ok) return;
     const applied = applyRoleImport(
       parsed.payload,
-      { tables: [], pool: [], groupEnabled: {} },
+      { tables: [], pool: [] },
       { sections: { tables: false, pool: false, prompts: true } },
     );
     expect(applied.tables).toEqual([]);
@@ -141,13 +136,13 @@ describe('v2 export/import format', () => {
   test('tables merge by name, keeping local binding and voices', () => {
     const incoming = table('哈利');
     (incoming.characters[0] as { name: string; aliases: string[] }).aliases = ['哈利波特'];
-    const { json } = serializeRoleExport([incoming], [], {});
+    const { json } = serializeRoleExport([incoming], []);
     const parsed = parseRoleExport(json);
     if (!parsed.ok) return;
     const local = table('哈利');
     const applied = applyRoleImport(
       parsed.payload,
-      { tables: [local], pool: [], groupEnabled: {} },
+      { tables: [local], pool: [] },
       { tables: 'merge' },
     );
     expect(applied.tables).toHaveLength(1);
@@ -156,13 +151,13 @@ describe('v2 export/import format', () => {
   });
 
   test('pool overwrite replaces the local entry wholesale, including age', () => {
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural', 'youth')], {});
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural', 'youth')]);
     const parsed = parseRoleExport(json);
     if (!parsed.ok) return;
     const localOld = poolItem('zh-CN-XiaoxiaoNeural', 'elder');
     const applied = applyRoleImport(
       parsed.payload,
-      { tables: [], pool: [localOld], groupEnabled: {} },
+      { tables: [], pool: [localOld] },
       { pool: 'overwrite' },
     );
     expect(applied.pool).toHaveLength(1);
@@ -171,14 +166,13 @@ describe('v2 export/import format', () => {
   });
 
   test('pool merge keeps the local hand-set age', () => {
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural', 'youth')], {});
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural', 'youth')]);
     const parsed = parseRoleExport(json);
     if (!parsed.ok) return;
     const localOld = poolItem('zh-CN-XiaoxiaoNeural', 'elder');
     const applied = applyRoleImport(parsed.payload, {
       tables: [],
       pool: [localOld],
-      groupEnabled: {},
     });
     expect(applied.pool[0]?.age).toBe('elder');
   });
@@ -198,7 +192,7 @@ describe('voice pool schemes in the export file', () => {
       ...poolItem('private-voice'),
       engineId: 'readest-tts',
     } as TTSRolePoolItem;
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], undefined, {
       poolSchemes: [
         scheme('src-scheme', '常用声音', [
           poolItem('zh-CN-XiaoxiaoNeural'),
@@ -222,12 +216,12 @@ describe('voice pool schemes in the export file', () => {
   });
 
   test('a source without schemes writes no poolSchemes key (v1/v2 files unchanged)', () => {
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {});
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')]);
     expect(JSON.parse(json).poolSchemes).toBeUndefined();
   });
 
   test('import lands schemes as fresh local ids and activates the source active scheme', () => {
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], undefined, {
       poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
       poolSchemeByLang: { '': 'src-scheme' },
     });
@@ -235,7 +229,7 @@ describe('voice pool schemes in the export file', () => {
     if (!parsed.ok) return;
     const applied = applyRoleImport(
       parsed.payload,
-      { tables: [], pool: [], groupEnabled: {}, poolSchemes: [], poolSchemeByLang: {} },
+      { tables: [], pool: [], poolSchemes: [], poolSchemeByLang: {} },
       { sections: { tables: false, pool: true, prompts: false }, pool: 'overwrite' },
     );
     expect(applied.summary.poolSchemesImported).toBe(1);
@@ -251,7 +245,7 @@ describe('voice pool schemes in the export file', () => {
 
   test('a same-name scheme is kept as "(2)" and the active pointer follows it', () => {
     const localScheme = scheme('local-scheme', '常用声音', [poolItem('zh-CN-YunxiNeural')]);
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], undefined, {
       poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
       poolSchemeByLang: { '': 'src-scheme' },
     });
@@ -262,7 +256,6 @@ describe('voice pool schemes in the export file', () => {
       {
         tables: [],
         pool: [],
-        groupEnabled: {},
         poolSchemes: [localScheme],
         poolSchemeByLang: { '': 'local-scheme' },
       },
@@ -276,7 +269,7 @@ describe('voice pool schemes in the export file', () => {
 
   test('pool merge imports schemes without switching the local active pointer', () => {
     const localScheme = scheme('local-scheme', '本地', [poolItem('zh-CN-YunxiNeural')]);
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], undefined, {
       poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
       poolSchemeByLang: { '': 'src-scheme' },
     });
@@ -287,7 +280,6 @@ describe('voice pool schemes in the export file', () => {
       {
         tables: [],
         pool: [],
-        groupEnabled: {},
         poolSchemes: [localScheme],
         poolSchemeByLang: { '': 'local-scheme' },
       },
@@ -299,7 +291,7 @@ describe('voice pool schemes in the export file', () => {
   });
 
   test('skipping the pool section leaves local schemes untouched', () => {
-    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], undefined, {
       poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
     });
     const parsed = parseRoleExport(json);
@@ -307,7 +299,7 @@ describe('voice pool schemes in the export file', () => {
     const localScheme = scheme('local-scheme', '本地', [poolItem('zh-CN-YunxiNeural')]);
     const applied = applyRoleImport(
       parsed.payload,
-      { tables: [], pool: [], groupEnabled: {}, poolSchemes: [localScheme] },
+      { tables: [], pool: [], poolSchemes: [localScheme] },
       { sections: { tables: false, pool: false, prompts: false } },
     );
     expect(applied.summary.poolSchemesImported).toBe(0);

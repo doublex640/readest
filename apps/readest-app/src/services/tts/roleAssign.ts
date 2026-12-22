@@ -17,7 +17,6 @@ import { aiAssignVoices, aiUsable } from './roleAi';
 import { zeroDialogueIdsOf } from './roleCleanup';
 import {
   assignRoleVoices,
-  isPoolGroupEnabled,
   isProtectedVoice,
   poolItemGender,
   voiceForLang,
@@ -63,7 +62,6 @@ export interface VoiceAssignOptions {
   lang: string;
   /** Pool-wide switch: when on, one voice may serve several characters. */
   avoidRepeat: boolean;
-  groupEnabled?: Record<string, boolean>;
   aiSettings?: AISettings | null;
   bookPrompt?: string;
   /**
@@ -83,7 +81,6 @@ const langCodeOf = (value: string): string =>
 export const assignablePoolOf = (
   pool: readonly TTSRolePoolItem[],
   lang: string,
-  groupEnabled?: Record<string, boolean>,
 ): TTSRolePoolItem[] => {
   const code = langCodeOf(lang);
   const out: TTSRolePoolItem[] = [];
@@ -92,11 +89,10 @@ export const assignablePoolOf = (
   // list is deduped by voice, keeping the first row the pool lists.
   const seen = new Set<string>();
   for (const item of pool) {
-    if (!item.enabled || !item.voiceUri) continue;
+    if (!item.voiceUri) continue;
     if (item.category !== 'female' && item.category !== 'male') continue;
     const itemCode = langCodeOf(item.lang || voiceLang(item) || '');
     if (code && itemCode !== code) continue;
-    if (groupEnabled && !isPoolGroupEnabled(groupEnabled, itemCode, item.category)) continue;
     const key = `${item.engineId}\u0000${item.voiceUri}`;
     if (seen.has(key)) continue;
     seen.add(key);
@@ -108,18 +104,9 @@ export const assignablePoolOf = (
 export const planVoiceAssignments = async (
   options: VoiceAssignOptions,
 ): Promise<VoiceAssignPlan> => {
-  const {
-    tables,
-    pool,
-    lang,
-    avoidRepeat,
-    groupEnabled,
-    aiSettings,
-    bookPrompt,
-    overwrite = false,
-  } = options;
+  const { tables, pool, lang, avoidRepeat, aiSettings, bookPrompt, overwrite = false } = options;
   const code = langCodeOf(lang);
-  const candidates = assignablePoolOf(pool, lang, groupEnabled);
+  const candidates = assignablePoolOf(pool, lang);
   const entries: VoiceAssignment[] = [];
   const usedByLang = new Map<string, Set<string>>();
   // A voice already on a character stays where the user put it, but it still
@@ -245,7 +232,6 @@ export const planVoiceAssignments = async (
     const result = assignRoleVoices(table, pool, {
       lang,
       avoidRepeat,
-      groupEnabled,
       used: usedByLang,
       overwrite,
     });

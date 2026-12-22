@@ -165,7 +165,6 @@ export const useVoiceAssign = (options: {
             pool: state.globalConfig.pool ?? [],
             lang,
             avoidRepeat: state.globalConfig.allowRepeatVoices !== true,
-            groupEnabled: state.globalConfig.groupEnabled,
             aiSettings: useSettingsStore.getState().settings?.aiSettings,
             bookPrompt: state.userPromptOf('voice'),
             overwrite,
@@ -236,7 +235,6 @@ export const useVoiceAssign = (options: {
                 gender: item.voice.gender,
                 age: voiceAgeOf(item.engineId, item.voice.id),
               })),
-              groupEnabled: state.globalConfig.groupEnabled,
             });
             for (const entry of filled.added) {
               addedAll.push(entry);

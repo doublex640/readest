@@ -593,13 +593,12 @@ export interface TTSRolePoolItem extends TTSRoleVoice {
   gender: TTSRoleGender;
   lang: string;
   category: TTSRolePoolCategory;
-  enabled: boolean;
 }
 
 /**
  * LOCAL CUSTOMIZATION (not upstream): a saved 「声音方案」 — one named snapshot
  * of a SINGLE language's voice pool (旁白 / 候选声音组 / 默认声音组 / 通用对白),
- * in pool order, with every entry's category, style and enable flag.
+ * in pool order, with every entry's category and style.
  *
  * Switching schemes replaces that language's pool entries and nothing else:
  * the character tables — and every voice already handed to a character — stay
@@ -751,8 +750,6 @@ export interface TTSRoleVoicesConfig {
   // The voice pool. One global copy; a book-level config only mirrors whatever
   // it was handed, and every read goes through the global one.
   pool?: TTSRolePoolItem[];
-  // Pool group switches keyed `lang|category`; an absent key means enabled.
-  groupEnabled?: Record<string, boolean>;
   // LOCAL CUSTOMIZATION (not upstream): saved pool schemes, library-wide. Each
   // one holds a SINGLE language's entries (`TTSPoolScheme.lang`), and
   // `poolSchemeByLang` remembers which scheme a language is currently on.
@@ -805,7 +802,7 @@ export interface TTSRoleVoicesConfig {
   assignOverwriteVoices?: boolean;
   // LOCAL CUSTOMIZATION (L239): which pool entry each fallback bucket speaks,
   // keyed by the language's primary code then the bucket. Absent everywhere =
-  // the pool's first enabled entry of the bucket (the pre-L239 rule), so data
+  // the pool's first entry of the bucket (the pre-L239 rule), so data
   // written before this field still resolves to the same voice. The pick lives
   // OUTSIDE the pool array on purpose: promoting the chosen entry used to
   // reorder the pool, which reshuffled every dropdown mid-use.

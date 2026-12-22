@@ -27,7 +27,6 @@ const voice = (over: Partial<TTSRolePoolItem>): TTSRolePoolItem => ({
   gender: '',
   lang: 'zh',
   category: 'male',
-  enabled: true,
   ...over,
 });
 

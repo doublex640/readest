@@ -21,7 +21,6 @@ const poolEntry = (over: Partial<TTSRolePoolItem>): TTSRolePoolItem => ({
   gender: 'female',
   lang: 'zh',
   category: 'female',
-  enabled: true,
   ...over,
 });
 

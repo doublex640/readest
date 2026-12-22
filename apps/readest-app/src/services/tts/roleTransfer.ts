@@ -18,8 +18,10 @@ import {
 // - Only the six shared engines travel. Readest-only engines (readest-tts,
 //   custom-tts, …) are skipped on export AND on import, and counted so the
 //   toast can say "N entries stayed behind" instead of data vanishing quietly.
-// - The pool merges by engineId|voiceUri|category; for an existing entry the
-//   enabled flag follows the file, everything else stays local.
+// - The pool merges by engineId|voiceUri|category; in 'merge' mode an existing
+//   entry stays local, in 'overwrite' the file's entry replaces it.
+//   L241: pool switches are gone; the legacy `enabled` / `groupEnabled` keys
+//   in old files are ignored on import and never written on export.
 // - Tables are matched by title: the same title overwrites the local table's
 //   characters (keeping its binding), a new title lands on the current book.
 
@@ -89,7 +91,8 @@ export interface RoleExportPayload {
   exportedAt: string;
   exportedBy: string;
   pool: unknown[];
-  groupEnabled: Record<string, boolean>;
+  // Removed in L241 (pool switches); accepted from older files and ignored.
+  groupEnabled?: Record<string, boolean>;
   tables: unknown[];
   prompts?: ExportedPrompts;
   poolSchemes?: ExportedPoolSchemes;
@@ -150,7 +153,6 @@ const poolItemToExport = (item: TTSRolePoolItem): Record<string, unknown> => ({
   // v2: carry the hand-set age so a 'overwrite' import can truly replace
   // the local entry. Older/other-side readers ignore the extra key.
   ...(item.age ? { age: item.age } : {}),
-  enabled: item.enabled !== false,
 });
 
 export interface SerializeSchemeSource {
@@ -161,7 +163,6 @@ export interface SerializeSchemeSource {
 export const serializeRoleExport = (
   tables: TTSRoleTable[],
   pool: TTSRolePoolItem[],
-  groupEnabled: Record<string, boolean> | undefined,
   prompts?: ExportedPrompts,
   schemes?: SerializeSchemeSource,
 ): SerializeRoleResult => {
@@ -219,12 +220,6 @@ export const serializeRoleExport = (
       }
     : undefined;
 
-  // Only the switched-off groups travel: an absent key means enabled.
-  const exportedGroups: Record<string, boolean> = {};
-  for (const [key, value] of Object.entries(groupEnabled || {})) {
-    if (value === false) exportedGroups[key] = false;
-  }
-
   const exportedTables = tables.map((table) => ({
     id: table.id,
     title: table.title,
@@ -241,7 +236,6 @@ export const serializeRoleExport = (
     exportedAt: new Date().toISOString(),
     exportedBy: 'Readest',
     pool: exportedPool,
-    groupEnabled: exportedGroups,
     tables: exportedTables,
     // Only include `prompts` when the caller supplied it: a plain v1-shaped
     // export stays byte-for-byte compatible with the interop counterpart.
@@ -307,10 +301,6 @@ const onlyreadBackupToInterop = (data: unknown): RoleExportPayload | null => {
     exportedAt: '',
     exportedBy: 'OnlyRead',
     pool: Array.isArray(sections.pool?.rolePool) ? sections.pool!.rolePool : [],
-    groupEnabled:
-      sections.pool?.poolGroupEnabled && typeof sections.pool.poolGroupEnabled === 'object'
-        ? sections.pool.poolGroupEnabled
-        : {},
     tables,
   };
 };
@@ -340,10 +330,8 @@ const characterFromImport = (raw: unknown): TTSRoleCharacter | null => {
 
 export interface RoleImportSummary {
   poolAdded: number;
-  poolEnabledUpdated: number;
   poolOverwritten: number;
   poolSchemesImported: number;
-  groupKeys: number;
   tablesCreated: number;
   tablesOverwritten: number;
   tablesMerged: number;
@@ -356,7 +344,6 @@ export interface RoleImportSummary {
 export interface RoleImportResult {
   tables: TTSRoleTable[];
   pool: TTSRolePoolItem[];
-  groupEnabled: Record<string, boolean>;
   // L223: present when the file carried pool schemes (or the section was
   // skipped, in which case the caller keeps its existing list).
   poolSchemes?: TTSPoolScheme[];
@@ -379,7 +366,6 @@ export const applyRoleImport = (
   current: {
     tables: TTSRoleTable[];
     pool: TTSRolePoolItem[];
-    groupEnabled: Record<string, boolean>;
     userPrompts?: { name: string; prompt: string; kind: PromptKind; savedAt: number }[];
     poolSchemes?: TTSPoolScheme[];
     poolSchemeByLang?: Record<string, string>;
@@ -388,10 +374,8 @@ export const applyRoleImport = (
 ): RoleImportResult => {
   const summary: RoleImportSummary = {
     poolAdded: 0,
-    poolEnabledUpdated: 0,
     poolOverwritten: 0,
     poolSchemesImported: 0,
-    groupKeys: 0,
     tablesCreated: 0,
     tablesOverwritten: 0,
     tablesMerged: 0,
@@ -431,29 +415,12 @@ export const applyRoleImport = (
         summary.poolOverwritten += 1;
         continue;
       }
-      // Default 'merge': only the enabled flag follows the file; the rest is
-      // the local user's data. (v1 behaviour.)
-      if ((existing.enabled !== false) !== (normalized.enabled !== false)) {
-        const flipped = { ...existing, enabled: normalized.enabled !== false };
-        poolByKey.set(key, flipped);
-        const index = nextPool.findIndex((entry) => poolEntryKey(entry) === key);
-        if (index >= 0) nextPool[index] = flipped;
-        summary.poolEnabledUpdated += 1;
-      }
+      // Default 'merge': the local entry is the user's data and stays as-is.
       continue;
     }
     poolByKey.set(key, normalized);
     nextPool.push(normalized);
     summary.poolAdded += 1;
-  }
-
-  const groupEnabled = { ...current.groupEnabled };
-  if (want('pool')) {
-    for (const [key, value] of Object.entries(payload.groupEnabled || {})) {
-      if (value === false) groupEnabled[key] = false;
-      else delete groupEnabled[key];
-      summary.groupKeys += 1;
-    }
   }
 
   // ---- pool schemes (L223) --------------------------------------------------
@@ -660,7 +627,6 @@ export const applyRoleImport = (
   return {
     tables,
     pool: nextPool,
-    groupEnabled,
     ...(nextSchemes ? { poolSchemes: nextSchemes } : {}),
     ...(nextSchemeByLang ? { poolSchemeByLang: nextSchemeByLang } : {}),
     ...(systemPrompts ? { systemPrompts } : {}),

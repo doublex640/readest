@@ -430,7 +430,6 @@
   "Then {{count}} more sections are scanned in the background; you can stop at any time.": "Then {{count}} more sections are scanned in the background; you can stop at any time.",
   "Every other section is already scanned.": "Every other section is already scanned.",
   "Fallback voices are filled first: {{voices}}": "Fallback voices are filled first: {{voices}}",
-  "{{voices}} is switched off in the pool, so it is left empty.": "{{voices}} is switched off in the pool, so it is left empty.",
   "No enabled engine offers a voice for {{voices}}.": "No enabled engine offers a voice for {{voices}}.",
   "This book reads with a global character table. Recognition writes into it, so other books see the result — attach it to this book first.": "This book reads with a global character table. Recognition writes into it, so other books see the result — attach it to this book first.",
   "Characters: {{used}} of {{limit}}; further names are not created.": "Characters: {{used}} of {{limit}}; further names are not created.",

@@ -16,7 +16,6 @@ export const EMPTY_ROLE_FILE: TTSRoleVoicesConfig = {
   scope: 'off',
   table: null,
   pool: [],
-  groupEnabled: {},
   tables: [],
 };
 

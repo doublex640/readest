@@ -4,9 +4,9 @@ import { planFallbackFill } from '@/services/tts/roleFallbackFill';
 
 // LOCAL CUSTOMIZATION (not upstream): narration is topped up before a
 // recognition pass, so the recognised section is audible at once; generic
-// dialogue is deliberately left untouched (L217). The rules matter: a
-// hand-picked fallback is never replaced, and a group the user switched off is
-// reported instead of being quietly re-enabled.
+// dialogue is deliberately left untouched (L217). A hand-picked fallback is
+// never replaced. L241: pool switches are gone, so any entry in the bucket
+// counts — there is no disabled state left to report.
 
 const voices = [
   { engineId: 'edge', voiceUri: 'male-1', name: '云希', gender: 'male', lang: 'zh' },
@@ -21,7 +21,6 @@ const entry = (over: Partial<TTSRolePoolItem>): TTSRolePoolItem => ({
   gender: 'female',
   lang: 'zh',
   category: 'dialogue',
-  enabled: true,
   ...over,
 });
 
@@ -44,7 +43,7 @@ describe('planFallbackFill', () => {
     expect(plan.skipped).toEqual([]);
   });
 
-  it('leaves an existing enabled fallback alone', () => {
+  it('leaves an existing fallback alone', () => {
     const plan = planFallbackFill({
       pool: [
         entry({ category: 'narrator', voiceUri: 'picked-narrator' }),
@@ -56,24 +55,13 @@ describe('planFallbackFill', () => {
     expect(plan.items).toHaveLength(0);
   });
 
-  it('treats a disabled fallback as missing but does not reuse it', () => {
-    const plan = planFallbackFill({
-      pool: [entry({ category: 'narrator', voiceUri: 'male-1', enabled: false })],
-      voices,
-      lang: 'zh',
-    });
-    expect(plan.items[0]).toMatchObject({ category: 'narrator', voiceUri: 'female-1' });
-  });
-
-  it('respects a group the user switched off', () => {
-    const plan = planFallbackFill({
-      pool: [],
-      voices,
-      lang: 'zh',
-      groupEnabled: { 'zh|narrator': false },
-    });
-    expect(plan.items.map((item) => item.category)).toEqual([]);
-    expect(plan.skipped).toEqual([{ category: 'narrator', reason: 'group-off' }]);
+  it('keeps a fallback entry even when legacy data carried enabled: false', () => {
+    // L241: old files may still hold `enabled: false`; normalization drops the
+    // key and the entry stays usable, so nothing is drawn a second time.
+    const legacy = { ...entry({ category: 'narrator', voiceUri: 'male-1' }), enabled: false };
+    const plan = planFallbackFill({ pool: [legacy as TTSRolePoolItem], voices, lang: 'zh' });
+    expect(plan.items).toHaveLength(0);
+    expect(plan.skipped).toEqual([]);
   });
 
   it('reports no-voice when every engine voice is already in the pool', () => {

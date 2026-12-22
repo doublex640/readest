@@ -50,7 +50,6 @@ const item = (over: Partial<TTSRolePoolItem> = {}): TTSRolePoolItem => ({
   gender: 'female',
   lang: 'zh',
   category: 'female',
-  enabled: true,
   ...over,
 });
 
@@ -59,7 +58,6 @@ const voices = (...pool: TTSRolePoolItem[]) => ({
   scope: 'off',
   table: null,
   pool,
-  groupEnabled: {},
   tables: [],
 });
 
@@ -224,21 +222,6 @@ describe('one voice in several buckets', () => {
     ]);
     useTTSRoleStore.getState().removePoolItem({} as never, 'edge', 'zh-CN-XiaoxiaoNeural', 'male');
     expect(readConfig().pool.map((entry) => entry.category)).toEqual(['narrator']);
-  });
-
-  it('toggles only its own bucket', () => {
-    loaded([
-      item({ gender: 'male', category: 'male' }),
-      item({ gender: 'male', category: 'narrator' }),
-    ]);
-    useTTSRoleStore
-      .getState()
-      .togglePoolItem({} as never, 'edge', 'zh-CN-XiaoxiaoNeural', 'narrator');
-    const enabled = readConfig().pool.map((entry) => [entry.category, entry.enabled]);
-    expect(enabled).toEqual([
-      ['male', true],
-      ['narrator', false],
-    ]);
   });
 
   it('editing into a bucket that already holds the voice merges the two rows', () => {

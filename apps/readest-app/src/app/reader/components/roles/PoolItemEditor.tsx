@@ -15,6 +15,7 @@ import {
   normalizeVoiceAge,
   voiceAgeOf,
 } from '@/services/tts/voiceAge';
+import { voiceGenderOf } from '@/services/tts/voiceGender';
 import { langLabel, type FlatVoice } from './roleUi';
 import RoleSelect from './RoleSelect';
 
@@ -83,7 +84,9 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
   const [engineId, setEngineId] = useState(item.engineId);
   const [voiceUri, setVoiceUri] = useState(item.voiceUri);
   const [query, setQuery] = useState('');
-  const [gender, setGender] = useState<TTSRoleGender>(item.gender);
+  const [gender, setGender] = useState<TTSRoleGender>(
+    voiceGenderOf(item.gender, item.name, item.voiceUri),
+  );
   // Age comes from the reference catalog unless the entry already carries one;
   // an engine the catalog does not cover simply starts empty.
   const [age, setAge] = useState<TTSRoleAge>(
@@ -136,7 +139,7 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
         // The gender row is a filter too, not just entry metadata: 「女声」
         // narrows the list to female voices, 「未分配」 lists everything.
         if (gender === 'female' || gender === 'male') {
-          return voice.voice.gender === gender;
+          return voiceGenderOf(voice.voice.gender, voice.voice.name, voice.voice.id) === gender;
         }
         return true;
       }),
@@ -170,10 +173,11 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
     // Gender is metadata of the voice; carry it over unless the user overrode it
     // afterwards (they still can, the select stays editable). The bucket follows
     // it when the new gender no longer fits the one the editor is on.
-    if (flat.voice.gender === 'female' || flat.voice.gender === 'male') {
-      setGender(flat.voice.gender);
-      if (!poolCategoryAcceptsGender(category, flat.voice.gender)) {
-        setCategory(poolCategoryForGender(flat.voice.gender));
+    const pickedGender = voiceGenderOf(flat.voice.gender, flat.voice.name, flat.voice.id);
+    if (pickedGender === 'female' || pickedGender === 'male') {
+      setGender(pickedGender);
+      if (!poolCategoryAcceptsGender(category, pickedGender)) {
+        setCategory(poolCategoryForGender(pickedGender));
       }
     }
     // Age follows the voice the same way; '' means the catalog has no answer.
@@ -207,7 +211,7 @@ const PoolItemEditor: React.FC<PoolItemEditorProps> = ({
       engineId,
       voiceUri,
       name: flat.voice.name,
-      gender,
+      gender: gender || voiceGenderOf('', flat.voice.name, flat.voice.id),
       age,
       lang: nextLang,
       category,

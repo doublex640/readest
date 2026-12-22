@@ -16,6 +16,7 @@ import type {
   TTSUserPromptKind,
 } from '@/types/book';
 import { normalizeVoiceAge, voiceAgeOf } from './voiceAge';
+import { voiceGenderOf } from './voiceGender';
 import { sanitizeAliases } from './roleAliases';
 import { zeroDialogueIdsOf } from './roleCleanup';
 
@@ -84,18 +85,6 @@ export interface RoleVoiceSource {
   // Changes whenever anything in the tables or the pool does.
   signature: string;
 }
-
-export const rolePoolGroupKey = (lang: string, category: string): string =>
-  `${String(lang ?? '')}|${String(category ?? '')}`;
-
-export const isPoolGroupEnabled = (
-  groupEnabled: Record<string, boolean> | undefined,
-  lang: string,
-  category: string,
-): boolean => {
-  const map = groupEnabled && typeof groupEnabled === 'object' ? groupEnabled : {};
-  return map[rolePoolGroupKey(lang, category)] !== false;
-};
 
 export const makeRoleId = (): string =>
   typeof globalThis.crypto?.randomUUID === 'function'
@@ -234,7 +223,14 @@ export const normalizeRolePool = (pool: unknown): TTSRolePoolItem[] => {
       engineId: String(item.engineId),
       voiceUri: String(item.voiceUri),
       name: String(item.name || item.voiceUri),
-      gender: normalizeGender(item.gender),
+      // Gender the catalog left blank (豆包 `BV*_streaming`, e.g. 「傲娇阿姨」)
+      // is read from the name / id once, here, so existing saved entries pick
+      // it up on load instead of staying without a mark forever.
+      gender: voiceGenderOf(
+        normalizeGender(item.gender),
+        String(item.name || ''),
+        String(item.voiceUri),
+      ),
       lang: String(item.lang || voiceLang({ voiceUri: String(item.voiceUri) }) || ''),
       category,
       ...(item.style ? { style: String(item.style) } : {}),
@@ -248,7 +244,6 @@ export const normalizeRolePool = (pool: unknown): TTSRolePoolItem[] => {
               voiceAgeOf(String(item.engineId), String(item.voiceUri)),
           }
         : {}),
-      enabled: item.enabled !== false,
     });
   }
   return out;
@@ -294,13 +289,12 @@ const samePoolEntry = (a: TTSRolePoolItem, b: TTSRolePoolItem): boolean =>
   a.name === b.name &&
   a.gender === b.gender &&
   a.category === b.category &&
-  (a.enabled !== false) === (b.enabled !== false) &&
   (a.style ?? '') === (b.style ?? '') &&
   (a.styleDegree ?? '') === (b.styleDegree ?? '') &&
   (a.age ?? '') === (b.age ?? '');
 
-// Order counts: the first enabled entry of a bucket is the one that speaks, so
-// a reorder is a real change even when the set is identical.
+// Order counts: the first entry of a bucket is the one that speaks, so a
+// reorder is a real change even when the set is identical.
 export const poolSchemeItemsEqual = (
   a: readonly TTSRolePoolItem[],
   b: readonly TTSRolePoolItem[],
@@ -447,7 +441,6 @@ export const createEmptyRoleConfig = (): TTSRoleVoicesConfig => ({
   scope: 'off',
   table: null,
   pool: [],
-  groupEnabled: {},
   tables: [],
 });
 
@@ -529,10 +522,6 @@ export const normalizeRoleConfig = (
   raw: Partial<TTSRoleVoicesConfig> | undefined | null,
 ): TTSRoleVoicesConfig => {
   const scope = raw?.scope === 'book' || raw?.scope === 'global' ? raw.scope : 'off';
-  const groupEnabled: Record<string, boolean> = {};
-  for (const [key, value] of Object.entries(raw?.groupEnabled || {})) {
-    if (value === false) groupEnabled[key] = false;
-  }
   // Schemes are library-wide but each one belongs to one language; the pointer
   // map is pruned against the list, so a deleted scheme can never leave the
   // picker claiming one that is no longer there.
@@ -543,7 +532,6 @@ export const normalizeRoleConfig = (
     scope,
     table: normalizeRoleTable(raw?.table ?? null),
     pool: normalizeRolePool(raw?.pool),
-    groupEnabled,
     ...(poolSchemes.length ? { poolSchemes } : {}),
     ...(Object.keys(poolSchemeByLang).length ? { poolSchemeByLang } : {}),
     tables: (Array.isArray(raw?.tables) ? raw.tables : [])
@@ -947,7 +935,6 @@ export const assignRoleVoices = (
     lang?: string;
     avoidRepeat?: boolean;
     categories?: readonly TTSRolePoolCategory[];
-    groupEnabled?: Record<string, boolean>;
     used?: Map<string, Set<string>>;
     /** Replace hand-picked voices too (the assignment page's switch). */
     overwrite?: boolean;
@@ -957,18 +944,12 @@ export const assignRoleVoices = (
     lang = '',
     avoidRepeat = true,
     categories,
-    groupEnabled,
     used: usedByLang,
     overwrite = false,
   } = options;
   const allowed = new Set(categories?.length ? categories : ['female', 'male']);
-  const usable = pool.filter((item) => {
-    if (!item.enabled || !item.voiceUri) return false;
-    if (!allowed.has(item.category)) return false;
-    const code = item.lang || voiceLang(item);
-    if (groupEnabled && !isPoolGroupEnabled(groupEnabled, code, item.category)) return false;
-    return true;
-  });
+  // L241: pool switches are gone — every entry in the pool is usable.
+  const usable = pool.filter((item) => !!item.voiceUri && allowed.has(item.category));
   const byLang = new Map<string, TTSRolePoolItem[]>();
   for (const item of usable) {
     const code = item.lang || voiceLang(item) || '_';
@@ -1106,12 +1087,11 @@ export const mergeRoleTables = (
 };
 
 // The fallback voice for a bucket in a language. An explicit pick
-// (`fallbackPicks`, L239) wins when the entry is still in the pool and enabled;
-// otherwise the first enabled entry counts, so ordering inside a bucket stays
-// meaningful without ever being rewritten by a pick.
+// (`fallbackPicks`, L239) wins when the entry is still in the pool; otherwise
+// the first entry counts, so ordering inside a bucket stays meaningful without
+// ever being rewritten by a pick. L241: every entry in the pool is usable.
 export const poolFallbackVoice = (
   pool: readonly TTSRolePoolItem[],
-  groupEnabled: Record<string, boolean> | undefined,
   category: TTSRolePoolCategory,
   lang: string,
   picks?: TTSRoleVoicesConfig['fallbackPicks'],
@@ -1120,12 +1100,10 @@ export const poolFallbackVoice = (
     .split('-')[0]!
     .toLowerCase();
   if (!code) return null;
-  if (!isPoolGroupEnabled(groupEnabled, code, category)) return null;
   const pick = picks?.[code]?.[category];
   if (pick) {
     const hit = pool.find(
       (item) =>
-        item.enabled !== false &&
         !!item.voiceUri &&
         item.engineId === pick.engineId &&
         item.voiceUri === pick.voiceUri &&
@@ -1136,7 +1114,7 @@ export const poolFallbackVoice = (
   }
   return (
     pool.find((item) => {
-      if (!item.enabled || !item.voiceUri || item.category !== category) return false;
+      if (!item.voiceUri || item.category !== category) return false;
       return (item.lang || voiceLang(item)) === code;
     }) ?? null
   );

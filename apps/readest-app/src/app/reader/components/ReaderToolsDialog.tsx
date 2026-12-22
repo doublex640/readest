@@ -94,8 +94,6 @@ const importSummaryText = (
   if (summary.charactersImported)
     parts.push(_('{{count}} characters imported', { count: summary.charactersImported }));
   if (summary.poolAdded) parts.push(_('{{count}} pool voices added', { count: summary.poolAdded }));
-  if (summary.poolEnabledUpdated)
-    parts.push(_('{{count}} pool toggles updated', { count: summary.poolEnabledUpdated }));
   if (summary.poolSchemesImported)
     parts.push(_('{{count}} pool schemes imported', { count: summary.poolSchemesImported }));
   if (summary.skippedEngines)
@@ -217,7 +215,6 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
     const result = serializeRoleExport(
       store.globalConfig.tables ?? [],
       store.globalConfig.pool ?? [],
-      store.globalConfig.groupEnabled,
       prompts,
       {
         poolSchemes: store.globalConfig.poolSchemes,

@@ -12,6 +12,7 @@
 
 import type { TTSRoleAge, TTSRolePoolItem } from '@/types/book';
 import { VOICE_AGES } from './voiceAge';
+import { voiceGenderOf } from './voiceGender';
 
 const GENDERS = ['female', 'male'] as const;
 
@@ -32,8 +33,6 @@ export interface PoolRandomOptions {
   pool: readonly TTSRolePoolItem[];
   /** Voices loaded for this page, i.e. what the enabled engines offer. */
   voices: readonly PoolRandomVoice[];
-  /** `lang|category` switches; a disabled candidate group is left alone. */
-  groupEnabled?: Record<string, boolean>;
 }
 
 export interface PoolRandomResult {
@@ -68,7 +67,7 @@ const shuffle = <T>(items: T[]): T[] => {
 };
 
 export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => {
-  const { lang, target, pool, voices, groupEnabled } = options;
+  const { lang, target, pool, voices } = options;
   const code = langCodeOf(lang);
 
   const want = Math.max(1, Math.min(8, Math.round(Number(target) || 2)));
@@ -86,7 +85,6 @@ export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => 
 
   for (const gender of GENDERS) {
     const category = gender;
-    if (groupEnabled?.[`${code}|${category}`] === false) continue;
     for (const age of ages) {
       if (hasAges && !age) continue;
       const have = existing.filter(
@@ -96,7 +94,7 @@ export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => 
       if (need <= 0) continue;
       const available = voices.filter(
         (voice) =>
-          voice.gender === gender &&
+          voiceGenderOf(voice.gender, voice.name, voice.voiceUri) === gender &&
           (voice.age || '') === age &&
           !present.has(`${voice.engineId}\u0000${voice.voiceUri}`),
       );
@@ -110,7 +108,6 @@ export const randomFillPool = (options: PoolRandomOptions): PoolRandomResult => 
           ...(age ? { age } : {}),
           lang: code,
           category,
-          enabled: true,
         });
         present.add(`${voice.engineId}\u0000${voice.voiceUri}`);
       }
@@ -136,7 +133,6 @@ export interface MissingBucketsOptions {
   pool: readonly TTSRolePoolItem[];
   /** Voices the enabled engines offer for this page. */
   voices: readonly PoolRandomVoice[];
-  groupEnabled?: Record<string, boolean>;
 }
 
 /**
@@ -153,7 +149,7 @@ export interface MissingBucketsOptions {
  *    with how many could be filled.
  */
 export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomResult => {
-  const { lang, needs, pool, voices, groupEnabled } = options;
+  const { lang, needs, pool, voices } = options;
   const code = langCodeOf(lang);
 
   const present = new Set(pool.map((item) => `${item.engineId}\u0000${item.voiceUri}`));
@@ -178,17 +174,13 @@ export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomRe
       continue;
     }
     const category = gender;
-    if (groupEnabled?.[`${code}|${category}`] === false) {
-      short.push(`${label}(0/${need})`);
-      continue;
-    }
     // A candidate already in the pool of this band counts towards the need:
     // the plan was short because that voice was already taken by a character,
     // so adding a second copy of it would not help. Draw from voices NOT in
     // the pool only.
     const available = voices.filter(
       (voice) =>
-        voice.gender === gender &&
+        voiceGenderOf(voice.gender, voice.name, voice.voiceUri) === gender &&
         (voice.age || '') === age &&
         !present.has(`${voice.engineId}\u0000${voice.voiceUri}`),
     );
@@ -202,7 +194,6 @@ export const fillMissingBuckets = (options: MissingBucketsOptions): PoolRandomRe
         ...(age ? { age: age as TTSRolePoolItem['age'] } : {}),
         lang: code,
         category,
-        enabled: true,
       });
       present.add(`${voice.engineId}\u0000${voice.voiceUri}`);
     }

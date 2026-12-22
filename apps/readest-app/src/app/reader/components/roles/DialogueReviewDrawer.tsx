@@ -57,7 +57,7 @@ export const useChapterDialogue = (
       // while 「本书启用多角色朗读」 is off, so the switch never hides answers.
       config = getActiveRoleVoiceConfig(bookKey, { ignoreEnabled: true });
     } catch {
-      config = { enabled: false, tables: [], pool: [], groupEnabled: {} };
+      config = { enabled: false, tables: [], pool: [] };
     }
     // L190: a row must show a character the table actually has. Stored answers
     // are resolved the same way playback resolves them (alias → owning card,

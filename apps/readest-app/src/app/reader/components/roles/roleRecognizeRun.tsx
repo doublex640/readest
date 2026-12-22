@@ -286,7 +286,6 @@ export const useRoleRecognize = (options: {
         pool: state.globalConfig.pool ?? [],
         voices: voiceCandidates(groups, lang),
         lang,
-        groupEnabled: state.globalConfig.groupEnabled,
       }),
       globalTable: table && table.scope === 'global' ? table : null,
       cap: { used: table?.characters.length ?? 0, limit: maxCharactersOf() },
@@ -413,7 +412,6 @@ export const useRoleRecognize = (options: {
           pool: store.globalConfig.pool ?? [],
           voices: voiceCandidates(groups, lang),
           lang,
-          groupEnabled: store.globalConfig.groupEnabled,
         });
         if (fill.items.length) store.addPoolItems(envConfig, fill.items);
         fallbackNote = fill.items.length
@@ -1241,9 +1239,6 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
   const fixed = plan.fallback.items.map((item) =>
     _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'),
   );
-  const offGroups = plan.fallback.skipped
-    .filter((item) => item.reason === 'group-off')
-    .map((item) => _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'));
   const noVoice = plan.fallback.skipped
     .filter((item) => item.reason === 'no-voice')
     .map((item) => _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'));
@@ -1272,13 +1267,6 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
             {fixed.length > 0 && (
               <li>
                 {_('Fallback voices are filled first: {{voices}}', { voices: fixed.join('、') })}
-              </li>
-            )}
-            {offGroups.length > 0 && (
-              <li className='text-warning'>
-                {_('{{voices}} is switched off in the pool, so it is left empty.', {
-                  voices: offGroups.join('、'),
-                })}
               </li>
             )}
             {noVoice.length > 0 && (

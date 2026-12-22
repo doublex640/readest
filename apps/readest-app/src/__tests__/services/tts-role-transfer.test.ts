@@ -134,7 +134,7 @@ describe('role table registry (v2)', () => {
 });
 
 describe('interop import/export', () => {
-  it('round-trips pool, groups and tables', () => {
+  it('round-trips pool and tables', () => {
     const pool = normalizeRolePool([
       { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoxiaoNeural', name: '晓晓', category: 'female' },
       { engineId: 'readest-tts', voiceUri: 'private-voice', name: '私有', category: 'female' },
@@ -143,10 +143,7 @@ describe('interop import/export', () => {
       makeTable('书表', 'book-1'),
       { ...makeTable('全局表'), scope: 'global' as const },
     ];
-    const { json, skippedEngines } = serializeRoleExport(tables, pool, {
-      'zh|female': false,
-      'zh|male': true,
-    });
+    const { json, skippedEngines } = serializeRoleExport(tables, pool);
     expect(skippedEngines).toBe(1);
 
     const parsed = parseRoleExport(json);
@@ -155,14 +152,15 @@ describe('interop import/export', () => {
 
     // Fresh import on an empty store: tables land UNBOUND and parked — the
     // user attaches the ones that really belong to this book.
-    const applied = applyRoleImport(parsed.payload, { tables: [], pool: [], groupEnabled: {} });
+    const applied = applyRoleImport(parsed.payload, { tables: [], pool: [] });
     expect(applied.summary.tablesCreated).toBe(2);
     expect(applied.summary.poolAdded).toBe(1);
     expect(applied.summary.skippedEngines).toBe(0);
     expect(applied.pool[0]!.engineId).toBe('edge-tts');
-    expect(applied.groupEnabled['zh|female']).toBe(false);
-    // `true` (absent-semantics) keys delete instead of persisting.
-    expect(applied.groupEnabled['zh|male']).toBeUndefined();
+    // L241: pool switches are gone — neither the export nor the import writes
+    // `enabled` / `groupEnabled` anymore.
+    expect(JSON.parse(json).groupEnabled).toBeUndefined();
+    expect('enabled' in applied.pool[0]!).toBe(false);
     for (const table of applied.tables) {
       expect(table.bookKey).toBe('');
       expect(table.enabled).toBe(false);
@@ -173,7 +171,7 @@ describe('interop import/export', () => {
     expect(activeRoleTables(applied.tables, 'book-9')).toEqual([]);
   });
 
-  it('overwrites a same-title table keeping its binding, and flips pool enabled flags', () => {
+  it('overwrites a same-title table keeping its binding, and keeps local pool entries on merge', () => {
     const pool = normalizeRolePool([
       { engineId: 'edge-tts', voiceUri: 'zh-CN-XiaoxiaoNeural', name: '晓晓', category: 'female' },
     ]);
@@ -184,25 +182,19 @@ describe('interop import/export', () => {
       zh: { engineId: 'edge-tts', voiceUri: 'zh-CN-Xiaoyi' },
     };
 
-    const { json } = serializeRoleExport(
-      [incoming],
-      pool.map((item) => ({ ...item, enabled: false })),
-      {},
-    );
+    const { json } = serializeRoleExport([incoming], pool);
     const parsed = parseRoleExport(json);
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    const applied = applyRoleImport(parsed.payload, { tables: [local], pool, groupEnabled: {} });
+    const applied = applyRoleImport(parsed.payload, { tables: [local], pool });
     expect(applied.summary.tablesOverwritten).toBe(1);
     expect(applied.summary.tablesCreated).toBe(0);
     const merged = applied.tables[0]!;
     expect(merged.bookKey).toBe('book-1');
     expect(merged.characters[0]!.voiceByLang['zh']?.voiceUri).toBe('zh-CN-Xiaoyi');
-    expect(applied.summary.poolEnabledUpdated).toBe(1);
-    expect(applied.pool[0]!.enabled).toBe(false);
-    // Name and category stay local on an existing pool entry.
-    expect(applied.pool[0]!.name).toBe('晓晓');
+    // Merge leaves the local pool entry exactly as it is.
+    expect(applied.pool[0]).toBe(pool[0]);
   });
 
   it('keeps exactly one enabled book table per book (attach / re-enable park the rest)', () => {
@@ -322,12 +314,11 @@ describe('interop import/export', () => {
     expect(parsed.ok).toBe(true);
     if (!parsed.ok) return;
 
-    const applied = applyRoleImport(parsed.payload, { tables: [], pool: [], groupEnabled: {} });
+    const applied = applyRoleImport(parsed.payload, { tables: [], pool: [] });
     expect(applied.summary.tablesCreated).toBe(2);
     expect(applied.summary.poolAdded).toBe(1);
     expect(applied.summary.skippedEngines).toBe(1);
     expect(applied.summary.charactersImported).toBe(1);
-    expect(applied.groupEnabled['zh|male']).toBe(false);
     // Imported tables land unbound and parked, not on the current book.
     for (const table of applied.tables) {
       expect(table.bookKey).toBe('');

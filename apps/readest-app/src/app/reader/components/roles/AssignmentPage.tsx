@@ -196,7 +196,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, 
       const ordered = [
         ...items.filter((item) => item.category === 'female' || item.category === 'male'),
         ...items.filter((item) => item.category !== 'female' && item.category !== 'male'),
-      ].filter((item) => item.enabled !== false && item.voiceUri);
+      ].filter((item) => !!item.voiceUri);
       map.set(code, ordered);
     }
     return map;
@@ -209,7 +209,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, 
     for (const [code, items] of poolByLang) {
       const map = new Map<string, TTSRolePoolItem[]>();
       for (const item of items) {
-        if (item.enabled === false || !item.voiceUri) continue;
+        if (!item.voiceUri) continue;
         const list = map.get(item.category) ?? [];
         list.push(item);
         map.set(item.category, list);
@@ -570,7 +570,6 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, 
             {ROLE_FALLBACK_ROWS.map((row) => {
               const item = poolFallbackVoice(
                 globalConfig.pool ?? [],
-                globalConfig.groupEnabled,
                 row.category,
                 fallbackLang,
                 globalConfig.fallbackPicks,

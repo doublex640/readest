@@ -52,7 +52,6 @@ const item = (
   gender: 'female',
   lang: 'zh',
   category,
-  enabled: true,
   ...patch,
 });
 
@@ -62,7 +61,6 @@ const reset = (pool: TTSRolePoolItem[], tables: unknown[] = []) => {
       enabled: true,
       scope: 'off',
       pool,
-      groupEnabled: {},
       tables,
     },
     bookKey: null,
@@ -208,7 +206,6 @@ describe('voice pool schemes', () => {
       gender: 'female',
       lang: 'zh-CN',
       category: 'female',
-      enabled: true,
     };
     const payload = {
       kind: 'tts-role-export',
@@ -216,7 +213,6 @@ describe('voice pool schemes', () => {
       exportedAt: '',
       exportedBy: 'Readest',
       pool: [raw],
-      groupEnabled: {},
       tables: [],
       poolSchemes: {
         schemes: [{ id: 'src-scheme', name: '常用声音', lang: '', savedAt: 1, items: [raw] }],
