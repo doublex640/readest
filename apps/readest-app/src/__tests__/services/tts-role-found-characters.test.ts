@@ -5,6 +5,8 @@ const h = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   saveSettings: vi.fn().mockResolvedValue(undefined),
   bookConfigs: {} as Record<string, unknown>,
+  roleFile: null as unknown,
+  roleFileLoaded: false,
 }));
 
 vi.mock('@/store/settingsStore', () => {
@@ -31,6 +33,12 @@ vi.mock('@/helpers/settings', () => ({
   saveViewSettings: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/services/tts/roleDataFile', async () => {
+  const { makeRoleFileMock } = await import('@/__tests__/helpers/role-file-mock');
+  return makeRoleFileMock(h as never);
+});
+
+import { resetRoleFile } from '@/__tests__/helpers/role-file-mock';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import type { TTSRoleCharacter, TTSRoleTable } from '@/types/book';
 
@@ -51,6 +59,7 @@ const mkCharacter = (name: string, extra: Partial<TTSRoleCharacter> = {}): TTSRo
 });
 
 const setup = (characters: TTSRoleCharacter[]) => {
+  resetRoleFile(h);
   const table: TTSRoleTable = {
     id: 't1',
     title: '对话测试-哈利波特',

@@ -5,7 +5,14 @@ const h = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   saveSettings: vi.fn().mockResolvedValue(undefined),
   bookConfigs: {} as Record<string, unknown>,
+  roleFile: null as unknown,
+  roleFileLoaded: false,
 }));
+
+vi.mock('@/services/tts/roleDataFile', async () => {
+  const { makeRoleFileMock } = await import('@/__tests__/helpers/role-file-mock');
+  return makeRoleFileMock(h as never);
+});
 
 vi.mock('@/store/settingsStore', () => {
   const getState = () => ({
@@ -84,14 +91,15 @@ const tableWith = (): TTSRoleTable => ({
   ],
 });
 
-// Read back what was persisted: every write replaces the whole settings tree,
-// so a snapshot taken before the call would be stale.
+// Read back what was persisted: the global side lives in its own file (L237),
+// and every write replaces the whole document, so a snapshot taken before the
+// call would be stale.
 const readConfig = () =>
-  (h.settings['globalViewSettings'] as { ttsRoleVoices: Record<string, unknown> })
-    .ttsRoleVoices as unknown as { pool: TTSRolePoolItem[]; tables: TTSRoleTable[] };
+  h.roleFile as unknown as { pool: TTSRolePoolItem[]; tables: TTSRoleTable[] };
 
 const loaded = (pool: TTSRolePoolItem[], tables: TTSRoleTable[] = []) => {
-  h.settings = { globalViewSettings: { ttsRoleVoices: { ...voices(...pool), tables } } };
+  h.roleFile = { ...voices(...pool), tables };
+  h.roleFileLoaded = true;
   useTTSRoleStore.getState().load({} as never, KEY);
 };
 

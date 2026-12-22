@@ -6,6 +6,8 @@ const h = vi.hoisted(() => ({
   bookConfigs: {} as Record<string, { viewSettings?: Record<string, unknown> }>,
   saveSettings: vi.fn().mockResolvedValue(undefined),
   saveViewSettings: vi.fn(),
+  roleFile: null as unknown,
+  roleFileLoaded: false,
 }));
 
 vi.mock('@/store/settingsStore', () => {
@@ -40,6 +42,12 @@ vi.mock('@/helpers/settings', () => ({
 }));
 
 import { normalizeRoleConfig } from '@/services/tts/roleStore';
+vi.mock('@/services/tts/roleDataFile', async () => {
+  const { makeRoleFileMock } = await import('@/__tests__/helpers/role-file-mock');
+  return makeRoleFileMock(h as never);
+});
+
+import { resetRoleFile } from '@/__tests__/helpers/role-file-mock';
 import { getActiveRoleVoiceConfig, useTTSRoleStore } from '@/store/ttsRoleStore';
 
 const KEY = `${'b'.repeat(32)}-open1`;
@@ -60,6 +68,7 @@ const freshStore = () => {
 };
 
 beforeEach(() => {
+  resetRoleFile(h);
   // The library default is ON (a pool/tables hub shared by every book). A new
   // book must not inherit it as its own master switch.
   h.settings = {

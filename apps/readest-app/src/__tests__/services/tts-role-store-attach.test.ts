@@ -1,10 +1,12 @@
 // @vitest-environment node
-import { describe, expect, it, vi } from 'vitest';
+import { beforeEach, describe, expect, it, vi } from 'vitest';
 
 const h = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   saveSettings: vi.fn().mockResolvedValue(undefined),
   bookConfigs: {} as Record<string, unknown>,
+  roleFile: null as unknown,
+  roleFileLoaded: false,
 }));
 
 vi.mock('@/store/settingsStore', () => {
@@ -31,6 +33,12 @@ vi.mock('@/helpers/settings', () => ({
   saveViewSettings: vi.fn().mockResolvedValue(undefined),
 }));
 
+vi.mock('@/services/tts/roleDataFile', async () => {
+  const { makeRoleFileMock } = await import('@/__tests__/helpers/role-file-mock');
+  return makeRoleFileMock(h as never);
+});
+
+import { resetRoleFile } from '@/__tests__/helpers/role-file-mock';
 import {
   activeRoleTables,
   attachRoleTableToBook,
@@ -39,6 +47,8 @@ import {
 } from '@/services/tts/roleStore';
 import { getActiveRoleVoiceConfig, useTTSRoleStore } from '@/store/ttsRoleStore';
 import type { TTSRoleTable } from '@/types/book';
+
+beforeEach(() => resetRoleFile(h));
 
 const HASH = '0b21d6a7b08ccc8e385c40bd8b0f36f0';
 // A reader bookKey is `${hash}-${uniqueId()}` and the suffix changes on every
@@ -149,16 +159,16 @@ describe('role tables stay bound across a book reopen', () => {
 
   it('load -> attach -> reopen with a fresh key keeps the binding', () => {
     const foreign = mkTable('t1', '对话测试.txt', OTHER_KEY);
-    h.settings = { globalViewSettings: { ttsRoleVoices: globalVoices([foreign]) } };
+    // Seed the file directly so the store's writes take the synchronous path.
+    h.roleFile = globalVoices([foreign]);
+    h.roleFileLoaded = true;
     h.bookConfigs = { [KEY_OPEN1]: { viewSettings: { ttsRoleVoices: { enabled: true } } } };
 
     useTTSRoleStore.getState().load({} as never, KEY_OPEN1);
     const result = useTTSRoleStore.getState().attachTableToBook({} as never, 't1');
     expect(result.moved).toBe(true);
 
-    const stored = (
-      h.settings['globalViewSettings'] as { ttsRoleVoices: { tables: TTSRoleTable[] } }
-    ).ttsRoleVoices.tables[0]!;
+    const stored = (h.roleFile as { tables: TTSRoleTable[] }).tables[0]!;
     expect(bookHashOf(stored.bookKey)).toBe(HASH);
 
     // Closing the book and opening it again mints a new bookKey.
@@ -224,7 +234,7 @@ describe('speakers travel with the table', () => {
     expect(getActiveRoleVoiceConfig(OTHER_KEY).speakerMap).toBeUndefined();
   });
 
-  it('the pre-migration copy on the book config moves into its table on load', () => {
+  it('the pre-migration copy on the book config moves into its table on load', async () => {
     const legacy = {
       ...mkTable('t1', '本书', KEY_OPEN1),
       speakerMap: undefined,
@@ -245,9 +255,10 @@ describe('speakers travel with the table', () => {
       },
     };
     useTTSRoleStore.getState().load({} as never, KEY_OPEN1);
-    const stored = (
-      h.settings['globalViewSettings'] as { ttsRoleVoices: { tables: TTSRoleTable[] } }
-    ).ttsRoleVoices.tables[0]!;
+    // The first load migrates through the async boot path before the file
+    // write lands; flush it before reading the file back.
+    await new Promise((resolve) => setTimeout(resolve, 0));
+    const stored = (h.roleFile as { tables: TTSRoleTable[] }).tables[0]!;
     expect(stored.speakerMap?.blocks).toEqual([{ core: '你好。', speaker: '哈利' }]);
     expect(useTTSRoleStore.getState().bookConfig.speakerMap).toBeUndefined();
     expect(getActiveRoleVoiceConfig(KEY_OPEN1).speakerMap?.savedAt).toBe(900);

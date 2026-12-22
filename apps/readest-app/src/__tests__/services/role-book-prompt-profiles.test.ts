@@ -5,6 +5,8 @@ const h = vi.hoisted(() => ({
   settings: {} as Record<string, unknown>,
   saveSettings: vi.fn().mockResolvedValue(undefined),
   bookConfigs: {} as Record<string, unknown>,
+  roleFile: null as unknown,
+  roleFileLoaded: false,
 }));
 
 vi.mock('@/store/settingsStore', () => {
@@ -38,6 +40,11 @@ vi.mock('@/helpers/settings', () => ({
     };
   }),
 }));
+
+vi.mock('@/services/tts/roleDataFile', async () => {
+  const { makeRoleFileMock } = await import('@/__tests__/helpers/role-file-mock');
+  return makeRoleFileMock(h as never);
+});
 
 import { bookHashOf } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';

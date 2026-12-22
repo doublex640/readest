@@ -60,21 +60,38 @@ import {
   type RoleExportPayload,
   type RoleImportSummary,
 } from '@/services/tts/roleTransfer';
+import {
+  cachedGlobalRoleData,
+  loadGlobalRoleData,
+  saveGlobalRoleData,
+} from '@/services/tts/roleDataFile';
 
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration configuration.
 //
-// Storage layout (v2, ported from the browser reading plugin):
-//   - the voice pool is ONE global copy (settings.globalViewSettings);
-//   - every character table lives in a global registry
-//     (settings.globalViewSettings.ttsRoleVoices.tables), each carrying its
-//     bookKey / scope / enabled — so the dialog can list other books' tables
-//     without reading their per-book configs from disk;
-//   - each book keeps only the master switch (`enabled`) in its own
-//     viewSettings, plus its legacy v1 fields for a lossless downgrade.
+// Storage layout (v3, L237):
+//   - the GLOBAL side (voice pool, pool schemes, character-table registry,
+//     user prompts) lives in its own file `Data/tts-roles/roles.json` (+
+//     `.bak`), NOT in settings.json — settings.json is rewritten whole on
+//     every unrelated settings save by every window, and one stale-snapshot
+//     save wiped all role data on 2026-12-22. See `roleDataFile.ts`.
+//   - every character table carries its bookKey / scope / enabled, so the
+//     dialog can list other books' tables without reading their per-book
+//     configs from disk;
+//   - each book keeps only the master switch (`enabled`) and its scan ledgers
+//     in its own Books/<hash>/config.json, plus its legacy v1 fields for a
+//     lossless downgrade.
 // Nothing here touches playback: the TTS controller reads the same config
 // through getActiveRoleVoiceConfig() when it needs to.
+//
+// Boot: Providers calls `loadGlobalData` once per window, which reads the file
+// (migrating from settings.json on first run) and fills the cache the sync
+// readers use. Cross-window saves broadcast through `initRoleDataSync`.
 
 const globalConfigOf = (): TTSRoleVoicesConfig =>
+  // The file-backed cache is the truth once loaded; before the boot load has
+  // landed (a dialog opened in the first milliseconds) fall back to the legacy
+  // settings.json field so nothing reads emptier than before this change.
+  cachedGlobalRoleData() ??
   normalizeRoleConfig(useSettingsStore.getState().settings?.globalViewSettings?.ttsRoleVoices);
 
 // The book's persisted config is the truth: its in-memory view settings are
@@ -101,13 +118,17 @@ const bookConfigOf = (bookKey: string | null): TTSRoleVoicesConfig => {
 
 const persistGlobal = (envConfig: EnvConfigType | null, config: TTSRoleVoicesConfig): void => {
   if (!envConfig) return;
-  const { settings, setSettings, saveSettings } = useSettingsStore.getState();
-  const next = {
-    ...settings,
-    globalViewSettings: { ...settings.globalViewSettings, ttsRoleVoices: config },
-  };
-  setSettings(next);
-  void saveSettings(envConfig, next);
+  // L237: the global side persists to its own file, never to settings.json.
+  if (cachedGlobalRoleData() === null) {
+    // The boot load has not landed yet (a dialog opened in the first
+    // milliseconds). Load first, then write, so an empty in-memory global can
+    // never overwrite a populated file.
+    void loadGlobalRoleData(envConfig)
+      .catch(() => {})
+      .then(() => saveGlobalRoleData(envConfig, config));
+    return;
+  }
+  saveGlobalRoleData(envConfig, config);
 };
 
 // `skipGlobal` so a book config never leaks into every other book's settings.
@@ -258,10 +279,16 @@ interface TTSRoleState {
   globalConfig: TTSRoleVoicesConfig;
   bookConfig: TTSRoleVoicesConfig;
   loaded: boolean;
+  /** The roles.json file has been read into `globalConfig` at least once. */
+  globalFileLoaded: boolean;
 
   load: (envConfig: EnvConfigType | null, bookKey: string | null) => void;
   // Re-read both scopes (after an external write, e.g. a settings import).
   refresh: () => void;
+  /** Boot: read the global side from its own file (migrating once). */
+  loadGlobalData: (envConfig: EnvConfigType | null) => Promise<void>;
+  /** Another window saved the file: re-read it. */
+  reloadGlobalData: (envConfig: EnvConfigType | null) => Promise<void>;
 
   setEnabled: (envConfig: EnvConfigType | null, on: boolean) => void;
 
@@ -574,6 +601,7 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   // the switch as on for the few frames before load() reads the book config.
   bookConfig: { ...normalizeRoleConfig(null), enabled: false },
   loaded: false,
+  globalFileLoaded: false,
   scan: null,
   recognize: null,
   runProgress: null,
@@ -624,7 +652,12 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   },
 
   load: (envConfig, bookKey) => {
-    set({ bookKey, ...migrateLegacy(envConfig, bookKey), loaded: true });
+    set({
+      bookKey,
+      ...migrateLegacy(envConfig, bookKey),
+      loaded: true,
+      globalFileLoaded: cachedGlobalRoleData() !== null,
+    });
   },
 
   refresh: () => {
@@ -632,6 +665,27 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     set({ globalConfig: globalConfigOf(), bookConfig: bookConfigOf(bookKey) });
   },
 
+  loadGlobalData: async (envConfig) => {
+    if (!envConfig) return;
+    try {
+      const globalConfig = await loadGlobalRoleData(envConfig);
+      set({ globalConfig, globalFileLoaded: true });
+    } catch (err) {
+      console.warn('Failed to load the role data file:', err);
+    }
+  },
+
+  reloadGlobalData: async (envConfig) => {
+    // Another window wrote the file; re-read it wholesale. Only the global
+    // side changes — book configs are per-book files each window owns.
+    if (!envConfig) return;
+    try {
+      const globalConfig = await loadGlobalRoleData(envConfig);
+      set({ globalConfig, globalFileLoaded: true });
+    } catch (err) {
+      console.warn('Failed to re-read the role data file:', err);
+    }
+  },
   setEnabled: (envConfig, on) => {
     const state = get();
     const bookConfig: TTSRoleVoicesConfig = {
@@ -1554,7 +1608,11 @@ export const getActiveRoleVoiceConfig = (
   speakerMap?: TTSRoleSpeakerMap;
 } => {
   const settings = useSettingsStore.getState().settings;
-  const globalConfig = normalizeRoleConfig(settings?.globalViewSettings?.ttsRoleVoices);
+  // L237: the global side lives in its own file; the boot load fills the
+  // cache, so playback never depends on the dialog having been opened. Before
+  // that load lands, keep the legacy settings.json read as the fallback.
+  const globalConfig =
+    cachedGlobalRoleData() ?? normalizeRoleConfig(settings?.globalViewSettings?.ttsRoleVoices);
   const bookConfig = bookConfigOf(bookKey);
   const pool = globalConfig.pool ?? [];
   const groupEnabled = globalConfig.groupEnabled || {};
@@ -1574,7 +1632,9 @@ export const getActiveRoleVoiceConfig = (
 
   // Once migrated, the registry is the only source. Before the dialog has ever
   // opened, fall back to the v1 mapping so playback still works unchanged.
-  const migrated = Array.isArray(settings?.globalViewSettings?.ttsRoleVoices?.tables);
+  const migrated =
+    cachedGlobalRoleData() !== null ||
+    Array.isArray(settings?.globalViewSettings?.ttsRoleVoices?.tables);
   const tables = migrated
     ? activeRoleTables(globalConfig.tables, bookKey)
     : bookConfig.scope === 'global' && globalConfig.table
