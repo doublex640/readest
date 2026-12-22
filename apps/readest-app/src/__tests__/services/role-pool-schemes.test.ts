@@ -198,4 +198,39 @@ describe('voice pool schemes', () => {
 
     expect(isPoolSchemeDirty(broken, 'zh')).toBe(false);
   });
+
+  it('importRoles writes imported schemes and activates the source active scheme', () => {
+    reset([]);
+    const raw = {
+      engineId: 'edge-tts',
+      voiceUri: 'zh-CN-XiaoxiaoNeural',
+      name: '晓晓',
+      gender: 'female',
+      lang: 'zh-CN',
+      category: 'female',
+      enabled: true,
+    };
+    const payload = {
+      kind: 'tts-role-export',
+      version: 2,
+      exportedAt: '',
+      exportedBy: 'Readest',
+      pool: [raw],
+      groupEnabled: {},
+      tables: [],
+      poolSchemes: {
+        schemes: [{ id: 'src-scheme', name: '常用声音', lang: '', savedAt: 1, items: [raw] }],
+        active: { '': 'src-scheme' },
+      },
+    };
+    store().importRoles(ENV, payload as never, {
+      sections: { tables: false, pool: true, prompts: false },
+      pool: 'overwrite',
+    });
+    const state = store();
+    expect(state.globalConfig.poolSchemes?.map((scheme) => scheme.name)).toEqual(['常用声音']);
+    const id = state.globalConfig.poolSchemeByLang?.[''];
+    expect(id).toBe(state.globalConfig.poolSchemes![0]!.id);
+    expect(isPoolSchemeDirty(state.globalConfig, '')).toBe(false);
+  });
 });

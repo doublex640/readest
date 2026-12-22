@@ -96,6 +96,8 @@ const importSummaryText = (
   if (summary.poolAdded) parts.push(_('{{count}} pool voices added', { count: summary.poolAdded }));
   if (summary.poolEnabledUpdated)
     parts.push(_('{{count}} pool toggles updated', { count: summary.poolEnabledUpdated }));
+  if (summary.poolSchemesImported)
+    parts.push(_('{{count}} pool schemes imported', { count: summary.poolSchemesImported }));
   if (summary.skippedEngines)
     parts.push(_('{{count}} non-portable entries skipped', { count: summary.skippedEngines }));
   return parts.join('，');
@@ -217,6 +219,10 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
       store.globalConfig.pool ?? [],
       store.globalConfig.groupEnabled,
       prompts,
+      {
+        poolSchemes: store.globalConfig.poolSchemes,
+        poolSchemeByLang: store.globalConfig.poolSchemeByLang,
+      },
     );
     const stamp = new Date().toISOString().slice(0, 10).replace(/-/g, '');
     void appService
@@ -281,25 +287,18 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
     }
   };
 
-  // Apply the chosen options. A pool 'overwrite' first snapshots each language's
-  // current pool into a saved scheme, so the user can switch back from the
-  // scheme dropdown — exactly the "delete from pool, not from the library" model.
+  // Apply the chosen options. A pool 'overwrite' first snapshots the current
+  // pool into a saved scheme, so the user can switch back from the scheme
+  // dropdown — exactly the "delete from pool, not from the library" model.
+  // L223: the pool page now uses one all-language scheme (lang ''), so the
+  // snapshot is saved under that same all-language slot; the old per-language
+  // loop created schemes the picker never showed.
   const confirmImport = () => {
     if (!pendingImport) return;
     const { payload, sections, tables, pool } = pendingImport;
-    if (sections.pool && pool === 'overwrite') {
-      const langs = new Set<string>();
-      for (const item of store.globalConfig.pool ?? []) {
-        const lang =
-          String(item.lang || '')
-            .split('-')[0]!
-            .toLowerCase() || 'zh';
-        langs.add(lang);
-      }
-      const stamp = new Date().toISOString().slice(0, 16).replace('T', '-').replace(':', '');
-      for (const lang of langs) {
-        store.savePoolSchemeAs(envConfig, lang, `${_('Before import')}-${stamp}`);
-      }
+    if (sections.pool && pool === 'overwrite' && (store.globalConfig.pool ?? []).length > 0) {
+      const stamp = new Date().toISOString().slice(0, 19).replace('T', '-').replace(/:/g, '');
+      store.savePoolSchemeAs(envConfig, '', `${_('Before import')}-${stamp}`);
     }
     const mode: RoleImportMode = { sections, tables, pool };
     const summary = store.importRoles(envConfig, payload, mode);
@@ -309,6 +308,7 @@ const RoleDataMenu: React.FC<{ setIsDropdownOpen?: (open: boolean) => void }> = 
       summary.charactersImported ||
         summary.poolAdded ||
         summary.poolOverwritten ||
+        summary.poolSchemesImported ||
         summary.tablesCreated ||
         summary.promptsUsers ||
         summary.promptsSystem

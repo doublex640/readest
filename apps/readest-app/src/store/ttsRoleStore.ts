@@ -1442,6 +1442,8 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
         pool: state.globalConfig.pool ?? [],
         groupEnabled: state.globalConfig.groupEnabled ?? {},
         userPrompts: state.globalConfig.userPrompts ?? [],
+        poolSchemes: state.globalConfig.poolSchemes ?? [],
+        poolSchemeByLang: state.globalConfig.poolSchemeByLang ?? {},
       },
       mode,
     );
@@ -1450,6 +1452,9 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       groupEnabled: applied.groupEnabled,
       tables: applied.tables,
     };
+    // L223: voice-pool schemes travel with the pool section.
+    if (applied.poolSchemes) patch.poolSchemes = applied.poolSchemes;
+    if (applied.poolSchemeByLang) patch.poolSchemeByLang = applied.poolSchemeByLang;
     // v2 prompts: fold imported user entries into the global library with fresh
     // ids (applyRoleImport already resolved name clashes to "(N)").
     if (applied.userPrompts?.length) {

@@ -8,7 +8,7 @@ import {
   serializeRoleExport,
   type ExportedPrompts,
 } from '@/services/tts/roleTransfer';
-import type { TTSRolePoolItem, TTSRoleTable } from '@/types/book';
+import type { TTSRolePoolItem, TTSRoleTable, TTSPoolScheme } from '@/types/book';
 
 const prompts = (): ExportedPrompts => ({
   system: {
@@ -181,5 +181,137 @@ describe('v2 export/import format', () => {
       groupEnabled: {},
     });
     expect(applied.pool[0]?.age).toBe('elder');
+  });
+});
+
+// L223: named voice-pool schemes travel with the pool (export -> import).
+describe('voice pool schemes in the export file', () => {
+  const scheme = (
+    id: string,
+    name: string,
+    items: TTSRolePoolItem[],
+    lang = '',
+  ): TTSPoolScheme => ({ id, name, lang, items, savedAt: 123 });
+
+  test('export carries schemes, filters non-portable engines and records the active pointer', () => {
+    const privateItem = {
+      ...poolItem('private-voice'),
+      engineId: 'readest-tts',
+    } as TTSRolePoolItem;
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+      poolSchemes: [
+        scheme('src-scheme', '常用声音', [
+          poolItem('zh-CN-XiaoxiaoNeural'),
+          poolItem('zh-CN-XiaoyiNeural'),
+          privateItem,
+        ]),
+      ],
+      poolSchemeByLang: { '': 'src-scheme' },
+    });
+    const parsed = JSON.parse(json);
+    expect(parsed.poolSchemes.schemes).toHaveLength(1);
+    expect(parsed.poolSchemes.schemes[0]).toMatchObject({
+      id: 'src-scheme',
+      name: '常用声音',
+      lang: '',
+    });
+    expect(
+      parsed.poolSchemes.schemes[0].items.map((item: { voiceUri: string }) => item.voiceUri),
+    ).toEqual(['zh-CN-XiaoxiaoNeural', 'zh-CN-XiaoyiNeural']);
+    expect(parsed.poolSchemes.active).toEqual({ '': 'src-scheme' });
+  });
+
+  test('a source without schemes writes no poolSchemes key (v1/v2 files unchanged)', () => {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {});
+    expect(JSON.parse(json).poolSchemes).toBeUndefined();
+  });
+
+  test('import lands schemes as fresh local ids and activates the source active scheme', () => {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+      poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
+      poolSchemeByLang: { '': 'src-scheme' },
+    });
+    const parsed = parseRoleExport(json);
+    if (!parsed.ok) return;
+    const applied = applyRoleImport(
+      parsed.payload,
+      { tables: [], pool: [], groupEnabled: {}, poolSchemes: [], poolSchemeByLang: {} },
+      { sections: { tables: false, pool: true, prompts: false }, pool: 'overwrite' },
+    );
+    expect(applied.summary.poolSchemesImported).toBe(1);
+    expect(applied.poolSchemes).toHaveLength(1);
+    const imported = applied.poolSchemes![0]!;
+    expect(imported.name).toBe('常用声音');
+    expect(imported.lang).toBe('');
+    expect(imported.items.map((item) => item.voiceUri)).toEqual(['zh-CN-XiaoxiaoNeural']);
+    // A fresh id, so a same-named scheme on the source can never alias a local one.
+    expect(imported.id).not.toBe('src-scheme');
+    expect(applied.poolSchemeByLang?.['']).toBe(imported.id);
+  });
+
+  test('a same-name scheme is kept as "(2)" and the active pointer follows it', () => {
+    const localScheme = scheme('local-scheme', '常用声音', [poolItem('zh-CN-YunxiNeural')]);
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+      poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
+      poolSchemeByLang: { '': 'src-scheme' },
+    });
+    const parsed = parseRoleExport(json);
+    if (!parsed.ok) return;
+    const applied = applyRoleImport(
+      parsed.payload,
+      {
+        tables: [],
+        pool: [],
+        groupEnabled: {},
+        poolSchemes: [localScheme],
+        poolSchemeByLang: { '': 'local-scheme' },
+      },
+      { sections: { tables: false, pool: true, prompts: false }, pool: 'overwrite' },
+    );
+    expect(applied.poolSchemes?.map((item) => item.name)).toEqual(['常用声音', '常用声音 (2)']);
+    const imported = applied.poolSchemes![1]!;
+    expect(applied.poolSchemeByLang?.['']).toBe(imported.id);
+    expect(applied.poolSchemes![0]!.name).toBe('常用声音');
+  });
+
+  test('pool merge imports schemes without switching the local active pointer', () => {
+    const localScheme = scheme('local-scheme', '本地', [poolItem('zh-CN-YunxiNeural')]);
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+      poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
+      poolSchemeByLang: { '': 'src-scheme' },
+    });
+    const parsed = parseRoleExport(json);
+    if (!parsed.ok) return;
+    const applied = applyRoleImport(
+      parsed.payload,
+      {
+        tables: [],
+        pool: [],
+        groupEnabled: {},
+        poolSchemes: [localScheme],
+        poolSchemeByLang: { '': 'local-scheme' },
+      },
+      { sections: { tables: false, pool: true, prompts: false }, pool: 'merge' },
+    );
+    expect(applied.summary.poolSchemesImported).toBe(1);
+    expect(applied.poolSchemes?.map((item) => item.name)).toEqual(['本地', '常用声音']);
+    expect(applied.poolSchemeByLang).toBeUndefined();
+  });
+
+  test('skipping the pool section leaves local schemes untouched', () => {
+    const { json } = serializeRoleExport([], [poolItem('zh-CN-XiaoxiaoNeural')], {}, undefined, {
+      poolSchemes: [scheme('src-scheme', '常用声音', [poolItem('zh-CN-XiaoxiaoNeural')])],
+    });
+    const parsed = parseRoleExport(json);
+    if (!parsed.ok) return;
+    const localScheme = scheme('local-scheme', '本地', [poolItem('zh-CN-YunxiNeural')]);
+    const applied = applyRoleImport(
+      parsed.payload,
+      { tables: [], pool: [], groupEnabled: {}, poolSchemes: [localScheme] },
+      { sections: { tables: false, pool: false, prompts: false } },
+    );
+    expect(applied.summary.poolSchemesImported).toBe(0);
+    expect(applied.poolSchemes).toBeUndefined();
+    expect(applied.poolSchemeByLang).toBeUndefined();
   });
 });

@@ -1,8 +1,9 @@
-import type { TTSRoleCharacter, TTSRolePoolItem, TTSRoleTable } from '@/types/book';
+import type { TTSRoleCharacter, TTSRolePoolItem, TTSRoleTable, TTSPoolScheme } from '@/types/book';
 import {
   normalizeRoleCharacter,
   normalizeRolePool,
   poolEntryKey,
+  poolLangCode,
   voiceLang,
 } from '@/services/tts/roleStore';
 
@@ -64,6 +65,24 @@ export interface ExportedPrompts {
   users: Record<PromptKind, ExportedUserPrompt[]>;
 }
 
+/**
+ * L223: named voice-pool schemes travel with the pool. `active` maps a scheme
+ * language code ('zh', or '' for the all-languages scheme) to the source's
+ * active scheme id; the importer remaps ids to freshly minted local ones.
+ */
+export interface ExportedPoolScheme {
+  id: string;
+  name: string;
+  lang: string;
+  savedAt: number;
+  items: unknown[];
+}
+
+export interface ExportedPoolSchemes {
+  schemes: ExportedPoolScheme[];
+  active?: Record<string, string>;
+}
+
 export interface RoleExportPayload {
   kind: string;
   version: number;
@@ -73,6 +92,7 @@ export interface RoleExportPayload {
   groupEnabled: Record<string, boolean>;
   tables: unknown[];
   prompts?: ExportedPrompts;
+  poolSchemes?: ExportedPoolSchemes;
 }
 
 /** Per-file import choices: which sections to apply and how. All optional so
@@ -118,11 +138,32 @@ export interface SerializeRoleResult {
   skippedPoolEntries: number;
 }
 
+const poolItemToExport = (item: TTSRolePoolItem): Record<string, unknown> => ({
+  engineId: item.engineId,
+  voiceUri: item.voiceUri,
+  name: item.name || item.voiceUri,
+  gender: item.gender,
+  lang: item.lang || voiceLang(item),
+  category: item.category,
+  style: item.style ?? '',
+  styleDegree: item.styleDegree ?? '',
+  // v2: carry the hand-set age so a 'overwrite' import can truly replace
+  // the local entry. Older/other-side readers ignore the extra key.
+  ...(item.age ? { age: item.age } : {}),
+  enabled: item.enabled !== false,
+});
+
+export interface SerializeSchemeSource {
+  poolSchemes?: TTSPoolScheme[];
+  poolSchemeByLang?: Record<string, string>;
+}
+
 export const serializeRoleExport = (
   tables: TTSRoleTable[],
   pool: TTSRolePoolItem[],
   groupEnabled: Record<string, boolean> | undefined,
   prompts?: ExportedPrompts,
+  schemes?: SerializeSchemeSource,
 ): SerializeRoleResult => {
   let skippedEngines = 0;
   const seen = new Set<string>();
@@ -139,21 +180,44 @@ export const serializeRoleExport = (
     const key = `${item.engineId}|${item.voiceUri}|${item.category}`;
     if (seen.has(key)) continue;
     seen.add(key);
-    exportedPool.push({
-      engineId: item.engineId,
-      voiceUri: item.voiceUri,
-      name: item.name || item.voiceUri,
-      gender: item.gender,
-      lang: item.lang || voiceLang(item),
-      category: item.category,
-      style: item.style ?? '',
-      styleDegree: item.styleDegree ?? '',
-      // v2: carry the hand-set age so a 'overwrite' import can truly replace
-      // the local entry. Older/other-side readers ignore the extra key.
-      ...(item.age ? { age: item.age } : {}),
-      enabled: item.enabled !== false,
+    exportedPool.push(poolItemToExport(item));
+  }
+
+  // L223: voice-pool schemes travel with the pool. Non-portable engines are
+  // filtered out of each scheme exactly like the working pool; the active
+  // pointer survives only when it names an exported scheme.
+  const exportedSchemes: ExportedPoolScheme[] = [];
+  for (const scheme of schemes?.poolSchemes ?? []) {
+    const name = String(scheme.name || '').trim();
+    if (!name) continue;
+    const seenInScheme = new Set<string>();
+    const items: Record<string, unknown>[] = [];
+    for (const item of scheme.items ?? []) {
+      if (!item.voiceUri || !item.engineId || !isInteropEngine(item.engineId)) continue;
+      const key = `${item.engineId}|${item.voiceUri}|${item.category}`;
+      if (seenInScheme.has(key)) continue;
+      seenInScheme.add(key);
+      items.push(poolItemToExport(item));
+    }
+    exportedSchemes.push({
+      id: String(scheme.id || ''),
+      name,
+      lang: String(scheme.lang ?? ''),
+      savedAt: Number(scheme.savedAt) || 0,
+      items,
     });
   }
+  const exportedActive: Record<string, string> = {};
+  const exportedIds = new Set(exportedSchemes.map((scheme) => scheme.id));
+  for (const [lang, id] of Object.entries(schemes?.poolSchemeByLang ?? {})) {
+    if (exportedIds.has(String(id || ''))) exportedActive[lang] = String(id);
+  }
+  const exportedPoolSchemes: ExportedPoolSchemes | undefined = exportedSchemes.length
+    ? {
+        schemes: exportedSchemes,
+        ...(Object.keys(exportedActive).length ? { active: exportedActive } : {}),
+      }
+    : undefined;
 
   // Only the switched-off groups travel: an absent key means enabled.
   const exportedGroups: Record<string, boolean> = {};
@@ -182,6 +246,8 @@ export const serializeRoleExport = (
     // Only include `prompts` when the caller supplied it: a plain v1-shaped
     // export stays byte-for-byte compatible with the interop counterpart.
     ...(prompts ? { prompts } : {}),
+    // v2 optional section (L223): absent when the source has no saved schemes.
+    ...(exportedPoolSchemes ? { poolSchemes: exportedPoolSchemes } : {}),
   };
   return {
     json: JSON.stringify(payload, null, 2),
@@ -276,6 +342,7 @@ export interface RoleImportSummary {
   poolAdded: number;
   poolEnabledUpdated: number;
   poolOverwritten: number;
+  poolSchemesImported: number;
   groupKeys: number;
   tablesCreated: number;
   tablesOverwritten: number;
@@ -290,6 +357,10 @@ export interface RoleImportResult {
   tables: TTSRoleTable[];
   pool: TTSRolePoolItem[];
   groupEnabled: Record<string, boolean>;
+  // L223: present when the file carried pool schemes (or the section was
+  // skipped, in which case the caller keeps its existing list).
+  poolSchemes?: TTSPoolScheme[];
+  poolSchemeByLang?: Record<string, string>;
   // New in v2; only populated when the file has prompts and the section was
   // selected. Existing callers ignore these.
   systemPrompts?: ExportedSystemPrompts;
@@ -310,6 +381,8 @@ export const applyRoleImport = (
     pool: TTSRolePoolItem[];
     groupEnabled: Record<string, boolean>;
     userPrompts?: { name: string; prompt: string; kind: PromptKind; savedAt: number }[];
+    poolSchemes?: TTSPoolScheme[];
+    poolSchemeByLang?: Record<string, string>;
   },
   mode: RoleImportMode = {},
 ): RoleImportResult => {
@@ -317,6 +390,7 @@ export const applyRoleImport = (
     poolAdded: 0,
     poolEnabledUpdated: 0,
     poolOverwritten: 0,
+    poolSchemesImported: 0,
     groupKeys: 0,
     tablesCreated: 0,
     tablesOverwritten: 0,
@@ -379,6 +453,92 @@ export const applyRoleImport = (
       if (value === false) groupEnabled[key] = false;
       else delete groupEnabled[key];
       summary.groupKeys += 1;
+    }
+  }
+
+  // ---- pool schemes (L223) --------------------------------------------------
+  // Schemes ride with the pool section. Incoming schemes always land with fresh
+  // local ids; a same-language name clash keeps both copies by renaming the
+  // incoming one "(2)", exactly like imported user prompts. The source's active
+  // pointers are applied only on a pool 'overwrite': in 'merge' the working
+  // pool is not the source pool, so switching the pointer would show the file's
+  // scheme as dirty on top of an unrelated union.
+  let nextSchemes: TTSPoolScheme[] | undefined;
+  let nextSchemeByLang: Record<string, string> | undefined;
+  if (want('pool') && payload.poolSchemes && Array.isArray(payload.poolSchemes.schemes)) {
+    const existingSchemes = current.poolSchemes ?? [];
+    nextSchemes = [...existingSchemes];
+    const allIds = new Set(nextSchemes.map((scheme) => scheme.id));
+    const takenByLang = new Map<string, Set<string>>();
+    const takenOf = (lang: string): Set<string> => {
+      let set = takenByLang.get(lang);
+      if (!set) {
+        set = new Set<string>();
+        takenByLang.set(lang, set);
+      }
+      return set;
+    };
+    for (const scheme of nextSchemes) takenOf(scheme.lang).add(scheme.name);
+    const freeSchemeName = (lang: string, base: string): string => {
+      const taken = takenOf(lang);
+      if (!taken.has(base)) {
+        taken.add(base);
+        return base;
+      }
+      let n = 2;
+      while (taken.has(`${base} (${n})`)) n += 1;
+      const name = `${base} (${n})`;
+      taken.add(name);
+      return name;
+    };
+    const mintId = (): string => {
+      let id = '';
+      do {
+        id = `ps-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`;
+      } while (allIds.has(id));
+      allIds.add(id);
+      return id;
+    };
+    const idMap = new Map<string, string>();
+    for (const raw of payload.poolSchemes.schemes) {
+      const source = (raw ?? {}) as Partial<TTSPoolScheme>;
+      const baseName = asString(source.name).trim().slice(0, 40);
+      if (!baseName) continue;
+      const rawItems = Array.isArray(source.items) ? source.items : [];
+      const items = normalizeRolePool(rawItems).filter((item) => isInteropEngine(item.engineId));
+      const declaredLang = source.lang;
+      const lang =
+        declaredLang === '' ? '' : poolLangCode(asString(declaredLang || items[0]?.lang || ''));
+      const normalizedItems = lang ? items.map((item) => ({ ...item, lang })) : items;
+      const id = mintId();
+      const sourceId = asString(source.id);
+      if (sourceId) idMap.set(sourceId, id);
+      nextSchemes.push({
+        id,
+        name: freeSchemeName(lang, baseName),
+        lang,
+        items: normalizedItems,
+        savedAt: Number(source.savedAt) || Date.now(),
+      });
+      summary.poolSchemesImported += 1;
+    }
+    if (poolMode === 'overwrite' && payload.poolSchemes.active) {
+      const active = { ...(current.poolSchemeByLang ?? {}) };
+      let activeChanged = false;
+      for (const [key, oldId] of Object.entries(payload.poolSchemes.active)) {
+        const code = poolLangCode(key);
+        const newId = idMap.get(asString(oldId));
+        if (!newId) continue;
+        const scheme = nextSchemes.find((item) => item.id === newId);
+        if (!scheme || scheme.lang !== code) continue;
+        active[code] = newId;
+        activeChanged = true;
+      }
+      if (activeChanged) nextSchemeByLang = active;
+    }
+    if (!summary.poolSchemesImported) {
+      nextSchemes = undefined;
+      nextSchemeByLang = undefined;
     }
   }
 
@@ -501,6 +661,8 @@ export const applyRoleImport = (
     tables,
     pool: nextPool,
     groupEnabled,
+    ...(nextSchemes ? { poolSchemes: nextSchemes } : {}),
+    ...(nextSchemeByLang ? { poolSchemeByLang: nextSchemeByLang } : {}),
     ...(systemPrompts ? { systemPrompts } : {}),
     ...(importedUsers ? { userPrompts: importedUsers } : {}),
     summary,
