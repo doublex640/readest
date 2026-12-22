@@ -137,29 +137,30 @@ export const computeChapterRoleHits = (
   };
 };
 
+// L240: what the chapter hit count actually depends on. A voice pick bumps
+// `table.updatedAt` on every edit but never changes who speaks what — keeping
+// the timestamp here invalidated the hits cache on every pick and made all
+// 「N 句」 badges vanish for a frame while the chapter rescanned (the flash
+// seen right after choosing a voice). Exported so a unit test can pin the
+// contract.
+export const chapterHitsSignature = (tables: readonly TTSRoleTable[]): string =>
+  JSON.stringify(
+    tables.map((table) => [
+      table.id,
+      table.characters.map((character) => [character.name, character.aliases, character.gender]),
+      // A fresh 「AI 识别」 pass changes the counts without touching a
+      // character, so the stamp has to join the signature. Manual per-line
+      // speaker edits bump the same stamp (speakerMap.ts).
+      table.speakerMap?.savedAt ?? 0,
+    ]),
+  );
+
 export const useChapterRoleHits = (
   bookKey: string | null,
   tables: TTSRoleTable[],
   lang: string,
 ): ChapterRoleHits => {
-  const signature = useMemo(
-    () =>
-      JSON.stringify(
-        tables.map((table) => [
-          table.id,
-          table.updatedAt,
-          table.characters.map((character) => [
-            character.name,
-            character.aliases,
-            character.gender,
-          ]),
-          // A fresh 「AI 识别」 pass changes the counts without touching a
-          // character, so the stamp has to join the signature.
-          table.speakerMap?.savedAt ?? 0,
-        ]),
-      ),
-    [tables],
-  );
+  const signature = useMemo(() => chapterHitsSignature(tables), [tables]);
   const cacheKey = `${bookKey ?? ''}\u0000${lang}\u0000${signature}`;
   const [state, setState] = useState<{ key: string; hits: ChapterRoleHits }>(() => ({
     key: cacheKey,
