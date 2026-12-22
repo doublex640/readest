@@ -1,6 +1,6 @@
 import { generateText } from 'ai';
 import { getAIProvider } from '@/services/ai/providers';
-import { isLocalAiEndpoint, noThinkProviderOptions } from '@/services/ai/noThink';
+import { noThinkProviderOptions } from '@/services/ai/noThink';
 import type { AISettings } from '@/services/ai/types';
 import type { TTSRoleAge, TTSRoleGender, TTSRoleTable } from '@/types/book';
 import {
@@ -47,6 +47,7 @@ type AiPromptSource = Pick<
   | 'cleanupSystemPrompt'
   | 'hintProfiles'
   | 'hintName'
+  | 'disableThinking'
 >;
 
 // Built-in prompts for the five role-AI tasks. The speaker and cast ones are
@@ -219,6 +220,23 @@ export const selectedSpeakerHint = (aiSettings: AiPromptSource | null | undefine
   return String(aiSettings?.hintProfiles?.find((item) => item.name === name)?.hint || '').trim();
 };
 
+// LOCAL CUSTOMIZATION (L236): with 「关闭思考模式」 the local reasoning model
+// answers faster but loses track of adjacent speech tags and vocatives. These
+// extra rules are appended ONLY when the switch is on, so the 12-rule built-in
+// prompt (and thinking-on behaviour) stays exactly as measured before.
+const NO_THINK_SPEAKER_HINT = `
+
+关闭思考时的补充规则（务必逐条执行，并继续遵守上面全部规则）：
+- 回答只能写角色表里的主名，不要写「那大汉」「那人」「那说话人」「村民」「众人」「大家」「人群」「汉子」这类泛称；原文这样写时按规则1回指到具体角色。
+- 紧贴引号的叙述标签（引号前或引号后的「某某说/道/说道/笑道/咕哝说」）只属于这一处引号；同一段有多处标签时逐处对应，不能把相邻两处对调。
+- 同一段里用同一描述称呼（如「那大汉道」「那大汉笑道」）说出的多处对白都是同一个人；若后文对白里自称了姓名（「俺姓某，名叫某某」），前面这些同一称呼的对白也要答这个姓名，不能因为对方是另一方就答对方。
+- 省略主语的「指着…道：」「又说道：」沿用紧邻上一处对白的说话人。
+- 对白里称呼对方（尤其带「您」「请」）时，被点名的人是听话人，不是说话人；说话人是刚在说话或做动作的那一位。例如「他回头朝花斑猫微微一笑，说：“真没想到会在这里见到您，X教授。”」的说话人是这个「他」，不是 X教授。
+- 角色表里有多个相近称呼时，选与原文用词最一致的主名：原文用「那群……的人」「他们」指代说话人时，答角色表里与这个称呼最一致的主名，不要自行加上原文没有的「小老头」等限定词，也不要选另一张外观相近的卡。`;
+
+const noThinkSpeakerHint = (aiSettings: AiPromptSource | null | undefined): string =>
+  aiSettings?.disableThinking ? NO_THINK_SPEAKER_HINT : '';
+
 const hintSuffix = (hint: string): string =>
   hint ? `\n\n用户提示词方案（必须遵守）：\n${hint}` : '';
 
@@ -227,7 +245,7 @@ export const speakerSystemPrompt = (
   aiSettings: AiPromptSource | null | undefined,
   bookPrompt?: string,
 ): string =>
-  `${speakerPromptOf(aiSettings)}${hintSuffix(selectedSpeakerHint(aiSettings))}${bookCluesSuffix(bookPrompt)}`;
+  `${speakerPromptOf(aiSettings)}${noThinkSpeakerHint(aiSettings)}${hintSuffix(selectedSpeakerHint(aiSettings))}${bookCluesSuffix(bookPrompt)}`;
 
 const systemPromptFor = (
   aiSettings: AiPromptSource | null | undefined,
@@ -688,6 +706,55 @@ export const attributeAnswersToCast = (
   });
 };
 
+// L236: the no-think model confuses near-identical descriptive cards from the
+// cast (`披斗篷的人` vs `披斗篷的小老头`). Point out the exact pair generated
+// from THIS book's cast — no book-specific names hard-coded in the prompt.
+const commonPrefixLength = (a: string, b: string): number => {
+  let i = 0;
+  while (i < a.length && i < b.length && a[i] === b[i]) i += 1;
+  return i;
+};
+const noThinkCastHint = (
+  tables: readonly TTSRoleTable[] | undefined,
+  disableThinking: boolean | undefined,
+): string => {
+  if (!disableThinking) return '';
+  const names: string[] = [];
+  for (const table of tables ?? []) {
+    for (const character of table.characters) {
+      const name = String(character.name || '').trim();
+      if (name && !isOccupationLabel(name) && name.includes('的')) names.push(name);
+    }
+  }
+  const notes: string[] = [];
+  const seen = new Set<string>();
+  for (let i = 0; i < names.length; i += 1) {
+    for (let j = i + 1; j < names.length; j += 1) {
+      const a = names[i]!;
+      const b = names[j]!;
+      const prefix = commonPrefixLength(a, b);
+      if (prefix < 3) continue;
+      const tailA = a.slice(prefix);
+      const tailB = b.slice(prefix);
+      if (!tailA || !tailB || !a.slice(0, prefix).endsWith('的')) continue;
+      const key = [a, b].sort().join('\u0000');
+      if (seen.has(key)) continue;
+      seen.add(key);
+      // Short tail (`人`) is the plain form; a longer qualifier (`小老头`) is
+      // the other card. Tell the model to use the plain card when the text
+      // names it, instead of adding the qualifier.
+      const [plain, qualified] = tailA.length <= tailB.length ? [a, b] : [b, a];
+      notes.push(
+        `- 原文说「${plain}」就答「${plain}」，不要答「${qualified}」（原文另有具体限定词时才用后者）。`,
+      );
+      if (notes.length >= 5) break;
+    }
+    if (notes.length >= 5) break;
+  }
+  if (!notes.length) return '';
+  return `\n\n角色表相近称呼区分（按原文用词，不要自行加限定词）：\n${notes.join('\n')}`;
+};
+
 /** Cast sheet appended to the speaker pass so the model answers card names. */
 const speakerCastHint = (tables: readonly TTSRoleTable[] | undefined): string => {
   const lines: string[] = [];
@@ -1029,6 +1096,58 @@ export const taggedBlocksOf = (
   return out;
 };
 
+const TAG_DESCRIPTOR =
+  /(?:小老头|小老儿|小伙子|老头子|老太太|老太婆|老头|老者|老人|中年人|大汉|汉子|少年|青年|姑娘|少女|妇人|婆婆|男子|男人|女子|女人|小子|家伙)$/u;
+
+/**
+ * The unnamed subject of each speech tag, keyed by the quote block the tag
+ * belongs to: `那大汉道` / `二十来岁的大汉，说道` both yield `大汉`.
+ * L236: a paragraph can introduce somebody only by a description first
+ * (`村民中走出一个…大汉，说道：…`), name him later inside his own quote
+ * (`俺姓郭，名叫郭啸天`, tagged `那大汉笑道`), and keep using the same
+ * description for his earlier lines. Without this map those earlier blocks
+ * have no local speaker clue and the no-think model sometimes swaps them with
+ * the person he is talking to.
+ */
+const taggedDescriptorsOf = (
+  paragraph: string,
+  ranges: readonly BlockRange[],
+): Map<number, string> => {
+  const out = new Map<number, string>();
+  if (!ranges.length) return out;
+  const masked = narrationMasked(paragraph, ranges);
+  const pattern = new RegExp(`(?:${SPEECH_TAG_VERB})`, 'g');
+  for (const match of masked.matchAll(pattern)) {
+    const verbStart = match.index ?? 0;
+    const at = verbStart + match[0].length;
+    if (ranges.some((range) => at > range.start && at < range.end)) continue;
+    let best = -1;
+    let bestGap = TAG_WINDOW + 1;
+    let bestBefore = false;
+    ranges.forEach((range, index) => {
+      if (at > range.start && at < range.end) return;
+      const before = at <= range.start;
+      const gap = before ? range.start - at : at - range.end;
+      if (gap > TAG_WINDOW) return;
+      if (gap < bestGap || (gap === bestGap && before && !bestBefore)) {
+        best = index;
+        bestGap = gap;
+        bestBefore = before;
+      }
+    });
+    if (best < 0) continue;
+    const lead = masked.slice(Math.max(0, verbStart - 18), verbStart);
+    const tail =
+      lead
+        .split(/[。！？；，,.!?：:\n　]/)
+        .filter(Boolean)
+        .pop() ?? '';
+    const descriptor = tail.match(TAG_DESCRIPTOR)?.[0];
+    if (descriptor) out.set(best, descriptor);
+  }
+  return out;
+};
+
 // 「喝上三杯，那便相识了。俺姓郭，名叫郭啸天。」 states its own speaker inside the
 // quote: no context and no model needed. On 对话测试-射鵰英雄传 that line came back
 // as 张十五, because the paragraph is one continuous run of dialogue with no
@@ -1142,9 +1261,29 @@ const provenSpeakers = (
   tables: readonly TTSRoleTable[] | undefined,
   lang: string | undefined,
 ): SpeakerAnswers => {
-  const proven: SpeakerAnswers = cores.map(
-    (core, index) => selfIntroSpeaker(core, tables, lang) ?? tags.get(index) ?? null,
-  );
+  const intros = cores.map((core) => selfIntroSpeaker(core, tables, lang));
+  const proven: SpeakerAnswers = cores.map((_, index) => intros[index] ?? tags.get(index) ?? null);
+  if (ranges.length === cores.length && cores.length > 1) {
+    // L236: propagate a self-introduced name back to the same unnamed
+    // description's earlier quotes in this paragraph (see taggedDescriptorsOf).
+    const descriptors = taggedDescriptorsOf(paragraph, ranges);
+    const byDescriptor = new Map<string, string | null>();
+    intros.forEach((name, index) => {
+      if (!name) return;
+      const descriptor = descriptors.get(index);
+      if (!descriptor) return;
+      const prev = byDescriptor.get(descriptor);
+      byDescriptor.set(descriptor, prev && prev !== name ? null : name);
+    });
+    if (byDescriptor.size) {
+      for (let index = 0; index < proven.length; index += 1) {
+        if (proven[index]) continue;
+        const descriptor = descriptors.get(index);
+        const name = descriptor ? byDescriptor.get(descriptor) : null;
+        if (name) proven[index] = name;
+      }
+    }
+  }
   if (ranges.length !== cores.length) return proven;
   for (let index = 1; index < proven.length; index += 1) {
     if (proven[index]) continue;
@@ -1161,6 +1300,7 @@ export const speakerAnswersOf = (
   answers: SpeakerAnswers,
   tables: readonly TTSRoleTable[] | undefined,
   lang: string | undefined,
+  options?: { preferProven?: boolean },
 ): SpeakerAnswers => {
   const cores = speakerBlockTexts(paragraph);
   const ranges = blockRanges(paragraph);
@@ -1198,6 +1338,15 @@ export const speakerAnswersOf = (
   const fannedSingle = modelNamed.length === 1 && cores.length > 1 ? modelNamed[0]! : null;
 
   const filled = cores.map((_, index) => {
+    // L236: with 「关闭思考模式」 on, the no-think model was measured to drop or
+    // swap explicit adjacent tags (0:08 on 射雕's seven-quote paragraph:
+    // 「张十五大喜，说道：“素不相识…”」 and the following self-intro were
+    // swapped, and 「德思礼先生咕哝说」 lost to 小老头). The proven answer
+    // (self-introduction, explicit neighbouring tag, elided-subject carry) is
+    // literal text evidence, so when the caller opts in (only the speaker pass
+    // with disableThinking true) it wins over the no-think reply. Without the
+    // option — and for every thinking-on run — L219's AI-first contract stands.
+    if (options?.preferProven && proven[index]) return proven[index];
     if (raw[index]) return raw[index];
     const certain = proven[index];
     if (certain) return certain;
@@ -1281,23 +1430,19 @@ export async function aiDetectSpeakers(
   if (provider.isAvailable && !(await provider.isAvailable())) {
     throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
   }
-  // The speaker pass honours the same switch as the other four AI tasks.
-  // An older measurement (15-16/19 with thinking off) predates the paragraph
-  // alignment below: re-measured on 2026-12-10 against Qwen3.8-Flash-Next
-  // (llama.cpp, 19 tagged blocks), thinking off scored 19/19 twice and 18/19
-  // once, the same spread as thinking on — the only recurring miss (「第几站台？」)
-  // happens with either setting and is left for per-line reassignment.
-  // L226: speaker attribution is a reasoning task. Forcing thinking off on a
-  // local thinking model (llama.cpp/vLLM serving Qwen3-style checkpoints)
-  // measurably degrades it: the same paragraph that scores 7/7 with thinking
-  // on returns only 6 answers (a merged quote) and mislabels the rest with
-  // `reasoningEffort: 'none'` / `chat_template_kwargs.enable_thinking: false`.
-  // Keep the user's switch for remote endpoints, but leave local endpoints'
-  // thinking alone here — the other AI tasks still honour the switch.
-  const providerOptions = isLocalAiEndpoint(aiSettings.openrouterBaseUrl)
-    ? undefined
-    : noThinkProviderOptions(aiSettings);
-  const system = `${speakerSystemPrompt(aiSettings, bookPrompt)}${speakerCastHint(tables)}`;
+  // L236: the speaker pass obeys the user's 「关闭思考模式」 switch on EVERY
+  // endpoint, local included. L226 used to exempt local endpoints because
+  // turning thinking off made a local thinking model (Qwen4 llama.cpp/Strata)
+  // drop or mislabel paragraphs; that made the switch silently do nothing for
+  // this one task. A switch the user turned on must apply; the no-think
+  // regressions are handled in post-processing instead (paragraph alignment,
+  // cast grounding and the wider repair window below), not by ignoring the
+  // switch.
+  const providerOptions = noThinkProviderOptions(aiSettings);
+  // L236: no-think replies need the literal local evidence to win (see
+  // `speakerAnswersOf`'s `preferProven`); thinking-on keeps L219 AI-first.
+  const preferProven = aiSettings.disableThinking === true;
+  const system = `${speakerSystemPrompt(aiSettings, bookPrompt)}${speakerCastHint(tables)}${noThinkCastHint(tables, aiSettings.disableThinking)}`;
 
   const entries: Record<string, SpeakerAnswers> = {};
   const blocks: { core: string; speaker: string }[] = [];
@@ -1357,7 +1502,7 @@ export async function aiDetectSpeakers(
       // `attributeAnswersToCast`), so storage/blocks/duplicate checks all see
       // the primary name.
       const answers = attributeAnswersToCast(
-        speakerAnswersOf(text, names, tables, lang),
+        speakerAnswersOf(text, names, tables, lang, { preferProven }),
         tables,
         lang,
       ).map((name) => keepSpeakerAnswer(text, name, tables, lang));
@@ -1390,9 +1535,16 @@ export async function aiDetectSpeakers(
   // request (the UI allows up to 300 paragraphs per call) makes the local model
   // silently drop hard paragraphs: on 对话测试-哈利波特 at batch=100 it returned
   // empty arrays for the pronoun-reference lines (para 29/36/42) in 3 of 6 runs,
-  // while batch=20 and a 3-paragraph re-ask answered them 6/6 and 5/5. Re-ask
-  // ONLY the paragraphs that still hold unattributed dialogue, with one
-  // neighbour each side, and fill nulls — never overwrite an existing answer.
+  // while batch=20 and a small re-ask answered them 6/6 and 5/5. Re-ask
+  // ONLY the paragraphs that still hold unattributed dialogue, with two
+  // neighbours each side, and fill nulls — never overwrite an existing answer.
+  // L236: one neighbour each side dropped the clue on 对话测试-哈利波特
+  // 「若不是…碰到那群披斗篷的人…他们的话断断续续飘入他的耳鼓：」— the target
+  // quote is two paragraphs after the narration naming the cloaked group, so
+  // the repair prompt carried only two quotes and the next narration and the
+  // model answered null again (or guessed another cloak card). Two neighbours
+  // keep the naming narration in view; on that book the same call then answers
+  // 披斗篷的人 with thinking on or off.
   // Best effort: any failure leaves the original nulls, so this cannot make a
   // pass worse. Capped so a pathological book cannot trigger hundreds of calls.
   const repairLimit = 16;
@@ -1408,8 +1560,8 @@ export async function aiDetectSpeakers(
 
   for (const { text: target, index } of missed) {
     if (signal?.aborted) break;
-    const from = Math.max(0, index - 1);
-    const to = Math.min(paragraphs.length - 1, index + 1);
+    const from = Math.max(0, index - 2);
+    const to = Math.min(paragraphs.length - 1, index + 2);
     const texts = paragraphs.slice(from, to + 1);
     const localIndex = index - from;
     const numbered = texts.map((t, order) => `${order}|${t}`).join('\n');
@@ -1442,7 +1594,7 @@ export async function aiDetectSpeakers(
     const stored = entries[key] ?? [];
     const cores = speakerBlockTexts(target);
     const answers = attributeAnswersToCast(
-      speakerAnswersOf(target, fresh, tables, lang),
+      speakerAnswersOf(target, fresh, tables, lang, { preferProven }),
       tables,
       lang,
     ).map((name) => keepSpeakerAnswer(target, name, tables, lang));

@@ -30,10 +30,10 @@ beforeEach(() => {
 });
 
 describe('speaker pass and the thinking switch', () => {
-  // L226: speaker attribution is a reasoning task. On a local endpoint the
-  // no-think fields measurably degrade a thinking model's answers (merged
-  // quotes, wrong speakers), so the speaker pass leaves thinking alone there.
-  it('leaves thinking alone on a local endpoint even when the switch is on', async () => {
+  // L236: the switch applies to the speaker pass on every endpoint, local
+  // included. L226's local exemption is gone — a switch the user turned on must
+  // not silently do nothing for this task.
+  it('sends the no-think fields on a local endpoint when the switch is on', async () => {
     await aiDetectSpeakers({
       paragraphs: ['弗农姨父哼了一声。', '“哦——弗农姨父？”'],
       aiSettings: aiSettings(true),
@@ -41,7 +41,13 @@ describe('speaker pass and the thinking switch', () => {
     });
 
     expect(generateMock).toHaveBeenCalled();
-    expect(generateMock.mock.calls[0]![0].providerOptions).toBeUndefined();
+    expect(generateMock.mock.calls[0]![0].providerOptions).toEqual({
+      openrouter: {
+        enable_thinking: false,
+        chat_template_kwargs: { enable_thinking: false },
+        reasoningEffort: 'none',
+      },
+    });
   });
 
   it('still sends the no-think fields on a remote endpoint when the switch is on', async () => {
@@ -70,5 +76,40 @@ describe('speaker pass and the thinking switch', () => {
     });
 
     expect(generateMock.mock.calls[0]![0].providerOptions).toBeUndefined();
+  });
+
+  it('appends the no-think supplement and near-cast distinction only when the switch is on', async () => {
+    const cast = {
+      id: 't1',
+      title: '书',
+      scope: 'book' as const,
+      updatedAt: 0,
+      characters: [
+        { id: 'c1', name: '披斗篷的人', aliases: [], gender: 'male' as const, voiceByLang: {} },
+        { id: 'c2', name: '披斗篷的小老头', aliases: [], gender: 'male' as const, voiceByLang: {} },
+      ],
+    };
+    await aiDetectSpeakers({
+      paragraphs: ['“波特夫妇，不错。”'],
+      aiSettings: aiSettings(true),
+      tables: [cast],
+      lang: 'zh',
+    });
+    const onSystem = generateMock.mock.calls[0]![0].system as string;
+    expect(onSystem).toContain('关闭思考时的补充规则');
+    expect(onSystem).toContain('原文说「披斗篷的人」就答「披斗篷的人」');
+    expect(onSystem).toContain('不要答「披斗篷的小老头」');
+
+    generateMock.mockReset();
+    generateMock.mockResolvedValue({ text: '{"speakers":{"0":["哈利"]},"roles":[]}' });
+    await aiDetectSpeakers({
+      paragraphs: ['“波特夫妇，不错。”'],
+      aiSettings: aiSettings(false),
+      tables: [cast],
+      lang: 'zh',
+    });
+    const offSystem = generateMock.mock.calls[0]![0].system as string;
+    expect(offSystem).not.toContain('关闭思考时的补充规则');
+    expect(offSystem).not.toContain('角色表相近称呼区分');
   });
 });

@@ -46,7 +46,8 @@ describe('L215 narrow-context speaker repair', () => {
         text: '{"speakers":{"1":["哈利"],"3":[]},"roles":[]}',
       })
       .mockResolvedValueOnce({
-        text: '{"speakers":{"0":[],"1":["弗农姨父"],"2":[]},"roles":[]}',
+        // L236: two neighbours each side — paragraphs[1..3] are sent, target last.
+        text: '{"speakers":{"0":[],"1":[],"2":["弗农姨父"]},"roles":[]}',
       });
 
     const result = await aiDetectSpeakers({ paragraphs, aiSettings, lang: 'zh' });
@@ -58,6 +59,32 @@ describe('L215 narrow-context speaker repair', () => {
     const repairPrompt = generateMock.mock.calls[1]![0].prompt as string;
     expect(repairPrompt).toContain('天气很好。');
     expect(repairPrompt).toContain('唔——佩妮');
+  });
+
+  it('repairs a dropped quote with the clue narration two paragraphs back', async () => {
+    const scene = [
+      '若不是他碰到那群披斗篷的人，经过他们身边时，他们的话断断续续飘入他的耳鼓：',
+      '“波特夫妇，不错，我正是听说——”',
+      '“——没错，他们的儿子，哈利——”',
+      '他突然停下脚步，恐惧万分。',
+    ];
+    // L236: the big pass leaves the second dashed quote unanswered; the old
+    // ±1 window sent only the two quotes + next narration (clue dropped) and
+    // the model answered null again. The clue is two paragraphs before target.
+    generateMock
+      .mockResolvedValueOnce({
+        text: '{"speakers":{"0":[],"1":["披斗篷的人"],"2":[null],"3":[]},"roles":[]}',
+      })
+      .mockResolvedValueOnce({
+        text: '{"speakers":{"0":[],"1":[],"2":["披斗篷的人"],"3":[]},"roles":[]}',
+      });
+
+    const result = await aiDetectSpeakers({ paragraphs: scene, aiSettings, lang: 'zh' });
+
+    expect(result.entries[speakerParagraphKey(scene[2]!)]).toEqual(['披斗篷的人']);
+    const repairPrompt = generateMock.mock.calls[1]![0].prompt as string;
+    expect(repairPrompt).toContain('那群披斗篷的人');
+    expect(repairPrompt).toContain('没错，他们的儿子');
   });
 
   it('keeps the original nulls when the repair call fails', async () => {

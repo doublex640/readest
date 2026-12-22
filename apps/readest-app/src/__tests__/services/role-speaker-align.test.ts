@@ -386,4 +386,22 @@ describe('对话测试-射鵰英雄传 第 10 段（真实原文）', () => {
     const all = TRUE_ANSWERS.map(() => '张十五');
     expect(speakerAnswersOf(PARA, all, [cast], 'zh')).toEqual(all);
   });
+
+  test('L236: with disableThinking the proven local tags win over swapped answers', () => {
+    const withCast: TTSRoleTable = {
+      ...cast,
+      characters: [
+        ...cast.characters,
+        { id: 'c2', name: '郭啸天', aliases: [], gender: 'male', voiceByLang: {} },
+      ],
+    };
+    const wrong = ['张十五', '张十五', '张十五', '郭啸天', '张十五', '张十五', '张十五'];
+    // Default contract (L219, thinking on) stays AI-first.
+    expect(speakerAnswersOf(PARA, wrong, [withCast], 'zh')).toEqual(wrong);
+    // No-think path opts in: explicit tags + self-intro + the same-descriptor
+    // carry (`那大汉道` before the self-introduction) restore the right names.
+    expect(speakerAnswersOf(PARA, wrong, [withCast], 'zh', { preferProven: true })).toEqual(
+      TRUE_ANSWERS,
+    );
+  });
 });
