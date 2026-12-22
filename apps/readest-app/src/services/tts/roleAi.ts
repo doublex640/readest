@@ -707,7 +707,7 @@ export const attributeAnswersToCast = (
 };
 
 // L236: the no-think model confuses near-identical descriptive cards from the
-// cast (`披斗篷的人` vs `披斗篷的小老头`). Point out the exact pair generated
+// cast (a plain group card vs a qualified look-alike). Point out the exact pair generated
 // from THIS book's cast — no book-specific names hard-coded in the prompt.
 const commonPrefixLength = (a: string, b: string): number => {
   let i = 0;
@@ -1539,12 +1539,12 @@ export async function aiDetectSpeakers(
   // ONLY the paragraphs that still hold unattributed dialogue, with two
   // neighbours each side, and fill nulls — never overwrite an existing answer.
   // L236: one neighbour each side dropped the clue on 对话测试-哈利波特
-  // 「若不是…碰到那群披斗篷的人…他们的话断断续续飘入他的耳鼓：」— the target
+  // 「若不是…碰到那群披斗篷者…他们的话断断续续飘入他的耳鼓：」— the target
   // quote is two paragraphs after the narration naming the cloaked group, so
   // the repair prompt carried only two quotes and the next narration and the
   // model answered null again (or guessed another cloak card). Two neighbours
   // keep the naming narration in view; on that book the same call then answers
-  // 披斗篷的人 with thinking on or off.
+  // the group card with thinking on or off.
   // Best effort: any failure leaves the original nulls, so this cannot make a
   // pass worse. Capped so a pathological book cannot trigger hundreds of calls.
   const repairLimit = 16;
