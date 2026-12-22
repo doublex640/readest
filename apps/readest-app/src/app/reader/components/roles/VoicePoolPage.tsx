@@ -138,10 +138,17 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
 
   // Memoised: typing in the search box used to re-filter (and re-render) every
   // voice in the language on each keystroke.
+  //
+  // L242: the bucket on screen already decides which gender can be added
+  // (女声候选 / 默认女声 only take female voices, 男声候选 / 默认男声 only male).
+  // Hide the mismatched rows instead of listing them with a dead Add button;
+  // a voice with no known gender stays visible (it fits every bucket).
   const filtered = useMemo(() => {
     const needle = query.trim().toLowerCase();
     return voices.filter((item) => {
       if (engine && item.engineId !== engine) return false;
+      const gender = voiceGenderOf(item.voice.gender, item.voice.name, item.voice.id);
+      if (!poolCategoryAcceptsGender(category, gender)) return false;
       if (!needle) return true;
       return (
         item.voice.name.toLowerCase().includes(needle) ||
@@ -152,7 +159,7 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
         )
       );
     });
-  }, [voices, engine, query, styleSettings]);
+  }, [voices, engine, query, styleSettings, category]);
 
   // One pass for the whole page. Passing the raw catalogue to every row made
   // the mount quadratic: each preview button ran its own `some` over ~1000
@@ -652,118 +659,108 @@ const VoicePoolPage: React.FC<VoicePoolPageProps> = ({ lang, groups, languages }
       </div>
 
       <div className='flex flex-col gap-2'>
-        <div className='text-base-content/60 px-1 text-xs'>
-          {_('In the voice pool (all languages)')}
-        </div>
-        {/* The category tabs above already select the bucket; show only that
-            bucket's entries here instead of repeating all six cards. */}
+        {/* L242: the category tabs above already name and describe the bucket,
+            so the list carries no repeating caption or card header. */}
         {ROLE_POOL_CATEGORIES.filter((item) => item.id === category).map((item) => {
           const entries = poolForLang.filter((entry) => entry.category === item.id);
+          if (entries.length === 0) return null;
           return (
             <div
               key={item.id}
               className='bg-base-100 border-base-300 eink-bordered overflow-hidden rounded-lg border'
             >
-              <div className='flex items-center justify-between gap-2 px-3 py-2'>
-                <div className='min-w-0'>
-                  <div className='truncate text-sm font-medium'>{_(item.label)}</div>
-                  <div className='text-base-content/55 truncate text-xs'>{_(item.hint)}</div>
-                </div>
-              </div>
-              {entries.length > 0 && (
-                <div className='divide-base-300/60 border-base-300/60 divide-y border-t'>
-                  {entries.map((entry, index) => {
-                    const key = `${entry.engineId}\u0000${entry.voiceUri}`;
-                    const labels = optionLabels(entry);
-                    return (
-                      <div key={key}>
-                        <div className='px-3 py-2'>
-                          {/* Identity + the three actions on row 1, voice meta
+              <div className='divide-base-300/60 divide-y'>
+                {entries.map((entry, index) => {
+                  const key = `${entry.engineId}\u0000${entry.voiceUri}`;
+                  const labels = optionLabels(entry);
+                  return (
+                    <div key={key}>
+                      <div className='px-3 py-2'>
+                        {/* Identity + the three actions on row 1, voice meta
                               on row 2 (L241: no enable switch — delete removes
                               an entry that is no longer wanted). */}
-                          <div className='flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2'>
-                            <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
-                              <span className='text-base-content/45 w-4 shrink-0 text-xs'>
-                                {index + 1}
-                              </span>
-                              {/* L241: name first, then gender mark and age badge;
+                        <div className='flex flex-col gap-1 sm:flex-row sm:items-start sm:gap-2'>
+                          <div className='flex min-w-0 items-center gap-1.5 sm:flex-1'>
+                            <span className='text-base-content/45 w-4 shrink-0 text-xs'>
+                              {index + 1}
+                            </span>
+                            {/* L241: name first, then gender mark and age badge;
                                   the name shrinks only when the row runs out. */}
-                              <span className='min-w-0 truncate text-xs'>{entry.name}</span>
-                              <GenderMark
-                                gender={voiceGenderOf(entry.gender, entry.name, entry.voiceUri)}
+                            <span className='min-w-0 truncate text-xs'>{entry.name}</span>
+                            <GenderMark
+                              gender={voiceGenderOf(entry.gender, entry.name, entry.voiceUri)}
+                              label={_}
+                            />
+                            <AgeBadge age={entry.age} label={_} />
+                            <span className='ms-auto flex shrink-0 items-center gap-1'>
+                              <RoleVoicePreviewButton
+                                engineId={entry.engineId}
+                                voiceUri={entry.voiceUri}
+                                voices={voices}
+                                preview={preview}
                                 label={_}
+                                className='h-7 w-7'
                               />
-                              <AgeBadge age={entry.age} label={_} />
-                              <span className='ms-auto flex shrink-0 items-center gap-1'>
-                                <RoleVoicePreviewButton
-                                  engineId={entry.engineId}
-                                  voiceUri={entry.voiceUri}
-                                  voices={voices}
-                                  preview={preview}
-                                  label={_}
-                                  className='h-7 w-7'
-                                />
-                                <button
-                                  className={clsx(
-                                    'btn btn-ghost btn-sm h-7 w-7 p-0',
-                                    editing === key && 'btn-active',
-                                  )}
-                                  aria-label={_('Edit')}
-                                  title={_('Edit')}
-                                  aria-expanded={editing === key}
-                                  onClick={() =>
-                                    setEditing((current) => (current === key ? '' : key))
-                                  }
-                                >
-                                  <MdEdit className='h-4 w-4' />
-                                </button>
-                                <button
-                                  className='btn btn-ghost btn-sm h-7 w-7 p-0 text-error'
-                                  aria-label={_('Delete')}
-                                  title={_('Delete')}
-                                  onClick={() => {
-                                    if (editing === key) setEditing('');
-                                    removePoolItem(
-                                      envConfig,
-                                      entry.engineId,
-                                      entry.voiceUri,
-                                      entry.category,
-                                    );
-                                  }}
-                                >
-                                  <MdDelete className='h-4 w-4' />
-                                </button>
-                              </span>
-                            </div>
-                          </div>
-                          <div className='mt-0.5 flex min-w-0 items-center gap-1.5'>
-                            <span className='text-base-content/55 min-w-0 flex-1 truncate text-xs'>
-                              {metaLine([
-                                engineDisplayName(entry.engineId, groups),
-                                langLabel(entry.lang) || '',
-                                !!labels.style && labels.style,
-                                !!labels.degree && `${labels.degreeName} ${labels.degree}`,
-                              ])}
+                              <button
+                                className={clsx(
+                                  'btn btn-ghost btn-sm h-7 w-7 p-0',
+                                  editing === key && 'btn-active',
+                                )}
+                                aria-label={_('Edit')}
+                                title={_('Edit')}
+                                aria-expanded={editing === key}
+                                onClick={() =>
+                                  setEditing((current) => (current === key ? '' : key))
+                                }
+                              >
+                                <MdEdit className='h-4 w-4' />
+                              </button>
+                              <button
+                                className='btn btn-ghost btn-sm h-7 w-7 p-0 text-error'
+                                aria-label={_('Delete')}
+                                title={_('Delete')}
+                                onClick={() => {
+                                  if (editing === key) setEditing('');
+                                  removePoolItem(
+                                    envConfig,
+                                    entry.engineId,
+                                    entry.voiceUri,
+                                    entry.category,
+                                  );
+                                }}
+                              >
+                                <MdDelete className='h-4 w-4' />
+                              </button>
                             </span>
                           </div>
                         </div>
-                        {editing === key && (
-                          <PoolItemEditor
-                            key={`${key}-editor`}
-                            item={entry}
-                            voices={voices}
-                            styleSettings={styleSettings}
-                            languages={languages}
-                            engineNameOf={(id) => engineDisplayName(id, groups)}
-                            onSave={(next) => savePoolItem(entry, next)}
-                            onCancel={() => setEditing('')}
-                          />
-                        )}
+                        <div className='mt-0.5 flex min-w-0 items-center gap-1.5'>
+                          <span className='text-base-content/55 min-w-0 flex-1 truncate text-xs'>
+                            {metaLine([
+                              engineDisplayName(entry.engineId, groups),
+                              langLabel(entry.lang) || '',
+                              !!labels.style && labels.style,
+                              !!labels.degree && `${labels.degreeName} ${labels.degree}`,
+                            ])}
+                          </span>
+                        </div>
                       </div>
-                    );
-                  })}
-                </div>
-              )}
+                      {editing === key && (
+                        <PoolItemEditor
+                          key={`${key}-editor`}
+                          item={entry}
+                          voices={voices}
+                          styleSettings={styleSettings}
+                          languages={languages}
+                          engineNameOf={(id) => engineDisplayName(id, groups)}
+                          onSave={(next) => savePoolItem(entry, next)}
+                          onCancel={() => setEditing('')}
+                        />
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           );
         })}

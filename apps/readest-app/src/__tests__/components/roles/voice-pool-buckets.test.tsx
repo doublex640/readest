@@ -9,7 +9,7 @@
  * - it goes grey when the voice is already in the bucket on screen;
  * - it goes grey when the bucket's gender does not match the voice.
  */
-import { cleanup, fireEvent, render, screen } from '@testing-library/react';
+import { cleanup, fireEvent, render, screen, within } from '@testing-library/react';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import type { FlatVoice } from '@/app/reader/components/roles/roleUi';
 import type { TTSVoicesGroup } from '@/services/tts/types';
@@ -62,12 +62,31 @@ vi.mock('@/store/ttsRoleStore', () => ({
 
 vi.mock('@/app/reader/components/roles/roleUi', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/app/reader/components/roles/roleUi')>();
+  const group = {
+    id: 'baidu',
+    name: '百度 TTS',
+    engine: 'baidu-tts',
+    voices: [],
+  } as TTSVoicesGroup;
   const voices: FlatVoice[] = [
     {
       engineId: 'baidu-tts',
       engineName: '百度 TTS',
-      group: { id: 'baidu', name: '百度 TTS', engine: 'baidu-tts', voices: [] } as TTSVoicesGroup,
-      voice: { id: 'v0', name: '音色 0', lang: 'zh-CN', gender: 'male' },
+      group,
+      voice: { id: 'v0', name: '男声音色', lang: 'zh-CN', gender: 'male' },
+    },
+    {
+      engineId: 'baidu-tts',
+      engineName: '百度 TTS',
+      group,
+      voice: { id: 'v1', name: '女声音色', lang: 'zh-CN', gender: 'female' },
+    },
+    {
+      engineId: 'baidu-tts',
+      engineName: '百度 TTS',
+      group,
+      // No catalog gender and no name/id clue: stays visible in every bucket.
+      voice: { id: 'v2', name: '无名音色', lang: 'zh-CN' },
     },
   ];
   return { ...actual, voicesForLang: () => voices };
@@ -80,7 +99,10 @@ afterEach(() => cleanup());
 const renderPage = () =>
   render(<VoicePoolPage lang='zh-CN' groups={[]} languages={['zh-CN']} onLangChange={vi.fn()} />);
 
-const addButton = () => screen.getByText('Add').closest('button') as HTMLButtonElement;
+const addButtonOf = (name: string) => {
+  const row = screen.getByText(name).closest('div[class*="content-visibility"]') as HTMLElement;
+  return within(row).getByText('Add').closest('button') as HTMLButtonElement;
+};
 const pickBucket = (label: string) => {
   fireEvent.click(screen.getByRole('button', { name: new RegExp(label) }));
 };
@@ -89,9 +111,9 @@ describe('声音池 buckets', () => {
   it('keeps Add live when the voice is filed under another bucket', () => {
     addPoolItems.mockClear();
     renderPage();
-    // Default bucket is 旁白; the voice lives in 男声候选.
-    expect(addButton().disabled).toBe(false);
-    fireEvent.click(addButton());
+    // Default bucket is 旁白; 男声音色 lives in 男声候选.
+    expect(addButtonOf('男声音色').disabled).toBe(false);
+    fireEvent.click(addButtonOf('男声音色'));
     expect(addPoolItems).toHaveBeenCalledTimes(1);
     expect(addPoolItems.mock.calls[0]![1]).toMatchObject([{ category: 'narrator' }]);
   });
@@ -99,15 +121,46 @@ describe('声音池 buckets', () => {
   it('greys Add for the bucket that already holds the voice', () => {
     renderPage();
     pickBucket('Male Candidates');
-    expect(addButton().disabled).toBe(true);
+    expect(addButtonOf('男声音色').disabled).toBe(true);
   });
 
-  it('greys Add when the bucket gender does not match the voice', () => {
+  it('hides mismatched-gender voices in a gendered bucket, keeping unknown ones (L242)', () => {
+    addPoolItems.mockClear();
     renderPage();
     pickBucket('Female Candidates');
-    expect(addButton().disabled).toBe(true);
+    expect(screen.queryByText('男声音色')).toBeNull();
+    expect(screen.getByText('女声音色')).toBeTruthy();
+    expect(screen.getByText('无名音色')).toBeTruthy();
+    fireEvent.click(addButtonOf('女声音色'));
+    expect(addPoolItems.mock.calls[0]![1]).toMatchObject([
+      { category: 'female', voiceUri: 'v1', gender: 'female' },
+    ]);
+
+    pickBucket('Male Candidates');
+    expect(screen.queryByText('女声音色')).toBeNull();
+    expect(screen.getByText('男声音色')).toBeTruthy();
+    expect(screen.getByText('无名音色')).toBeTruthy();
+
+    pickBucket('Default Female');
+    expect(screen.queryByText('男声音色')).toBeNull();
+    expect(screen.getByText('女声音色')).toBeTruthy();
+    expect(screen.getByText('无名音色')).toBeTruthy();
+
+    pickBucket('Default Male');
+    expect(screen.queryByText('女声音色')).toBeNull();
+    expect(screen.getByText('男声音色')).toBeTruthy();
+    expect(screen.getByText('无名音色')).toBeTruthy();
+
     pickBucket('Generic Dialogue');
-    expect(addButton().disabled).toBe(false);
+    expect(screen.getByText('女声音色')).toBeTruthy();
+    expect(screen.getByText('男声音色')).toBeTruthy();
+    expect(screen.getByText('无名音色')).toBeTruthy();
+  });
+
+  it('shows no caption or repeated category header above the bucket list (L242)', () => {
+    renderPage();
+    expect(screen.queryByText('In the voice pool (all languages)')).toBeNull();
+    expect(screen.queryByText('Every non-dialogue sentence')).toBeNull();
   });
 
   it('freezes the category strip once it is scrolled past', () => {
