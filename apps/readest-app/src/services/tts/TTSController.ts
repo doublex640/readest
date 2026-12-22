@@ -17,7 +17,7 @@ import {
   truncateSSMLAfterMark,
   truncateSSMLBeforeMark,
 } from '@/utils/ssml';
-import { buildLyricFragments } from '@/utils/lyricFragments';
+import { buildLyricFragments, type LyricFragment } from '@/utils/lyricFragments';
 import * as CFI from 'foliate-js/epubcfi.js';
 import { startInNextText } from '@/utils/cfi';
 import { Overlayer } from 'foliate-js/overlayer.js';
@@ -1241,11 +1241,14 @@ export class TTSController extends EventTarget {
         // by the fragment's character offset. If the fragment text cannot be
         // located (preprocessing changed it), keep the whole sentence rather
         // than risk highlighting the wrong words.
+        // L233: do NOT consume the hint here. The page-follow/progress effect
+        // calls reapplyCurrentHighlight() after every mark, which redraws the
+        // full sentence range — a one-shot hint was already cleared by then,
+        // so the body fell back to lighting the whole sentence again. The hint
+        // stays valid for the mark now sounding and is replaced by the next
+        // dispatchSpeakMark (or cleared for word mode there).
         let highlightRange = range;
         const fragmentText = this.#currentFragmentText;
-        // Consume it once: later word-level draws through this same highlighter
-        // must see the plain range, not try to narrow it again.
-        this.#currentFragmentText = '';
         if (fragmentText) {
           const sentenceText = range.toString();
           const at = sentenceText.indexOf(fragmentText);
@@ -2269,43 +2272,58 @@ export class TTSController extends EventTarget {
   // locate the current mark in it, and seek to the neighbouring mark.
   // Media-clock / recorded narration keeps the timeline-sentence path (its
   // fragments are pars with no split marks).
+  // L233: synthesized engines (Edge / plugins / Web) all use the fragment path
+  // — even the media-clock ones, whose timeline is sentence-level and therefore
+  // skipped an inner split run (`唱道：` straight to `几处败垣…`). Only recorded
+  // narration keeps the timeline path: its marks are clips, not split runs.
+  // Returns false when there are no fragments, so callers fall back to the old
+  // mark navigation.
   async stepLyric(delta: 1 | -1): Promise<boolean> {
     const isPlaying = this.state === 'playing';
-    if (!this.ttsClient.getCapabilities().mediaClock) {
-      const lyrics = await this.getLyrics();
-      const flat = lyrics?.fragments?.flatMap((line) => line.fragments) ?? [];
-      if (!flat.length) return false;
+    const lyrics = this.narrationActive ? null : await this.getLyrics();
+    const flat: { fragment: LyricFragment; line: number }[] = [];
+    for (const [line, entry] of (lyrics?.fragments ?? []).entries()) {
+      for (const fragment of entry.fragments) flat.push({ fragment, line });
+    }
+    if (flat.length) {
       const currentMark = this.getCurrentLyricMark();
-      let index = flat.findIndex((fragment) => fragment.markName === currentMark);
+      let index = flat.findIndex(({ fragment }) => fragment.markName === currentMark);
       if (index < 0) {
         const lineIndex = this.getCurrentLyricIndex();
-        const firstAt =
-          lyrics?.fragments
-            ?.slice(0, Math.max(0, lineIndex))
-            .reduce((n, l) => n + l.fragments.length, 0) ?? 0;
-        index = firstAt;
+        const firstAt = flat.findIndex(({ line }) => line >= lineIndex);
+        index = Math.max(0, firstAt);
       }
       const target = index + delta;
       if (target < 0 || target >= flat.length) return false;
       const tts = this.#getTts();
-      const fragment = flat[target]!;
-      const splitAt = fragment.markName.indexOf('~');
-      const parentName = splitAt > 0 ? fragment.markName.slice(0, splitAt) : fragment.markName;
-      if (!tts?.setMark(parentName)) return false;
+      const { fragment, line } = flat[target]!;
+      const sentences = await this.#ensureLyricSentences();
+      const range = sentences?.[line]?.range;
+      // Move the TTS iterator to the target sentence by RANGE: foliate's mark
+      // table only holds the current block, so `setMark` cannot reach a run in
+      // another paragraph (stepping across paragraphs would fall back to mark
+      // navigation and miss the inner fragment).
+      const raw = range ? tts?.from(range) : undefined;
+      if (!tts || !raw) return false;
       await this.stop(isPlaying);
       if (!isPlaying) this.state = delta > 0 ? 'forward-paused' : 'backward-paused';
-      let ssml = tts.resume();
+      // Split here so both the paused highlight and the spoken copy carry the
+      // run's own mark (`N~k` + `origin`); `from(range)` starts at the parent.
+      let ssml: string | undefined = splitQuotedAttributionMarks(raw);
+      const splitAt = fragment.markName.indexOf('~');
+      const parentName = splitAt > 0 ? fragment.markName.slice(0, splitAt) : fragment.markName;
       if (ssml && parentName !== fragment.markName) {
         // The `~k` mark is created by the attribution split inside
         // preprocessing, so foliate cannot address it directly: cut the
         // parent's SSML at that split mark (its `origin` stays the parent, so
         // the highlight still resolves).
-        ssml = truncateSSMLBeforeMark(splitQuotedAttributionMarks(ssml), fragment.markName);
+        ssml = truncateSSMLBeforeMark(ssml, fragment.markName);
       }
       if (!isPlaying) this.#pausedStepSSML = ssml ?? null;
       await this.#handleNavigationWithSSML(ssml, isPlaying);
       return true;
     }
+    if (!this.ttsClient.getCapabilities().mediaClock) return false;
     const timeline = await this.ensureTimeline();
     if (!timeline || timeline.length === 0) return false;
     let current = this.#currentSentenceIndex;
@@ -4526,8 +4544,10 @@ export class TTSController extends EventTarget {
         const range = this.#getTts()?.setMark(highlightName);
         this.#suppressMarkHighlight = false;
         // In word mode the highlighter short-circuited above; drop the fragment
-        // hint so a subsequent word draw never narrows its own range.
-        this.#currentFragmentText = '';
+        // hint so a subsequent word draw never narrows its own range. Sentence
+        // mode keeps the hint: reapplyCurrentHighlight() redraws the sounding
+        // sentence range and must narrow to the same fragment (L233).
+        if (wordMode) this.#currentFragmentText = '';
         if (range) this.#lastSetMark = { name: highlightName, range };
         this.#speakWordsArmed = !!range;
         this.#markInWordMode = wordMode;

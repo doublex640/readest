@@ -108,12 +108,15 @@ const buildSectionDoc = () => {
 };
 
 vi.mock('foliate-js/tts.js', () => ({
-  TTS: vi.fn().mockImplementation(function (this: Record<string, unknown>) {
+  TTS: vi.fn().mockImplementation(function (this: Record<string, unknown>, ...args: unknown[]) {
     // foliate's from() moves the iterator but leaves the instance's own last
     // mark empty, so getLastRange() reports nothing until a mark is set — the
     // re-attach path (TTSController#attachRange) has to cope with exactly that.
     const instance: Record<string, unknown> & { fromCalled?: boolean } = {};
     Object.assign(instance, {
+      // The controller passes its highlighter as the 4th constructor arg;
+      // expose it so tests can drive the real highlight/redraw path.
+      highlight: args[3],
       start: vi.fn().mockReturnValue('<speak>hello</speak>'),
       resume: vi.fn().mockReturnValue('<speak>hello</speak>'),
       // End-of-section after one paragraph so auto-advance terminates instead
@@ -495,12 +498,13 @@ describe('TTSController lyrics', () => {
     } as never);
     const tts = controller.view.tts as unknown as {
       setMark: ReturnType<typeof vi.fn>;
+      from: ReturnType<typeof vi.fn>;
       resume: ReturnType<typeof vi.fn>;
     };
     tts.setMark.mockReturnValue(sentenceRanges[0]!.cloneRange());
     // Raw SSML from foliate's parent mark 0; the attribution split creates the
     // `0~1` run, exactly like playback preprocessing does.
-    tts.resume.mockReturnValue(
+    tts.from.mockReturnValue(
       '<speak xmlns="http://www.w3.org/2001/10/synthesis"><mark name="0"/>唱道：<mark name="0~1" origin="0"/>“小桃…”</speak>',
     );
     (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mockClear();
@@ -556,10 +560,11 @@ describe('TTSController lyrics', () => {
     } as never);
     const tts = controller.view.tts as unknown as {
       setMark: ReturnType<typeof vi.fn>;
+      from: ReturnType<typeof vi.fn>;
       resume: ReturnType<typeof vi.fn>;
     };
     tts.setMark.mockReturnValue(sentenceRanges[0]!.cloneRange());
-    tts.resume.mockReturnValue(
+    tts.from.mockReturnValue(
       '<speak xmlns="http://www.w3.org/2001/10/synthesis"><mark name="0"/>唱道：<mark name="0~1" origin="0"/>“小桃…”</speak>',
     );
     (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mockClear();
@@ -584,6 +589,118 @@ describe('TTSController lyrics', () => {
     );
     expect(spoken.every((ssml) => !ssml.includes('唱道：'))).toBe(true);
     await controller.stop();
+  });
+
+  test('stepLyric uses fragments on a media-clock engine too (L233)', async () => {
+    // Buffered/Edge/plugin engines all advertise mediaClock: their timeline is
+    // sentence-level, so stepping through it skipped `0~1` and landed on `1`.
+    // The fragment path must win there as well.
+    controller.ttsClient = controller.ttsWebClient;
+    vi.spyOn(controller.ttsClient, 'getCapabilities').mockReturnValue({
+      wordBoundaries: true,
+      mediaClock: true,
+      gapControl: true,
+      liveRateChange: false,
+    });
+    controller.state = 'playing';
+    vi.spyOn(controller, 'getLyrics').mockResolvedValue({
+      sectionIndex: 0,
+      sheet: 0,
+      lines: ['唱道：“小桃…”', '几处败垣…”'],
+      fragments: [
+        {
+          fragments: [
+            {
+              text: '唱道：',
+              speaker: '',
+              roleId: '',
+              isNarration: true,
+              continuation: false,
+              markName: '0',
+            },
+            {
+              text: '“小桃…”',
+              speaker: '张十五',
+              roleId: 'c1',
+              isNarration: false,
+              continuation: false,
+              markName: '0~1',
+            },
+          ],
+        },
+        {
+          fragments: [
+            {
+              text: '几处败垣…”',
+              speaker: '张十五',
+              roleId: 'c1',
+              isNarration: false,
+              continuation: true,
+              markName: '1',
+            },
+          ],
+        },
+      ],
+    } as never);
+    const tts = controller.view.tts as unknown as {
+      setMark: ReturnType<typeof vi.fn>;
+      from: ReturnType<typeof vi.fn>;
+      resume: ReturnType<typeof vi.fn>;
+    };
+    tts.setMark.mockReturnValue(sentenceRanges[0]!.cloneRange());
+    tts.from.mockReturnValue(
+      '<speak xmlns="http://www.w3.org/2001/10/synthesis"><mark name="0"/>唱道：<mark name="0~1" origin="0"/>“小桃…”</speak>',
+    );
+    (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mockClear();
+    controller.dispatchSpeakMark({ name: '0', offset: 0, text: '唱道：', language: 'en' });
+
+    expect(await controller.stepLyric(1)).toBe(true);
+    expect(tts.setMark).toHaveBeenLastCalledWith('0');
+    await vi.waitFor(() =>
+      expect(controller.ttsClient.speak).toHaveBeenCalledWith(
+        expect.stringContaining('<mark name="0~1"'),
+        expect.any(AbortSignal),
+      ),
+    );
+    await controller.stop();
+  });
+
+  test('sentence-mode body highlight stays narrowed to the sounding fragment on reapply (L233)', async () => {
+    controller.ttsClient = controller.ttsWebClient;
+    const tts = controller.view.tts as unknown as {
+      setMark: ReturnType<typeof vi.fn>;
+      highlight: (range: Range) => void;
+    };
+    const view = controller.view as unknown as { getCFI: ReturnType<typeof vi.fn> };
+    tts.setMark.mockImplementation(() => {
+      const range = sentenceRanges[0]!.cloneRange();
+      tts.highlight(range.cloneRange());
+      return range;
+    });
+    view.getCFI.mockClear();
+
+    // Parent run of a split attribution (`originName` set, text is only the
+    // lead-in `The opening`). The sentence range is the whole first sentence.
+    controller.dispatchSpeakMark({
+      name: '0',
+      originName: '0',
+      offset: 0,
+      text: 'The opening',
+      language: 'en',
+    });
+    const drawn = () =>
+      view.getCFI.mock.calls.map((call) => (call[1] as Range | undefined)?.toString());
+    // First getCFI call is the highlighter's: narrowed to the lead-in. Later
+    // calls use the full sentence for the position event.
+    expect(view.getCFI.mock.calls[0]?.[1]?.toString()).toBe('The opening');
+    expect(drawn()).toContain('The opening');
+
+    // Progress/page-follow calls reapplyCurrentHighlight() with the full
+    // sentence range after the mark; it must still narrow to the fragment.
+    view.getCFI.mockClear();
+    controller.reapplyCurrentHighlight();
+    expect(drawn()).toContain('The opening');
+    expect(drawn()).not.toContain(S0);
   });
 
   test('Web TTS shows an estimated scrubber without a media clock', async () => {
