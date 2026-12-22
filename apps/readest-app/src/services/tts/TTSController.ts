@@ -3127,6 +3127,14 @@ export class TTSController extends EventTarget {
     // #preprocessSSML and silently broke every quote containing …… .
     ssml = this.#applySpokenPauses(ssml);
 
+    // LOCAL CUSTOMIZATION (L245): the mark pass rewrites each dash character
+    // of `——` to a comma, leaving a `,,` run in the spoken copy. Engines read a
+    // single interjection between those doubled pauses (e.g. 「太,,哦,,太高尚」)
+    // in a drawn-out, swallowed tone; one comma is the same pause without that
+    // split. Spoken copy only, after `authored`: stored AI-answer keys keep the
+    // historical `,,` form.
+    ssml = ssml.replace(/,{2,}/g, ',');
+
     // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
     // engine speaks, while the sentences are matched on `authored`.
     const processed = this.#applyRoleVoices(ssml, authored);

@@ -114,6 +114,11 @@ describe('speaker pass and the thinking switch', () => {
     // must not be attributed to the thinker/asker, only with the switch on.
     expect(onSystem).toContain('这类心理叙述时');
     expect(onSystem).toContain('单独的应答对白');
+    // L245: when the cast has no card for a described group/speaker, the
+    // no-think reply must use the text's own descriptive designation instead of
+    // forcing an unrelated cast member.
+    expect(onSystem).toContain('角色表里没有对应人物');
+    expect(onSystem).toContain('描述性主语');
     expect(onSystem).not.toContain('新闻播音员');
 
     generateMock.mockReset();
@@ -128,6 +133,7 @@ describe('speaker pass and the thinking switch', () => {
     expect(offSystem).not.toContain('关闭思考时的补充规则');
     expect(offSystem).not.toContain('相邻两段的交接');
     expect(offSystem).not.toContain('这类心理叙述时');
+    expect(offSystem).not.toContain('描述性主语');
     expect(offSystem).not.toContain('角色表相近称呼区分');
   });
 });

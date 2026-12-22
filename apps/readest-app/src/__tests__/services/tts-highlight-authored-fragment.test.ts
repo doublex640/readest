@@ -175,4 +175,16 @@ describe('L244 highlight narrows split marks with the authored fragment', () => 
     expect(highlight).not.toContain('一切就都乱套了');
     await controller.stop(true);
   });
+
+  test('spoken copy collapses doubled dash commas to one while authored keeps key (L245)', async () => {
+    const p = '“那是因为您太——哦——太高尚了，不愿意运用它。”';
+    const { controller, raw } = await startOn(`<p>${p}</p>`);
+    controller.speak(raw, true);
+    const speak = controller.ttsClient.speak as unknown as ReturnType<typeof vi.fn>;
+    await vi.waitFor(() => expect(speak).toHaveBeenCalled());
+    const processed = speak.mock.calls.at(-1)![0] as string;
+    expect(processed).toContain('太,哦,太高尚了');
+    expect(processed).not.toContain(',,');
+    await controller.stop(true);
+  });
 });
