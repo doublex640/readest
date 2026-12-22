@@ -5,6 +5,7 @@ import {
   attributeAnswersToCast,
   parseRoles,
   promotePersonalRoleName,
+  speakerCastHint,
   speakerPromptOf,
   speakerSystemPrompt,
 } from '@/services/tts/roleAi';
@@ -39,6 +40,39 @@ describe('create prompt (extract characters)', () => {
     expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('吉姆');
     expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('新闻播音员');
     expect(AI_CREATE_SYSTEM_PROMPT).not.toContain('气象播音员');
+  });
+});
+
+describe('speakerCastHint (L243)', () => {
+  test('lists real aliases but never the hidden title labels', () => {
+    const table = {
+      id: 't1',
+      title: '书',
+      updatedAt: 0,
+      characters: [
+        {
+          id: 'c1',
+          name: '吉姆·麦古',
+          aliases: ['吉姆'],
+          titleLabels: ['气象播音员', '新闻播音员'],
+          gender: 'male',
+          voiceByLang: {},
+        },
+        {
+          id: 'c2',
+          name: '泰德',
+          aliases: [],
+          titleLabels: ['新闻播音员'],
+          gender: 'male',
+          voiceByLang: {},
+        },
+      ],
+    } as never;
+    const hint = speakerCastHint([table]);
+    expect(hint).toContain('- 吉姆·麦古（也可称：吉姆）');
+    expect(hint).toContain('- 泰德');
+    expect(hint).not.toContain('气象播音员');
+    expect(hint).not.toContain('新闻播音员');
   });
 });
 

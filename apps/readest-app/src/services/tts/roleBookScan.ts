@@ -438,16 +438,21 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         // 新闻播音员), leaving the answer-based fold nothing to work with.
         // Ask one short targeted question over just the title paragraphs and
         // their neighbours; the AI supplies the name, local code does the
-        // bookkeeping. Only labels still present as cards are asked about, and
-        // any failure leaves the existing fold/fallback untouched.
+        // bookkeeping. Labels still present as cards and occupation labels
+        // already recorded on a card (L243) are asked about; any failure
+        // leaves the existing fold/fallback untouched.
         const foldedLabels = new Set(folds.map((fold) => fold.from));
+        // L243: ask about occupation labels already recorded on a card too, so
+        // a stale 「新闻播音员」 on the wrong person can be moved to its real
+        // owner (creating that card when the excerpt grounds the name).
         const labelsToAsk = [
           ...new Set(
-            liveForFold.characters
-              .map((item) => String(item.name || '').trim())
-              .filter((name) => name && isOccupationLabel(name) && !foldedLabels.has(name)),
+            liveForFold.characters.flatMap((item) => [
+              String(item.name || '').trim(),
+              ...(item.titleLabels ?? []).map((label) => String(label || '').trim()),
+            ]),
           ),
-        ];
+        ].filter((label) => label && isOccupationLabel(label) && !foldedLabels.has(label));
         if (labelsToAsk.length && aiReady && aiSettings) {
           const mapped = await aiMapOccupationTitles({
             aiSettings,

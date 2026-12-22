@@ -232,7 +232,13 @@ const NO_THINK_SPEAKER_HINT = `
 - 同一段里用同一描述称呼（如「那大汉道」「那大汉笑道」）说出的多处对白都是同一个人；若后文对白里自称了姓名（「俺姓某，名叫某某」），前面这些同一称呼的对白也要答这个姓名，不能因为对方是另一方就答对方。
 - 省略主语的「指着…道：」「又说道：」沿用紧邻上一处对白的说话人。
 - 对白里称呼对方（尤其带「您」「请」）时，被点名的人是听话人，不是说话人；说话人是刚在说话或做动作的那一位。例如「他回头朝花斑猫微微一笑，说：“真没想到会在这里见到您，X教授。”」的说话人是这个「他」，不是 X教授。
-- 角色表里有多个相近称呼时，选与原文用词最一致的主名：原文用「那群……的人」「他们」指代说话人时，答角色表里与这个称呼最一致的主名，不要自行加上原文没有的「小老头」等限定词，也不要选另一张外观相近的卡。`;
+- 角色表里有多个相近称呼时，选与原文用词最一致的主名：原文用「那群……的人」「他们」指代说话人时，答角色表里与这个称呼最一致的主名，不要自行加上原文没有的「小老头」等限定词，也不要选另一张外观相近的卡。
+
+补充规则（务必逐条执行，优先于上面规则）：
+- 对白里用职业/身份通称（播音员、主持人、医生、老师、司机等）指代说话人时，回答必须写这个人的真实姓名，不能把职业通称作答案，也不能用角色表里另一个人的姓名顶替。姓名要从同段或相邻段正文的线索确定：
+  · 对白里被直呼的名字（例如「噢，X，」中的 X）、「把话筒交给 X」里的 X，都属于对应的那个人；即使 X 不在角色表里，也直接写 X。
+  · 相邻两段的交接：若上一段的通称把发言交给 X，紧接着下一段另一位通称开口先称呼对方为 Y（「噢，Y，…」），则 X 是下一段说话人的姓名，Y 是上一段说话人的姓名。两段对白各归各的姓名，不能因为角色表里某人带着同类通称就把两段都判给他。
+- 同一种职业通称可能对应不同的人：必须逐段按上下文判断，不能因为某个角色带有某个职业通称，就把另一位同职业说话人的对白也判给他。`;
 
 const noThinkSpeakerHint = (aiSettings: AiPromptSource | null | undefined): string =>
   aiSettings?.disableThinking ? NO_THINK_SPEAKER_HINT : '';
@@ -756,7 +762,7 @@ const noThinkCastHint = (
 };
 
 /** Cast sheet appended to the speaker pass so the model answers card names. */
-const speakerCastHint = (tables: readonly TTSRoleTable[] | undefined): string => {
+export const speakerCastHint = (tables: readonly TTSRoleTable[] | undefined): string => {
   const lines: string[] = [];
   for (const table of tables ?? []) {
     for (const character of table.characters) {
@@ -768,7 +774,13 @@ const speakerCastHint = (tables: readonly TTSRoleTable[] | undefined): string =>
       // but 1/3 falls back to the title when it is listed. The fold service
       // then deterministically merges the leftover title card into the person.
       if (isOccupationLabel(name)) continue;
-      const labels = [...(character.aliases ?? []), ...(character.titleLabels ?? [])]
+      // L243: titleLabels are local bookkeeping only (a title resolves answers
+      // inside the app after a fold). Listing them as 「也可称」 made the model
+      // treat 「新闻播音员」 as an alias of whoever carried it and hand that
+      // speaker's lines to the wrong person — measured 0/3 on 对话测试-哈利波特
+      // when 吉姆·麦古 carried 「气象播音员」「新闻播音员」. Only real aliases
+      // belong in the cast hint; the no-think rule above handles title handovers.
+      const labels = [...(character.aliases ?? [])]
         .map((label) => String(label || '').trim())
         .filter((label, index, all) => label && label !== name && all.indexOf(label) === index);
       lines.push(labels.length ? `- ${name}（也可称：${labels.join('、')}）` : `- ${name}`);

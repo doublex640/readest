@@ -85,7 +85,14 @@ describe('speaker pass and the thinking switch', () => {
       scope: 'book' as const,
       updatedAt: 0,
       characters: [
-        { id: 'c1', name: '披斗篷的人', aliases: [], gender: 'male' as const, voiceByLang: {} },
+        {
+          id: 'c1',
+          name: '披斗篷的人',
+          aliases: [],
+          titleLabels: ['新闻播音员'],
+          gender: 'male' as const,
+          voiceByLang: {},
+        },
         { id: 'c2', name: '披斗篷的小老头', aliases: [], gender: 'male' as const, voiceByLang: {} },
       ],
     };
@@ -99,6 +106,11 @@ describe('speaker pass and the thinking switch', () => {
     expect(onSystem).toContain('关闭思考时的补充规则');
     expect(onSystem).toContain('原文说「披斗篷的人」就答「披斗篷的人」');
     expect(onSystem).toContain('不要答「披斗篷的小老头」');
+    // L243: S10 title-handover rule rides with the no-think supplement, and
+    // the cast hint never offers a hidden title label as an alias.
+    expect(onSystem).toContain('相邻两段的交接');
+    expect(onSystem).toContain('对白里用职业/身份通称');
+    expect(onSystem).not.toContain('新闻播音员');
 
     generateMock.mockReset();
     generateMock.mockResolvedValue({ text: '{"speakers":{"0":["哈利"]},"roles":[]}' });
@@ -110,6 +122,7 @@ describe('speaker pass and the thinking switch', () => {
     });
     const offSystem = generateMock.mock.calls[0]![0].system as string;
     expect(offSystem).not.toContain('关闭思考时的补充规则');
+    expect(offSystem).not.toContain('相邻两段的交接');
     expect(offSystem).not.toContain('角色表相近称呼区分');
   });
 });

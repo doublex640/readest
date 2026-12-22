@@ -61,6 +61,35 @@ describe('planTitleFolds', () => {
     expect(planTitleFolds(tables, paragraphs, answers, keyOf)).toEqual([]);
   });
 
+  it('moves a title recorded on the wrong card to the person the answers name (L243)', () => {
+    const tables = [
+      table([
+        { ...character('吉姆·麦古'), titleLabels: ['气象播音员', '新闻播音员'] },
+        character('泰德'),
+      ]),
+    ];
+    const paragraphs = [
+      '“最后，据各地鸟类观察者反映……”新闻播音员说到这里，“现在我把话筒交给吉姆·麦古。”',
+      '“噢，泰德，”气象播音员说，“这我可不知道。”',
+    ];
+    const answers = {
+      [keyOf(paragraphs[0]!)]: ['泰德', '泰德'],
+      [keyOf(paragraphs[1]!)]: ['吉姆·麦古', '吉姆·麦古'],
+    };
+    expect(planTitleFolds(tables, paragraphs, answers, keyOf)).toEqual([
+      { from: '新闻播音员', to: '泰德' },
+    ]);
+  });
+
+  it('keeps a title on its current card on a tie (L243)', () => {
+    const tables = [
+      table([{ ...character('吉姆·麦古'), titleLabels: ['气象播音员'] }, character('泰德')]),
+    ];
+    const paragraphs = ['气象播音员说，“你好。”'];
+    const answers = { [keyOf(paragraphs[0]!)]: ['吉姆·麦古', '泰德'] };
+    expect(planTitleFolds(tables, paragraphs, answers, keyOf)).toEqual([]);
+  });
+
   it('leaves a title alone when the model only ever answers with the title', () => {
     const tables = [table([character('新闻播音员')])];
     const paragraphs = ['新闻播音员说，“你好。”'];
@@ -205,6 +234,22 @@ describe('applyTitleFolds (L222)', () => {
     expect(result).toEqual({ applied: [], created: [] });
     expect(fake.chars().map((item) => item.name)).toEqual(['新闻播音员']);
     expect(fake.removed).toEqual([]);
+  });
+
+  it('moves a title off the previous card when it folds onto another (L243)', () => {
+    const fake = adapterFor([
+      { ...character('吉姆·麦古'), titleLabels: ['气象播音员', '新闻播音员'] },
+      character('泰德'),
+    ]);
+    const result = applyTitleFolds([{ from: '新闻播音员', to: '泰德' }], () => true, fake.adapter);
+    expect(result).toEqual({
+      applied: [{ from: '新闻播音员', to: '泰德' }],
+      created: [],
+    });
+    expect(fake.chars().find((item) => item.name === '吉姆·麦古')?.titleLabels).toEqual([
+      '气象播音员',
+    ]);
+    expect(fake.chars().find((item) => item.name === '泰德')?.titleLabels).toEqual(['新闻播音员']);
   });
 
   it('folds into an existing card without creating anything', () => {

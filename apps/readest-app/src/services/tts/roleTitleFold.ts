@@ -149,7 +149,16 @@ export const applyTitleFolds = (
     if (titles.length !== (person.titleLabels ?? []).length) {
       adapter.retitle(person.id, titles);
     }
-    const titleCard = characters.find((item) => item.name === title);
+    // L243: a title belongs to one card. A title already recorded on another
+    // character moves with its owner (the old vote put 「新闻播音员」 on
+    // 吉姆·麦古; without clearing it that card keeps capturing 泰德's lines).
+    for (const other of adapter.characters()) {
+      if (other.id === person.id) continue;
+      const labels = other.titleLabels ?? [];
+      const kept = labels.filter((label) => label !== title);
+      if (kept.length !== labels.length) adapter.retitle(other.id, kept);
+    }
+    const titleCard = adapter.characters().find((item) => item.name === title);
     if (titleCard && titleCard.id !== person.id) adapter.remove(titleCard.id);
     applied.push({ from: title, to: target });
   }
@@ -186,10 +195,20 @@ export const planTitleFolds = (
   paragraphKeyOf: (paragraph: string) => string,
 ): TitleFold[] => {
   const labels = new Set<string>();
+  // L243: an occupation label already recorded as a hidden title on a card is
+  // re-checked too. The old vote could file a title on the wrong person
+  // (新闻播音员 → 吉姆·麦古); the next scan's answers move it to its real owner.
+  const owners = new Map<string, string>();
   for (const table of tables) {
     for (const character of table.characters) {
       const name = String(character.name || '').trim();
       if (isOccupationLabel(name)) labels.add(name);
+      for (const label of character.titleLabels ?? []) {
+        const title = String(label || '').trim();
+        if (!title || !isOccupationLabel(title)) continue;
+        labels.add(title);
+        if (!owners.has(title)) owners.set(title, name);
+      }
     }
   }
   if (!labels.size) return [];
@@ -220,8 +239,18 @@ export const planTitleFolds = (
 
   const folds: TitleFold[] = [];
   for (const [label, tally] of votes) {
-    const ranked = [...tally.entries()].sort((a, b) => b[1] - a[1] || a[0].localeCompare(b[0]));
-    if (ranked[0]) folds.push({ from: label, to: ranked[0][0] });
+    const current = owners.get(label);
+    const ranked = [...tally.entries()].sort((a, b) => {
+      if (b[1] !== a[1]) return b[1] - a[1];
+      // L243: a title already on a card only moves when the new answers
+      // clearly name somebody else; a tie keeps the current owner.
+      if (current) {
+        if (a[0] === current) return -1;
+        if (b[0] === current) return 1;
+      }
+      return a[0].localeCompare(b[0]);
+    });
+    if (ranked[0] && ranked[0][0] !== current) folds.push({ from: label, to: ranked[0][0] });
   }
   return folds;
 };
