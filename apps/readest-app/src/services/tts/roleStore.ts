@@ -1248,6 +1248,14 @@ export interface BookScopeMergeResult {
 // looking at — while the rival's cast and AI speaker answers fold into it, and
 // the rival card is dropped. Two cards with the same cast on one book is
 // exactly what the merge exists to prevent.
+//
+// A merge is an explicit re-home (like attach): the acting table takes over the
+// OPEN book whatever it was bound to before. Delegating the binding to
+// `setRoleTableScope` kept a foreign `bookKey` (scopeBookKeyOf deliberately
+// preserves it on a plain pick), so the merged cast landed on the acting
+// table's OLD book while the rival — the table that actually served this book —
+// was dropped: the merge silently moved the cast away from the book it was
+// asked to serve, and left the open book with nothing.
 export const mergeTableIntoBookScope = (
   tables: TTSRoleTable[],
   tableId: string,
@@ -1255,7 +1263,18 @@ export const mergeTableIntoBookScope = (
 ): BookScopeMergeResult | null => {
   const rival = bookScopeRival(tables, tableId, bookKey);
   if (!rival) return null;
-  const scoped = setRoleTableScope(tables, tableId, 'book', bookKey);
+  const rebound = tables.map((table) =>
+    table.id === tableId
+      ? {
+          ...table,
+          scope: 'book' as const,
+          bookKey: bookKey || table.bookKey,
+          enabled: true,
+          updatedAt: Date.now(),
+        }
+      : table,
+  );
+  const scoped = exclusiveBookBinding(rebound, tableId);
   const target = scoped.find((table) => table.id === tableId);
   if (!target) return null;
   const merged = mergeRoleTables(target, rival);

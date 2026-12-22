@@ -23,16 +23,19 @@ const table = (id: string, scope: 'book' | 'global', bookKey: string): TTSRoleTa
 const find = (tables: TTSRoleTable[], id: string) => tables.find((item) => item.id === id)!;
 
 describe('setRoleTableScope', () => {
-  it('a global table goes back to the book on screen, not its old one', () => {
+  // 56bf595d1: a plain 「This Book」 pick is a switch-on, not a re-home. Only
+  // attach / merge re-home a table (they are explicit); re-binding here used to
+  // silently attach and pop the merge dialog out of a plain scope pick.
+  it('a foreign global card keeps its own book on a plain pick', () => {
     const tables = [table('t1', 'global', 'book-a')];
     const next = setRoleTableScope(tables, 't1', 'book', 'book-b');
-    expect(find(next, 't1')).toMatchObject({ scope: 'book', bookKey: 'book-b' });
+    expect(find(next, 't1')).toMatchObject({ scope: 'book', bookKey: 'book-a' });
   });
 
-  it('a table from another book binds to the open one', () => {
+  it('a table from another book keeps that book on a plain pick', () => {
     const tables = [table('t1', 'book', 'book-a')];
     const next = setRoleTableScope(tables, 't1', 'book', 'book-b');
-    expect(find(next, 't1')).toMatchObject({ scope: 'book', bookKey: 'book-b' });
+    expect(find(next, 't1')).toMatchObject({ scope: 'book', bookKey: 'book-a' });
   });
 
   it('re-picking This Book on the book it already belongs to changes nothing', () => {
@@ -60,8 +63,11 @@ describe('setRoleTableScope', () => {
     expect(find(next, 't2')).toMatchObject({ scope: 'global' });
   });
 
+  // Only a table that actually binds to the open book (orphan / same book)
+  // claims its slot; the holder then parks. A foreign card never claims (see
+  // the keep-foreign-binding tests above).
   it('claiming a book parks the table that held it', () => {
-    const tables = [table('t1', 'global', 'book-a'), table('t2', 'book', 'book-b')];
+    const tables = [table('t1', 'global', ''), table('t2', 'book', 'book-b')];
     const next = setRoleTableScope(tables, 't1', 'book', 'book-b');
     expect(find(next, 't1')).toMatchObject({ scope: 'book', bookKey: 'book-b', enabled: true });
     expect(find(next, 't2').enabled).toBe(false);
@@ -118,15 +124,21 @@ describe('mergeTableIntoBookScope', () => {
   it('folds the rival cast in, keeps the acting table, drops the rival', () => {
     const acting = withCast('t1', 'global', 'book-a', [cast('c1', '哈利')]);
     const rival = withCast('t2', 'book', 'book-b', [cast('c2', '姨妈'), cast('c3', '达力')]);
-    const result = mergeTableIntoBookScope([acting, rival], 't1', 'book-b')!;
+    // A bystander on the acting table's OLD book must come out untouched: the
+    // old implementation bound the merge through setRoleTableScope, which kept
+    // the foreign key and parked this bystander as collateral.
+    const bystander = withCast('t3', 'book', 'book-a', [cast('c4', '海格')]);
+    const result = mergeTableIntoBookScope([acting, rival, bystander], 't1', 'book-b')!;
 
-    expect(result.tables).toHaveLength(1);
+    expect(result.tables).toHaveLength(2);
     expect(find(result.tables, 't1')).toMatchObject({
       scope: 'book',
       bookKey: 'book-b',
       enabled: true,
     });
     expect(result.tables.find((item) => item.id === 't2')).toBeUndefined();
+    expect(find(result.tables, 't3')).toMatchObject({ scope: 'book', bookKey: 'book-a' });
+    expect(find(result.tables, 't3').enabled).toBe(true);
     expect(result.merged).toBe('t2');
     expect(result.added).toBe(2);
     expect(find(result.tables, 't1').characters.map((item) => item.name)).toEqual([
