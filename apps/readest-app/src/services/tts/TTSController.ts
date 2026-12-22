@@ -2287,10 +2287,26 @@ export class TTSController extends EventTarget {
     }
     if (flat.length) {
       const currentMark = this.getCurrentLyricMark();
-      let index = flat.findIndex(({ fragment }) => fragment.markName === currentMark);
+      const currentLine = this.getCurrentLyricIndex();
+      // L234: foliate restarts mark names at "0" in EVERY block, so a mark
+      // name alone is not unique across a section. Locating the current run by
+      // name alone matched the first block's "0" when paused on a later block's
+      // first run (e.g. the cross-paragraph tail `几处败垣围故井…`), so `next`
+      // jumped back to the previous paragraph and looped. Identify the run by
+      // the current lyric line first, and only fall back to the name alone
+      // when no line is known.
+      let index = -1;
+      if (currentLine >= 0) {
+        index = flat.findIndex(
+          ({ fragment, line }) => line === currentLine && fragment.markName === currentMark,
+        );
+        if (index < 0) index = flat.findIndex(({ line }) => line === currentLine);
+      }
       if (index < 0) {
-        const lineIndex = this.getCurrentLyricIndex();
-        const firstAt = flat.findIndex(({ line }) => line >= lineIndex);
+        index = flat.findIndex(({ fragment }) => fragment.markName === currentMark);
+      }
+      if (index < 0) {
+        const firstAt = flat.findIndex(({ line }) => line >= Math.max(0, currentLine));
         index = Math.max(0, firstAt);
       }
       const target = index + delta;

@@ -591,6 +591,70 @@ describe('TTSController lyrics', () => {
     await controller.stop();
   });
 
+  test('stepLyric locates the fragment by line too, not by a repeated mark name (L234)', async () => {
+    // Foliate restarts mark names per block, so a later paragraph's first run
+    // is also `0`. Paused on that run, the old name-only lookup matched line
+    // 0's fragment and `next` jumped back to the previous paragraph, looping.
+    controller.ttsClient = controller.ttsWebClient;
+    vi.spyOn(controller, 'getLyrics').mockResolvedValue({
+      sectionIndex: 0,
+      sheet: 0,
+      lines: ['第一段。', '第二段。', '几处败垣…”'],
+      fragments: [
+        {
+          fragments: [
+            {
+              text: '第一段。',
+              speaker: '',
+              roleId: '',
+              isNarration: true,
+              continuation: false,
+              markName: '0',
+            },
+          ],
+        },
+        {
+          fragments: [
+            {
+              text: '第二段。',
+              speaker: '',
+              roleId: '',
+              isNarration: true,
+              continuation: false,
+              markName: '1',
+            },
+          ],
+        },
+        {
+          fragments: [
+            {
+              text: '几处败垣…”',
+              speaker: '',
+              roleId: '',
+              isNarration: true,
+              continuation: false,
+              markName: '0',
+            },
+          ],
+        },
+      ],
+    } as never);
+    const tts = controller.view.tts as unknown as {
+      from: ReturnType<typeof vi.fn>;
+      resume: ReturnType<typeof vi.fn>;
+    };
+    tts.from.mockReturnValue('<speak><mark name="0"/>几处败垣…”</speak>');
+    vi.spyOn(controller, 'getCurrentLyricIndex').mockReturnValue(2);
+    controller.dispatchSpeakMark({ name: '0', offset: 0, text: '几处败垣…”', language: 'zh' });
+
+    // Next from the last line is the end of the section, not the second line.
+    expect(await controller.stepLyric(1)).toBe(false);
+    // Back from it lands on line 1, not stuck at line 0.
+    expect(await controller.stepLyric(-1)).toBe(true);
+    expect(tts.from).toHaveBeenLastCalledWith(sentenceRanges[1]!);
+    await controller.stop();
+  });
+
   test('stepLyric uses fragments on a media-clock engine too (L233)', async () => {
     // Buffered/Edge/plugin engines all advertise mediaClock: their timeline is
     // sentence-level, so stepping through it skipped `0~1` and landed on `1`.
