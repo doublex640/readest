@@ -6,6 +6,7 @@ import {
   applySpeakerAnswers,
   applySpeakerBlocks,
   crossParagraphTailCore,
+  deriveCrossParagraphTailBlocks,
   findCharacterByName,
   propagateSpeakersWithinBlock,
   speakerBlocksFor,
@@ -584,5 +585,37 @@ describe('cross-paragraph quote tail (L227)', () => {
     expect(detected[2]!.tableId).toBe('t1');
     expect(detected[3]!.roleId).toBe(''); // different block -> untouched
     expect(detected[0]!.roleId).toBe(''); // narration block 0 -> untouched
+  });
+
+  test('derives a tail block from stored answers so a mid-quote start resolves', () => {
+    // L230: an existing save has only the opening half's answer (the tail was
+    // never scanned as its own block). Playback starting on the tail must still
+    // speak the stored speaker — derive it locally from the same paragraphs.
+    const paragraphs = ['哈利唱道：“第一行诗句。', '第二行诗句。”'];
+    const entries: Record<string, (string | null)[]> = {
+      [speakerParagraphKey(paragraphs[0]!)]: ['哈利'],
+      [speakerParagraphKey(paragraphs[1]!)]: [],
+    };
+    expect(deriveCrossParagraphTailBlocks(paragraphs, entries, [])).toEqual([
+      { core: '第二行诗句。', speaker: '哈利' },
+    ]);
+    // Never duplicate an already-stored block.
+    expect(
+      deriveCrossParagraphTailBlocks(paragraphs, entries, [
+        { core: '第二行诗句。', speaker: '哈利' },
+      ]),
+    ).toEqual([]);
+    // A previous paragraph whose quote already closed is NOT the opening half
+    // of this tail — no inheritance, even if it has an answer.
+    const closedHead = ['“第一行诗句。”', '第二行诗句。”'];
+    expect(
+      deriveCrossParagraphTailBlocks(
+        closedHead,
+        {
+          [speakerParagraphKey(closedHead[0]!)]: ['哈利'],
+        },
+        [],
+      ),
+    ).toEqual([]);
   });
 });

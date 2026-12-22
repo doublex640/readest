@@ -136,6 +136,42 @@ export const crossParagraphTailCore = (paragraph: string): string | null => {
   return core.length >= 2 ? core : null;
 };
 
+// L230: derive the owner of a cross-paragraph quote tail from the stored
+// per-paragraph answers — local, no AI request and no settings write. A read
+// that starts on the tail has no preceding paragraph in its SSML, so the
+// opening half's block cannot match by containment; a block keyed by the tail
+// text itself can. Pure over the section's paragraphs + the existing answers.
+export const deriveCrossParagraphTailBlocks = (
+  paragraphs: readonly string[],
+  entries: Record<string, (string | null)[]> | undefined,
+  existing: readonly SpeakerBlock[] | undefined,
+): SpeakerBlock[] => {
+  if (!entries) return [];
+  const extra: SpeakerBlock[] = [];
+  for (let i = 1; i < paragraphs.length; i += 1) {
+    const tailCore = crossParagraphTailCore(paragraphs[i]!);
+    if (!tailCore) continue;
+    // Only a quote left OPEN at the previous paragraph's end can continue into
+    // this tail. An independent short quote in its own paragraph must not
+    // inherit the preceding line's speaker.
+    const headText = paragraphs[i - 1]!;
+    let opens = 0;
+    let closes = 0;
+    for (const ch of headText) {
+      if (OPEN_QUOTES.has(ch) && !CLOSE_QUOTES.has(ch)) opens += 1;
+      else if (CLOSE_QUOTES.has(ch)) closes += 1;
+    }
+    if (opens <= closes) continue;
+    if (existing?.some((block) => block.core === tailCore)) continue;
+    const head =
+      entries[speakerParagraphKey(headText)] ?? entries[legacySpeakerParagraphKey(headText)];
+    const speaker = head?.find((name) => Boolean(name));
+    if (!speaker) continue;
+    extra.push({ core: tailCore, speaker });
+  }
+  return extra;
+};
+
 // LOCAL CUSTOMIZATION (L165): a short quote that merely NAMES a word
 // (「听到“哈利”名字的事」) is not a line of dialogue. The rule scanner already
 // drops these marks (quotedWordStripped in roleDetect); the AI block splitter

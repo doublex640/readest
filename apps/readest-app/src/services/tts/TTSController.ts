@@ -35,10 +35,12 @@ import { createRoleDetectCarry, detectRolesInParagraph, type RoleDetectCarry } f
 import {
   applySpeakerAnswers,
   applySpeakerBlocks,
+  deriveCrossParagraphTailBlocks,
   ownerOfOpenQuote,
   legacySpeakerParagraphKey,
   speakerParagraphKey,
 } from './speakerMap';
+import { paragraphsOfBody } from './chapterText';
 import type { RoleVoiceSource } from './roleStore';
 import { expandRangeOverRuby } from '@/utils/ruby';
 import { applyAheadMask, clearAheadMask } from '@/utils/aheadMask';
@@ -3149,11 +3151,26 @@ export class TTSController extends EventTarget {
     // the chapter — letting it run last meant such a guess could overwrite an
     // answer the model gave for THIS paragraph, which is the more precise of the
     // two. Blocks therefore only fill the gaps the paragraph key leaves.
-    if (source.speakerBlocks?.length) {
+    // L230: a read that STARTS on the closing half of a cross-paragraph quote
+    // has no preceding paragraph in this SSML, so the opening half's block
+    // cannot match by containment. Build the same owner link from the book's
+    // own paragraphs + stored per-paragraph answers — local, no AI request,
+    // no settings write. The extra block is keyed by the tail's own text, so
+    // applySpeakerBlocks below resolves it exactly like a scanned block.
+    let effectiveBlocks = source.speakerBlocks;
+    if (source.speakerMap && this.#ttsDoc) {
+      const extra = deriveCrossParagraphTailBlocks(
+        paragraphsOfBody(this.#ttsDoc),
+        source.speakerMap,
+        source.speakerBlocks,
+      );
+      if (extra.length) effectiveBlocks = [...(effectiveBlocks ?? []), ...extra];
+    }
+    if (effectiveBlocks?.length) {
       applySpeakerBlocks(
         detected,
         marks.map((mark) => ({ name: mark.name, text: mark.text })),
-        source.speakerBlocks,
+        effectiveBlocks,
         source.tables,
         this.ttsLang,
       );
