@@ -5,6 +5,7 @@ import type { AISettings } from '@/services/ai/types';
 import type { TTSRoleAge, TTSRoleGender, TTSRoleTable } from '@/types/book';
 import {
   CLOSE_QUOTES,
+  crossParagraphTailCore,
   findCharacterByName,
   OPEN_QUOTES,
   speakerBlockTexts,
@@ -1219,6 +1220,34 @@ const keepSpeakerAnswer = (
   return groundedSpeakerOf(text, name, tables ?? []);
 };
 
+// L229: a quote split over two paragraphs is ONE answer (the model only names
+// the opening half). Playback inherits that owner across the break via a live
+// carry — but a read that STARTS on the closing half (a saved ttsLocation, a
+// seek, or a fresh app launch) has no carry and drops to the generic dialogue
+// voice. Mirror the owner onto the tail's own text as a block key, so the
+// text-keyed `applySpeakerBlocks` resolves it even with no preceding read.
+// Only fills a tail that has no answer of its own; never overwrites.
+const addCrossParagraphTailBlocks = (
+  paragraphs: readonly string[],
+  entries: Record<string, SpeakerAnswers>,
+  blocks: { core: string; speaker: string }[],
+): void => {
+  for (let i = 1; i < paragraphs.length; i += 1) {
+    const tailCore = crossParagraphTailCore(paragraphs[i]!);
+    if (!tailCore) continue;
+    const tailKey = speakerParagraphKey(paragraphs[i]!);
+    const tailAnswers = entries[tailKey];
+    if (tailAnswers?.some((name) => Boolean(name))) continue; // already answered
+    // The opening half is the block whose text the model answered. Its last
+    // answer is the speaker of the quote the tail closes.
+    const headAnswers = entries[speakerParagraphKey(paragraphs[i - 1]!)];
+    const speaker = headAnswers?.find((name) => Boolean(name));
+    if (!speaker) continue;
+    if (blocks.some((block) => block.core === tailCore)) continue;
+    blocks.push({ core: tailCore, speaker });
+  }
+};
+
 /**
  * Ask the model who speaks each quoted block of every paragraph.
  *
@@ -1352,6 +1381,10 @@ export async function aiDetectSpeakers(
   for (let start = 0; start < paragraphs.length; start += perRequest) {
     await runBatch(paragraphs.slice(start, start + perRequest), start);
   }
+  // L229: mirror an open quote's speaker onto its cross-paragraph tail, so a
+  // read that starts on the tail (saved position / seek / restart) resolves it
+  // by text instead of falling to the generic dialogue bucket.
+  addCrossParagraphTailBlocks(paragraphs, entries, blocks);
 
   // L215: narrow-context repair for dialogue the model skipped. A large single
   // request (the UI allows up to 300 paragraphs per call) makes the local model

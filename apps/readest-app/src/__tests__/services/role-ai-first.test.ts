@@ -71,4 +71,19 @@ describe('L219 AI-first speaker attribution', () => {
 
     expect(result.entries[speakerParagraphKey(paragraphs[0]!)]).toEqual(['哈利']);
   });
+
+  it('mirrors an open quote speaker onto its cross-paragraph tail block', async () => {
+    // L229: the model names only the opening half of a quote split across two
+    // paragraphs (rule 3: one quote = one answer). A read that starts on the
+    // closing half has no carry, so the tail needs its own text-keyed block to
+    // resolve the speaker.
+    const paragraphs = ['哈利唱道：“第一行诗句。', '第二行诗句。”'];
+    generateMock.mockResolvedValueOnce({
+      text: '{"speakers":{"0":["哈利"],"1":[]},"roles":[]}',
+    });
+
+    const result = await aiDetectSpeakers({ paragraphs, aiSettings, lang: 'zh', tables: [table] });
+
+    expect(result.blocks).toContainEqual({ core: '第二行诗句。', speaker: '哈利' });
+  });
 });
