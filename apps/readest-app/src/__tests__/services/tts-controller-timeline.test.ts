@@ -448,12 +448,12 @@ describe('TTSController lyrics', () => {
     controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'two', language: 'en' });
     expect(controller.getCurrentLyricIndex()).toBe(1);
 
-    // Mock the sounding index at the fragment level and verify the next tap
-    // targets index+1 (the third fragment), not a line-derived index.
-    const fromSpy = vi.spyOn(controller.view.tts as never, 'from');
+    // The next tap must locate the neighbouring fragment (the third sentence),
+    // not a line-derived index. `from()` is the mock that seeks to a range.
+    const fromMock = (controller.view.tts as unknown as { from: ReturnType<typeof vi.fn> }).from;
+    const before = fromMock.mock.calls.length;
     expect(await controller.stepLyric(1)).toBe(true);
-    expect(fromSpy).toHaveBeenCalled();
-    fromSpy.mockRestore();
+    expect(fromMock.mock.calls.length).toBe(before + 1);
   });
 
   test('Web TTS shows an estimated scrubber without a media clock', async () => {
