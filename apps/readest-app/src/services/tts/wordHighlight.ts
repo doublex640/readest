@@ -109,6 +109,78 @@ export const alignBoundariesToSpeech = <T extends { offset: number }>(
 // Extract the sub-range covering [start, end) of base.toString(). Walks the
 // text nodes intersecting the base range, slicing partially-contained
 // boundary nodes the same way Range stringification does.
+// L244: the spoken copy rewrites punctuation before synthesis (dash → comma,
+// `...` → spaces, `*`/`·` → spaces), while the page keeps the book's own
+// characters. Matching the spoken fragment literally fails on any paragraph
+// with a dash and falls back to the whole parent mark (a while paragraph when
+// foliate merged the quote-tag-quote run into one sentence). Normalise both
+// sides with the same length-aware map so an authored fragment still lands on
+// the exact page characters.
+const normalizeHighlightText = (
+  text: string,
+): { text: string; starts: number[]; ends: number[] } => {
+  let out = '';
+  const starts: number[] = [];
+  const ends: number[] = [];
+  for (let i = 0; i < text.length; i += 1) {
+    const ch = text[i]!;
+    if (ch === '–' || ch === '—') {
+      out += ',';
+      starts.push(i);
+      ends.push(i + 1);
+    } else if (ch === '*' || ch === '·') {
+      out += ' ';
+      starts.push(i);
+      ends.push(i + 1);
+    } else if (ch === '.') {
+      let j = i;
+      while (j < text.length && text[j] === '.') j += 1;
+      if (j - i >= 3) {
+        for (let k = 0; k < 3; k += 1) {
+          out += ' ';
+          starts.push(i);
+          ends.push(j);
+        }
+      } else {
+        for (let k = i; k < j; k += 1) {
+          out += '.';
+          starts.push(k);
+          ends.push(k + 1);
+        }
+      }
+      i = j - 1;
+    } else {
+      out += ch;
+      starts.push(i);
+      ends.push(i + 1);
+    }
+  }
+  return { text: out, starts, ends };
+};
+
+/**
+ * The sub-range of `base` matching a sounding fragment. Exact text first; if
+ * the spoken copy no longer matches (user replace rules, fraction rewrites,
+ * normalised dashes), the authored fragment recorded for that split mark is
+ * tried with punctuation normalised. Returns null when neither locates, so
+ * callers keep the previous whole-sentence highlight instead of guessing.
+ */
+export const locateTextSubRange = (base: Range, fragment: string): Range | null => {
+  if (!fragment) return null;
+  const sentence = base.toString();
+  const exact = sentence.indexOf(fragment);
+  if (exact >= 0) return getTextSubRange(base, exact, exact + fragment.length);
+  const haystack = normalizeHighlightText(sentence);
+  const needle = normalizeHighlightText(fragment).text;
+  if (!needle) return null;
+  const at = haystack.text.indexOf(needle);
+  if (at < 0) return null;
+  const start = haystack.starts[at];
+  const end = haystack.ends[at + needle.length - 1];
+  if (start === undefined || end === undefined || end <= start) return null;
+  return getTextSubRange(base, start, end);
+};
+
 export const getTextSubRange = (base: Range, start: number, end: number): Range | null => {
   if (start < 0 || end <= start) return null;
   const root = base.commonAncestorContainer;

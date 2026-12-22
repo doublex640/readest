@@ -110,6 +110,10 @@ describe('speaker pass and the thinking switch', () => {
     // the cast hint never offers a hidden title label as an alias.
     expect(onSystem).toContain('相邻两段的交接');
     expect(onSystem).toContain('对白里用职业/身份通称');
+    // L244: post-quote mental narration («X认为…») and short replies («哼»)
+    // must not be attributed to the thinker/asker, only with the switch on.
+    expect(onSystem).toContain('这类心理叙述时');
+    expect(onSystem).toContain('单独的应答对白');
     expect(onSystem).not.toContain('新闻播音员');
 
     generateMock.mockReset();
@@ -123,6 +127,7 @@ describe('speaker pass and the thinking switch', () => {
     const offSystem = generateMock.mock.calls[0]![0].system as string;
     expect(offSystem).not.toContain('关闭思考时的补充规则');
     expect(offSystem).not.toContain('相邻两段的交接');
+    expect(offSystem).not.toContain('这类心理叙述时');
     expect(offSystem).not.toContain('角色表相近称呼区分');
   });
 });

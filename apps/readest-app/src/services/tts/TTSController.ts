@@ -77,6 +77,7 @@ import { normalizeLyricText } from '@/utils/ttsLyrics';
 import {
   computeWordOffsets,
   getTextSubRange,
+  locateTextSubRange,
   rangeTextExcludingInert,
   TTSWordOffset,
 } from './wordHighlight';
@@ -476,6 +477,12 @@ export class TTSController extends EventTarget {
   // The current spoken fragment's text, used by #getHighlighter to narrow the
   // sentence highlight to just this run when a mark was split (name has "~").
   #currentFragmentText = '';
+  // LOCAL CUSTOMIZATION (L244): authored (pre-replace-rule) mark texts per
+  // processed paragraph SSML, and the one for the utterance sounding now.
+  // #getHighlighter narrows with the authored text, because the spoken copy
+  // may have user rules (9¾ → 九又四分之三) that never occur on the page.
+  #authoredTextsBySsml = new Map<string, Map<string, string>>();
+  #activeAuthoredTexts: Map<string, string> | null = null;
   // True while the current chunk is highlighted word-by-word, with the most
   // recently highlighted word range. Lets re-highlights (e.g. on page relocate)
   // re-apply the word instead of redrawing the whole sentence over it.
@@ -1250,12 +1257,11 @@ export class TTSController extends EventTarget {
         let highlightRange = range;
         const fragmentText = this.#currentFragmentText;
         if (fragmentText) {
-          const sentenceText = range.toString();
-          const at = sentenceText.indexOf(fragmentText);
-          if (at >= 0) {
-            const sub = getTextSubRange(range, at, at + fragmentText.length);
-            if (sub) highlightRange = sub;
-          }
+          // L244: exact match first, then authored-vs-page normalisation
+          // (`——` rendered as `,,` by preprocessing, fraction spaces, user
+          // replace rules handled by passing the authored fragment itself).
+          const sub = locateTextSubRange(range, fragmentText);
+          if (sub) highlightRange = sub;
         }
         const cfi = this.view.getCFI(index, expandRangeOverRuby(highlightRange));
         const visibleRange = this.view.resolveCFI(cfi).anchor(doc);
@@ -3123,7 +3129,19 @@ export class TTSController extends EventTarget {
 
     // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
     // engine speaks, while the sentences are matched on `authored`.
-    return this.#applyRoleVoices(ssml, authored);
+    const processed = this.#applyRoleVoices(ssml, authored);
+    // L244: keep the authored text of every mark of this paragraph so the
+    // highlighter can narrow a split mark on the page after user replace rules
+    // rewrote the spoken copy. Only split paragraphs need the map.
+    const authoredMarks = parseSSMLMarks(authored, this.ttsLang).marks;
+    if (authoredMarks.some((mark) => mark.originName || mark.name.includes('~'))) {
+      if (this.#authoredTextsBySsml.size >= 200) this.#authoredTextsBySsml.clear();
+      this.#authoredTextsBySsml.set(
+        processed,
+        new Map(authoredMarks.map((mark) => [mark.name, mark.text])),
+      );
+    }
+    return processed;
   }
 
   async #preprocessSSML(ssml?: string) {
@@ -3565,6 +3583,9 @@ export class TTSController extends EventTarget {
         }
 
         const { plainText, marks } = this.#parseMarks(ssml);
+        // L244: the authored fragment map for this exact processed SSML, used
+        // by dispatchSpeakMark to narrow the highlight on the page.
+        this.#activeAuthoredTexts = this.#authoredTextsBySsml.get(ssml) ?? null;
         // LOCAL CUSTOMIZATION (L77): pick the engine for this paragraph's
         // language, read from the marks (the same per-sentence languages the
         // engine resolves voices from). Switching happens before speak(), and
@@ -3985,6 +4006,7 @@ export class TTSController extends EventTarget {
   async stop(handover = false) {
     this.#awaitingAudioSince = null;
     this.#pausedStepSSML = null;
+    this.#activeAuthoredTexts = null;
     // A handover (the next paragraph starting) keeps them: they are its audio.
     if (!handover) this.#withdrawPreloads();
     if (this.#currentSpeakAbortController) {
@@ -4536,8 +4558,13 @@ export class TTSController extends EventTarget {
     // plain sentence mark (no `origin`, text == whole sentence) is left cleared.
     // The highlighter itself still falls back to the whole sentence if the text
     // is not found (e.g. a spoken-copy rewrite changed it).
+    // L244: use the authored fragment text (before user replace rules /
+    // fraction rewrites) when known, so the page highlight narrows to the
+    // exact run instead of falling back to the whole parent mark.
     this.#currentFragmentText =
-      mark && (mark.name.includes('~') || Boolean(mark.originName)) ? String(mark.text || '') : '';
+      mark && (mark.name.includes('~') || Boolean(mark.originName))
+        ? (this.#activeAuthoredTexts?.get(mark.name) ?? String(mark.text || ''))
+        : '';
     this.dispatchEvent(
       new CustomEvent('tts-speak-mark', {
         detail: sentence ? { ...mark, text: sentence.text } : mark || { text: '' },
