@@ -107,6 +107,7 @@ vi.mock('@/utils/ssml', () => ({
   splitQuotedAttributionMarks: vi.fn((ssml: string) => ssml),
   splitSSMLByEngine: vi.fn((ssml: string) => [ssml]),
   truncateSSMLAfterMark: vi.fn((ssml: string) => ssml),
+  truncateSSMLBeforeMark: vi.fn((ssml: string) => ssml),
 }));
 vi.mock('@/utils/node', () => ({ createRejectFilter: vi.fn(() => () => 1) }));
 vi.mock('@/utils/lang', () => ({

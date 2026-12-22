@@ -229,6 +229,28 @@ export const truncateSSMLAfterMark = (ssml: string, markName: string): string =>
   return new XMLSerializer().serializeToString(doc);
 };
 
+// L231: drop everything before the mark, keeping the <speak> wrapper. The
+// attribution split renames runs to `N~k` inside preprocessing, so foliate's
+// mark table only knows the parent `N`; cutting the resumed SSML at the split
+// mark is what lets a paused/playing jump land on one inner run (a lead-in vs
+// its quote) instead of re-reading the whole sentence from its start.
+export const truncateSSMLBeforeMark = (ssml: string, markName: string): string => {
+  const open = /<speak\b[^>]*>/i.exec(ssml);
+  if (!open) return ssml;
+  const close = /<\/speak>\s*$/i.exec(ssml);
+  const end = close ? ssml.length - close[0].length : ssml.length;
+  let targetStart = -1;
+  for (const match of ssml.matchAll(/<mark\b[^>]*>/gi)) {
+    const name = /\bname="([^"]*)"/.exec(match[0])?.[1];
+    if (name === markName) {
+      targetStart = match.index ?? -1;
+      break;
+    }
+  }
+  if (targetStart < 0) return ssml;
+  return `${open[0]}${ssml.slice(targetStart, end)}${close ? close[0] : ''}`;
+};
+
 // LOCAL CUSTOMIZATION (L94): split a paragraph into consecutive runs that share
 // one engine, so a narrator on one imported engine and dialogue on another can
 // each be spoken by a client that owns the voice. `markEngines` maps a mark's

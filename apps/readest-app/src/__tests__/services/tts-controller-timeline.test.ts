@@ -160,6 +160,19 @@ vi.mock('@/utils/ssml', () => ({
   splitQuotedAttributionMarks: vi.fn((ssml: string) => ssml),
   splitSSMLByEngine: vi.fn((ssml: string) => [ssml]),
   truncateSSMLAfterMark: vi.fn((ssml: string) => ssml),
+  truncateSSMLBeforeMark: vi.fn((ssml: string, markName: string) => {
+    const open = /<speak\b[^>]*>/i.exec(ssml);
+    if (!open) return ssml;
+    const close = /<\/speak>\s*$/i.exec(ssml);
+    const end = close ? ssml.length - close[0].length : ssml.length;
+    for (const match of ssml.matchAll(/<mark\b[^>]*>/gi)) {
+      const name = /\bname="([^"]*)"/.exec(match[0])?.[1];
+      if (name === markName) {
+        return `${open[0]}${ssml.slice(match.index, end)}${close ? close[0] : ''}`;
+      }
+    }
+    return ssml;
+  }),
 }));
 
 vi.mock('@/utils/node', () => ({ createRejectFilter: vi.fn(() => () => 1) }));
@@ -436,24 +449,141 @@ describe('TTSController lyrics', () => {
     expect(controller.supportsPlaybackInfo()).toBe(true);
   });
 
-  test('stepLyric steps the sounding fragment, not the lyric line', async () => {
+  test('stepLyric steps the sounding fragment, not the lyric line (L231)', async () => {
     controller.ttsClient = controller.ttsWebClient;
-    await controller.getLyrics();
-    const tts = controller.view.tts as unknown as { setMark: ReturnType<typeof vi.fn> };
-    // The second sentence is sounding. A previous/next tap must move to the
-    // neighbouring sentence index. L228: one lyric line can hold several
-    // fragments (a lead-in and its quote), so stepping by the LINE index would
-    // stay on the same run and could never reach the quote on that line.
-    tts.setMark.mockReturnValue(sentenceRanges[1]!.cloneRange());
-    controller.dispatchSpeakMark({ name: '1', offset: 0, text: 'two', language: 'en' });
-    expect(controller.getCurrentLyricIndex()).toBe(1);
+    controller.state = 'playing';
+    // One lyric line holding two runs: a lead-in `0` and its quote `0~1`.
+    // A next tap from `0` must land on `0~1`, not skip to the next line.
+    vi.spyOn(controller, 'getLyrics').mockResolvedValue({
+      sectionIndex: 0,
+      sheet: 0,
+      lines: ['唱道：“小桃…”', '几处败垣…”'],
+      fragments: [
+        {
+          fragments: [
+            {
+              text: '唱道：',
+              speaker: '',
+              roleId: '',
+              isNarration: true,
+              continuation: false,
+              markName: '0',
+            },
+            {
+              text: '“小桃…”',
+              speaker: '张十五',
+              roleId: 'c1',
+              isNarration: false,
+              continuation: false,
+              markName: '0~1',
+            },
+          ],
+        },
+        {
+          fragments: [
+            {
+              text: '几处败垣…”',
+              speaker: '张十五',
+              roleId: 'c1',
+              isNarration: false,
+              continuation: true,
+              markName: '1',
+            },
+          ],
+        },
+      ],
+    } as never);
+    const tts = controller.view.tts as unknown as {
+      setMark: ReturnType<typeof vi.fn>;
+      resume: ReturnType<typeof vi.fn>;
+    };
+    tts.setMark.mockReturnValue(sentenceRanges[0]!.cloneRange());
+    // Raw SSML from foliate's parent mark 0; the attribution split creates the
+    // `0~1` run, exactly like playback preprocessing does.
+    tts.resume.mockReturnValue(
+      '<speak xmlns="http://www.w3.org/2001/10/synthesis"><mark name="0"/>唱道：<mark name="0~1" origin="0"/>“小桃…”</speak>',
+    );
+    (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mockClear();
+    controller.dispatchSpeakMark({ name: '0', offset: 0, text: '唱道：', language: 'en' });
+    expect(controller.getCurrentLyricMark()).toBe('0');
 
-    // The next tap must locate the neighbouring fragment (the third sentence),
-    // not a line-derived index. `from()` is the mock that seeks to a range.
-    const fromMock = (controller.view.tts as unknown as { from: ReturnType<typeof vi.fn> }).from;
-    const before = fromMock.mock.calls.length;
+    // Next from `0` targets `0~1` — the very next fragment on the same line.
     expect(await controller.stepLyric(1)).toBe(true);
-    expect(fromMock.mock.calls.length).toBe(before + 1);
+    // foliate's mark table only knows the parent `0`; the `~1` run is cut into
+    // the resumed SSML so speech (and the highlight) start at the quote.
+    expect(tts.setMark).toHaveBeenLastCalledWith('0');
+    await vi.waitFor(() =>
+      expect(controller.ttsClient.speak).toHaveBeenCalledWith(
+        expect.stringContaining('<mark name="0~1"'),
+        expect.any(AbortSignal),
+      ),
+    );
+    const spoken = (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mock.calls.map(
+      ([ssml]) => String(ssml),
+    );
+    expect(spoken.every((ssml) => !ssml.includes('唱道：'))).toBe(true);
+    await controller.stop();
+  });
+
+  test('stepLyric paused, then Play, resumes on the inner fragment (L231)', async () => {
+    controller.ttsClient = controller.ttsWebClient;
+    vi.spyOn(controller, 'getLyrics').mockResolvedValue({
+      sectionIndex: 0,
+      sheet: 0,
+      lines: ['唱道：“小桃…”'],
+      fragments: [
+        {
+          fragments: [
+            {
+              text: '唱道：',
+              speaker: '',
+              roleId: '',
+              isNarration: true,
+              continuation: false,
+              markName: '0',
+            },
+            {
+              text: '“小桃…”',
+              speaker: '张十五',
+              roleId: 'c1',
+              isNarration: false,
+              continuation: false,
+              markName: '0~1',
+            },
+          ],
+        },
+      ],
+    } as never);
+    const tts = controller.view.tts as unknown as {
+      setMark: ReturnType<typeof vi.fn>;
+      resume: ReturnType<typeof vi.fn>;
+    };
+    tts.setMark.mockReturnValue(sentenceRanges[0]!.cloneRange());
+    tts.resume.mockReturnValue(
+      '<speak xmlns="http://www.w3.org/2001/10/synthesis"><mark name="0"/>唱道：<mark name="0~1" origin="0"/>“小桃…”</speak>',
+    );
+    (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mockClear();
+    controller.dispatchSpeakMark({ name: '0', offset: 0, text: '唱道：', language: 'en' });
+
+    expect(await controller.stepLyric(1)).toBe(true);
+    expect(controller.state).toBe('forward-paused');
+    expect(controller.ttsClient.speak).not.toHaveBeenCalled();
+    expect(tts.setMark).toHaveBeenLastCalledWith('0');
+
+    // Play after the paused fragment step must read the quote run, not restart
+    // the whole sentence at its lead-in.
+    await controller.start();
+    await vi.waitFor(() =>
+      expect(controller.ttsClient.speak).toHaveBeenCalledWith(
+        expect.stringContaining('<mark name="0~1"'),
+        expect.any(AbortSignal),
+      ),
+    );
+    const spoken = (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mock.calls.map(
+      ([ssml]) => String(ssml),
+    );
+    expect(spoken.every((ssml) => !ssml.includes('唱道：'))).toBe(true);
+    await controller.stop();
   });
 
   test('Web TTS shows an estimated scrubber without a media clock', async () => {

@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'vitest';
 import type { TTSRoleTable } from '@/types/book';
-import { detectRolesInParagraph, createRoleDetectCarry } from '@/services/tts/roleDetect';
+import {
+  detectRolesInParagraph,
+  createRoleDetectCarry,
+  quoteOpenAfterText,
+} from '@/services/tts/roleDetect';
 import { applySpeakerAnswers, ownerOfOpenQuote } from '@/services/tts/speakerMap';
 
 const table: TTSRoleTable = {
@@ -56,5 +60,54 @@ describe('L224 cross-paragraph voice inheritance', () => {
       { crossSentence: false },
     );
     expect(ownerOfOpenQuote(first, first[0]!.block)).toBeNull();
+  });
+});
+
+describe('L232 mid-paragraph suffix carry', () => {
+  const leadIn = [
+    { name: '0', text: '那说话人五十来岁年纪，一件青布长袍早洗得褪成了蓝灰带白。' },
+    { name: '1', text: '只听他两片梨花木板碰了几下，左手中竹棒在一面小羯鼓上敲起得得连声。' },
+  ];
+  // After the attribution split playback runs `2` (唱道：) and `2~1` (quote).
+  const leadMark = { name: '2', text: '唱道：' };
+  const quoteMark = { name: '2~1', text: '“小桃无主自开花，烟草茫茫带晚鸦。' };
+
+  test('quoteOpenAfterText reports the state the skipped prefix left open', () => {
+    expect(quoteOpenAfterText(`${leadIn[0]!.text}${leadIn[1]!.text}唱道：`, null)).toBeNull();
+    expect(quoteOpenAfterText(`${leadIn[0]!.text}唱道：“小桃`, null)).toBe('“');
+  });
+
+  test('a seek starting at 唱道 is narration, not the dialogue voice of its later quote', () => {
+    // The whole paragraph leaves the quote open at the break.
+    const fullCarry = createRoleDetectCarry();
+    const full = detectRolesInParagraph([...leadIn, leadMark, quoteMark], [table], fullCarry, {
+      crossSentence: false,
+      inheritSpeaker: true,
+    });
+    applySpeakerAnswers(full, ['张十五'], [table], 'zh');
+    expect(full[2]!.dialogue).toBe(false);
+    expect(full[3]!.dialogue).toBe(true);
+    expect(full[3]!.roleId).toBe('zs');
+    expect(fullCarry.open).toBe('“');
+
+    // Starting at the last sentence is a SUFFIX of the paragraph: seeding its
+    // carry from the paragraph's trailing state marks 唱道 as inside that quote.
+    const wrongCarry = createRoleDetectCarry();
+    wrongCarry.open = fullCarry.open;
+    wrongCarry.openBlock = fullCarry.openBlock;
+    wrongCarry.openSpeaker = fullCarry.openSpeaker;
+    const wrong = detectRolesInParagraph([leadMark, quoteMark], [table], wrongCarry, {
+      crossSentence: false,
+    });
+    expect(wrong[0]!.dialogue).toBe(true);
+
+    // Rebuilt from the skipped prefix, 唱道 is narration and only the quote speaks.
+    const prefix = `${leadIn[0]!.text}${leadIn[1]!.text}`;
+    const rightCarry = createRoleDetectCarry();
+    rightCarry.open = quoteOpenAfterText(prefix, null);
+    const right = detectRolesInParagraph([leadMark, quoteMark], [table], rightCarry, {
+      crossSentence: false,
+    });
+    expect(right[0]!.dialogue).toBe(false);
   });
 });

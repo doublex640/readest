@@ -119,6 +119,7 @@ vi.mock('@/utils/ssml', () => ({
     };
   }),
   truncateSSMLAfterMark: vi.fn((ssml: string, mark: string) => `first(${mark}):${ssml}`),
+  truncateSSMLBeforeMark: vi.fn((ssml: string, mark: string) => `from(${mark}):${ssml}`),
   splitSSMLByEngine: vi.fn((ssml: string) => [ssml]),
   splitQuotedAttributionMarks: vi.fn((ssml: string) => ssml),
 }));

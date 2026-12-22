@@ -8,6 +8,7 @@ import {
   splitQuotedAttributionMarks,
   splitSSMLByEngine,
   truncateSSMLAfterMark,
+  truncateSSMLBeforeMark,
 } from '@/utils/ssml';
 
 // SSML with xml:lang on speak element (typical output from TTS with lang)
@@ -404,6 +405,32 @@ describe('truncateSSMLAfterMark', () => {
   it('returns the input when the mark is the last one', () => {
     const ssml = speak('<mark name="0"/>One. <mark name="1"/>Two.');
     expect(parseSSMLMarks(truncateSSMLAfterMark(ssml, '1')).marks).toHaveLength(2);
+  });
+});
+
+// L231: a paused/playing step onto an attribution-split run (`N~k`) cuts the
+// parent's resumed SSML at that split mark, keeping the wrapper and `origin`.
+describe('truncateSSMLBeforeMark', () => {
+  const speak = (body: string) =>
+    `<speak xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN">${body}</speak>`;
+  const split = (text: string) => splitQuotedAttributionMarks(speak(`<mark name="0"/>${text}`));
+
+  it('starts at the named split mark and drops the lead-in', () => {
+    const full = split('唱道：“小桃无主自开花，烟草茫茫带晚鸦。');
+    const out = truncateSSMLBeforeMark(full, '0~1');
+    expect(out.startsWith('<speak')).toBe(true);
+    expect(out).not.toContain('唱道：');
+    const { marks } = parseSSMLMarks(out);
+    expect(marks).toHaveLength(1);
+    expect(marks[0]!.name).toBe('0~1');
+    expect(marks[0]!.text).toContain('小桃');
+    // `origin` stays the parent so the highlight can resolve to the sentence.
+    expect(out).toContain('origin="0"');
+  });
+
+  it('keeps the SSML untouched when the mark is not there', () => {
+    const full = split('唱道：“小桃无主自开花，烟草茫茫带晚鸦。');
+    expect(truncateSSMLBeforeMark(full, '9~1')).toBe(full);
   });
 });
 

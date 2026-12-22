@@ -335,6 +335,14 @@ const genderFromText = (text: string): TTSRoleGender => {
 const PAREN_OPEN = new Set(['（', '(']);
 const PAREN_CLOSE = new Set(['）', ')']);
 
+// LOCAL CUSTOMIZATION (L232): the quote state left open after `text`, starting
+// from `open`. Playback that starts at a mark in the MIDDLE of a paragraph sees
+// only a suffix of it (foliate `from(range)` drops the earlier marks), so its
+// entering state is whatever the skipped prefix left open — not the paragraph's
+// trailing state. Used by TTSController to seed the carry of such a suffix.
+export const quoteOpenAfterText = (text: string, open: string | null = null): string | null =>
+  scanQuotes(quotedWordStripped(String(text || '')), open).nextOpen;
+
 const scanQuotes = (text: string, open: string | null) => {
   let nextOpen = open;
   let opens = 0;

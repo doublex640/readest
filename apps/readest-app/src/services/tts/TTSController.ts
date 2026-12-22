@@ -15,6 +15,7 @@ import {
   splitQuotedAttributionMarks,
   splitSSMLByEngine,
   truncateSSMLAfterMark,
+  truncateSSMLBeforeMark,
 } from '@/utils/ssml';
 import { buildLyricFragments } from '@/utils/lyricFragments';
 import * as CFI from 'foliate-js/epubcfi.js';
@@ -31,7 +32,12 @@ import {
   TTSVoicesGroup,
 } from './types';
 import { createTTSNodeFilter } from './nodeFilter';
-import { createRoleDetectCarry, detectRolesInParagraph, type RoleDetectCarry } from './roleDetect';
+import {
+  createRoleDetectCarry,
+  detectRolesInParagraph,
+  quoteOpenAfterText,
+  type RoleDetectCarry,
+} from './roleDetect';
 import {
   applySpeakerAnswers,
   applySpeakerBlocks,
@@ -331,12 +337,21 @@ export class TTSController extends EventTarget {
       end: string | null;
       endSpeaker: RoleDetectCarry['openSpeaker'];
       endBlock: number;
+      // The paragraph's spoken plain text (marks joined), so a later suffix of
+      // the same paragraph (a seek that starts at an inner mark) can be told
+      // apart from a genuinely new paragraph and seeded from its true prefix.
+      text: string;
     }
   >();
   // The paragraph resolved last, for the case where the follower is not in the
   // map yet (a seek, or a section read from the middle): the chain then starts
   // from the end state of the paragraph read just before it.
   #roleChainLast: string | null = null;
+  // L231: a paused lyric-fragment step speaks an SSML cut at the inner split
+  // mark (`3~1`), which foliate's `resume()` cannot reproduce from its parent
+  // `3` mark alone. Held for the next start() so Play continues on that exact
+  // fragment; cleared by stop() and consumed once.
+  #pausedStepSSML: string | null = null;
   // Hide Text Ahead of Highlight: an opaque mask over the unread text.
   #hideTextAhead = false;
   #aheadMaskColor = '#ffffff';
@@ -2246,26 +2261,61 @@ export class TTSController extends EventTarget {
     await this.#resumeAt({ index, withinMediaSec: 0 }, sentence.range, !stayPaused);
   }
 
-  // L224/L228: the transport's "previous/next sentence" buttons step by the
-  // sounding FRAGMENT (timeline sentence / par), which is what the lyric sheet
-  // highlights. One lyric line can hold several runs — a lead-in 「指着…道：」
-  // and its quote 「这位是杨铁心…」 are two separate marks under one line — so
-  // stepping by lyric line could never land on the second run. L224 first
-  // moved mark → line; L228 fixes the other half by stepping the fragment
-  // index directly. Returns false when there is no timeline, so callers can
-  // fall back to the old mark navigation.
+  // L224/L228/L231: the transport's "previous/next sentence" buttons step by
+  // the FRAGMENT the lyric sheet highlights — NOT a timeline sentence / lyric
+  // line. One line can hold several runs (「唱道：」 + 「“小桃…”」 are marks
+  // `0` and `0~1` under one line), so stepping the line index skipped the
+  // adjacent run entirely. Build the flat fragment list the sheet renders,
+  // locate the current mark in it, and seek to the neighbouring mark.
+  // Media-clock / recorded narration keeps the timeline-sentence path (its
+  // fragments are pars with no split marks).
   async stepLyric(delta: 1 | -1): Promise<boolean> {
-    const hasClock = this.ttsClient.getCapabilities().mediaClock;
-    const timeline = hasClock ? await this.ensureTimeline() : await this.#ensureEstimatedTimeline();
+    const isPlaying = this.state === 'playing';
+    if (!this.ttsClient.getCapabilities().mediaClock) {
+      const lyrics = await this.getLyrics();
+      const flat = lyrics?.fragments?.flatMap((line) => line.fragments) ?? [];
+      if (!flat.length) return false;
+      const currentMark = this.getCurrentLyricMark();
+      let index = flat.findIndex((fragment) => fragment.markName === currentMark);
+      if (index < 0) {
+        const lineIndex = this.getCurrentLyricIndex();
+        const firstAt =
+          lyrics?.fragments
+            ?.slice(0, Math.max(0, lineIndex))
+            .reduce((n, l) => n + l.fragments.length, 0) ?? 0;
+        index = firstAt;
+      }
+      const target = index + delta;
+      if (target < 0 || target >= flat.length) return false;
+      const tts = this.#getTts();
+      const fragment = flat[target]!;
+      const splitAt = fragment.markName.indexOf('~');
+      const parentName = splitAt > 0 ? fragment.markName.slice(0, splitAt) : fragment.markName;
+      if (!tts?.setMark(parentName)) return false;
+      await this.stop(isPlaying);
+      if (!isPlaying) this.state = delta > 0 ? 'forward-paused' : 'backward-paused';
+      let ssml = tts.resume();
+      if (ssml && parentName !== fragment.markName) {
+        // The `~k` mark is created by the attribution split inside
+        // preprocessing, so foliate cannot address it directly: cut the
+        // parent's SSML at that split mark (its `origin` stays the parent, so
+        // the highlight still resolves).
+        ssml = truncateSSMLBeforeMark(splitQuotedAttributionMarks(ssml), fragment.markName);
+      }
+      if (!isPlaying) this.#pausedStepSSML = ssml ?? null;
+      await this.#handleNavigationWithSSML(ssml, isPlaying);
+      return true;
+    }
+    const timeline = await this.ensureTimeline();
     if (!timeline || timeline.length === 0) return false;
-    let current = hasClock ? this.#currentSentenceIndex : this.#currentLyricSentenceIndex;
+    let current = this.#currentSentenceIndex;
     if (current < 0) {
       const range = this.#getCurrentPlaybackRange();
       current = range ? timeline.indexOfRange(range) : -1;
     }
     const target = (current < 0 ? (delta > 0 ? -1 : 0) : current) + delta;
     if (target < 0 || target >= timeline.length) return false;
-    await this.#seekToSentence(target, this.state !== 'playing');
+    await this.#seekToSentence(target, !isPlaying);
     return true;
   }
 
@@ -3100,16 +3150,6 @@ export class TTSController extends EventTarget {
     // speaker to inherit and drops to the generic dialogue bucket.
     const previous =
       chain ?? (this.#roleChainLast ? this.#roleQuoteChain.get(this.#roleChainLast) : undefined);
-    const carry = createRoleDetectCarry();
-    carry.open = chain
-      ? chain.enter
-      : this.#roleChainLast
-        ? (this.#roleQuoteChain.get(this.#roleChainLast)?.end ?? null)
-        : null;
-    if (previous) {
-      carry.openSpeaker = previous.endSpeaker;
-      carry.openBlock = previous.endBlock;
-    }
     this.#roleChainLast = authored;
 
     const cached = this.#roleVoiceCache.get(ssml);
@@ -3124,6 +3164,42 @@ export class TTSController extends EventTarget {
     // never tags), which is what lets the two sides line up.
     const { marks } = parseSSMLMarks(authored, this.ttsLang);
     if (marks.length === 0) return ssml;
+
+    const currentText = marks.map((mark) => mark.text).join('');
+    const carry = createRoleDetectCarry();
+    carry.open = chain ? chain.enter : (previous?.end ?? null);
+    if (previous) {
+      carry.openSpeaker = previous.endSpeaker;
+      carry.openBlock = previous.endBlock;
+    }
+    // L232: playback that starts at an inner mark of a paragraph (a lyric/body
+    // seek right, or stepLyric's setMark+resume) speaks a SUFFIX of the
+    // paragraph — foliate `from(range)` drops the marks before it. Seeding its
+    // carry from the paragraph's trailing state put a quote that opens LATER in
+    // the paragraph over this suffix: `唱道：“小桃…` started at 唱道 felt
+    // "already inside a quote" and every narration word of the lead-in was read
+    // in the dialogue voice. Rebuild the entering state from the skipped prefix.
+    // foliate restarts mark names at 0 per block, so a suffix never begins with
+    // the block's first mark — that and the text suffix together tell a real
+    // mid-paragraph start apart from a new paragraph that happens to repeat a
+    // tail (whose carry must still come from the previous paragraph's end).
+    // Searched across the chain map because preloads may have advanced
+    // `#roleChainLast` past the paragraph this suffix belongs to.
+    if (!chain && currentText && marks[0]?.name !== '0') {
+      let owner: { enter: string | null; text: string } | null = null;
+      for (const entry of this.#roleQuoteChain.values()) {
+        if (entry.text.length <= currentText.length || !entry.text.endsWith(currentText)) continue;
+        if (!owner || entry.text.length < owner.text.length) owner = entry;
+      }
+      if (owner) {
+        const prefix = owner.text.slice(0, owner.text.length - currentText.length);
+        carry.open = quoteOpenAfterText(prefix, owner.enter);
+        if (!carry.open) {
+          carry.openSpeaker = null;
+          carry.openBlock = 0;
+        }
+      }
+    }
 
     const enterQuote = carry.open;
     // LOCAL CUSTOMIZATION (L157): once this book has AI answers, the model owns
@@ -3203,6 +3279,7 @@ export class TTSController extends EventTarget {
       end: carry.open,
       endSpeaker: carry.openSpeaker,
       endBlock: carry.openBlock,
+      text: currentText,
     });
     const voices = new Map<string, string>();
     // How many resolved sentences each engine owns. A paragraph used to be
@@ -3822,7 +3899,8 @@ export class TTSController extends EventTarget {
     // wrong when state transiently becomes 'stopped' during forward()/backward()
     // — a fast play tap in that window would otherwise jump back to section start.
     // tts.resume() falls back to tts.next() on a fresh TTS, so it's safe at init.
-    const ssml = this.#getTts()?.resume();
+    const ssml = this.#pausedStepSSML ?? this.#getTts()?.resume();
+    this.#pausedStepSSML = null;
     // After a paused seek, the next utterance must position the recording
     // before it plays. Resuming the prior clock here would play stale audio.
     const resumesExistingAudio =
@@ -3872,6 +3950,7 @@ export class TTSController extends EventTarget {
 
   async stop(handover = false) {
     this.#awaitingAudioSince = null;
+    this.#pausedStepSSML = null;
     // A handover (the next paragraph starting) keeps them: they are its audio.
     if (!handover) this.#withdrawPreloads();
     if (this.#currentSpeakAbortController) {
@@ -4416,9 +4495,15 @@ export class TTSController extends EventTarget {
     // A recording can mark single words, but the notification names the sentence.
     const sentence = mark && this.#narratedSection?.sentenceByMark(mark.name);
     this.#currentLyricMarkName = mark?.name ?? '';
-    // Only split marks (name "N~k") narrow the highlight; a plain sentence mark
-    // keeps the whole-sentence highlight, so this is cleared for those.
-    this.#currentFragmentText = mark && mark.name.includes('~') ? String(mark.text || '') : '';
+    // L233: narrow the body highlight with the sounding mark's own text, so it
+    // matches the lyric sheet's fragment granularity. Both the children of a
+    // split attribution (`3~1`, marked by the "~" name and `origin="3"`) and the
+    // parent run (`3`, which kept no "~" but does carry `origin`) narrow; a
+    // plain sentence mark (no `origin`, text == whole sentence) is left cleared.
+    // The highlighter itself still falls back to the whole sentence if the text
+    // is not found (e.g. a spoken-copy rewrite changed it).
+    this.#currentFragmentText =
+      mark && (mark.name.includes('~') || Boolean(mark.originName)) ? String(mark.text || '') : '';
     this.dispatchEvent(
       new CustomEvent('tts-speak-mark', {
         detail: sentence ? { ...mark, text: sentence.text } : mark || { text: '' },
