@@ -458,15 +458,15 @@ interface TTSRoleState {
     category: TTSRolePoolCategory,
   ) => void;
   // LOCAL CUSTOMIZATION (not upstream): which pool entry a fallback bucket
-  // speaks. The pool is ordered and the first enabled entry of a bucket wins,
-  // so "select this one in the assignment page" is a reorder that puts the
-  // chosen entry ahead of its bucket mates.
-  promotePoolFallback: (
+  // speaks. L239: the pick is remembered explicitly (`fallbackPicks`) instead
+  // of being promoted to the bucket head — reordering the pool reshuffled the
+  // assignment dropdowns mid-use and moved the entry on the pool page too.
+  setPoolFallbackPick: (
     envConfig: EnvConfigType | null,
     category: TTSRolePoolCategory,
     lang: string,
-    engineId: string,
-    voiceUri: string,
+    engineId: string | null,
+    voiceUri: string | null,
   ) => void;
   // LOCAL CUSTOMIZATION: edit one pool entry in place. The characters that were
   // handed this voice while it was a candidate keep pointing at it, so the same
@@ -558,6 +558,7 @@ const updateGlobal = (
       | 'userPrompts'
       | 'poolSchemes'
       | 'poolSchemeByLang'
+      | 'fallbackPicks'
     >
   >,
 ): void => {
@@ -1200,24 +1201,28 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     updateGlobal(envConfig, state, set, { pool });
   },
 
-  promotePoolFallback: (envConfig, category, lang, engineId, voiceUri) => {
+  setPoolFallbackPick: (envConfig, category, lang, engineId, voiceUri) => {
     const state = get();
-    const pool = [...(state.globalConfig.pool ?? [])];
-    const index = pool.findIndex(
-      (item) =>
-        item.engineId === engineId &&
-        item.voiceUri === voiceUri &&
-        item.category === category &&
-        (item.lang || voiceLang(item)) === lang,
-    );
-    if (index < 0) return;
-    const chosen = pool.splice(index, 1)[0]!;
-    // Slot it ahead of its bucket mates; other buckets keep their order.
-    const firstMate = pool.findIndex(
-      (item) => item.category === category && (item.lang || voiceLang(item)) === lang,
-    );
-    pool.splice(firstMate < 0 ? pool.length : firstMate, 0, chosen);
-    updateGlobal(envConfig, state, set, { pool });
+    const code = String(lang || '')
+      .split('-')[0]!
+      .toLowerCase();
+    if (!code) return;
+    const current = { ...(state.globalConfig.fallbackPicks ?? {}) };
+    const buckets = { ...(current[code] ?? {}) };
+    if (engineId && voiceUri) {
+      buckets[category] = { engineId, voiceUri };
+    } else {
+      // 「未设置」 clears the pick: the bucket falls back to its first enabled
+      // entry, exactly as before this field existed.
+      delete buckets[category];
+    }
+    if (Object.keys(buckets).length > 0) current[code] = buckets;
+    else delete current[code];
+    // An empty set disappears entirely: `normalizeRoleConfig` drops it, and
+    // nothing downstream should learn to treat `{}` as meaningful.
+    updateGlobal(envConfig, state, set, {
+      fallbackPicks: Object.keys(current).length > 0 ? current : undefined,
+    });
   },
 
   updatePoolItem: (envConfig, from, next) => {
@@ -1606,6 +1611,7 @@ export const getActiveRoleVoiceConfig = (
   pool: TTSRolePoolItem[];
   groupEnabled: Record<string, boolean>;
   speakerMap?: TTSRoleSpeakerMap;
+  fallbackPicks?: TTSRoleVoicesConfig['fallbackPicks'];
 } => {
   const settings = useSettingsStore.getState().settings;
   // L237: the global side lives in its own file; the boot load fills the
@@ -1616,6 +1622,7 @@ export const getActiveRoleVoiceConfig = (
   const bookConfig = bookConfigOf(bookKey);
   const pool = globalConfig.pool ?? [];
   const groupEnabled = globalConfig.groupEnabled || {};
+  const fallbackPicks = globalConfig.fallbackPicks;
   // AI speaker answers are per book (the pass costs minutes, so it is paid and
   // stored per book), never global — but they ride on the book's tables.
   const speakerMapOf = (tables: TTSRoleTable[]) => resolveSpeakerMap(tables, bookConfig.speakerMap);
@@ -1648,6 +1655,7 @@ export const getActiveRoleVoiceConfig = (
     pool,
     groupEnabled,
     speakerMap: speakerMapOf(tables),
+    ...(fallbackPicks ? { fallbackPicks } : {}),
   };
 };
 
@@ -1655,7 +1663,8 @@ export const getActiveRoleVoiceConfig = (
 // config object identity changes on every unrelated settings write, so it
 // cannot be compared directly.
 export const roleVoiceSignature = (bookKey: string | null): string => {
-  const { tables, pool, groupEnabled, speakerMap } = getActiveRoleVoiceConfig(bookKey);
+  const { tables, pool, groupEnabled, speakerMap, fallbackPicks } =
+    getActiveRoleVoiceConfig(bookKey);
   return JSON.stringify({
     tables: tables.map((table) => ({
       id: table.id,
@@ -1668,6 +1677,9 @@ export const roleVoiceSignature = (bookKey: string | null): string => {
     })),
     pool: pool.map((item) => [item.engineId, item.voiceUri, item.category, item.enabled]),
     groupEnabled: Object.entries(groupEnabled).filter(([, on]) => on === false),
+    // L239: a fallback pick changes what the buckets speak, so it must
+    // invalidate the controller's cached resolution too.
+    fallbackPicks: fallbackPicks ?? null,
     // A fresh AI pass must invalidate the controller's per-paragraph verdicts.
     speakers: speakerMap?.savedAt ?? 0,
   });
@@ -1679,7 +1691,8 @@ export const roleVoiceSignature = (bookKey: string | null): string => {
 // The pool's fallback buckets work without any table: narrator / generic
 // dialogue / default female / male colour a book that never named a character.
 export const buildRoleVoiceSource = (bookKey: string | null): RoleVoiceSource | null => {
-  const { enabled, tables, pool, groupEnabled, speakerMap } = getActiveRoleVoiceConfig(bookKey);
+  const { enabled, tables, pool, groupEnabled, speakerMap, fallbackPicks } =
+    getActiveRoleVoiceConfig(bookKey);
   if (!enabled) return null;
   const byId = new Map<string, TTSRoleCharacter>();
   for (const table of tables) {
@@ -1697,7 +1710,7 @@ export const buildRoleVoiceSource = (bookKey: string | null): RoleVoiceSource | 
       return voiceForLang(character, lang);
     },
     fallbackFor: (kind, lang) =>
-      poolFallbackVoice(pool, groupEnabled, roleFallbackCategory(kind), lang),
+      poolFallbackVoice(pool, groupEnabled, roleFallbackCategory(kind), lang, fallbackPicks),
   };
 };
 

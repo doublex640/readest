@@ -584,6 +584,12 @@ export const normalizeRoleConfig = (
           poolRandomCount: Math.max(1, Math.min(8, Math.round(Number(raw?.poolRandomCount)))),
         }
       : {}),
+    // L239: the per-bucket fallback picks. Only usable entries survive — a
+    // pick without an engine and a voice can never resolve, so keeping it
+    // would only rot.
+    ...(normalizeFallbackPicks(raw?.fallbackPicks)
+      ? { fallbackPicks: normalizeFallbackPicks(raw?.fallbackPicks) }
+      : {}),
     ...(raw?.roleScan && typeof raw.roleScan === 'object'
       ? { roleScan: normalizeRoleScan(raw.roleScan) }
       : {}),
@@ -591,6 +597,31 @@ export const normalizeRoleConfig = (
       ? { castScan: normalizeRoleCastScan(raw.castScan) }
       : {}),
   };
+};
+
+// L239: keep only well-formed fallback picks — a primary language code pointing
+// at buckets whose pick names an engine and a voice. Anything else is dropped:
+// a malformed pick could never resolve at playback and would just rot.
+const normalizeFallbackPicks = (raw: unknown): TTSRoleVoicesConfig['fallbackPicks'] | undefined => {
+  if (!raw || typeof raw !== 'object') return undefined;
+  const out: NonNullable<TTSRoleVoicesConfig['fallbackPicks']> = {};
+  let kept = 0;
+  for (const [lang, buckets] of Object.entries(raw as Record<string, unknown>)) {
+    const code = String(lang || '')
+      .split('-')[0]!
+      .toLowerCase();
+    if (!code || !buckets || typeof buckets !== 'object') continue;
+    for (const [category, pick] of Object.entries(buckets as Record<string, unknown>)) {
+      if (!ROLE_POOL_CATEGORIES.some((entry) => entry.id === category)) continue;
+      const value = pick as { engineId?: unknown; voiceUri?: unknown } | null;
+      const engineId = String(value?.engineId ?? '').trim();
+      const voiceUri = String(value?.voiceUri ?? '').trim();
+      if (!engineId || !voiceUri) continue;
+      out[code] = { ...out[code], [category]: { engineId, voiceUri } };
+      kept += 1;
+    }
+  }
+  return kept > 0 ? out : undefined;
 };
 
 // A saved scheme without a name, a body or an id could never be picked or
@@ -1074,19 +1105,35 @@ export const mergeRoleTables = (
   };
 };
 
-// The fallback voice for a bucket in a language: only the first enabled entry
-// counts, so ordering inside a bucket is meaningful to the user.
+// The fallback voice for a bucket in a language. An explicit pick
+// (`fallbackPicks`, L239) wins when the entry is still in the pool and enabled;
+// otherwise the first enabled entry counts, so ordering inside a bucket stays
+// meaningful without ever being rewritten by a pick.
 export const poolFallbackVoice = (
   pool: readonly TTSRolePoolItem[],
   groupEnabled: Record<string, boolean> | undefined,
   category: TTSRolePoolCategory,
   lang: string,
+  picks?: TTSRoleVoicesConfig['fallbackPicks'],
 ): TTSRolePoolItem | null => {
   const code = String(lang || '')
     .split('-')[0]!
     .toLowerCase();
   if (!code) return null;
   if (!isPoolGroupEnabled(groupEnabled, code, category)) return null;
+  const pick = picks?.[code]?.[category];
+  if (pick) {
+    const hit = pool.find(
+      (item) =>
+        item.enabled !== false &&
+        !!item.voiceUri &&
+        item.engineId === pick.engineId &&
+        item.voiceUri === pick.voiceUri &&
+        item.category === category &&
+        (item.lang || voiceLang(item)) === code,
+    );
+    if (hit) return hit;
+  }
   return (
     pool.find((item) => {
       if (!item.enabled || !item.voiceUri || item.category !== category) return false;

@@ -803,6 +803,16 @@ export interface TTSRoleVoicesConfig {
   // and off by default, because on means a single click rewrites every
   // hand-picked voice.
   assignOverwriteVoices?: boolean;
+  // LOCAL CUSTOMIZATION (L239): which pool entry each fallback bucket speaks,
+  // keyed by the language's primary code then the bucket. Absent everywhere =
+  // the pool's first enabled entry of the bucket (the pre-L239 rule), so data
+  // written before this field still resolves to the same voice. The pick lives
+  // OUTSIDE the pool array on purpose: promoting the chosen entry used to
+  // reorder the pool, which reshuffled every dropdown mid-use.
+  fallbackPicks?: Record<
+    string,
+    Partial<Record<TTSRolePoolCategory, { engineId: string; voiceUri: string }>>
+  >;
   // Removed: the character cap moved to `AISettings.roleMaxCharacters` (one
   // value for the whole library). Kept in the type only so an old config still
   // parses; nothing reads it any more.

@@ -2094,7 +2094,9 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     )}
                     {characterGroups.map((group) => (
                       <div key={group.lang}>
-                        <div className='border-base-300/60 bg-base-200/40 text-base-content/60 sticky top-0 z-[1] flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-medium'>
+                        {/* L239: opaque sticky header — same bleed-through fix
+                            as the assignment page's language groups. */}
+                        <div className='border-base-300/60 bg-base-200 text-base-content/60 eink:bg-base-100 sticky top-0 z-[1] flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-medium'>
                           <span>{group.label}</span>
                           <span className='badge badge-sm badge-ghost h-4 px-1.5 text-[10px]'>
                             {group.characters.length}

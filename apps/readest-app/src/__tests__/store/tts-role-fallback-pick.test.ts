@@ -10,7 +10,7 @@ vi.mock('@/store/settingsStore', () => ({
   },
 }));
 
-import { poolFallbackVoice } from '@/services/tts/roleStore';
+import { normalizeRoleConfig, poolFallbackVoice } from '@/services/tts/roleStore';
 import { useTTSRoleStore } from '@/store/ttsRoleStore';
 import type { TTSRolePoolItem } from '@/types/book';
 
@@ -37,22 +37,35 @@ beforeEach(() => {
         entry({ voiceUri: 'off', name: '停用条目', enabled: false }),
         entry({ voiceUri: 'fem', name: '傲娇姐姐', category: 'female', gender: 'female' }),
       ],
+      fallbackPicks: undefined,
     },
   });
 });
 
-describe('promotePoolFallback', () => {
-  it('moves the chosen entry ahead of its bucket mates only', () => {
+// L239: the fallback choice is remembered explicitly (`fallbackPicks`) instead
+// of being promoted to the bucket head. Reordering the pool used to reshuffle
+// every assignment dropdown mid-use and moved the entry on the pool page too.
+describe('setPoolFallbackPick', () => {
+  it('records the pick and leaves the pool order untouched', () => {
     useTTSRoleStore
       .getState()
-      .promotePoolFallback(null, 'mismatch-male', 'zh', 'doubao-maoxiang', 'sun');
-    const pool = useTTSRoleStore.getState().globalConfig.pool!;
-    // 「阳光男生」 now precedes 「温暖阿虎」; other buckets keep their order and
-    // the disabled entry stays wherever it was.
-    expect(pool.map((item) => item.voiceUri)).toEqual(['sun', 'warm', 'narr1', 'off', 'fem']);
+      .setPoolFallbackPick(null, 'mismatch-male', 'zh', 'doubao-maoxiang', 'sun');
+    const { globalConfig } = useTTSRoleStore.getState();
+    // The regression this fixes: 「阳光男生」 must NOT jump ahead of
+    // 「温暖阿虎」 — selecting a fallback voice never reorders the pool.
+    expect(globalConfig.pool!.map((item) => item.voiceUri)).toEqual([
+      'warm',
+      'narr1',
+      'sun',
+      'off',
+      'fem',
+    ]);
+    expect(globalConfig.fallbackPicks).toEqual({
+      zh: { 'mismatch-male': { engineId: 'doubao-maoxiang', voiceUri: 'sun' } },
+    });
   });
 
-  it('selection decides what playback speaks', () => {
+  it('selection decides what playback speaks, order or not', () => {
     const { globalConfig } = useTTSRoleStore.getState();
     expect(
       poolFallbackVoice(globalConfig.pool ?? [], globalConfig.groupEnabled, 'mismatch-male', 'zh')
@@ -60,20 +73,94 @@ describe('promotePoolFallback', () => {
     ).toBe('warm');
     useTTSRoleStore
       .getState()
-      .promotePoolFallback(null, 'mismatch-male', 'zh', 'doubao-maoxiang', 'sun');
+      .setPoolFallbackPick(null, 'mismatch-male', 'zh', 'doubao-maoxiang', 'sun');
+    const next = useTTSRoleStore.getState().globalConfig;
     expect(
       poolFallbackVoice(
-        useTTSRoleStore.getState().globalConfig.pool ?? [],
-        globalConfig.groupEnabled,
+        next.pool ?? [],
+        next.groupEnabled,
         'mismatch-male',
         'zh',
+        next.fallbackPicks,
       )?.voiceUri,
     ).toBe('sun');
   });
 
-  it('an unknown entry is a no-op', () => {
-    const before = useTTSRoleStore.getState().globalConfig.pool;
-    useTTSRoleStore.getState().promotePoolFallback(null, 'mismatch-male', 'zh', 'nope', 'gone');
-    expect(useTTSRoleStore.getState().globalConfig.pool).toEqual(before);
+  it('「未设置」 clears the pick, and the bucket falls back to its first enabled entry', () => {
+    useTTSRoleStore
+      .getState()
+      .setPoolFallbackPick(null, 'mismatch-male', 'zh', 'doubao-maoxiang', 'sun');
+    useTTSRoleStore.getState().setPoolFallbackPick(null, 'mismatch-male', 'zh', null, null);
+    const { globalConfig } = useTTSRoleStore.getState();
+    expect(globalConfig.fallbackPicks).toBeUndefined();
+    expect(
+      poolFallbackVoice(globalConfig.pool ?? [], globalConfig.groupEnabled, 'mismatch-male', 'zh')
+        ?.voiceUri,
+    ).toBe('warm');
+  });
+
+  it('a pick whose entry is gone or disabled falls back to the first enabled one', () => {
+    useTTSRoleStore
+      .getState()
+      .setPoolFallbackPick(null, 'mismatch-male', 'zh', 'doubao-maoxiang', 'off');
+    const { globalConfig } = useTTSRoleStore.getState();
+    expect(
+      poolFallbackVoice(
+        globalConfig.pool ?? [],
+        globalConfig.groupEnabled,
+        'mismatch-male',
+        'zh',
+        globalConfig.fallbackPicks,
+      )?.voiceUri,
+    ).toBe('warm');
+  });
+
+  it('a switched-off group stays silent even with a pick', () => {
+    useTTSRoleStore
+      .getState()
+      .setPoolFallbackPick(null, 'mismatch-male', 'zh', 'doubao-maoxiang', 'sun');
+    useTTSRoleStore.setState({
+      globalConfig: {
+        ...useTTSRoleStore.getState().globalConfig,
+        groupEnabled: { 'zh|mismatch-male': false },
+      },
+    });
+    const { globalConfig } = useTTSRoleStore.getState();
+    expect(
+      poolFallbackVoice(
+        globalConfig.pool ?? [],
+        globalConfig.groupEnabled,
+        'mismatch-male',
+        'zh',
+        globalConfig.fallbackPicks,
+      ),
+    ).toBeNull();
+  });
+});
+
+describe('normalizeRoleConfig keeps fallback picks', () => {
+  it('keeps well-formed picks and drops malformed ones', () => {
+    const config = normalizeRoleConfig({
+      fallbackPicks: {
+        zh: {
+          narrator: { engineId: 'e', voiceUri: 'uri' },
+          dialogue: { engineId: '', voiceUri: 'uri' },
+        },
+        'en-US': { 'mismatch-female': { engineId: 'e2', voiceUri: 'v2' } },
+        bad: { narrator: 'not-an-object' },
+      },
+    } as never);
+    // Language codes fold to their primary form; malformed entries drop.
+    expect(config.fallbackPicks).toEqual({
+      zh: { narrator: { engineId: 'e', voiceUri: 'uri' } },
+      en: { 'mismatch-female': { engineId: 'e2', voiceUri: 'v2' } },
+    });
+  });
+
+  it('an empty pick set disappears instead of shipping an empty object', () => {
+    const config = normalizeRoleConfig({
+      fallbackPicks: { zh: { dialogue: { engineId: '', voiceUri: '' } } },
+    } as never);
+    expect(config.fallbackPicks).toBeUndefined();
   });
 });

@@ -65,7 +65,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, 
     clearVoices,
     setAssignOverwriteVoices,
     setAllowRepeatVoices,
-    promotePoolFallback,
+    setPoolFallbackPick,
   } = useTTSRoleStore();
 
   const currentBookKey = bookKey ?? storeBookKey;
@@ -384,7 +384,10 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, 
               that language's voices. */}
           {matchedGroups.map((group) => (
             <div key={group.lang}>
-              <div className='border-base-300/60 bg-base-200/40 text-base-content/60 sticky top-0 z-[1] flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-medium'>
+              {/* L239: opaque. The header sticks over rows while scrolled; the
+                  old 40%-alpha tint let the covered row's name bleed through
+                  and read as an overlap with the language label. */}
+              <div className='border-base-300/60 bg-base-200 text-base-content/60 eink:bg-base-100 sticky top-0 z-[1] flex items-center gap-2 border-b px-3 py-1.5 text-[11px] font-medium'>
                 <span>{group.label}</span>
                 <span className='badge badge-sm badge-ghost h-4 px-1.5 text-[10px]'>
                   {group.characters.length}
@@ -570,6 +573,7 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, 
                 globalConfig.groupEnabled,
                 row.category,
                 fallbackLang,
+                globalConfig.fallbackPicks,
               );
               const bucket = fallbackByLang.get(fallbackLang)?.get(row.category) ?? [];
               const entries: { value: string; voice: TTSRoleVoice | null; name?: string }[] = [
@@ -609,15 +613,15 @@ const AssignmentPage: React.FC<AssignmentPageProps> = ({ bookKey, lang, groups, 
                         const picked = bucket.find(
                           (entry) => `${entry.engineId}\u0000${entry.voiceUri}` === next,
                         );
-                        if (picked) {
-                          promotePoolFallback(
-                            envConfig,
-                            row.category,
-                            fallbackLang,
-                            picked.engineId,
-                            picked.voiceUri,
-                          );
-                        }
+                        // L239: the pick is remembered explicitly, so the pool
+                        // keeps its order and the dropdowns never reshuffle.
+                        setPoolFallbackPick(
+                          envConfig,
+                          row.category,
+                          fallbackLang,
+                          picked?.engineId ?? null,
+                          picked?.voiceUri ?? null,
+                        );
                       }}
                       options={picks}
                     />

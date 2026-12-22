@@ -64,9 +64,11 @@ const EDGE = 8;
 // already ends where the bar starts; an 8px margin on top of it read as more
 // reserved space than the settings page below it.
 const BOTTOM_EDGE = 0;
-// The list is p-1.5 (6px on each side), so the vertical chrome is 12px.
-// Sizing with only 6px made a list that fits still scroll by a few pixels.
-const LIST_PADDING = 12;
+// The list is p-1.5 (6px on each side) with a 1px border, so the vertical
+// chrome is 14px. L239: sizing with only the 12px padding made every list
+// overflow by the 2 border pixels — a scrollbar on a three-item menu that had
+// room to spare.
+const LIST_PADDING = 14;
 const ITEM_HEIGHT = 36;
 const MIN_DOWN_PX = 132;
 const MAX_HEIGHT_PX = 320;
@@ -213,7 +215,9 @@ const RoleSelect: React.FC<RoleSelectProps> = ({
       event.stopPropagation();
       event.preventDefault();
       setOpen(false);
-      triggerRef.current?.focus();
+      // preventScroll: restoring focus must never scroll the page — a trigger
+      // half-clipped by the dialog's edge would make the content jump (L239).
+      triggerRef.current?.focus({ preventScroll: true });
     };
     window.addEventListener('scroll', onScroll, true);
     window.addEventListener('resize', onResize);
@@ -243,7 +247,12 @@ const RoleSelect: React.FC<RoleSelectProps> = ({
 
   const closeList = (restoreFocus = true) => {
     setOpen(false);
-    if (restoreFocus) triggerRef.current?.focus();
+    // L239: preventScroll. Committing a pick focuses the trigger while the
+    // menu closes; without the flag the browser scrolled the dialog whenever
+    // the trigger sat half-clipped at a scroll-container edge — the visible
+    // 「page jitter」 after choosing a voice. Focus is a restore here, never a
+    // navigation: the user is already looking at this control.
+    if (restoreFocus) triggerRef.current?.focus({ preventScroll: true });
   };
 
   const commit = (option: RoleSelectOption) => {
