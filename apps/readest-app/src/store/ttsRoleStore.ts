@@ -897,10 +897,38 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
       updatedAt: Date.now(),
     })),
 
-  removeTable: (envConfig, tableId) =>
-    updateRegistry(envConfig, get(), set, (tables) =>
+  removeTable: (envConfig, tableId) => {
+    const state = get();
+    const removed = state.globalConfig.tables?.find((table) => table.id === tableId);
+    updateRegistry(envConfig, state, set, (tables) =>
       tables.filter((table) => table.id !== tableId),
-    ),
+    );
+    if (!removed) return;
+    // L246: a deleted table takes its speaker answers with it. Leaving the
+    // per-book scan ledger behind made 「AI 识别」 report "0 not yet scanned"
+    // and offer only Rescan on a table-less book, and a later scan would skip
+    // cached sections without writing their answers into the new table.
+    const hash = bookHashOf(state.bookKey);
+    const servedBook =
+      removed.scope === 'global' || (!!hash && bookHashOf(removed.bookKey) === hash);
+    if (!servedBook) return;
+    const live = get();
+    const bookConfig: TTSRoleVoicesConfig = { ...live.bookConfig };
+    let changed = false;
+    if (bookConfig.roleScan) {
+      delete bookConfig.roleScan;
+      changed = true;
+    }
+    if (bookConfig.castScan?.[tableId]) {
+      const castScan = { ...bookConfig.castScan };
+      delete castScan[tableId];
+      bookConfig.castScan = castScan;
+      changed = true;
+    }
+    if (!changed) return;
+    persistBook(envConfig, live.bookKey, bookConfig);
+    set({ bookConfig });
+  },
 
   setTableScope: (envConfig, tableId, scope, options) => {
     const state = get();

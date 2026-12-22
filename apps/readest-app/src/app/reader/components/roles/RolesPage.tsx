@@ -197,7 +197,11 @@ const roleScanStateOf = (bookKey: string | null): RoleScanState => {
   const view = bookKey ? useReaderStore.getState().getView(bookKey) : null;
   const sections = view?.book?.sections ?? [];
   if (!sections.length) return 'fresh';
-  const ledger = useTTSRoleStore.getState().bookConfig.roleScan ?? {};
+  // L246: no active table = no stored answers to be "scanned"; ignore a stale
+  // ledger left after the book's role table was deleted.
+  const ledger = activeRoleTables(useTTSRoleStore.getState().globalConfig.tables, bookKey).length
+    ? (useTTSRoleStore.getState().bookConfig.roleScan ?? {})
+    : {};
   let scanned = 0;
   for (let index = 0; index < sections.length; index += 1) {
     if (ledger[String(sections[index]?.id ?? index)]) scanned += 1;

@@ -28,6 +28,7 @@ import {
   type AiCharacterSuggestion,
 } from '@/services/tts/roleAi';
 import { withForegroundAi } from '@/services/tts/roleAiLock';
+import { useDismissOnBack } from '@/hooks/useDismissOnBack';
 import { nameGenderHint } from '@/services/tts/roleDetect';
 import { activeRoleTables, bookHashOf, bookScopeRival } from '@/services/tts/roleStore';
 import { extractBookCast } from '@/services/tts/roleCastExtract';
@@ -270,7 +271,12 @@ export const useRoleRecognize = (options: {
     // LOCAL CUSTOMIZATION: the whole book is scanned from section 0, regardless
     // of where the reader currently sits. Count every section the ledger has
     // not answered — no section is excluded as "the current one".
-    const ledger = state.bookConfig.roleScan ?? {};
+    // LOCAL CUSTOMIZATION: a book with no active role table has nowhere to
+    // keep speaker answers (e.g. its table was just deleted), so a leftover
+    // ledger cannot mean "already scanned" — every section is unscanned.
+    const ledger = activeRoleTables(state.globalConfig.tables, bookKey).length
+      ? (state.bookConfig.roleScan ?? {})
+      : {};
     let sections = 0;
     for (let index = 0; index < total; index += 1) {
       const key = String(view?.book?.sections?.[index]?.id ?? index);
@@ -331,7 +337,9 @@ export const useRoleRecognize = (options: {
       // LOCAL CUSTOMIZATION: "skip already scanned" on a fully scanned book is
       // a true no-op — no cast, voices, switch or scan work. Only "rescan" (or
       // a book with unscanned sections) proceeds.
-      const ledger = store.bookConfig.roleScan ?? {};
+      const ledger = activeRoleTables(store.globalConfig.tables, bookKey).length
+        ? (store.bookConfig.roleScan ?? {})
+        : {};
       let unscanned = 0;
       for (let index = 0; index < totalSections; index += 1) {
         const key = String(view?.book?.sections?.[index]?.id ?? index);
@@ -1236,6 +1244,14 @@ export const RecognizeDialog: React.FC<RecognizeDialogProps> = ({
   onCancel,
 }) => {
   const _ = useTranslation();
+  // L246: Escape / Android Back dismisses THIS confirmation first and only
+  // reaches the settings page on a second press (the parent owns Escape in the
+  // bubbling phase; useDismissOnBack claims it in the window capture phase).
+  // Always stay bound while the box is up: with `busy` the key must be
+  // swallowed here rather than leaking to the page and closing everything.
+  useDismissOnBack(() => {
+    if (!busy) onCancel();
+  });
   const fixed = plan.fallback.items.map((item) =>
     _(item.category === 'narrator' ? 'Narrator' : 'Generic Dialogue'),
   );

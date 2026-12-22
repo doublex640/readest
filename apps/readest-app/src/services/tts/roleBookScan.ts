@@ -355,7 +355,18 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       // Skipped on the paragraphs alone. Changing the prompt or the model does
       // NOT invalidate a chapter: 「重新扫描已扫过的章节」 in the dialog is the one
       // switch for that, because re-reading a whole book is the user's call.
-      if (!rescan && useTTSRoleStore.getState().bookConfig.roleScan?.[key]?.sig === sig) {
+      // L246: the ledger alone is not enough — the active table must actually
+      // hold answers for this section, or a fresh table created after the old
+      // one was deleted would inherit the old ledger and skip everything.
+      const cachedMap = tableOf(tableId)?.speakerMap;
+      const cachedStored =
+        !!cachedMap &&
+        paragraphs.some((paragraph) => speakerParagraphKey(paragraph) in cachedMap.entries);
+      if (
+        !rescan &&
+        cachedStored &&
+        useTTSRoleStore.getState().bookConfig.roleScan?.[key]?.sig === sig
+      ) {
         summary.cached += 1;
         progress.cached += 1;
         progress.done += 1;

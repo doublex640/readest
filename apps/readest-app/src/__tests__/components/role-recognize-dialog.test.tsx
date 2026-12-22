@@ -207,6 +207,54 @@ describe('RecognizeDialog', () => {
     fireEvent.click(screen.getByText('Cancel'));
     expect(onCancel).toHaveBeenCalled();
   });
+
+  // L246: the box is portalled outside the parent Dialog, whose own Escape
+  // listener sits on the window bubble phase. The confirmation must claim the
+  // key in the capture phase so one Escape closes only this box, not the whole
+  // 多角色朗读 page; while a run is starting (busy) the key is still swallowed.
+  it('closes only itself on Escape, never the page beneath', () => {
+    const onCancel = vi.fn();
+    const onParentKey = vi.fn();
+    window.addEventListener('keydown', onParentKey);
+    try {
+      render(
+        <RecognizeDialog
+          plan={plan()}
+          busy={false}
+          onStart={vi.fn()}
+          onAttachAndStart={vi.fn()}
+          onCancel={onCancel}
+        />,
+      );
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(onCancel).toHaveBeenCalledTimes(1);
+      expect(onParentKey).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', onParentKey);
+    }
+  });
+
+  it('swallows Escape without cancelling while busy', () => {
+    const onCancel = vi.fn();
+    const onParentKey = vi.fn();
+    window.addEventListener('keydown', onParentKey);
+    try {
+      render(
+        <RecognizeDialog
+          plan={plan()}
+          busy
+          onStart={vi.fn()}
+          onAttachAndStart={vi.fn()}
+          onCancel={onCancel}
+        />,
+      );
+      fireEvent.keyDown(document.body, { key: 'Escape' });
+      expect(onCancel).not.toHaveBeenCalled();
+      expect(onParentKey).not.toHaveBeenCalled();
+    } finally {
+      window.removeEventListener('keydown', onParentKey);
+    }
+  });
 });
 
 const progress = (over: Partial<RoleScanProgress> = {}): RoleScanProgress => ({
