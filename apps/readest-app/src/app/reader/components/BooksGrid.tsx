@@ -518,6 +518,7 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
     screenCornerRadius,
   } = useThemeStore();
   const alwaysShowStatusBar = useSettingsStore((s) => s.settings.alwaysShowStatusBar);
+  const alwaysShowNavigationBar = useSettingsStore((s) => s.settings.alwaysShowNavigationBar);
   const aspectRatio = window.innerWidth / window.innerHeight;
   // An RTL UI lays the books out from the right.
   const uiRtl = getDirFromUILanguage() === 'rtl';
@@ -626,10 +627,26 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
         window.innerWidth,
         window.innerHeight,
       );
-    return getPerBookInsets(bookKeys, readingInsets, aspectRatio, uiRtl);
+    // LOCAL CUSTOMIZATION: with "Always Show Navigation Bar" the buttons stay
+    // on screen for the whole read, so the page reserves their edges like any
+    // other system bar; with the switch off they stay transient chrome and
+    // only the bars/panels clear them (see navigationBarInsets).
+    const readingInsetsWithButtons =
+      readingInsets && appService?.isAndroidApp && alwaysShowNavigationBar && navigationBarInsets
+        ? {
+            ...readingInsets,
+            right: Math.max(readingInsets.right, navigationBarInsets.right),
+            bottom: Math.max(readingInsets.bottom, navigationBarInsets.bottom),
+            left: Math.max(readingInsets.left, navigationBarInsets.left),
+          }
+        : readingInsets;
+    return getPerBookInsets(bookKeys, readingInsetsWithButtons, aspectRatio, uiRtl);
   }, [
     bookKeys,
     screenInsets,
+    navigationBarInsets,
+    alwaysShowNavigationBar,
+    appService?.isAndroidApp,
     statusBarHiddenInsets,
     isIPhoneDuo,
     alwaysShowStatusBar,
