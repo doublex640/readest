@@ -161,6 +161,10 @@ export const createBookTTSCacheStore = (
   return new BookTTSCacheStore(appService, getBookHash, cacheConfig.budgetMB * 1024 * 1024);
 };
 
+// LOCAL CUSTOMIZATION (L255): live stores that have opened a cache.db in this
+// window, so Manage Cache can close every handle before deleting tts-cache.
+const openStores = new Set<BookTTSCacheStore>();
+
 export class BookTTSCacheStore implements TTSCacheStore {
   #appService: AppService;
   // The book key lands on the controller after construction (init()), so the
@@ -189,6 +193,7 @@ export class BookTTSCacheStore implements TTSCacheStore {
       console.warn('TTS cache not opened: no book hash available yet');
       return Promise.resolve(null);
     }
+    openStores.add(this);
     this.#opening = (async () => {
       let opened: { db: DatabaseService; store: SqliteTTSCacheStore } | null = null;
       try {
@@ -573,8 +578,16 @@ export class BookTTSCacheStore implements TTSCacheStore {
     });
   }
 
+  // L255: close is repeatable now — after Manage Cache clears tts-cache, a
+  // later TTS session lazily reopens the same store's database.
   close(): Promise<void> {
-    if (!this.#closing) this.#closing = this.#close();
+    if (!this.#closing) {
+      this.#closing = this.#close().finally(() => {
+        this.#closing = null;
+        this.#opening = null;
+        openStores.delete(this);
+      });
+    }
     return this.#closing;
   }
 
@@ -603,6 +616,16 @@ export class BookTTSCacheStore implements TTSCacheStore {
     }
   }
 }
+
+// L255: close every cache database opened in this window. Manage Cache calls
+// this after stopping playback so Windows can delete cache.db and its packs.
+export const closeAllBookTTSCacheStores = async (): Promise<void> => {
+  await Promise.all(
+    [...openStores].map((store) =>
+      store.close().catch((err) => console.warn('TTS cache close failed:', err)),
+    ),
+  );
+};
 
 // Delete pinned offline audio when a book leaves the local library, including
 // deletion paths that run without a live reader/controller (sync and purge).

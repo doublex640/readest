@@ -21,6 +21,8 @@ import {
   CacheSource,
 } from '@/utils/cache';
 import { AppService } from '@/types/system';
+import { closeAllBookTTSCacheStores } from '@/services/tts/providers/bookCacheStore';
+import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import Dialog from '@/components/Dialog';
 import BoxedList from '@/components/settings/primitives/BoxedList';
 import SettingsSwitchRow from '@/components/settings/primitives/SettingsSwitchRow';
@@ -44,14 +46,20 @@ type CacheStatus = 'scanning' | 'idle' | 'confirming' | 'clearing' | 'done' | 'e
  * forever. On desktop neither root is Readest's alone (WebKit's cache on
  * macOS, the WebView2 profile on Windows, a system-wide Temp), so only the
  * cache dirs Readest writes and rebuilds are cleared: in-app browser
- * downloads, kept after import, and page thumbnails.
+ * downloads, kept after import, and page thumbnails. L255 adds the per-book
+ * TTS cache tree as an opt-in source; mobile already clears it with Cache.
  */
-export const getCacheSources = async (appService: AppService): Promise<CacheSource[]> => {
+export const getCacheSources = async (
+  appService: AppService,
+  includeTTSCache = false,
+): Promise<CacheSource[]> => {
   if (!appService.isMobileApp) {
-    return [
+    const sources: CacheSource[] = [
       { base: 'Cache', dir: 'browser-downloads' },
       { base: 'Cache', dir: 'page-thumbnails' },
     ];
+    if (includeTTSCache) sources.push({ base: 'Cache', dir: 'tts-cache' });
+    return sources;
   }
   const sources: CacheSource[] = [
     { base: 'Cache', dir: '' },
@@ -82,11 +90,12 @@ export const CacheManagerWindow = () => {
   const [progress, setProgress] = useState<CacheClearProgress>({ current: 0, total: 0 });
   const [errorMessage, setErrorMessage] = useState('');
   const [includeDeletedBooks, setIncludeDeletedBooks] = useState(false);
+  const [includeTTSCache, setIncludeTTSCache] = useState(false);
   // Only the latest scan may fill the dialog: an older one could offer files
   // the current option doesn't cover.
   const scanIdRef = useRef(0);
 
-  const scanCache = async (includeDeleted = includeDeletedBooks) => {
+  const scanCache = async (includeDeleted = includeDeletedBooks, includeTTS = includeTTSCache) => {
     if (!appService) return;
     const scanId = ++scanIdRef.current;
     setStatus('scanning');
@@ -95,7 +104,7 @@ export const CacheManagerWindow = () => {
       const { library, libraryLoaded } = useLibraryStore.getState();
       const { entries, orphanCount } = await getClearableEntries(
         appService,
-        await getCacheSources(appService),
+        await getCacheSources(appService, includeTTS),
         { books: library, loaded: libraryLoaded },
         includeDeleted,
       );
@@ -140,6 +149,11 @@ export const CacheManagerWindow = () => {
     scanCache(!includeDeletedBooks);
   };
 
+  const handleToggleTTSCache = () => {
+    setIncludeTTSCache(!includeTTSCache);
+    scanCache(includeDeletedBooks, !includeTTSCache);
+  };
+
   const handleClearClick = () => {
     if (status === 'idle' && count > 0) {
       setStatus('confirming');
@@ -151,6 +165,12 @@ export const CacheManagerWindow = () => {
     setStatus('clearing');
     setProgress({ current: 0, total: 0 });
     try {
+      // L255: stop playback and close open cache.db handles before deleting
+      // tts-cache, otherwise Windows sharing violations leave stale audio.
+      if (includeTTSCache) {
+        await ttsSessionManager.stopActive('user');
+        await closeAllBookTTSCacheStores();
+      }
       const { library } = useLibraryStore.getState();
       const { failed } = await clearCacheEntries(
         appService,
@@ -180,6 +200,7 @@ export const CacheManagerWindow = () => {
     setProgress({ current: 0, total: 0 });
     setErrorMessage('');
     setIncludeDeletedBooks(false);
+    setIncludeTTSCache(false);
     scanIdRef.current++;
   };
 
@@ -257,6 +278,12 @@ export const CacheManagerWindow = () => {
                 onChange={handleToggleDeletedBooks}
                 disabled={status !== 'idle'}
               />
+              <SettingsSwitchRow
+                label={_('Clear TTS Cache')}
+                checked={includeTTSCache}
+                onChange={handleToggleTTSCache}
+                disabled={status !== 'idle'}
+              />
             </BoxedList>
           )}
 
@@ -292,15 +319,23 @@ export const CacheManagerWindow = () => {
           {status === 'confirming' && (
             <p className='text-base-content/60 flex items-center justify-center gap-1.5 text-center text-[13px] leading-relaxed'>
               <RiErrorWarningFill className='text-warning h-4 w-4 shrink-0' aria-hidden='true' />
-              {includeDeletedBooks
-                ? _(
-                    'This will delete all cached files and the files left behind by deleted books. This cannot be undone.',
-                  )
-                : orphanCount > 0
+              {includeTTSCache
+                ? includeDeletedBooks
                   ? _(
-                      'This will delete all cached files and orphaned book files not in your library. This cannot be undone.',
+                      'This will delete all cached files, all TTS audio caches (including downloaded offline audio), and the files left behind by deleted books. Reading aloud will stop. This cannot be undone.',
                     )
-                  : _('This will delete all cached files. This cannot be undone.')}
+                  : _(
+                      'This will delete all cached files and all TTS audio caches (including downloaded offline audio). Reading aloud will stop. This cannot be undone.',
+                    )
+                : includeDeletedBooks
+                  ? _(
+                      'This will delete all cached files and the files left behind by deleted books. This cannot be undone.',
+                    )
+                  : orphanCount > 0
+                    ? _(
+                        'This will delete all cached files and orphaned book files not in your library. This cannot be undone.',
+                      )
+                    : _('This will delete all cached files. This cannot be undone.')}
             </p>
           )}
 

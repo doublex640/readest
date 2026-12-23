@@ -118,6 +118,7 @@ import '@/utils/access';
 import { NodeDatabaseService } from '@/services/database/nodeDatabaseService';
 import {
   BookTTSCacheStore,
+  closeAllBookTTSCacheStores,
   clearBookTTSDownloads,
   getTTSCacheConfig,
   setTTSCacheConfig,
@@ -184,6 +185,28 @@ describe('BookTTSCacheStore', () => {
     expect(createDir).toHaveBeenCalledWith('tts-cache/hash123', 'Cache', true);
     expect(openDatabase).toHaveBeenCalledTimes(1);
     expect(openDatabase).toHaveBeenCalledWith('tts-cache', 'tts-cache/hash123/cache.db', 'Cache');
+  });
+
+  test('L255: closeAllBookTTSCacheStores closes every opened db and allows later reopening', async () => {
+    openDatabase.mockImplementation(async () => NodeDatabaseService.open(':memory:'));
+    const store1 = new BookTTSCacheStore(appService, () => 'hashA', 1024 * 1024);
+    const store2 = new BookTTSCacheStore(appService, () => 'hashB', 1024 * 1024);
+    const unused = new BookTTSCacheStore(appService, () => 'hashC', 1024 * 1024);
+    await store1.put('k1', entry(), { provider: 'edge-tts', voice: 'v1' });
+    await store2.put('k2', entry(), { provider: 'edge-tts', voice: 'v1' });
+    const close1 = vi.spyOn(store1, 'close');
+    const close2 = vi.spyOn(store2, 'close');
+    const closeUnused = vi.spyOn(unused, 'close');
+
+    await closeAllBookTTSCacheStores();
+
+    expect(close1).toHaveBeenCalledTimes(1);
+    expect(close2).toHaveBeenCalledTimes(1);
+    expect(closeUnused).not.toHaveBeenCalled();
+    // A later playback session reopens the store lazily after the cache was cleared.
+    await store1.put('k3', entry(), { provider: 'edge-tts', voice: 'v1' });
+    expect((await store1.get('k3'))?.boundaries).toEqual(BOUNDARIES);
+    expect(openDatabase).toHaveBeenCalledTimes(3);
   });
 
   test('forwards the keys a synced pack brought, from before its pull starts', async () => {

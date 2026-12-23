@@ -31,14 +31,33 @@ const appService = {
   isMobileApp: true,
   isIOSApp: false,
   isAndroidApp: false,
-  resolveFilePath: vi.fn(async () => BOOKS_DIR),
-  readDirectory: vi.fn(async (dir: string, base: string) =>
-    base === 'None' && dir === BOOKS_DIR ? fs['Books']! : (fs[base] ?? []),
+  resolveFilePath: vi.fn(async (path: string, base: string) =>
+    base === 'Books' ? BOOKS_DIR : `/cache/${path}`,
   ),
+  readDirectory: vi.fn(async (dir: string, base: string) => {
+    if (base === 'None' && dir === BOOKS_DIR) return fs['Books']!;
+    const prefix = base === 'Cache' ? dir.replace(/^Cache\//, '') : '';
+    return (fs[base] ?? [])
+      .filter((f) => !prefix || f.path.startsWith(`${prefix}/`) || f.path === prefix)
+      .map((f) => ({ ...f, path: prefix ? f.path.slice(prefix.length + 1) : f.path }));
+  }),
   // Every dir was last written long ago, so none is held back as in-flight.
   stats: vi.fn(async () => ({ mtime: new Date(0) })),
   deleteFile: vi.fn(async (_path: string, _base: string) => undefined),
 };
+
+const ttsTeardown = vi.hoisted(() => ({
+  stopActive: vi.fn(async () => undefined),
+  closeAll: vi.fn(async () => undefined),
+}));
+
+vi.mock('@/services/tts/TTSSessionManager', () => ({
+  ttsSessionManager: { stopActive: ttsTeardown.stopActive },
+}));
+
+vi.mock('@/services/tts/providers/bookCacheStore', () => ({
+  closeAllBookTTSCacheStores: ttsTeardown.closeAll,
+}));
 
 vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService, envConfig: {} }),
@@ -105,6 +124,7 @@ beforeEach(() => {
 
 afterEach(() => {
   cleanup();
+  appService.isMobileApp = true;
   vi.clearAllMocks();
 });
 
@@ -220,5 +240,39 @@ describe('CacheManagerWindow orphaned book files (#5837)', () => {
 
     expect(await screen.findByText('Failed to delete 1 file(s)')).toBeTruthy();
     expect(screen.queryByText('Cache cleared')).toBeNull();
+  });
+
+  it('L255: opt-in TTS cache toggle scans all books and stops playback before deleting', async () => {
+    appService.isMobileApp = false;
+    fs['Cache'] = [
+      { path: 'browser-downloads/a.bin', size: 100 },
+      { path: 'tts-cache/hash1/cache.db', size: 200 },
+      { path: 'tts-cache/hash1/packs/0-x.mp3', size: 300 },
+    ];
+    fs['Books'] = [];
+    await openDialog();
+    expect(await screen.findByText('1 files')).toBeTruthy();
+
+    fireEvent.click(screen.getAllByRole('checkbox')[1]!);
+    expect(await screen.findByText('3 files')).toBeTruthy();
+
+    fireEvent.click(screen.getByRole('button', { name: 'Clear Cache' }));
+    expect(
+      screen.getByText(
+        'This will delete all cached files and all TTS audio caches (including downloaded offline audio). Reading aloud will stop. This cannot be undone.',
+      ),
+    ).toBeTruthy();
+    await act(async () => {
+      fireEvent.click(screen.getByRole('button', { name: 'Confirm Clear' }));
+    });
+
+    expect(await screen.findByText('Cache cleared')).toBeTruthy();
+    expect(ttsTeardown.stopActive).toHaveBeenCalledWith('user');
+    expect(ttsTeardown.closeAll).toHaveBeenCalledTimes(1);
+    expect(appService.deleteFile.mock.calls).toEqual([
+      ['browser-downloads/a.bin', 'Cache'],
+      ['tts-cache/hash1/cache.db', 'Cache'],
+      ['tts-cache/hash1/packs/0-x.mp3', 'Cache'],
+    ]);
   });
 });

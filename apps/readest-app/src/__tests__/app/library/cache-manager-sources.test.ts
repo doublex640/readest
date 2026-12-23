@@ -30,6 +30,16 @@ describe('getCacheSources', () => {
     ]);
   });
 
+  it('adds the all-book TTS cache tree on desktop when opted in (L255)', async () => {
+    const sources = await getCacheSources(service({ isDesktopApp: true }), true);
+
+    expect(sources).toEqual([
+      { base: 'Cache', dir: 'browser-downloads' },
+      { base: 'Cache', dir: 'page-thumbnails' },
+      { base: 'Cache', dir: 'tts-cache' },
+    ]);
+  });
+
   it('clears the sandboxed Cache and Temp roots on Android', async () => {
     const sources = await getCacheSources(service({ isMobileApp: true }));
 
@@ -46,6 +56,15 @@ describe('getCacheSources', () => {
       { base: 'Cache', dir: '' },
       { base: 'Temp', dir: '' },
       { base: 'None', dir: '/docs/Inbox' },
+    ]);
+  });
+
+  it('needs no extra TTS source on mobile since Cache root already covers it (L255)', async () => {
+    const sources = await getCacheSources(service({ isMobileApp: true }), true);
+
+    expect(sources).toEqual([
+      { base: 'Cache', dir: '' },
+      { base: 'Temp', dir: '' },
     ]);
   });
 });
