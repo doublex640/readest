@@ -206,4 +206,15 @@ describe('逐句核对 sub-page', () => {
     // spaceAbove = rect.top(200) - GAP(4) - EDGE(8) = 188
     expect(parseFloat(pop.style.maxHeight)).toBeLessThanOrEqual(188);
   });
+
+  it('keeps the search field from shrinking in the flex column (L257)', () => {
+    renderPanel();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reassign speaker' })[0]!);
+    const input = screen.getByPlaceholderText('Search characters');
+    expect(input.classList.contains('shrink-0')).toBe(true);
+    fireEvent.change(input, { target: { value: '弗农' } });
+    expect(screen.getByPlaceholderText('Search characters').classList.contains('shrink-0')).toBe(
+      true,
+    );
+  });
 });

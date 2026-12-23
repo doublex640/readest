@@ -543,7 +543,11 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
             <input
               autoFocus
               type='text'
-              className='input input-xs w-full'
+              // L257: keep the search box at its natural height even when a long
+              // character list fills the picker's maxHeight — without shrink-0
+              // the flex column squeezes this input and it looks shorter when
+              // empty than after typing a filter.
+              className='input input-xs w-full shrink-0'
               placeholder={_('Search characters')}
               value={query}
               onChange={(event) => setQuery(event.target.value)}
