@@ -1,10 +1,12 @@
 import clsx from 'clsx';
-import React, { useEffect, useMemo, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { MdArrowDropDown, MdClose, MdSearch } from 'react-icons/md';
 
 import SubPageHeader from '@/components/settings/SubPageHeader';
 import { useEnv } from '@/context/EnvContext';
 import { useTranslation } from '@/hooks/useTranslation';
+import { useThemeStore } from '@/store/themeStore';
 import {
   crossParagraphTailCore,
   dialogueBlockIndexOf,
@@ -18,6 +20,29 @@ import { readChapterParagraphs } from './roleUi';
 // LOCAL CUSTOMIZATION (not upstream): 「本章对白」 — one place to fix a single
 // line's speaker after an AI pass. The paragraph's own answer is authoritative
 // at playback, so a fix is written there and mirrored into the block fallback.
+
+// L256: the speaker picker floats over the list through a portal instead of
+// taking space in the row. Its old in-flow panel (mt-2 ms-auto) pushed every
+// following line hundreds of pixels down. Geometry follows RoleSelect: anchor
+// to the trigger, flip up when there is no room below, cap above the system
+// navigation bar and close on scroll so it never drifts away from its button.
+const PICKER_GAP = 4;
+const PICKER_EDGE = 8;
+const PICKER_BOTTOM_EDGE = 0;
+const PICKER_CHROME = 104; // search box + 「Set as narration」 + padding
+const PICKER_ITEM_HEIGHT = 30;
+const PICKER_MIN_DOWN_PX = 132;
+const PICKER_MAX_HEIGHT_PX = 320;
+const PICKER_MIN_WIDTH = 224;
+const PICKER_OPTION_CHROME = 30;
+
+type PickerPlacement = {
+  left: number;
+  width: number;
+  maxHeight: number;
+  top?: number;
+  bottom?: number;
+};
 
 export type DialogueFocus = { paragraph: string; text: string } | null;
 
@@ -159,7 +184,13 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
   // lines, and fixing one wrong speaker meant scrolling for it.
   const [search, setSearch] = useState('');
   const [jump, setJump] = useState(0);
+  const safeAreaInsets = useThemeStore((state) => state.safeAreaInsets);
+  const [placement, setPlacement] = useState<PickerPlacement | null>(null);
   const rowRefs = useRef<Map<string, HTMLDivElement>>(new Map());
+  const triggerRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+  const popRef = useRef<HTMLDivElement>(null);
+  const charactersRef = useRef(characters);
+  charactersRef.current = characters;
 
   const focusedKey = useMemo(() => {
     if (!focus) return null;
@@ -206,16 +237,125 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
     name.toLocaleLowerCase().includes(query.trim().toLocaleLowerCase()),
   );
 
+  const rowKey = (row: DialogueRow) => `${row.paragraphNumber}-${row.index}`;
+
+  const closeMenu = useCallback(
+    (restoreFocus = true) => {
+      const key = openRow;
+      setOpenRow(null);
+      setQuery('');
+      // L239: focus restoration must never scroll the dialog (preventScroll).
+      if (restoreFocus && key) triggerRefs.current.get(key)?.focus({ preventScroll: true });
+    },
+    [openRow],
+  );
+
   const choose = (row: DialogueRow, name: string) => {
     // A cross-paragraph tail has no answer slot of its own; write to the
     // quote's first half so playback (which resolves one answer per quote)
     // picks the corrected speaker up too.
     reassign(envConfig, row.answerParagraph ?? row.paragraph, row.answerIndex ?? row.index, name);
-    setOpenRow(null);
-    setQuery('');
+    closeMenu();
   };
 
-  const rowKey = (row: DialogueRow) => `${row.paragraphNumber}-${row.index}`;
+  const insetLeft = Math.max(0, safeAreaInsets?.left || 0);
+  const insetRight = Math.max(0, safeAreaInsets?.right || 0);
+  const insetBottom = Math.max(0, safeAreaInsets?.bottom || 0);
+
+  const place = useCallback(() => {
+    const trigger = openRow ? triggerRefs.current.get(openRow) : undefined;
+    if (!trigger) return;
+    const currentCharacters = charactersRef.current;
+    const rect = trigger.getBoundingClientRect();
+    const viewportW = window.innerWidth;
+    const viewportH = window.innerHeight;
+    const bottomLimit = viewportH - insetBottom - PICKER_BOTTOM_EDGE;
+    const spaceBelow = bottomLimit - rect.bottom - PICKER_GAP;
+    const spaceAbove = rect.top - PICKER_GAP - PICKER_EDGE;
+    const wanted = Math.min(
+      PICKER_MAX_HEIGHT_PX,
+      currentCharacters.length * PICKER_ITEM_HEIGHT + PICKER_CHROME,
+    );
+    const openUp = spaceBelow < Math.min(wanted, PICKER_MIN_DOWN_PX) && spaceAbove > spaceBelow;
+    const available = openUp ? spaceAbove : spaceBelow;
+    const minLeft = PICKER_EDGE + insetLeft;
+    const maxWidth = Math.max(0, viewportW - insetLeft - insetRight - PICKER_EDGE * 2);
+    let maxLabelWidth = 0;
+    try {
+      const ctx = document.createElement('canvas').getContext('2d');
+      if (ctx) {
+        const style = getComputedStyle(trigger);
+        ctx.font = `14px ${style.fontFamily || 'sans-serif'}`;
+        for (const name of currentCharacters) {
+          maxLabelWidth = Math.max(maxLabelWidth, ctx.measureText(name).width);
+        }
+      }
+    } catch {
+      maxLabelWidth = 0;
+    }
+    const contentWidth = maxLabelWidth > 0 ? Math.ceil(maxLabelWidth + PICKER_OPTION_CHROME) : 0;
+    const width = Math.min(maxWidth, Math.max(rect.width, PICKER_MIN_WIDTH, contentWidth));
+    const preferredLeft = rect.right - width;
+    const maxLeft = Math.max(minLeft, viewportW - insetRight - PICKER_EDGE - width);
+    const left = Math.min(Math.max(minLeft, preferredLeft), maxLeft);
+    const next: PickerPlacement = {
+      left,
+      width,
+      maxHeight: Math.max(0, Math.min(wanted, available)),
+      ...(openUp
+        ? { bottom: viewportH - rect.top + PICKER_GAP }
+        : { top: rect.bottom + PICKER_GAP }),
+    };
+    setPlacement((prev) =>
+      prev &&
+      prev.left === next.left &&
+      prev.width === next.width &&
+      prev.maxHeight === next.maxHeight &&
+      prev.top === next.top &&
+      prev.bottom === next.bottom
+        ? prev
+        : next,
+    );
+  }, [insetBottom, insetLeft, insetRight, openRow]);
+
+  useLayoutEffect(() => {
+    if (openRow) place();
+  }, [openRow, place]);
+
+  useEffect(() => {
+    if (!openRow) return;
+    const onPointerDown = (event: MouseEvent) => {
+      const target = event.target as Node | null;
+      if (!target || popRef.current?.contains(target)) return;
+      // Clicking a trigger lets its own onClick switch directly to that row.
+      if (target instanceof Element && target.closest('[data-review-trigger]')) return;
+      closeMenu(false);
+    };
+    const onScroll = (event: Event) => {
+      if (popRef.current?.contains(event.target as Node)) return;
+      closeMenu(false);
+    };
+    const onResize = () => place();
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Escape') return;
+      // Only close the picker; let the surrounding settings dialog stay open.
+      event.stopPropagation();
+      event.preventDefault();
+      closeMenu();
+    };
+    document.addEventListener('mousedown', onPointerDown);
+    window.addEventListener('scroll', onScroll, true);
+    window.addEventListener('resize', onResize);
+    document.addEventListener('keydown', onKeyDown, true);
+    return () => {
+      document.removeEventListener('mousedown', onPointerDown);
+      window.removeEventListener('scroll', onScroll, true);
+      window.removeEventListener('resize', onResize);
+      document.removeEventListener('keydown', onKeyDown, true);
+    };
+  }, [closeMenu, openRow, place]);
+
+  const openDialogueRow = openRow ? (visible.find((row) => rowKey(row) === openRow) ?? null) : null;
 
   return (
     <div className='flex min-h-0 flex-1 flex-col'>
@@ -251,7 +391,11 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
               'btn btn-ghost btn-sm h-8 rounded-full px-3 text-xs',
               onlyUnresolved && 'bg-base-300',
             )}
-            onClick={() => setOnlyUnresolved(true)}
+            onClick={() => {
+              setOnlyUnresolved(true);
+              setOpenRow(null);
+              setQuery('');
+            }}
           >
             {_('Unresolved only')}
           </button>
@@ -261,7 +405,11 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
               'btn btn-ghost btn-sm h-8 rounded-full px-3 text-xs',
               !onlyUnresolved && 'bg-base-300',
             )}
-            onClick={() => setOnlyUnresolved(false)}
+            onClick={() => {
+              setOnlyUnresolved(false);
+              setOpenRow(null);
+              setQuery('');
+            }}
           >
             {_('All lines')}
           </button>
@@ -282,6 +430,8 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
             onChange={(event) => {
               setSearch(event.target.value);
               setJump(0);
+              setOpenRow(null);
+              setQuery('');
             }}
             onKeyDown={(event) => {
               if (event.key !== 'Enter') return;
@@ -299,6 +449,8 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
               onClick={() => {
                 setSearch('');
                 setJump(0);
+                setOpenRow(null);
+                setQuery('');
               }}
               className='text-base-content/50 hover:text-base-content shrink-0 px-1'
             >
@@ -341,7 +493,14 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
                     </span>
                     <button
                       type='button'
+                      ref={(el) => {
+                        if (el) triggerRefs.current.set(key, el);
+                        else triggerRefs.current.delete(key);
+                      }}
+                      data-review-trigger={key}
                       aria-label={_('Reassign speaker')}
+                      aria-haspopup='dialog'
+                      aria-expanded={isOpenRow}
                       onClick={() => {
                         setOpenRow(isOpenRow ? null : key);
                         setQuery('');
@@ -349,54 +508,71 @@ export const DialogueReviewPanel: React.FC<DialogueReviewPanelProps> = ({
                       className={clsx(
                         'flex shrink-0 items-center gap-0.5 rounded-full px-2.5 py-1 text-xs',
                         row.speaker ? 'bg-base-200' : 'text-warning bg-warning/10',
+                        isOpenRow && 'ring-1 ring-base-content/30',
                       )}
                     >
                       {row.speaker ?? _('Unresolved')}
-                      <MdArrowDropDown className='size-3.5' />
+                      <MdArrowDropDown className={clsx('size-3.5', isOpenRow && 'rotate-180')} />
                     </button>
                   </div>
-                  {isOpenRow && (
-                    // LOCAL CUSTOMIZATION: the panel sits under the trigger that
-                    // opened it (right end of the row) instead of under the
-                    // quoted text on the left, where it looked detached from the
-                    // button. Kept in flow — an absolutely positioned menu inside
-                    // the scroller got clipped at the bottom rows.
-                    <div className='border-base-300 bg-base-100 mt-2 ms-auto w-56 max-w-full rounded-lg border p-1.5'>
-                      <input
-                        autoFocus
-                        type='text'
-                        className='input input-xs w-full'
-                        placeholder={_('Search characters')}
-                        value={query}
-                        onChange={(event) => setQuery(event.target.value)}
-                      />
-                      <div className='mt-1 max-h-44 overflow-y-auto'>
-                        {options.map((name) => (
-                          <button
-                            key={name}
-                            type='button'
-                            className='hover:bg-base-200 block w-full rounded px-2 py-1.5 text-start text-xs'
-                            onClick={() => choose(row, name)}
-                          >
-                            {name}
-                          </button>
-                        ))}
-                        <button
-                          type='button'
-                          className='text-base-content/60 hover:bg-base-200 mt-1 block w-full border-t border-base-200 px-2 py-1.5 text-start text-xs'
-                          onClick={() => choose(row, '')}
-                        >
-                          {_('Set as narration')}
-                        </button>
-                      </div>
-                    </div>
-                  )}
                 </div>
               );
             })
           )}
         </div>
       </div>
+      {/* L256: portal out of the list scroller so the picker overlays rows
+          without pushing them down and is never clipped at the bottom. */}
+      {openDialogueRow &&
+        placement &&
+        createPortal(
+          <div
+            ref={popRef}
+            role='dialog'
+            aria-label={_('Reassign speaker')}
+            className='bg-base-100 border-base-300 text-base-content fixed z-[130] flex flex-col overflow-hidden rounded-xl border p-1.5 shadow-xl'
+            style={{
+              left: placement.left,
+              width: placement.width,
+              maxHeight: placement.maxHeight,
+              ...(placement.bottom !== undefined
+                ? { bottom: placement.bottom }
+                : { top: placement.top }),
+            }}
+          >
+            <input
+              autoFocus
+              type='text'
+              className='input input-xs w-full'
+              placeholder={_('Search characters')}
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+            <div className='mt-1 min-h-0 flex-1 overflow-y-auto'>
+              {options.map((name) => (
+                <button
+                  key={name}
+                  type='button'
+                  className={clsx(
+                    'hover:bg-base-200 block w-full rounded px-2 py-1.5 text-start text-xs',
+                    openDialogueRow.speaker === name && 'bg-base-200 font-medium',
+                  )}
+                  onClick={() => choose(openDialogueRow, name)}
+                >
+                  {name}
+                </button>
+              ))}
+            </div>
+            <button
+              type='button'
+              className='text-base-content/60 hover:bg-base-200 mt-1 block w-full shrink-0 border-t border-base-200 px-2 py-1.5 text-start text-xs'
+              onClick={() => choose(openDialogueRow, '')}
+            >
+              {_('Set as narration')}
+            </button>
+          </div>,
+          document.body,
+        )}
     </div>
   );
 };

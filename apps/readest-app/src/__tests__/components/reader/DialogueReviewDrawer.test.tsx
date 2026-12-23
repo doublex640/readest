@@ -49,10 +49,13 @@ vi.mock('@/store/ttsRoleStore', () => ({
 }));
 
 import { DialogueReviewPanel } from '@/app/reader/components/roles/DialogueReviewDrawer';
+import { useThemeStore } from '@/store/themeStore';
 
 afterEach(() => {
   cleanup();
   vi.clearAllMocks();
+  vi.restoreAllMocks();
+  useThemeStore.getState().updateSafeAreaInsets({ top: 0, right: 0, bottom: 0, left: 0 });
 });
 
 const renderPanel = (onBack = vi.fn()) => {
@@ -130,5 +133,77 @@ describe('逐句核对 sub-page', () => {
     await waitFor(() =>
       expect(reassignMock).toHaveBeenCalledWith({ app: 'test' }, PARAGRAPH, 0, '弗农姨父'),
     );
+  });
+
+  it('renders the picker as a fixed portal outside the row (L256)', () => {
+    renderPanel();
+    const trigger = screen.getAllByRole('button', { name: 'Reassign speaker' })[0]!;
+    fireEvent.click(trigger);
+
+    const pop = screen.getByRole('dialog', { name: 'Reassign speaker' });
+    expect(pop.parentElement).toBe(document.body);
+    expect(pop.classList.contains('fixed')).toBe(true);
+    expect(trigger.closest('.border-base-300.border-b')?.contains(pop)).toBe(false);
+    expect(trigger.getAttribute('aria-expanded')).toBe('true');
+  });
+
+  it('sets narration and switches directly to another trigger', () => {
+    renderPanel();
+    const triggers = screen.getAllByRole('button', { name: 'Reassign speaker' });
+    fireEvent.click(triggers[0]!);
+    fireEvent.click(screen.getByRole('button', { name: 'Set as narration' }));
+
+    expect(reassignMock).toHaveBeenCalledWith({ app: 'test' }, PARAGRAPH, 0, '');
+    expect(screen.queryByRole('dialog', { name: 'Reassign speaker' })).toBeNull();
+
+    fireEvent.click(triggers[0]!);
+    fireEvent.mouseDown(triggers[1]!);
+    fireEvent.click(triggers[1]!);
+    expect(screen.getByRole('dialog', { name: 'Reassign speaker' })).toBeTruthy();
+  });
+
+  it('closes only the picker on Escape and on list scroll (L246/L256)', () => {
+    const { onBack } = renderPanel();
+    const trigger = screen.getAllByRole('button', { name: 'Reassign speaker' })[0]!;
+    fireEvent.click(trigger);
+    expect(screen.getByRole('dialog', { name: 'Reassign speaker' })).toBeTruthy();
+
+    const outerKeyDown = vi.fn();
+    window.addEventListener('keydown', outerKeyDown);
+    fireEvent.keyDown(document, { key: 'Escape' });
+    expect(screen.queryByRole('dialog', { name: 'Reassign speaker' })).toBeNull();
+    expect(outerKeyDown).not.toHaveBeenCalled();
+    expect(onBack).not.toHaveBeenCalled();
+    window.removeEventListener('keydown', outerKeyDown);
+
+    fireEvent.click(trigger);
+    fireEvent.scroll(screen.getByRole('dialog', { name: 'Reassign speaker' }));
+    expect(screen.getByRole('dialog', { name: 'Reassign speaker' })).toBeTruthy();
+    fireEvent.scroll(document.querySelector('.min-h-0.flex-1.overflow-y-auto')!);
+    expect(screen.queryByRole('dialog', { name: 'Reassign speaker' })).toBeNull();
+  });
+
+  it('flips above the trigger when there is no room below (L256)', () => {
+    useThemeStore.getState().updateSafeAreaInsets({ top: 0, right: 0, bottom: 24, left: 0 });
+    vi.spyOn(window, 'innerHeight', 'get').mockReturnValue(300);
+    vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue({
+      top: 200,
+      bottom: 224,
+      left: 100,
+      right: 180,
+      width: 80,
+      height: 24,
+      x: 100,
+      y: 200,
+      toJSON: () => ({}),
+    } as DOMRect);
+
+    renderPanel();
+    fireEvent.click(screen.getAllByRole('button', { name: 'Reassign speaker' })[0]!);
+    const pop = screen.getByRole('dialog', { name: 'Reassign speaker' });
+    expect(pop.style.bottom).toBe('104px');
+    expect(pop.style.top).toBe('');
+    // spaceAbove = rect.top(200) - GAP(4) - EDGE(8) = 188
+    expect(parseFloat(pop.style.maxHeight)).toBeLessThanOrEqual(188);
   });
 });
