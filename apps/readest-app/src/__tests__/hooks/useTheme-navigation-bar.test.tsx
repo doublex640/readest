@@ -1,26 +1,23 @@
+// @vitest-environment happy-dom
 import { act, cleanup, renderHook } from '@testing-library/react';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 
 /**
- * The library asks for a permanently visible Android navigation bar, while the
- * reader follows a setting. `visible` still governs the status bar only, so
- * the two flags must travel independently through the native bridge.
+ * Android with button navigation (#9231): every page shows the buttons and is
+ * laid out beside them, the reader shows them only with its toolbars and keeps
+ * the whole screen. With gesture navigation (no insets) nothing is marked.
  */
 
 const h = vi.hoisted(() => ({
   setSystemUIVisibility: vi.fn(() => Promise.resolve({ success: true })),
-  onUpdateInsets: vi.fn(),
-  appService: { isMobileApp: true, isAndroidApp: false, isIOSApp: true },
+  settings: { settings: {} },
+  appService: { isMobileApp: true, isIOSApp: false, isAndroidApp: true },
 }));
 
-vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({ appService: h.appService }),
-}));
-vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: () => ({ settings: {} }),
-}));
+vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: h.appService }) }));
+vi.mock('@/store/settingsStore', () => ({ useSettingsStore: () => h.settings }));
 vi.mock('@/hooks/useSafeAreaInsets', () => ({
-  useSafeAreaInsets: () => ({ onUpdateInsets: h.onUpdateInsets }),
+  useSafeAreaInsets: () => ({ onUpdateInsets: vi.fn() }),
 }));
 vi.mock('@/utils/bridge', () => ({
   getStatusBarHeight: vi.fn(() => Promise.resolve({ height: 0 })),
@@ -30,93 +27,72 @@ vi.mock('@/utils/bridge', () => ({
 import { useThemeStore } from '@/store/themeStore';
 import { useTheme } from '@/hooks/useTheme';
 
-beforeEach(() => {
-  h.appService.isAndroidApp = false;
-  h.appService.isIOSApp = true;
-  h.setSystemUIVisibility.mockClear();
-  h.onUpdateInsets.mockClear();
-  useThemeStore.setState({ systemUIAlwaysHidden: false, isIPhoneDuo: false });
-});
+const root = document.documentElement;
+const BUTTONS = { top: 0, right: 0, bottom: 48, left: 0 };
 
+beforeEach(() => {
+  useThemeStore.setState({ navigationBarInsets: BUTTONS });
+  h.setSystemUIVisibility.mockClear();
+});
 afterEach(cleanup);
 
-describe('useTheme navigation bar flag', () => {
-  it('keeps the navigation bar visible on Android when requested', () => {
-    h.appService.isAndroidApp = true;
-    h.appService.isIOSApp = false;
-    const { unmount } = renderHook(() => useTheme({ navigationBarVisible: true }));
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: true }),
-    );
-    unmount();
-  });
-
-  it('sends false on Android when the route does not request it', () => {
-    h.appService.isAndroidApp = true;
-    h.appService.isIOSApp = false;
-    const { unmount } = renderHook(() => useTheme());
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
-    );
-    unmount();
-  });
-
-  it('never asks for it on iOS, which has no three-button bar', () => {
-    const { unmount } = renderHook(() => useTheme({ navigationBarVisible: true }));
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
-    );
-    unmount();
-  });
-
-  it('re-applies the flag when the prop changes (reader setting toggle)', () => {
-    h.appService.isAndroidApp = true;
-    h.appService.isIOSApp = false;
-    const { rerender, unmount } = renderHook(
-      ({ navigationBarVisible }: { navigationBarVisible: boolean }) =>
-        useTheme({ navigationBarVisible }),
-      { initialProps: { navigationBarVisible: false } },
-    );
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
-    );
-    rerender({ navigationBarVisible: true });
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: true }),
-    );
-    unmount();
-  });
-
-  it('does not tie the navigation bar to the status bar visibility', () => {
-    h.appService.isAndroidApp = true;
-    h.appService.isIOSApp = false;
-    const { unmount } = renderHook(() =>
-      useTheme({ systemUIVisible: false, navigationBarVisible: true }),
-    );
+describe('useTheme with Android navigation buttons', () => {
+  it('shows the buttons on a page that hides the status bar, and lays it out beside them', () => {
+    renderHook(() => useTheme({ systemUIVisible: false }));
     expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
       expect.objectContaining({ visible: false, navigationBarVisible: true }),
     );
-    unmount();
+    expect(root.dataset['navigationBar']).toBe('beside');
+    expect(root.style.getPropertyValue('--navigation-bar-bottom')).toBe('48px');
   });
 
-  it('re-reads the insets as soon as the Android command resolves', async () => {
-    h.appService.isAndroidApp = true;
-    h.appService.isIOSApp = false;
-    const { unmount } = renderHook(() => useTheme({ navigationBarVisible: false }));
-    await act(async () => {});
-    // The bridge derives the bar's inset from this very flag, so the reading
-    // layout can be updated immediately instead of after an animation delay.
-    expect(h.setSystemUIVisibility).toHaveBeenCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
+  it('marks the reader only while its toolbars show the buttons', () => {
+    const { rerender, unmount } = renderHook(
+      ({ toolbar }) =>
+        useTheme({ systemUIVisible: true, navigationBarVisible: toolbar, themeScope: 'reader' }),
+      { initialProps: { toolbar: false } },
     );
-    expect(h.onUpdateInsets).toHaveBeenCalled();
+    // Always Show Status Bar is on: the buttons still stay hidden while reading.
+    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
+      expect.objectContaining({ visible: true, navigationBarVisible: false }),
+    );
+    expect(root.dataset['navigationBar']).toBeUndefined();
+
+    rerender({ toolbar: true });
+    expect(root.dataset['navigationBar']).toBe('over');
     unmount();
+    expect(root.dataset['navigationBar']).toBeUndefined();
   });
 
-  it('does not re-read the insets on iOS', async () => {
-    const { unmount } = renderHook(() => useTheme());
-    await act(async () => {});
-    expect(h.onUpdateInsets).not.toHaveBeenCalled();
-    unmount();
+  it('keeps the buttons when the app comes back with the reader toolbars open', () => {
+    const { rerender } = renderHook(
+      ({ toolbar }) => useTheme({ navigationBarVisible: toolbar, themeScope: 'reader' }),
+      { initialProps: { toolbar: false } },
+    );
+    rerender({ toolbar: true });
+    h.setSystemUIVisibility.mockClear();
+    act(() => {
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
+      expect.objectContaining({ navigationBarVisible: true }),
+    );
+  });
+
+  it('asks for the buttons again when they become known after the page is open', () => {
+    useThemeStore.setState({ navigationBarInsets: null });
+    renderHook(() => useTheme());
+    h.setSystemUIVisibility.mockClear();
+    act(() => useThemeStore.setState({ navigationBarInsets: BUTTONS }));
+    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
+      expect.objectContaining({ navigationBarVisible: true }),
+    );
+  });
+
+  it('marks nothing with gesture navigation', () => {
+    useThemeStore.setState({ navigationBarInsets: null });
+    renderHook(() => useTheme());
+    expect(root.dataset['navigationBar']).toBeUndefined();
+    expect(root.style.getPropertyValue('--navigation-bar-bottom')).toBe('');
   });
 });

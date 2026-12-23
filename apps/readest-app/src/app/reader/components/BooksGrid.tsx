@@ -33,10 +33,12 @@ import {
   getCellCornerRadii,
   NO_CORNERS,
 } from '../utils/footerBand';
+import { isForcedMobileLayout } from '../utils/mobileLayout';
 import FoliateViewer from './FoliateViewer';
 import SectionInfo from './SectionInfo';
 import HeaderBar from './HeaderBar';
 import FooterBar from './footerbar/FooterBar';
+import { getFooterBarPosition } from './footerbar/position';
 import ProgressBar from './ProgressBar';
 import ReadingRuler from './ReadingRuler';
 import DoubleBorder from './DoubleBorder';
@@ -100,8 +102,11 @@ interface BookCellProps {
   // The cell's insets for the toolbar chrome that shows with the status bar:
   // on iPhone Duo those recorded with the status bar shown, elsewhere the live
   // ones. gridInsets are the reading page's (see getReadingScreenInsets). The
-  // same as gridInsets except on iPhone Duo.
+  // same as gridInsets except on iPhone Duo, and beside Android's navigation
+  // buttons.
   chromeInsets: Insets;
+  // What Android's navigation buttons cover of this cell, if the device has any.
+  buttonInsets?: Insets;
   // Both of the cell's side edges are screen edges (a full-width cell).
   spansWidth: boolean;
   screenInsets: Insets;
@@ -121,6 +126,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
   bookKey,
   gridInsets: cellInsets,
   chromeInsets: chromeCellInsets,
+  buttonInsets,
   spansWidth,
   screenInsets,
   cornerRadii,
@@ -176,6 +182,32 @@ const BookCellInner: React.FC<BookCellProps> = ({
     !!rendererLayout &&
     isRendererSpread(viewSettings, rendererLayout, duoPose, isFixedLayout, pageWidth);
   const gridInsets = useMemo(() => getPageAreaInsets(cellInsets, isSpread), [cellInsets, isSpread]);
+  // A popup can open while the toolbars show the navigation buttons.
+  const popupInsets = useMemo(
+    () =>
+      buttonInsets && hoveredBookKey
+        ? {
+            top: gridInsets.top,
+            right: Math.max(gridInsets.right, buttonInsets.right),
+            bottom: Math.max(gridInsets.bottom, buttonInsets.bottom),
+            left: Math.max(gridInsets.left, buttonInsets.left),
+          }
+        : gridInsets,
+    [gridInsets, buttonInsets, hoveredBookKey],
+  );
+  // Another book's toolbar shows the buttons over this book's drawing bar too
+  // (#9294). A toolbar that spans the screen covers the bar as well: raised, the
+  // bar would lie over its icons.
+  const { appService } = useEnv();
+  const isSideBarPinned = useSidebarStore((s) => s.isSideBarPinned);
+  const hasMobileToolbar =
+    isForcedMobileLayout(appService?.isMobile, isIPhoneDuo) || window.innerWidth < 640;
+  const toolbarPosition = getFooterBarPosition(hasMobileToolbar, isSideBarPinned);
+  const liftDrawingBar = !!hoveredBookKey && toolbarPosition === 'absolute';
+  // It lies over whatever this book has at its bottom edge, which would take the
+  // taps meant for the toolbar (#9300): `in-data-under-toolbar:` puts it below.
+  const isUnderToolbar =
+    !!hoveredBookKey && hoveredBookKey !== bookKey && toolbarPosition === 'fixed';
   const chromeGridInsets = useMemo(
     () => getPageAreaInsets(chromeCellInsets, isSpread),
     [chromeCellInsets, isSpread],
@@ -241,10 +273,20 @@ const BookCellInner: React.FC<BookCellProps> = ({
       // header and footer rendered as siblings of the viewer turn with the
       // page in both layers.
       data-view-transition-root=''
+      data-under-toolbar={isUnderToolbar || undefined}
       className={clsx(
         'relative h-full w-full overflow-hidden',
         appServiceHasRoundedWindow && 'rounded-window',
       )}
+      // For what shows with the toolbars at an edge of this book (#9231).
+      style={
+        buttonInsets &&
+        ({
+          '--cell-navigation-bar-right': `${buttonInsets.right}px`,
+          '--cell-navigation-bar-bottom': `${buttonInsets.bottom}px`,
+          '--cell-navigation-bar-left': `${buttonInsets.left}px`,
+        } as React.CSSProperties)
+      }
     >
       <HeaderBar
         bookKey={bookKey}
@@ -267,7 +309,11 @@ const BookCellInner: React.FC<BookCellProps> = ({
       */}
       <div ref={slideRef} className='bg-base-100 absolute inset-0'>
         <FoliateViewer
-          key={viewerKey}
+          key={
+            (viewSettings.trimComicMargins || viewSettings.trimPDFMargins
+              ? `${viewerKey}-trim-${viewSettings.keepCoverSpread}`
+              : viewerKey) + (viewSettings.splitWidePages ? '-split' : '')
+          }
           bookKey={bookKey}
           bookDoc={bookDoc}
           config={config}
@@ -384,19 +430,23 @@ const BookCellInner: React.FC<BookCellProps> = ({
       {firstPageShown && (
         <>
           {/* After the page chrome so it can't paint over ink near the edges. */}
-          <HandwritingOverlay bookKey={bookKey} gridInsets={gridInsets} />
+          <HandwritingOverlay
+            bookKey={bookKey}
+            gridInsets={liftDrawingBar ? popupInsets : gridInsets}
+            buttonInsets={liftDrawingBar ? buttonInsets : undefined}
+          />
           <BookmarkPullDown bookKey={bookKey} ribbonHidden={!!hoveredBookKey} slideRef={slideRef} />
           <PageNavigationButtons bookKey={bookKey} isDropdownOpen={isDropdownOpen} />
           <JumpReturn bookKey={bookKey} gridInsets={gridInsets} />
           <SearchResultsNav bookKey={bookKey} gridInsets={gridInsets} />
           <VimCommandLine bookKey={bookKey} gridInsets={gridInsets} />
           <BooknotesNav bookKey={bookKey} gridInsets={gridInsets} toc={bookDoc.toc || []} />
-          <FootnotePopup bookKey={bookKey} bookDoc={bookDoc} gridInsets={gridInsets} />
+          <FootnotePopup bookKey={bookKey} bookDoc={bookDoc} gridInsets={popupInsets} />
           {/* After FootnotePopup so the lookup popups stack above the footnote
           popup (and its dismiss overlay) when the user selects text inside it.
           The selection toolbar no longer rides on this order — it has its own
           z-[43] band, above the footnote popup's z-[42] (#6145). */}
-          <Annotator bookKey={bookKey} contentInsets={contentInsets} gridInsets={gridInsets} />
+          <Annotator bookKey={bookKey} contentInsets={contentInsets} gridInsets={popupInsets} />
         </>
       )}
       <FooterBar
@@ -404,6 +454,7 @@ const BookCellInner: React.FC<BookCellProps> = ({
         bookFormat={book.format}
         isHoveredAnim={false}
         gridInsets={chromeGridInsets}
+        overlayInsets={isIPhoneDuo ? chromeGridInsets : gridInsets}
       />
       {firstPageShown && <ReadingStatsTracker bookKey={bookKey} />}
     </div>
@@ -460,14 +511,13 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
 
   const {
     safeAreaInsets: screenInsets,
-    immersiveInsets,
+    navigationBarInsets,
     statusBarHiddenInsets,
     statusBarShownInsets,
     isIPhoneDuo,
     screenCornerRadius,
   } = useThemeStore();
   const alwaysShowStatusBar = useSettingsStore((s) => s.settings.alwaysShowStatusBar);
-  const alwaysShowNavigationBar = useSettingsStore((s) => s.settings.alwaysShowNavigationBar);
   const aspectRatio = window.innerWidth / window.innerHeight;
   // An RTL UI lays the books out from the right.
   const uiRtl = getDirFromUILanguage() === 'rtl';
@@ -526,7 +576,8 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
   // gridInsets props stay reference-equal across renders.
   // On iPhone Duo the toolbars keep the insets seen with the status bar shown:
   // the strip shows and hides with them, and its live inset lands a moment
-  // after each, which would move them on every toggle.
+  // after each, which would move them on every toggle. On Android their sides
+  // clear the navigation buttons, which a phone in landscape has at one side.
   const chromeScreenInsets = useMemo(
     () =>
       isIPhoneDuo && !alwaysShowStatusBar && screenInsets
@@ -536,9 +587,18 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
             window.innerWidth,
             window.innerHeight,
           )
-        : screenInsets,
+        : screenInsets && navigationBarInsets
+          ? { ...screenInsets, left: navigationBarInsets.left, right: navigationBarInsets.right }
+          : screenInsets,
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [screenInsets, statusBarShownInsets, isIPhoneDuo, alwaysShowStatusBar, aspectRatio],
+    [
+      screenInsets,
+      navigationBarInsets,
+      statusBarShownInsets,
+      isIPhoneDuo,
+      alwaysShowStatusBar,
+      aspectRatio,
+    ],
   );
   const perBookChromeInsets = useMemo<Insets[]>(
     () => getPerBookInsets(bookKeys, chromeScreenInsets, aspectRatio, uiRtl),
@@ -547,45 +607,32 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
     // orientation change still busts the cache.
     [bookKeys, chromeScreenInsets, aspectRatio, uiRtl],
   );
+  const perBookButtonInsets = useMemo<Insets[]>(
+    () => getPerBookInsets(bookKeys, navigationBarInsets, aspectRatio, uiRtl),
+    [bookKeys, navigationBarInsets, aspectRatio, uiRtl],
+  );
   // On iPhone Duo the reading page keeps the top and side insets seen with the
   // status bar hidden, so showing the toolbar (and with it the status strip) does not
-  // re-paginate. Android keeps the cutout-only insets instead: its navigation
-  // bar is transient chrome unless the reader asks to keep it on screen, so it
-  // comes up with the toolbar and the next scroll takes it away again. Folding
-  // the bar's height into the page margins re-columnised the book on every tap
-  // that summoned it — and narrowed the page in landscape, where three-button
-  // navigation moves the bar to the side. The bar now overlaps the page margin
-  // while it is up; the chrome keeps the live insets, so the footer bar and the
-  // sheets still clear it. Elsewhere there is no record to apply: the page and
-  // the chrome share the live insets.
+  // re-paginate. Android navigation buttons (#9231) live in `navigationBarInsets`
+  // and never enter `safeAreaInsets`, so showing them never re-paginates the book.
   const perBookGridInsets = useMemo<Insets[]>(() => {
-    const transientNavBar = !!appService?.isAndroidApp && !alwaysShowNavigationBar;
     const readingInsets =
       screenInsets &&
-      (transientNavBar && immersiveInsets
-        ? { ...screenInsets, ...immersiveInsets }
-        : getReadingScreenInsets(
-            screenInsets,
-            isIPhoneDuo && !alwaysShowStatusBar
-              ? getRecordedScreenInsets(
-                  statusBarHiddenInsets,
-                  window.innerWidth,
-                  window.innerHeight,
-                )
-              : null,
-            window.innerWidth,
-            window.innerHeight,
-          ));
+      getReadingScreenInsets(
+        screenInsets,
+        isIPhoneDuo && !alwaysShowStatusBar
+          ? getRecordedScreenInsets(statusBarHiddenInsets, window.innerWidth, window.innerHeight)
+          : null,
+        window.innerWidth,
+        window.innerHeight,
+      );
     return getPerBookInsets(bookKeys, readingInsets, aspectRatio, uiRtl);
   }, [
     bookKeys,
     screenInsets,
-    immersiveInsets,
     statusBarHiddenInsets,
     isIPhoneDuo,
     alwaysShowStatusBar,
-    alwaysShowNavigationBar,
-    appService?.isAndroidApp,
     aspectRatio,
     uiRtl,
   ]);
@@ -640,6 +687,7 @@ const BooksGrid: React.FC<BooksGridProps> = ({ bookKeys, onCloseBook, onGoToLibr
           bookKey={bookKey}
           gridInsets={perBookGridInsets[index]!}
           chromeInsets={perBookChromeInsets[index]!}
+          buttonInsets={perBookButtonInsets[index]}
           spansWidth={cellSpansWidth(index, bookKeys.length, aspectRatio)}
           screenInsets={chromeScreenInsets ?? screenInsets}
           cornerRadii={perBookCornerRadii[index] ?? NO_CORNERS}

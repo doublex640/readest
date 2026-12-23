@@ -54,27 +54,27 @@ export class OllamaProvider implements AIProvider {
   }
 
   async isAvailable(): Promise<boolean> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), AI_TIMEOUTS.OLLAMA_CONNECT);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), AI_TIMEOUTS.OLLAMA_CONNECT);
       const response = await this.httpFetch(`${this.rootUrl}/api/tags`, {
         signal: controller.signal,
       });
-      clearTimeout(timeout);
       return response.ok;
     } catch {
       return false;
+    } finally {
+      clearTimeout(timeout);
     }
   }
 
   async healthCheck(): Promise<boolean> {
+    const controller = new AbortController();
+    const timeout = setTimeout(() => controller.abort(), AI_TIMEOUTS.HEALTH_CHECK);
     try {
-      const controller = new AbortController();
-      const timeout = setTimeout(() => controller.abort(), AI_TIMEOUTS.HEALTH_CHECK);
       const response = await this.httpFetch(`${this.rootUrl}/api/tags`, {
         signal: controller.signal,
       });
-      clearTimeout(timeout);
       if (!response.ok) return false;
       const data = await response.json();
       const modelName = this.settings.ollamaModel?.split(':')[0] ?? '';
@@ -86,6 +86,8 @@ export class OllamaProvider implements AIProvider {
     } catch (e) {
       aiLogger.provider.error('ollama', (e as Error).message);
       return false;
+    } finally {
+      clearTimeout(timeout);
     }
   }
 }

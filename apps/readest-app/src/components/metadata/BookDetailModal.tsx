@@ -44,6 +44,7 @@ export interface BookDetailModalProps {
   onTogglePin?: (keep?: Book) => void;
   /** An edit begins: the library picks its book, so the edit outlasts a change of shelf or window. */
   onEditMetadata?: (book: Book) => void;
+  onPreview?: (book: Book) => void;
   handleBookDownload?: (book: Book, options?: { redownload?: boolean; queued?: boolean }) => void;
   handleBookUpload?: (book: Book) => void;
   handleBookDelete?: (book: Book) => void;
@@ -79,6 +80,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   panel,
   onTogglePin,
   onEditMetadata,
+  onPreview,
   handleBookDownload,
   handleBookUpload,
   handleBookDelete,
@@ -322,7 +324,11 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
   const handleBookExport = async () => {
     setIsLoading(true);
     setTimeout(async () => {
-      const success = await appService?.exportBook(book);
+      // A book file that went missing after the details opened throws here.
+      const success = await appService?.exportBook(book).catch((error) => {
+        console.error('Failed to export the book:', error);
+        return false;
+      });
       setIsLoading(false);
       if (!isWebAppPlatform()) {
         eventDispatcher.dispatch('toast', {
@@ -413,6 +419,7 @@ const BookDetailModal: React.FC<BookDetailModalProps> = ({
           onDelete={handleBookDelete ? handleDelete : undefined}
           onDeleteCloudBackup={handleBookDeleteCloudBackup ? handleDeleteCloudBackup : undefined}
           onDeleteLocalCopy={handleBookDeleteLocalCopy ? handleDeleteLocalCopy : undefined}
+          onPreview={onPreview ? () => onPreview(displayBook) : undefined}
           onDownload={handleBookDownload ? handleRedownload : undefined}
           onUpload={handleBookUpload ? handleReupload : undefined}
           onShare={handleShare}

@@ -34,6 +34,8 @@ export interface SectionAudioSpan {
 export interface TTSCacheStore {
   // Open the backing store ahead of the first lookup (no-op if it cannot yet).
   open?(): Promise<void>;
+  // Library offline audio: whether this store can hold downloaded chapters.
+  canStoreDownloads?(): Promise<boolean>;
   get(key: string): Promise<TTSCacheEntry | null>;
   // Which of these keys are cached, in one lookup (a download checks a whole
   // section at once).

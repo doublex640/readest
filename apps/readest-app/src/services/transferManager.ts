@@ -13,6 +13,7 @@ import { createProgressThrottle, ProgressHandler, ProgressPayload } from '@/util
 import { eventDispatcher } from '@/utils/event';
 import { isAbsOfflineCapable, isAudiobook } from '@/utils/audiobook';
 import { isBookOrbitSyncedBook } from '@/services/bookorbit/librarySync';
+import { discardDeletedDownload, getPurgeCount } from '@/services/deletedDownload';
 import { getTransferMessages } from './transferMessages';
 
 const TRANSFER_QUEUE_KEY = 'readest_transfer_queue';
@@ -264,6 +265,10 @@ class TransferManager {
     }
 
     const store = useTransferStore.getState();
+
+    // A deleted book's upload would only fail or report a book that's gone (#9229).
+    const upload = store.getTransferByBookHash(book.hash, 'upload');
+    if (upload) this.cancelTransfer(upload.id);
 
     const existing = store.getTransferByBookHash(book.hash, 'delete');
     if (existing) {
@@ -674,45 +679,105 @@ class TransferManager {
     if (!book) {
       throw new Error(_('Book not found in library'));
     }
+    const before = { ...book };
 
-    if (book.format === 'ABS' && transfer.type === 'download') {
-      const { downloadAbsForOffline } = await import('@/services/audiobookshelf/offline');
-      await downloadAbsForOffline(this.appService!, book, progressHandler, abortController.signal);
-      if (abortController.signal.aborted) return;
-      book.absDownloadedAt = Date.now();
-      await this.updateBook!(book);
+    if (transfer.type === 'download') {
+      if (book.deletedAt) {
+        this.cancelTransfer(transfer.id);
+        return;
+      }
+      // As for an upload below, a copy keeps the download's stamps off a delete
+      // made on the library entry meanwhile.
+      const downloaded = { ...book };
+      const purgesBefore = getPurgeCount(book.hash);
+      let failure: unknown;
+      try {
+        await this.downloadBookFile(transfer, downloaded, progressHandler, abortController.signal);
+      } catch (error) {
+        failure = error;
+      }
+      const current = this.getLibrary!().find((b) => b.hash === book.hash);
+      if (await discardDeletedDownload(this.appService!, before, current, purgesBefore)) {
+        this.cancelTransfer(transfer.id);
+        return;
+      }
+      if (failure) throw failure;
+      await this.saveTransferFields(before, downloaded, [
+        'downloadedAt',
+        'coverDownloadedAt',
+        'absDownloadedAt',
+      ]);
       return;
     }
 
     if (transfer.type === 'upload') {
-      await this.appService!.uploadBook(book, progressHandler);
-      book.uploadedAt = Date.now();
-      await this.updateBook!(book);
-    } else if (transfer.type === 'download') {
-      const settings = useSettingsStore.getState().settings;
-      let downloaded = false;
-      if (getActiveFileSyncBackends(settings).length > 0) {
-        const { runFileBookDownload } = await import('@/services/sync/file/runLibrarySync');
-        downloaded = await runFileBookDownload(
-          { getAppService: async () => this.appService! },
-          book,
-          progressHandler,
-          transfer.id,
-        );
-      }
-      if (!downloaded) {
-        if (!isReadestCloudStorageActive(settings)) {
-          throw new Error(_('Failed to download book: {{title}}', { title: book.title }));
-        }
-        useTransferStore.getState().setTransferProvider(transfer.id, 'readest');
-        await this.appService!.downloadBook(book, false, false, progressHandler);
-      }
-      book.downloadedAt = Date.now();
-      await this.updateBook!(book);
+      // uploadBook clears the tombstone on the book it is given: a copy keeps it
+      // from undoing a delete made on the library entry meanwhile.
+      const uploaded = { ...book };
+      await this.appService!.uploadBook(uploaded, progressHandler);
+      uploaded.uploadedAt = Date.now();
+      await this.saveTransferFields(before, uploaded, [
+        'deletedAt',
+        'fileSyncDeletionRequestedAt',
+        'uploadedAt',
+        'downloadedAt',
+        'coverDownloadedAt',
+      ]);
     } else if (transfer.type === 'delete') {
       await this.appService!.deleteBook(book, 'cloud');
-      await this.updateBook!(book);
+      await this.saveTransferFields(before, book, ['uploadedAt']);
     }
+  }
+
+  private async downloadBookFile(
+    transfer: TransferItem,
+    book: Book,
+    progressHandler: (p: ProgressPayload) => void,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (book.format === 'ABS') {
+      const { downloadAbsForOffline } = await import('@/services/audiobookshelf/offline');
+      await downloadAbsForOffline(this.appService!, book, progressHandler, signal);
+      if (signal.aborted) throw new Error('Download cancelled');
+      book.absDownloadedAt = Date.now();
+      return;
+    }
+
+    const settings = useSettingsStore.getState().settings;
+    let downloaded = false;
+    if (getActiveFileSyncBackends(settings).length > 0) {
+      const { runFileBookDownload } = await import('@/services/sync/file/runLibrarySync');
+      downloaded = await runFileBookDownload(
+        { getAppService: async () => this.appService! },
+        book,
+        progressHandler,
+        transfer.id,
+      );
+    }
+    if (!downloaded) {
+      if (!isReadestCloudStorageActive(settings)) {
+        throw new Error(this._!('Failed to download book: {{title}}', { title: book.title }));
+      }
+      useTransferStore.getState().setTransferProvider(transfer.id, 'readest');
+      await this.appService!.downloadBook(book, false, false, progressHandler);
+    }
+    book.downloadedAt = Date.now();
+  }
+
+  // The library entry may have changed while the transfer ran, e.g. by a page
+  // turn or a delete: save only what the transfer set, on top of the current
+  // entry, and leave a field alone if something else changed it (#9146, #9229).
+  private async saveTransferFields(
+    before: Book,
+    after: Book,
+    fields: (keyof Book)[],
+  ): Promise<void> {
+    const current = this.getLibrary!().find((b) => b.hash === after.hash) ?? after;
+    const changes = Object.fromEntries(
+      fields.filter((f) => current[f] === before[f]).map((f) => [f, after[f]]),
+    );
+    const updatedAt = Math.max(current.updatedAt, after.updatedAt);
+    await this.updateBook!({ ...current, ...changes, updatedAt });
   }
 
   private async executeReplicaTransfer(

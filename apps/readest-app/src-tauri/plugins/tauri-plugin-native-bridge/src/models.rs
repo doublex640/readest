@@ -107,6 +107,8 @@ pub struct InstallPackageResponse {
 #[serde(rename_all = "camelCase")]
 pub struct SetSystemUIVisibilityRequest {
     pub visible: bool,
+    /// Android: show the navigation buttons, on a device that navigates with them.
+    pub navigation_bar_visible: bool,
     pub dark_mode: bool,
     /// Keep the Android navigation bar visible even in immersive reading.
     /// Independent of `visible`, which governs the status bar only.
@@ -258,20 +260,6 @@ pub struct GetSafeAreaInsetsResponse {
     /// iPhone Duo: hinge status and folding region; absent elsewhere.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub fold: Option<FoldState>,
-    /// The same window with no system bar on screen (the display cutout
-    /// alone); Android only. Its navigation bar is transient chrome while the
-    /// reader does not ask to keep it: it comes up with the toolbar and goes
-    /// away again on the next scroll or tap. The reading page lays out against
-    /// these values so summoning the bar does not re-paginate the book, while
-    /// the chrome keeps the live insets above and still clears the bar.
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub immersive_top: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub immersive_bottom: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub immersive_left: Option<f64>,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub immersive_right: Option<f64>,
     /// Android: the edges its navigation buttons cover while shown; absent with
     /// gesture navigation and off Android.
     #[serde(default, skip_serializing_if = "Option::is_none")]
@@ -691,6 +679,8 @@ pub struct EinkRefreshSupportedResponse {
 pub struct QueryPenCapabilitiesResponse {
     pub is_boox: bool,
     pub raw_drawing: bool,
+    /// The app can paint the pen's live stroke over the page itself.
+    pub native_ink: bool,
 }
 
 /// Starts (or restarts) BOOX raw drawing over a region of the webview, in CSS

@@ -28,7 +28,6 @@ import { useThemeStore } from '@/store/themeStore';
 import { useResponsiveSize } from '@/hooks/useResponsiveSize';
 import { useTranslation } from '@/hooks/useTranslation';
 import { formatCompactTime, formatPlaybackTime } from '@/utils/time';
-import { getBottomBarClearance } from '@/utils/insets';
 import { getTextZoom } from '@/utils/style';
 import { isForcedMobileLayout } from '../../utils/mobileLayout';
 import { TTSPlaybackInfo, usePlaybackInfo } from './usePlaybackInfo';
@@ -100,6 +99,8 @@ type TTSMiniPlayerProps = {
   // by audiobook chapter, with the glyphs and labels of an audio player
   // (#5863).
   audioTransport: boolean;
+  // A PDF: the large step moves by page.
+  stepsByPage?: boolean;
   timeoutTimestamp: number;
   chapterRemainingSec: number | null;
   gridInsets: Insets;
@@ -137,6 +138,7 @@ const TTSMiniPlayer = ({
   visible,
   hasTimeline,
   audioTransport,
+  stepsByPage,
   timeoutTimestamp,
   chapterRemainingSec,
   gridInsets,
@@ -154,6 +156,7 @@ const TTSMiniPlayer = ({
   const _ = useTranslation();
   const { appService } = useEnv();
   const isIPhoneDuo = useThemeStore((s) => s.isIPhoneDuo);
+  const hasNavigationButtons = useThemeStore((s) => !!s.navigationBarInsets);
   const { hoveredBookKey, setHoveredBookKey, getViewSettings, bottomBarTab, paragraphBar } =
     useReaderStore();
   const progress = useBookProgress(bookKey);
@@ -175,13 +178,7 @@ const TTSMiniPlayer = ({
   // layout split (see forceMobileLayout there) to pick the right bar height.
   const viewSettings = getViewSettings(bookKey);
   const barVisible = hoveredBookKey === bookKey;
-  // Android's navigation bar is painted underneath by the WebView and reported
-  // at full height, so a third of it is not enough and the card sinks into the
-  // keys once the bottom bar is dismissed — see getBottomBarClearance. iOS's
-  // home indicator sits inside the page margin and keeps the historical third.
-  const safeAreaMargin = appService?.hasSafeAreaInset
-    ? getBottomBarClearance(gridInsets.bottom, !!appService?.isAndroidApp)
-    : 0;
+  const safeAreaMargin = appService?.hasSafeAreaInset ? gridInsets.bottom * 0.33 : 0;
   const forceMobileLayout = isForcedMobileLayout(appService?.isMobile, isIPhoneDuo);
   const usesMobileBar = forceMobileLayout || window.innerWidth < 640 || window.innerHeight < 640;
 
@@ -280,19 +277,26 @@ const TTSMiniPlayer = ({
         // The Paragraph Mode overlay covers the window, sidebar included, and
         // centers its paragraph and bar there (#4474); center the card on the
         // window too, not on the book cell a pinned sidebar pushes aside.
-        viewSettings?.paragraphMode?.enabled ? 'fixed' : 'absolute',
+        viewSettings?.paragraphMode?.enabled ? 'fixed' : 'absolute in-data-under-toolbar:z-0',
         'z-40 inset-x-4 sm:inset-x-0 sm:mx-auto sm:w-full sm:max-w-md',
         'transition-[bottom,opacity] duration-300',
         visible ? 'pointer-events-auto opacity-100' : 'pointer-events-none opacity-0',
       )}
       style={{
         bottom: `${bottomOffset}px`,
-        marginBottom: `${safeAreaMargin}px`,
+        // Another book's toolbar shows the navigation buttons over this book too.
+        marginBottom:
+          hasNavigationButtons && hoveredBookKey && !barVisible
+            ? `max(${safeAreaMargin}px, var(--cell-navigation-bar-bottom))`
+            : `${safeAreaMargin}px`,
         // iPhone Duo's status-bar strip reports as a large left/right inset
         // (#6307); clear it without losing the card's inset-x-4 margin. Width
         // auto so the card fits between the offsets in a book cell narrower
-        // than max-w-md plus the strip (two books side by side).
-        ...(isIPhoneDuo
+        // than max-w-md plus the strip (two books side by side). Android's
+        // navigation buttons take the same side of a phone in landscape while a
+        // toolbar shows them (#9231).
+        ...(isIPhoneDuo ||
+        (hasNavigationButtons && hoveredBookKey && (gridInsets.left || gridInsets.right))
           ? {
               left: `${16 + gridInsets.left}px`,
               right: `${16 + gridInsets.right}px`,
@@ -461,7 +465,9 @@ const TTSMiniPlayer = ({
                   ? _('Back {{count}} Seconds', { count: skipInterval })
                   : audioTransport
                     ? _('Previous Chapter')
-                    : _('Previous Paragraph')
+                    : stepsByPage
+                      ? _('Previous Page')
+                      : _('Previous Paragraph')
               }
               onClick={() => (skipInterval ? onSeekRelative(-skipInterval) : onBackward(false))}
             >
@@ -526,7 +532,9 @@ const TTSMiniPlayer = ({
                   ? _('Forward {{count}} Seconds', { count: skipInterval })
                   : audioTransport
                     ? _('Next Chapter')
-                    : _('Next Paragraph')
+                    : stepsByPage
+                      ? _('Next Page')
+                      : _('Next Paragraph')
               }
               onClick={() => (skipInterval ? onSeekRelative(skipInterval) : onForward(false))}
             >

@@ -48,12 +48,6 @@ vi.mock('@/services/cloudService', () => ({
   downloadReplicaFileFromCloud: vi.fn().mockResolvedValue(undefined),
 }));
 
-vi.mock('@/services/tts/ttsDownloadManager', () => ({
-  ttsDownloadManager: {
-    removeBook: vi.fn(),
-  },
-}));
-
 vi.mock('@/services/tts/providers/bookCacheStore', () => ({
   clearBookTTSDownloads: vi.fn().mockResolvedValue(undefined),
 }));
@@ -174,6 +168,7 @@ import { ttsDownloadManager } from '@/services/tts/ttsDownloadManager';
 import { clearBookTTSDownloads } from '@/services/tts/providers/bookCacheStore';
 import { ttsSessionManager } from '@/services/tts/TTSSessionManager';
 import { broadcastBookPurge } from '@/store/bookDataStore';
+import { discardDeletedDownload, getPurgeCount } from '@/services/deletedDownload';
 import { purgeBookXRay } from '@/services/xray/xrayService';
 import { deleteReedyBookData, ReedyDb } from '@/services/reedy/db/ReedyDb';
 import { BookIndexer } from '@/services/reedy/retrieval/BookIndexer';
@@ -272,6 +267,7 @@ describe('BaseAppService', () => {
 
   beforeEach(() => {
     vi.clearAllMocks();
+    vi.spyOn(ttsDownloadManager, 'removeBook').mockResolvedValue();
     mockFs = createMockFs();
     service = new TestAppService(mockFs);
     vi.spyOn(console, 'log').mockImplementation(() => {});
@@ -789,6 +785,32 @@ describe('BaseAppService', () => {
     expect(broadcastBookPurge).toHaveBeenCalledWith('book-hash');
   });
 
+  // A file mirror writes the cover and config.json after the book file.
+  describe('a download that ends after its book was deleted (#9232)', () => {
+    const before = { hash: 'late', title: 'Book' } as Parameters<TestAppService['deleteBook']>[0];
+    const deleted = { ...before, deletedAt: 5 };
+
+    test.each([
+      ['purged', deleted],
+      ['purged with the whole library', undefined],
+    ])('leaves nothing of a book %s', async (_name, current) => {
+      const purgesBefore = getPurgeCount('late');
+      await service.deleteBook({ ...before }, 'purge');
+      vi.mocked(CloudSvc.deleteBook).mockClear();
+
+      expect(await discardDeletedDownload(service, before, current, purgesBefore)).toBe(true);
+      expect(vi.mocked(CloudSvc.deleteBook).mock.calls.map((call) => call[2])).toEqual(['purge']);
+    });
+
+    test('keeps the notes of a book purged before it was downloaded again', async () => {
+      await service.deleteBook({ ...before }, 'purge');
+      vi.mocked(CloudSvc.deleteBook).mockClear();
+
+      await discardDeletedDownload(service, before, deleted, getPurgeCount('late'));
+      expect(vi.mocked(CloudSvc.deleteBook).mock.calls.map((call) => call[2])).toEqual(['local']);
+    });
+  });
+
   describe('deleteBook AI data', () => {
     const book = { hash: 'book-hash', title: 'Book' } as Parameters<
       TestAppService['deleteBook']
@@ -1032,6 +1054,9 @@ describe('BaseAppService', () => {
       await vi.waitFor(() => expect(ttsSessionManager.stopBook).toHaveBeenCalled());
       expect(ttsSessionManager.stopBook).toHaveBeenCalledWith('book-hash', 'deleted');
       expect(CloudSvc.deleteBook).not.toHaveBeenCalled();
+      const open = vi.fn();
+      await expect(ttsDownloadManager.openLibraryBook(book.hash, open)).rejects.toThrow();
+      expect(open).not.toHaveBeenCalled();
 
       finishSessionStop();
       await deletion;

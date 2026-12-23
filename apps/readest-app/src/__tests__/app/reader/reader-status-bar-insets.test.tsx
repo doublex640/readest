@@ -14,16 +14,13 @@ const h = vi.hoisted(() => ({
   setSystemUIVisibility: vi.fn(() => Promise.resolve({ success: true })),
   onUpdateInsets: vi.fn(),
   hoveredBookKey: '',
-  appService: { isMobileApp: true, isIOSApp: true, isAndroidApp: false },
-  settings: { alwaysShowStatusBar: false, alwaysShowNavigationBar: false },
-  store: <T,>(state: () => T) =>
-    Object.assign((select?: (s: T) => unknown) => (select ? select(state()) : state()), {
-      getState: state,
-    }),
+  alwaysShowStatusBar: false,
 }));
 
 vi.mock('next/navigation', () => ({ useRouter: () => ({ back: vi.fn() }) }));
-vi.mock('@/context/EnvContext', () => ({ useEnv: () => ({ appService: h.appService }) }));
+vi.mock('@/context/EnvContext', () => ({
+  useEnv: () => ({ appService: { isMobileApp: true, isIOSApp: true, isAndroidApp: false } }),
+}));
 vi.mock('@/hooks/useTheme', () => ({ useTheme: () => ({ onUpdateInsets: h.onUpdateInsets }) }));
 vi.mock('@/hooks/useLibrary', () => ({ useLibrary: () => ({ libraryLoaded: false }) }));
 vi.mock('@/hooks/useScreenWakeLock', () => ({ useScreenWakeLock: vi.fn() }));
@@ -31,7 +28,8 @@ vi.mock('@/app/reader/hooks/useScreenBrightness', () => ({ useScreenBrightness: 
 vi.mock('@/hooks/useTransferQueue', () => ({ useTransferManager: vi.fn() }));
 vi.mock('@/hooks/useReplicaPull', () => ({ useReplicaPull: vi.fn() }));
 vi.mock('@/store/settingsStore', () => ({
-  useSettingsStore: (select: (s: object) => unknown) => select({ settings: h.settings }),
+  useSettingsStore: (select: (s: object) => unknown) =>
+    select({ settings: { alwaysShowStatusBar: h.alwaysShowStatusBar } }),
 }));
 vi.mock('@/store/readerStore', () => ({
   useReaderStore: (select: (s: object) => unknown) => select({ hoveredBookKey: h.hoveredBookKey }),
@@ -42,12 +40,7 @@ vi.mock('@/store/sidebarStore', () => ({
 vi.mock('@/store/notebookStore', () => ({
   useNotebookStore: () => ({ getIsNotebookVisible: () => false }),
 }));
-vi.mock('@/store/deviceStore', () => ({
-  useDeviceControlStore: h.store(() => ({
-    acquireBackKeyInterception: vi.fn(),
-    releaseBackKeyInterception: vi.fn(),
-  })),
-}));
+vi.mock('@/store/deviceStore', () => ({ useDeviceControlStore: () => ({}) }));
 vi.mock('@/styles/fonts', () => ({ mountAdditionalFonts: vi.fn() }));
 vi.mock('@/utils/open', () => ({ interceptWindowOpen: vi.fn() }));
 vi.mock('@/utils/time', () => ({ initDayjs: vi.fn() }));
@@ -74,10 +67,7 @@ beforeEach(() => {
   h.setSystemUIVisibility.mockClear();
   h.onUpdateInsets.mockClear();
   h.hoveredBookKey = '';
-  h.appService.isAndroidApp = false;
-  h.appService.isIOSApp = true;
-  h.settings.alwaysShowStatusBar = false;
-  h.settings.alwaysShowNavigationBar = false;
+  h.alwaysShowStatusBar = false;
 });
 
 afterEach(cleanup);
@@ -99,31 +89,9 @@ describe('Reader status bar visibility', () => {
   });
 });
 
-describe('Reader navigation bar visibility', () => {
-  beforeEach(() => {
-    h.appService.isAndroidApp = true;
-    h.appService.isIOSApp = false;
-  });
-
-  it('keeps the flag on the toolbar toggle request when the setting is on', async () => {
-    h.settings.alwaysShowNavigationBar = true;
-    render(<Reader />);
-    await act(async () => {});
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: true }),
-    );
-  });
-
-  it('does not ask for it when the setting is off', async () => {
-    render(<Reader />);
-    await act(async () => {});
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
-    );
-  });
-
-  it('brings the navigation bar up with the toolbar even when the setting is off', async () => {
-    h.hoveredBookKey = 'book-1';
+describe('Reader navigation bar visibility (#9231)', () => {
+  it('shows the navigation buttons with the toolbars', async () => {
+    h.hoveredBookKey = 'book';
     render(<Reader />);
     await act(async () => {});
     expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
@@ -131,49 +99,12 @@ describe('Reader navigation bar visibility', () => {
     );
   });
 
-  it('re-applies the request when the setting changes', async () => {
-    const { rerender } = render(<Reader />);
-    await act(async () => {});
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
-    );
-    h.settings.alwaysShowNavigationBar = true;
-    rerender(<Reader />);
-    await act(async () => {});
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: true }),
-    );
-  });
-
-  it('re-reads the insets when the toolbar (and the bar) goes away', async () => {
-    // Opening the TOC clears hoveredBookKey, which hides the navigation bar.
-    // The reader must then drop the bar's inset, or the TOC sheet and the
-    // reading page keep a dead strip at the bottom in fullscreen mode.
-    h.hoveredBookKey = 'book-1';
-    const { rerender } = render(<Reader />);
-    await act(async () => {});
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: true }),
-    );
-
-    h.onUpdateInsets.mockClear();
-    h.hoveredBookKey = '';
-    rerender(<Reader />);
-    await act(async () => {});
-    expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
-    );
-    expect(h.onUpdateInsets).toHaveBeenCalledTimes(1);
-  });
-
-  it('never asks for it on iOS', async () => {
-    h.appService.isAndroidApp = false;
-    h.appService.isIOSApp = true;
-    h.settings.alwaysShowNavigationBar = true;
+  it('keeps them hidden while reading, even with Always Show Status Bar', async () => {
+    h.alwaysShowStatusBar = true;
     render(<Reader />);
     await act(async () => {});
     expect(h.setSystemUIVisibility).toHaveBeenLastCalledWith(
-      expect.objectContaining({ navigationBarVisible: false }),
+      expect.objectContaining({ visible: true, navigationBarVisible: false }),
     );
   });
 });

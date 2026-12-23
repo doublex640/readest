@@ -122,6 +122,12 @@ const Dropdown: React.FC<DropdownProps> = ({
   // trigger when there is not enough room below it (safe-area aware). The
   // measurement runs in a layout effect, before paint, so the direction is
   // already correct on the first visible frame.
+  const navigationBarInsets = useThemeStore((s) => s.navigationBarInsets);
+
+  // The menu stays CSS-anchored next to its toggle (screen readers and Tab
+  // traverse it in DOM order), so a menu near a screen edge can stick out of
+  // the viewport (#5259). Measure the open menu and shift it back inside, clear
+  // of Android's navigation buttons at a side of a phone in landscape (#9231).
   useLayoutEffect(() => {
     if (!isOpen) {
       // Reset the flip direction on close. A stale `flipped` would keep
@@ -134,7 +140,10 @@ const Dropdown: React.FC<DropdownProps> = ({
     const content = detailsRef.current?.querySelector<HTMLElement>(':scope > :not(summary)');
     if (!content) return undefined;
     const scrollParent = getScrollParent(content);
+    const minLeft = MENU_VIEWPORT_PADDING + (navigationBarInsets?.left ?? 0);
     const clamp = () => {
+      const maxRight =
+        window.innerWidth - MENU_VIEWPORT_PADDING - (navigationBarInsets?.right ?? 0);
       content.style.transform = '';
       const rect = content.getBoundingClientRect();
       let dx = 0;
@@ -174,11 +183,11 @@ const Dropdown: React.FC<DropdownProps> = ({
         }
       }
 
-      if (rect.right > window.innerWidth - MENU_VIEWPORT_PADDING) {
-        dx = window.innerWidth - MENU_VIEWPORT_PADDING - rect.right;
+      if (rect.right > maxRight) {
+        dx = maxRight - rect.right;
       }
-      if (rect.left + dx < MENU_VIEWPORT_PADDING) {
-        dx = MENU_VIEWPORT_PADDING - rect.left;
+      if (rect.left + dx < minLeft) {
+        dx = minLeft - rect.left;
       }
       if (dx !== 0 || dy !== 0) {
         content.style.transform = dy === 0 ? `translateX(${dx}px)` : `translate(${dx}px, ${dy}px)`;
@@ -193,7 +202,7 @@ const Dropdown: React.FC<DropdownProps> = ({
       observer?.disconnect();
       content.style.transform = '';
     };
-  }, [isOpen, autoFlip, flipped]);
+  }, [isOpen, autoFlip, flipped, navigationBarInsets]);
 
   const setIsDropdownOpen = (open: boolean) => {
     if (disabled) return;

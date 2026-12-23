@@ -19,7 +19,7 @@ export const useSafeAreaInsets = () => {
 
   const {
     updateSafeAreaInsets,
-    updateImmersiveInsets,
+    setNavigationBarInsets,
     updateScreenCornerRadius,
     setIsIPhoneDuo,
     setDuoFold,
@@ -75,19 +75,18 @@ export const useSafeAreaInsets = () => {
             else recordStatusBarShownInsets(insets);
           }
           updateInsets(insets);
-          // Android also reports the same window with no system bar on screen.
-          // The navigation bar comes and goes with the toolbar there, so the
-          // reading page lays out against this set while the chrome keeps the
-          // live one above: a tap that summons the bar must not re-paginate.
-          if (response.immersiveTop !== undefined) {
-            updateImmersiveInsets({
-              top: Math.round(response.immersiveTop),
-              right: Math.round(response.immersiveRight ?? 0),
-              bottom: Math.round(response.immersiveBottom ?? 0),
-              left: Math.round(response.immersiveLeft ?? 0),
-            });
-          }
           updateScreenCornerRadius(Math.round(response.bottomCornerRadius ?? 0));
+          const buttons = response.navigationBar;
+          setNavigationBarInsets(
+            buttons
+              ? {
+                  top: 0,
+                  right: Math.round(buttons.right),
+                  bottom: Math.round(buttons.bottom),
+                  left: Math.round(buttons.left),
+                }
+              : null,
+          );
           setIsIPhoneDuo(!!response.isIPhoneDuo);
           setDuoFold(response.isIPhoneDuo ? (response.fold ?? null) : null);
         }
@@ -162,6 +161,14 @@ export const useSafeAreaInsets = () => {
       ? addPluginListener('native-bridge', 'duo-fold-changed', handleFoldChange).catch(() => null)
       : undefined;
 
+    // Android moves its navigation buttons to another edge after the orientation
+    // event, and can swap them for gestures while the app is open (#9231).
+    const navigationBarListener = appService?.isAndroidApp
+      ? addPluginListener('native-bridge', 'navigation-bar-changed', onUpdateInsets).catch(
+          () => null,
+        )
+      : undefined;
+
     return () => {
       if (window.screen?.orientation) {
         window.screen.orientation.removeEventListener('change', onUpdateInsets);
@@ -172,6 +179,7 @@ export const useSafeAreaInsets = () => {
       window.removeEventListener('focus', handleFocus);
       window.removeEventListener('resize', handleResize);
       foldListener?.then((listener) => listener?.unregister());
+      navigationBarListener?.then((listener) => listener?.unregister());
       clearTimeout(foldRefetch);
       void unlistenFocus?.then((unlisten) => unlisten());
     };

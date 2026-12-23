@@ -9,7 +9,7 @@ import { useBookViewState } from '@/app/reader/hooks/useBookViewState';
 import { useTranslation } from '@/hooks/useTranslation';
 import { isPortraitChrome } from '../../utils/mobileLayout';
 import { NavigationHandlers } from './types';
-import { getNavigationIcon } from './utils';
+import { ANDROID_BOTTOM_INSET, getNavigationIcon } from './utils';
 import Button from '@/components/Button';
 import Slider from '@/components/Slider';
 import PageJumpInput from './PageJumpInput';
@@ -169,9 +169,7 @@ export const NavigationPanel: React.FC<NavigationPanelProps> = ({
       dir={viewSettings?.rtl ? 'rtl' : 'ltr'}
       className={classes}
       style={{
-        bottom: appService?.isAndroidApp
-          ? `calc(env(safe-area-inset-bottom) + 64px)`
-          : bottomOffset,
+        bottom: appService?.isAndroidApp ? `calc(${ANDROID_BOTTOM_INSET} + 64px)` : bottomOffset,
         ...insetStyle,
       }}
     >

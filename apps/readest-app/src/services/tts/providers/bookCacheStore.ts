@@ -268,6 +268,10 @@ export class BookTTSCacheStore implements TTSCacheStore {
     await opened?.store.put(key, entry, meta);
   }
 
+  async canStoreDownloads(): Promise<boolean> {
+    return !!(await this.#open());
+  }
+
   async registerSectionMarks(section: number, marks: string[]): Promise<void> {
     const opened = await this.#open();
     if (!opened) return;

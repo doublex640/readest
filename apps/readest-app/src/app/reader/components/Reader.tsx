@@ -65,6 +65,7 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
   const { libraryLoaded } = useLibrary();
   const hoveredBookKey = useReaderStore((s) => s.hoveredBookKey);
   const isRoundedWindow = useThemeStore((s) => s.isRoundedWindow);
+  const hasNavigationButtons = useThemeStore((s) => !!s.navigationBarInsets);
 
   // This route is only meaningful with book ids in the Tauri shell. On the
   // web, a bare `/reader` (typed in the address bar or a stale bookmark) has
@@ -81,7 +82,10 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
 
   const { onUpdateInsets } = useTheme({
     systemUIVisible: settings.alwaysShowStatusBar,
-    navigationBarVisible: settings.alwaysShowNavigationBar,
+    // LOCAL CUSTOMIZATION: "Always Show Navigation Bar" keeps the buttons up
+    // even when the toolbars are hidden; otherwise they follow the toolbars
+    // (#9231).
+    navigationBarVisible: !!(settings.alwaysShowNavigationBar || hoveredBookKey),
     appThemeColor: 'base-100',
     themeScope: 'reader',
   });
@@ -220,20 +224,14 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
     // The toolbar state is folded in here: tapping the middle of the page must
     // bring the navigation bar up together with the footer bar, not leave it
     // behind a swipe from the bottom edge.
-    const showNavigationBar = !!(
-      appService?.isAndroidApp &&
-      (settings.alwaysShowNavigationBar || hoveredBookKey)
-    );
     setSystemUIVisibility({
       visible,
+      navigationBarVisible: !!(settings.alwaysShowNavigationBar || hoveredBookKey),
       darkMode: isDarkMode,
-      navigationBarVisible: showNavigationBar,
     }).then(() => {
       // iPhone Duo's status bar carries a side inset of its own (its strip):
-      // re-read it so the toolbar chrome clears the strip.
-      // Android toggles the navigation bar together with the toolbar here, so
-      // its bottom inset changes too: without a re-read the reading area and
-      // the TOC sheet keep reserving a strip for a bar that is gone.
+      // re-read it so the toolbar chrome clears the strip. Android re-reads
+      // too so a toolbar toggle drops the bar's inset when it goes away.
       if (useThemeStore.getState().isIPhoneDuo || appService?.isAndroidApp) {
         onUpdateInsets();
       }
@@ -244,7 +242,7 @@ const Reader: React.FC<{ ids?: string }> = ({ ids }) => {
       dismissSystemUI();
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [hoveredBookKey, settings.alwaysShowNavigationBar]);
+  }, [hoveredBookKey, settings.alwaysShowNavigationBar, hasNavigationButtons]);
 
   const isWebPwa = appService?.appPlatform === 'web' && appService.hasSafeAreaInset;
 

@@ -1802,6 +1802,34 @@ export class TTSController extends EventTarget {
     return this.#downloadClient().canDownload();
   }
 
+  // Library offline audio: open a book's client for background downloads
+  // without attaching a reader view. The first available provider that can
+  // store downloads and select a voice wins, mirroring the reader's chain.
+  async initDownloads(lang: string) {
+    const preferred = TTSUtils.getPreferredClient(lang);
+    const storage = this.#cacheStore?.canStoreDownloads?.();
+    this.ttsLang = lang;
+    for (const client of [this.ttsReadestClient, this.ttsCustomClient, this.ttsEdgeClient]) {
+      if (client !== this.ttsEdgeClient && client.name !== preferred) continue;
+      const [available, initialized] = await Promise.all([
+        storage,
+        withinEngineTimeout(client.init(), false),
+      ]);
+      if (!available) break;
+      if (!initialized) continue;
+      client.setPrimaryLang(lang);
+      const voice = await client.selectDownloadVoice(this.ttsTargetLang || lang);
+      if (!voice) continue;
+      this.ttsClient = client;
+      return { provider: client.providerLabel, voice };
+    }
+    throw new Error('Audio downloads unavailable');
+  }
+
+  async closeDownloads() {
+    await this.#downloadClient().closeProvider();
+  }
+
   // L179: the engines actually spoken in these sections, read from the SAME
   // role resolution caching/playback use — not from the configuration. A voice
   // merely sitting in the pool is never spoken and must not block export.

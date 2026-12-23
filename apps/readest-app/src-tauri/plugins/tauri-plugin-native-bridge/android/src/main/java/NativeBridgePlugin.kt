@@ -118,6 +118,7 @@ class InstallPackageRequestArgs {
 @InvokeArg
 class SetSystemUIVisibilityRequestArgs {
     var visible: Boolean? = false
+    var navigationBarVisible: Boolean? = false
     var darkMode: Boolean? = false
     // Keep the navigation bar on screen even while the reader is immersive.
     // Separate from `visible`, which only governs the status bar.
@@ -504,9 +505,6 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         gamepadConnected = hasConnectedGamepad()
         inputManager?.registerInputDeviceListener(gamepadInputListener, null)
         activity.application.registerActivityLifecycleCallbacks(lifecycleCallbacks)
-        // Android moves its navigation buttons to another edge 120-400 ms after
-        // the orientation event, and can swap them for gestures while the app
-        // is open (#9231). Report the new edges so the layout can follow.
         var buttons = Insets.NONE
         ViewCompat.setOnApplyWindowInsetsListener(activity.findViewById(android.R.id.content)) { view, insets ->
             val current = navigationButtonInsets()
@@ -959,7 +957,7 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
     fun set_system_ui_visibility(invoke: Invoke) {
         val args = invoke.parseArgs(SetSystemUIVisibilityRequestArgs::class.java)
         val visible = args.visible ?: false
-        val navigationBarVisible = args.navigationBarVisible ?: false
+        val showNavigationBar = args.navigationBarVisible == true && navigationButtonInsets() != Insets.NONE
         var isDarkMode = args.darkMode ?: false
         val ret = JSObject()
         try {
@@ -1007,48 +1005,50 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                     } else {
                         controller.setSystemBarsAppearance(lightBarsMask, lightBarsMask)
                     }
-                    // Status and navigation bars are independent now. Previously
-                    // even `visible = true` hid the navigation bar, which is why
-                    // it could only be summoned with a swipe from the bottom.
+                    var hidden = if (visible) WindowInsets.Type.navigationBars() else WindowInsets.Type.systemBars()
                     if (visible) {
                         controller.show(WindowInsets.Type.statusBars())
-                    } else {
-                        controller.hide(WindowInsets.Type.statusBars())
                     }
-                    // `navigationBarVisible` is the whole story for this bar.
-                    // The reader folds its toolbar state into that flag, so a
-                    // tap in the middle of the page brings the bar up with the
-                    // toolbar instead of leaving it behind a bottom swipe.
-                    if (navigationBarVisible) {
+                    if (showNavigationBar) {
+                        controller.setSystemBarsAppearance(
+                            if (isDarkMode) 0 else WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS,
+                            WindowInsetsController.APPEARANCE_LIGHT_NAVIGATION_BARS
+                        )
                         controller.show(WindowInsets.Type.navigationBars())
-                    } else {
-                        controller.hide(WindowInsets.Type.navigationBars())
+                        hidden = hidden and WindowInsets.Type.navigationBars().inv()
                     }
+                    controller.hide(hidden)
                 }
             } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
                 val compatController = WindowCompat.getInsetsController(window, decorView)
                 compatController.let {
-                    it.systemBarsBehavior = if (navigationBarVisible)
-                        SYSTEM_BARS_BEHAVIOR_DEFAULT
-                    else
-                        WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-                    it.isAppearanceLightStatusBars = !isDarkMode
-                    it.isAppearanceLightNavigationBars = !isDarkMode
+                    it.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                    if (!isDarkMode) {
+                        it.isAppearanceLightStatusBars = true
+                    } else {
+                        it.isAppearanceLightStatusBars = false
+                    }
+                    var hidden = if (visible) WindowInsetsCompat.Type.navigationBars() else WindowInsetsCompat.Type.systemBars()
                     if (visible) {
                         it.show(WindowInsetsCompat.Type.statusBars())
-                    } else {
-                        it.hide(WindowInsetsCompat.Type.statusBars())
                     }
-                    if (navigationBarVisible) {
+                    if (showNavigationBar) {
+                        it.isAppearanceLightNavigationBars = !isDarkMode
                         it.show(WindowInsetsCompat.Type.navigationBars())
-                    } else {
-                        it.hide(WindowInsetsCompat.Type.navigationBars())
+                        hidden = hidden and WindowInsetsCompat.Type.navigationBars().inv()
                     }
+                    it.hide(hidden)
                 }
             } else {
                 @Suppress("DEPRECATION")
                 decorView.systemUiVisibility = buildList {
                     add(View.SYSTEM_UI_FLAG_LAYOUT_STABLE)
+                    add(View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
+                    if (!showNavigationBar) {
+                        add(View.SYSTEM_UI_FLAG_HIDE_NAVIGATION)
+                    } else if (!isDarkMode) {
+                        add(View.SYSTEM_UI_FLAG_LIGHT_NAVIGATION_BAR)
+                    }
                     add(View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN)
                     if (!navigationBarVisible) {
                         add(View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION)
@@ -1077,12 +1077,9 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
             // on device. Turning the contrast enforcement off removes it.
             @Suppress("DEPRECATION")
             window.navigationBarColor = Color.TRANSPARENT
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+            if (showNavigationBar && Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                // The page paints what is behind the buttons in its own colour.
                 window.isNavigationBarContrastEnforced = false
-            }
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
-                @Suppress("DEPRECATION")
-                window.navigationBarDividerColor = Color.TRANSPARENT
             }
             ret.put("success", true)
         } catch (e: Exception) {
@@ -1285,6 +1282,14 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                     bottomCornerRadius = maxOf(left, right)
                 }
                 ret.put("bottomCornerRadius", bottomCornerRadius / density)
+                val buttons = navigationButtonInsets()
+                if (buttons != Insets.NONE) {
+                    ret.put("navigationBar", JSObject().apply {
+                        put("right", buttons.right / density)
+                        put("bottom", buttons.bottom / density)
+                        put("left", buttons.left / density)
+                    })
+                }
             } else {
                 ret.put("top", 0)
                 ret.put("right", 0)
@@ -2875,6 +2880,7 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         val ret = JSObject()
         ret.put("isBoox", penController.isBooxDevice())
         ret.put("rawDrawing", penController.canRawDraw())
+        ret.put("nativeInk", penController.paintsInk())
         invoke.resolve(ret)
     }
 

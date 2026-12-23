@@ -195,6 +195,7 @@ export const EXTS: Record<BookFormat, string> = {
   // Same for OPDS audio: the tracks are fetched from the catalog, never stored.
   OPDSAUDIO: 'opdsaudio',
   BOOKORBIT: 'bookorbit',
+  M4B: 'm4b',
 };
 
 export const MIMETYPES: Record<BookFormat, string[]> = {
@@ -217,6 +218,8 @@ export const MIMETYPES: Record<BookFormat, string[]> = {
   // never by looking a BookFormat up here.
   OPDSAUDIO: [],
   BOOKORBIT: [],
+  // Imported by its extension only: an OPDS audio/mp4 link streams instead.
+  M4B: [],
 };
 
 export interface DocumentLoaderOptions {
@@ -551,6 +554,8 @@ export class DocumentLoader {
     // local header, instead of zip.js's chunks (#8853).
     const comic = this.isCBZ() || (!this.isFBZ() && isImageArchive(entries));
     const readBlob = async (entry: FileEntry, type = '') => {
+      // A browser cannot decode an SVG comic page from an untyped blob.
+      if (comic && !type && /\.svg$/i.test(entry.filename)) type = 'image/svg+xml';
       // Native slices allocate the whole range. Keep large or remote pages on the chunked reader.
       const direct =
         !('open' in this.file) ||
@@ -558,7 +563,10 @@ export class DocumentLoader {
       if (comic && direct && entry.compressionMethod === 0) {
         const source = await getMediaSource(entry.filename, type);
         // Snapshot the page before a replacement can invalidate its backing file.
-        if (source && 'blob' in source) return new Response(source.blob.stream()).blob();
+        if (source && 'blob' in source) {
+          const init = type ? { headers: { 'Content-Type': type } } : undefined;
+          return new Response(source.blob.stream(), init).blob();
+        }
         if (source && 'start' in source) {
           const bytes = await this.file.slice(source.start, source.end).arrayBuffer();
           if (bytes.byteLength === entry.uncompressedSize) return new Blob([bytes], { type });
@@ -774,6 +782,15 @@ export class DocumentLoader {
             );
           } else {
             book = await makeComicBook(loader, this.file);
+          }
+          // Don't make extra range requests for streamed books.
+          if (this.nativeFilePath || !('url' in this.file)) {
+            const { comicThumbnail } = await import('@/app/reader/utils/pageThumbnails');
+            const { sections } = book;
+            Object.assign(book, {
+              getPageThumbnail: (index: number, size: number) =>
+                comicThumbnail(loader.loadBlob, sections[index]?.id, size),
+            });
           }
           format = 'CBZ';
         } else if (this.isFBZ()) {

@@ -1,4 +1,4 @@
-import { useCallback, useEffect } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useRef } from 'react';
 import { useEnv } from '@/context/EnvContext';
 import { useThemeStore } from '@/store/themeStore';
 import { useSettingsStore } from '@/store/settingsStore';
@@ -12,9 +12,8 @@ import { isStatusBarHiddenBySystem } from '@/utils/insets';
 type UseThemeProps = {
   systemUIVisible?: boolean;
   /**
-   * Android only: keep the system navigation bar on screen. The library passes
-   * this unconditionally; the reader passes its per-device setting. Other
-   * routes leave it false so their immersive behavior is unchanged.
+   * Whether Android's navigation buttons show, on a device that navigates with
+   * them (#9231). Every page shows them; the reader only with its toolbars.
    */
   navigationBarVisible?: boolean;
   appThemeColor?: keyof Palette;
@@ -28,7 +27,7 @@ type UseThemeProps = {
 
 export const useTheme = ({
   systemUIVisible = true,
-  navigationBarVisible = false,
+  navigationBarVisible = true,
   appThemeColor = 'base-100',
   themeScope = 'library',
 }: UseThemeProps = {}) => {
@@ -47,10 +46,15 @@ export const useTheme = ({
     setStatusBarHeight,
     systemUIAlwaysHidden,
     isIPhoneDuo,
+    navigationBarInsets,
     setSystemUIAlwaysHidden,
     setThemeScope,
   } = useThemeStore();
   const { onUpdateInsets } = useSafeAreaInsets();
+  // The reader sends its own request as its toolbars toggle; the ones below
+  // only have to agree with it.
+  const navigationBarVisibleRef = useRef(navigationBarVisible);
+  navigationBarVisibleRef.current = navigationBarVisible;
 
   // Point the store at this route's scope. `themeColor`/`isDarkMode` below
   // are the resolved values for whichever scope is active, so the data-theme
@@ -58,6 +62,32 @@ export const useTheme = ({
   useEffect(() => {
     setThemeScope(themeScope);
   }, [themeScope, setThemeScope]);
+
+  // Pages are laid out beside the navigation buttons; the reader keeps the
+  // whole screen, so showing them over it never reflows the book. The layout
+  // is in globals.css.
+  useLayoutEffect(() => {
+    if (!navigationBarInsets) return;
+    const { right, bottom, left } = navigationBarInsets;
+    const root = document.documentElement;
+    root.style.setProperty('--navigation-bar-right', `${right}px`);
+    root.style.setProperty('--navigation-bar-bottom', `${bottom}px`);
+    root.style.setProperty('--navigation-bar-left', `${left}px`);
+    root.style.setProperty(
+      '--navigation-bar-color',
+      `var(--color-${isEink ? 'base-100' : themeScope === 'reader' ? 'base-200' : appThemeColor})`,
+    );
+    if (navigationBarVisible) {
+      root.dataset['navigationBar'] = themeScope === 'reader' ? 'over' : 'beside';
+    }
+    return () => {
+      delete root.dataset['navigationBar'];
+      root.style.removeProperty('--navigation-bar-right');
+      root.style.removeProperty('--navigation-bar-bottom');
+      root.style.removeProperty('--navigation-bar-left');
+      root.style.removeProperty('--navigation-bar-color');
+    };
+  }, [navigationBarInsets, navigationBarVisible, themeScope, appThemeColor, isEink]);
 
   useEffect(() => {
     if (appService?.isAndroidApp) {
@@ -85,14 +115,10 @@ export const useTheme = ({
       } else {
         dismissSystemUI();
       }
-      // iOS has no three-button navigation bar; the native bridge only applies
-      // this flag on Android. Keeping the gate here means the same request type
-      // is safe to send from every route.
-      const showNavigationBar = !!(navigationBarVisible && appService?.isAndroidApp);
       setSystemUIVisibility({
         visible,
+        navigationBarVisible: navigationBarVisibleRef.current,
         darkMode: isDarkMode,
-        navigationBarVisible: showNavigationBar,
       }).then(() => {
         // iPhone Duo's status bar carries a side safe-area inset of its own
         // (its strip), so re-read the insets for the new state. Other iOS
@@ -108,8 +134,9 @@ export const useTheme = ({
         }
       });
     },
+    // The native side can only show the navigation buttons once it knows them.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-    [appService, isDarkMode, systemUIVisible, navigationBarVisible],
+    [appService, isDarkMode, systemUIVisible, !!navigationBarInsets],
   );
 
   useEffect(() => {

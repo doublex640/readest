@@ -29,7 +29,9 @@ import {
 import type { BookNav } from '@/services/nav';
 import { partialMD5, partialMD5FromBytes, md5 } from '@/utils/md5';
 import { getAppVersion } from '@/utils/version';
+import { parseComicFilename } from '@/utils/comicFilename';
 import { getBaseFilename, getFilename, stripDuplicateMarker } from '@/utils/path';
+import { folderPages, moveComicBookmarks } from '@/utils/comicFolder';
 import { BookDoc, DocumentLoader } from '@/libs/document';
 import { hasEmbeddedNarration } from '@/services/tts/mediaOverlay';
 import { getAudiobookDirectory, isAudiobookFilePath } from '@/services/audiobook/storage';
@@ -50,6 +52,7 @@ import { TxtToEpubConverter } from '@/utils/txt';
 import { svg2png } from '@/utils/svg';
 import { normalizeMetadataIsbn } from '@/utils/isbn';
 import { BookFileNotFoundError } from './errors';
+import { openM4bDocument } from './audiobook/m4bDocument';
 import { fetch as tauriFetch } from '@tauri-apps/plugin-http';
 import {
   isBookFileContentSource,
@@ -61,12 +64,14 @@ import {
  * Formats whose metaHash is salted with the import filename, because their
  * metadata often doesn't tell files apart: PDF boilerplate like "PowerPoint
  * Presentation" (issue #5411), and HTML chapters a web-novel downloader saves
- * one per file under the book's title and author (issue #7313). A library row
- * no longer knows its import filename, so the salted hash is never recomputed.
+ * one per file under the book's title and author (issue #7313), and the parts
+ * of an M4B audiobook, which share its album and artist tags (#9153). A library
+ * row no longer knows its import filename, so the salted hash is never
+ * recomputed.
  * Keep in sync with FILENAME_SALTED in readest.koplugin/readest_syncconfig.lua.
  */
 function isFilenameSalted(format: Book['format']) {
-  return format === 'PDF' || format === 'HTML';
+  return format === 'PDF' || format === 'HTML' || format === 'M4B';
 }
 
 /**
@@ -209,6 +214,23 @@ export function getWatchedFolderExtensions(
 ): string[] {
   const recorded = formatsByFolder?.[folder];
   return recorded?.length ? recorded : SUPPORTED_BOOK_EXTS.filter((ext) => ext !== 'rbooks');
+}
+
+/** The Import-from-Folder dialog's default "File size larger than" threshold. */
+const DEFAULT_WATCHED_FOLDER_MIN_SIZE_KB = 20;
+
+/**
+ * The size below which a watched folder's auto-import scans skip a file: the
+ * threshold chosen in the Import-from-Folder dialog when the folder was
+ * watched, or the dialog's default for a folder watched before those were
+ * recorded. `folder` is the path exactly as stored in
+ * `settings.autoImportFolders`.
+ */
+export function getWatchedFolderMinSizeBytes(
+  folder: string,
+  minSizesByFolder: Record<string, number> | undefined,
+): number {
+  return (minSizesByFolder?.[folder] ?? DEFAULT_WATCHED_FOLDER_MIN_SIZE_KB) * 1024;
 }
 
 /**
@@ -544,6 +566,23 @@ export interface ImportBookInternalOptions extends ImportBookOptions {
 // the first's copy, still partway, for a file an interrupted import left short.
 const bookFilesBeingWritten = new Set<string>();
 
+/** Fill in the series the file names, or else the one in a comic's file name (#9239). */
+function setSeriesFromFile(book: Book, currentFilename?: string) {
+  const metadata = book.metadata;
+  if (!metadata) return;
+  const filename = book.originalFilename ?? currentFilename;
+  if (book.format === 'CBZ' && filename && !metadata.belongsTo?.series) {
+    const series = parseComicFilename(filename);
+    if (series) metadata.belongsTo = { ...metadata.belongsTo, series };
+  }
+  const belongsTo = metadata.belongsTo?.series;
+  const series = Array.isArray(belongsTo) ? belongsTo[0] : belongsTo;
+  if (!series) return;
+  metadata.series = formatTitle(series.name);
+  metadata.seriesIndex = parseSeriesPosition(series.position);
+  if (series.total) metadata.seriesTotal = parseInt(series.total, 10);
+}
+
 /**
  * Import a book file (path, remote URL, content URI or in-memory File) into
  * the library, deduplicating against existing entries.
@@ -747,6 +786,9 @@ export async function importBook(
         if (nativeBookDoc && nativeFormat) {
           loadedBook = nativeBookDoc;
           format = nativeFormat;
+        } else if (/\.m4b$/i.test(filename)) {
+          loadedBook = await openM4bDocument(fileobj);
+          format = 'M4B';
         } else {
           ({ book: loadedBook, format } = await new DocumentLoader(fileobj).open());
         }
@@ -849,6 +891,8 @@ export async function importBook(
       // property of the file, so it is re-derived on every (re)import rather
       // than synced as user data.
       hasNarration: (await hasEmbeddedNarration(loadedBook)) || undefined,
+      // The library card shows an audiobook's length, not pages (#9153).
+      ...(format === 'M4B' ? { duration: loadedBook.media?.duration } : {}),
       pageCount: getBookDocPageCount(loadedBook, format),
       metadata: loadedBook.metadata,
       createdAt: existingBook ? existingBook.createdAt : Date.now(),
@@ -857,15 +901,12 @@ export async function importBook(
       downloadedAt: Date.now(),
       updatedAt: Date.now(),
     };
-    // update series info from metadata
-    if (book.metadata?.belongsTo?.series) {
-      const belongsTo = book.metadata.belongsTo.series;
-      const series = Array.isArray(belongsTo) ? belongsTo[0] : belongsTo;
-      if (series) {
-        book.metadata.series = formatTitle(series.name);
-        book.metadata.seriesIndex = parseSeriesPosition(series.position);
-        if (series.total) book.metadata.seriesTotal = parseInt(series.total, 10);
-      }
+    setSeriesFromFile(book, originalFilename);
+    const comicPages = fileobj && folderPages.get(fileobj);
+    if (comicPages && existingBook) {
+      // Reconnecting changes the pages, not what Book Details says.
+      const { title, sourceTitle, author, primaryLanguage, metadata } = existingBook;
+      Object.assign(book, { title, sourceTitle, author, primaryLanguage, metadata });
     }
     // update book metadata when reimporting the same book
     if (existingBook && metaHashMatch) {
@@ -906,6 +947,7 @@ export async function importBook(
       existingBook.primaryLanguage = book.primaryLanguage;
       existingBook.metadata = book.metadata;
       existingBook.pageCount = book.pageCount;
+      if (book.duration) existingBook.duration = book.duration;
       existingBook.uploadedAt = null;
       existingBook.downloadedAt = Date.now();
     } else if (existingBook) {
@@ -921,6 +963,7 @@ export async function importBook(
       existingBook.primaryLanguage = book.primaryLanguage;
       existingBook.metadata = book.metadata;
       existingBook.pageCount = book.pageCount;
+      if (book.duration) existingBook.duration = book.duration;
       existingBook.metadataUpdatedAt = existingBook.updatedAt;
       existingBook.downloadedAt = Date.now();
     }
@@ -1022,6 +1065,10 @@ export async function importBook(
       audiobookSourceHash?: string,
     ): Promise<Partial<BookConfig>> => {
       const config: Partial<BookConfig> = JSON.parse(configData);
+      if (comicPages && loadedBook) {
+        moveComicBookmarks(config, comicPages, loadedBook.sections.length);
+        if (existingBook && config.progress) existingBook.progress = config.progress;
+      }
       config.bookHash = hash;
       config.metaHash = metaHash;
       // The notes now belong to a new hash: push them all again, or peers that
@@ -1435,7 +1482,7 @@ export async function fetchBookDetails(
   const { file } = await loadBookContent(fs, book);
   let bookDoc: BookDoc | undefined;
   try {
-    bookDoc = (await new DocumentLoader(file).open()).book;
+    bookDoc = await openBookDoc(file, book.format);
     return bookDoc.metadata;
   } finally {
     try {
@@ -1446,6 +1493,11 @@ export async function fetchBookDetails(
       await f.close();
     }
   }
+}
+
+/** A book's file read as a document. An M4B has a reader of its own (#9153). */
+async function openBookDoc(file: File, format: BookFormat): Promise<BookDoc> {
+  return format === 'M4B' ? openM4bDocument(file) : (await new DocumentLoader(file).open()).book;
 }
 
 /** The cover embedded in a book, with an SVG cover converted to PNG. */
@@ -1468,7 +1520,7 @@ export async function extractBookCover(fs: FileSystem, book: Book): Promise<Blob
   const { file } = await loadBookContent(fs, book);
   let bookDoc: BookDoc | undefined;
   try {
-    ({ book: bookDoc } = await new DocumentLoader(file).open());
+    bookDoc = await openBookDoc(file, book.format);
     return bookDoc ? await getBookDocCover(bookDoc) : null;
   } finally {
     try {
@@ -1491,7 +1543,7 @@ export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<b
   const { file } = await loadBookContent(fs, book);
   let bookDoc: BookDoc | undefined;
   try {
-    ({ book: bookDoc } = await new DocumentLoader(file).open());
+    bookDoc = await openBookDoc(file, book.format);
     if (!bookDoc) return false;
 
     const kosyncFilename = book.metadata?.kosyncFilename;
@@ -1508,16 +1560,7 @@ export async function refreshBookMetadata(fs: FileSystem, book: Book): Promise<b
     // Books imported before #6662 have no import-time page count; fill it in.
     book.pageCount = getBookDocPageCount(bookDoc, book.format);
 
-    // Update series info from metadata
-    if (book.metadata?.belongsTo?.series) {
-      const belongsTo = book.metadata.belongsTo.series;
-      const series = Array.isArray(belongsTo) ? belongsTo[0] : belongsTo;
-      if (series) {
-        book.metadata.series = formatTitle(series.name);
-        book.metadata.seriesIndex = parseSeriesPosition(series.position);
-        if (series.total) book.metadata.seriesTotal = parseInt(series.total, 10);
-      }
-    }
+    setSeriesFromFile(book, file.name);
 
     return true;
   } finally {
@@ -1540,11 +1583,14 @@ export async function openBookExport(fs: FileSystem, book: Book) {
 export async function exportBook(
   fs: FileSystem,
   book: Book,
-  app: Pick<AppService, 'resolveFilePath' | 'copyFile' | 'saveFile'>,
+  app: Pick<AppService, 'appPlatform' | 'isIOSApp' | 'resolveFilePath' | 'copyFile' | 'saveFile'>,
 ) {
   const { source, file, filename, mimeType } = await openBookExport(fs, book);
   const content = await file.arrayBuffer();
-  if (source.kind === 'url') return app.saveFile(filename, content, { mimeType });
+  // The native save dialog writes the bytes directly. Only iOS shares a file by path.
+  if (source.kind === 'url' || (app.appPlatform === 'tauri' && !app.isIOSApp)) {
+    return app.saveFile(filename, content, { mimeType });
+  }
   let filePath = await app.resolveFilePath(source.path, source.base);
   if (getFilename(filePath) !== filename) {
     await app.copyFile(source.path, source.base, filename, 'Temp');
