@@ -46,6 +46,7 @@ import { useTTSDownloads } from '@/app/reader/hooks/useTTSDownloads';
 const makeController = (getStatuses: () => Map<number, SectionCacheStatus>) =>
   ({
     canDownload: () => true,
+    getDownloadEngine: () => 'edge-tts',
     view: {
       book: { sections: [{}] },
       resolveNavigation: () => null,

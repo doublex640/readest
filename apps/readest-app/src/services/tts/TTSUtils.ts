@@ -75,6 +75,12 @@ export class TTSUtils {
   // deleted: deleting it would let the global preference (often another engine
   // the reader had chosen before) take over, and the reader would silently
   // start speaking with a different engine than the fallback we promise.
+  // Chrome on Android reports voice locales with an underscore (en_US) and
+  // some system voices use chn/cmn for Chinese; normalize both to BCP 47.
+  static normalizeVoiceLang(lang: string): string {
+    return lang.replace(/_/g, '-').replace(/^(chn|cmn)(?=-|$)/i, 'zh');
+  }
+
   static forgetEngine(engine: string, fallbackEngine: string = this.FALLBACK_ENGINE): void {
     if (!engine) return;
     const preferences = this.getPreferences();
