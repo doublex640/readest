@@ -110,10 +110,6 @@ pub struct SetSystemUIVisibilityRequest {
     /// Android: show the navigation buttons, on a device that navigates with them.
     pub navigation_bar_visible: bool,
     pub dark_mode: bool,
-    /// Keep the Android navigation bar visible even in immersive reading.
-    /// Independent of `visible`, which governs the status bar only.
-    #[serde(default)]
-    pub navigation_bar_visible: bool,
 }
 
 #[derive(Debug, Deserialize, Serialize)]
