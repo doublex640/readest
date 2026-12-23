@@ -107,6 +107,8 @@ export interface GetSafeAreaInsetsResponse {
   immersiveBottom?: number;
   immersiveLeft?: number;
   immersiveRight?: number;
+  /** Android: the edges its navigation buttons cover while shown; absent with gestures. */
+  navigationBar?: { right: number; bottom: number; left: number };
   error?: string;
 }
 

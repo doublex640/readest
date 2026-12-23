@@ -272,6 +272,18 @@ pub struct GetSafeAreaInsetsResponse {
     pub immersive_left: Option<f64>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub immersive_right: Option<f64>,
+    /// Android: the edges its navigation buttons cover while shown; absent with
+    /// gesture navigation and off Android.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub navigation_bar: Option<NavigationBarInsets>,
+}
+
+#[derive(Debug, Deserialize, Serialize)]
+#[serde(rename_all = "camelCase")]
+pub struct NavigationBarInsets {
+    pub right: f64,
+    pub bottom: f64,
+    pub left: f64,
 }
 
 #[derive(Debug, Deserialize, Serialize)]

@@ -46,6 +46,8 @@ import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
 import android.graphics.fonts.SystemFonts
 import android.graphics.fonts.Font
+import androidx.core.graphics.Insets
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.FileProvider
@@ -502,6 +504,18 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         gamepadConnected = hasConnectedGamepad()
         inputManager?.registerInputDeviceListener(gamepadInputListener, null)
         activity.application.registerActivityLifecycleCallbacks(lifecycleCallbacks)
+        // Android moves its navigation buttons to another edge 120-400 ms after
+        // the orientation event, and can swap them for gestures while the app
+        // is open (#9231). Report the new edges so the layout can follow.
+        var buttons = Insets.NONE
+        ViewCompat.setOnApplyWindowInsetsListener(activity.findViewById(android.R.id.content)) { view, insets ->
+            val current = navigationButtonInsets()
+            if (current != buttons) {
+                buttons = current
+                triggerEvent("navigation-bar-changed", JSObject())
+            }
+            ViewCompat.onApplyWindowInsets(view, insets)
+        }
         if (!launchIntentHandled) handleIntent(activity.intent)
         pendingFilePickerData?.let { data ->
             pendingFilePickerData = null
@@ -923,6 +937,24 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         }
     }
 
+    /**
+     * The edges the system's navigation buttons cover while shown, whether or not
+     * they show now (#9231). None with gesture navigation, whose handle keeps no
+     * tappable area, or on a device without a navigation bar.
+     */
+    private fun navigationButtonInsets(): Insets {
+        val insets = ViewCompat.getRootWindowInsets(activity.window.decorView) ?: return Insets.NONE
+        val bar = insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.navigationBars())
+        return when {
+            Build.VERSION.SDK_INT >= Build.VERSION_CODES.R ->
+                Insets.min(bar, insets.getInsetsIgnoringVisibility(WindowInsetsCompat.Type.tappableElement()))
+            // Android 10 has gestures but no tappable insets for a hidden bar.
+            Build.VERSION.SDK_INT == Build.VERSION_CODES.Q &&
+                Settings.Secure.getInt(activity.contentResolver, "navigation_mode", 0) == 2 -> Insets.NONE
+            else -> bar
+        }
+    }
+
     @Command
     fun set_system_ui_visibility(invoke: Invoke) {
         val args = invoke.parseArgs(SetSystemUIVisibilityRequestArgs::class.java)
@@ -1230,6 +1262,19 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
                 ret.put("immersiveRight", cutout.right / density)
                 ret.put("immersiveBottom", cutout.bottom / density)
                 ret.put("immersiveLeft", cutout.left / density)
+                // The edges the navigation buttons occupy on a button-navigation
+                // device, whether or not they show right now. Absent with gestures.
+                // Kept separate from the live insets above so showing them never
+                // re-paginates the book, while popups, bars and panels can clear
+                // them per book (#9231).
+                val buttons = navigationButtonInsets()
+                if (buttons != Insets.NONE) {
+                    ret.put("navigationBar", JSObject().apply {
+                        put("right", buttons.right / density)
+                        put("bottom", buttons.bottom / density)
+                        put("left", buttons.left / density)
+                    })
+                }
                 // Rounded screen corners are not part of the cutout insets; report
                 // the bottom radius so the reader footer can keep clear of the curve.
                 var bottomCornerRadius = 0
