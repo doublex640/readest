@@ -2319,6 +2319,35 @@ export class TTSController extends EventTarget {
     for (const [line, entry] of (lyrics?.fragments ?? []).entries()) {
       for (const fragment of entry.fragments) flat.push({ fragment, line });
     }
+    // L250: with casting off getLyrics keeps the sheet at line level
+    // (`fragments` undefined), but playback still splits a quote–tag–quote run
+    // into attribution marks. Build those same split runs for stepping so a
+    // paused prev/next keeps the playback granularity instead of falling back
+    // to the whole timeline sentence (which highlighted the entire paragraph).
+    if (!flat.length && lyrics?.lines?.length) {
+      const timeline = this.#sectionTimeline;
+      const sentences = await this.#ensureLyricSentences();
+      const markNames =
+        timeline && this.#timelineSectionIndex === this.#ttsSectionIndex
+          ? Array.from(
+              { length: lyrics.lines.length },
+              (_, i) => timeline.sentenceAt(i)?.markName ?? '',
+            )
+          : ((sentences as { markName?: string }[] | null)?.map(
+              (sentence) => sentence.markName ?? '',
+            ) ?? []);
+      const stepFragments = buildLyricFragments(
+        lyrics.lines,
+        [],
+        this.ttsLang || 'en',
+        markNames,
+        undefined,
+        true,
+      );
+      for (const [line, entry] of stepFragments.entries()) {
+        for (const fragment of entry.fragments) flat.push({ fragment, line });
+      }
+    }
     if (flat.length) {
       const currentMark = this.getCurrentLyricMark();
       const currentLine = this.getCurrentLyricIndex();

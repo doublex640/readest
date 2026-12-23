@@ -93,6 +93,10 @@ export const buildLyricFragments = (
   lang = 'zh-CN',
   markNames?: readonly string[],
   speakerBlocks?: readonly SpeakerBlock[],
+  // L250: the lyric sheet keeps one row per line when casting is off, but the
+  // paused prev/next stepper still needs the same split runs playback reads.
+  // When true, split marks are returned even with no tables (all narration).
+  splitWithoutTables = false,
 ): LyricLineFragments[] => {
   if (!lines.length) return [];
   const localNames = lines.map((_, index) => String(index));
@@ -100,7 +104,7 @@ export const buildLyricFragments = (
   const ssml = lineSSML(lines as string[], names).replace('xml:lang="zh-CN"', `xml:lang="${lang}"`);
   // With no cast there is nothing to label: one narration fragment per line so
   // callers need no special case.
-  if (!tables.length) {
+  if (!tables.length && !splitWithoutTables) {
     return lines.map((text, index) => ({
       fragments: [
         {
@@ -126,21 +130,24 @@ export const buildLyricFragments = (
 
   const sentences = marks.map((mark) => ({ name: mark.name, text: mark.text }));
   const carry = createRoleDetectCarry();
-  const detected = detectRolesInParagraph(sentences, tables, carry);
-
-  // Playback applies the book's AI answers (including 「逐句核对」 hand fixes)
-  // via this exact helper, keyed by the quote's own text. Apply the SAME helper
-  // here so a label can never name a different speaker from the voice heard.
-  // Without it, e.g. 「哦，弗农姨父？」 corrected to 哈利 in 逐句核对 would be
-  // shown as a dot / the rule-layer guess while the voice reads 哈利.
-  if (speakerBlocks?.length) {
-    applySpeakerBlocks(detected, sentences, speakerBlocks, tables, lang);
+  const detected = tables.length ? detectRolesInParagraph(sentences, tables, carry) : [];
+  if (!tables.length) {
+    // L250: stepping path only — keep every run as narration, no labels.
+  } else {
+    // Playback applies the book's AI answers (including 「逐句核对」 hand fixes)
+    // via this exact helper, keyed by the quote's own text. Apply the SAME helper
+    // here so a label can never name a different speaker from the voice heard.
+    // Without it, e.g. 「哦，弗农姨父？」 corrected to 哈利 in 逐句核对 would be
+    // shown as a dot / the rule-layer guess while the voice reads 哈利.
+    if (speakerBlocks?.length) {
+      applySpeakerBlocks(detected, sentences, speakerBlocks, tables, lang);
+    }
+    // L227: a quote spanning a paragraph break has one owner, but only one of its
+    // runs carries a name (the other is a bare closing quote). Playback inherits
+    // the owner across the break; do the same here so the tail run is labelled
+    // with the speaker instead of showing blank. Block 0 (narration) is excluded.
+    propagateSpeakersWithinBlock(detected);
   }
-  // L227: a quote spanning a paragraph break has one owner, but only one of its
-  // runs carries a name (the other is a bare closing quote). Playback inherits
-  // the owner across the break; do the same here so the tail run is labelled
-  // with the speaker instead of showing blank. Block 0 (narration) is excluded.
-  propagateSpeakersWithinBlock(detected);
 
   // Group the flat detected array back under its source line, in mark order.
   const byLine = new Map<
@@ -164,7 +171,7 @@ export const buildLyricFragments = (
     }
     const lineIndex = currentLine;
     if (lineIndex < 0 || lineIndex >= lines.length) continue;
-    const isNarration = !item?.dialogue;
+    const isNarration = !tables.length || !item?.dialogue;
     const roleId = isNarration ? '' : (item?.roleId ?? '');
     const speaker = isNarration ? '' : displayName(roleId, tables);
     const bucket = byLine.get(lineIndex) ?? [];

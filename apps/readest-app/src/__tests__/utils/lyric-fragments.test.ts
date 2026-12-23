@@ -68,6 +68,19 @@ describe('buildLyricFragments', () => {
     expect(hasAnySpeaker(result)).toBe(false);
   });
 
+  test('splitWithoutTables returns playback split runs as narration for stepping (L250)', () => {
+    const lines = ['“别胡说八道了，”弗农姨父说，“根本就没有站台。”'];
+    const result = buildLyricFragments(lines, [], 'zh-CN', ['0'], undefined, true);
+    expect(result[0]!.fragments.map((f) => f.text)).toEqual([
+      '“别胡说八道了，”',
+      '弗农姨父说，',
+      '“根本就没有站台。”',
+    ]);
+    expect(result[0]!.fragments.map((f) => f.markName)).toEqual(['0', '0~1', '0~2']);
+    expect(result[0]!.fragments.every((f) => f.isNarration && !f.speaker)).toBe(true);
+    expect(hasAnySpeaker(result)).toBe(false);
+  });
+
   test('empty lines yields empty result', () => {
     expect(buildLyricFragments([], tables)).toEqual([]);
   });

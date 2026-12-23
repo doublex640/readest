@@ -225,4 +225,27 @@ describe('L244 highlight narrows split marks with the authored fragment', () => 
     expect(spoken).toContain('哈利,”他说');
     await controller.stop(true);
   });
+
+  test('paused prev/next keeps fragment granularity with casting off (L250)', async () => {
+    const p = '“别胡说八道了，”弗农姨父说，“根本就没有 9¾ 站台。”';
+    const { controller, getCFI } = await startOn(`<p>${p}</p>`);
+    // Buffered/plugin engines (Doubao) carry a media clock; before L250 the
+    // empty fragment list fell through to the timeline sentence (whole
+    // paragraph) instead of stepping into the split runs.
+    vi.spyOn(controller.ttsClient, 'getCapabilities').mockReturnValue({
+      wordBoundaries: false,
+      mediaClock: true,
+      gapControl: true,
+      liveRateChange: false,
+    });
+    controller.state = 'paused';
+    controller.dispatchSpeakMark({ name: '0', offset: 0, text: p, language: 'zh' });
+    getCFI.mockClear();
+    expect(await controller.stepLyric(1)).toBe(true);
+    // The paused step lands on the next split run (attribution), not the whole
+    // timeline sentence: the highlighter's first range is just that run.
+    const drawn = getCFI.mock.calls[0]?.[1] as Range | undefined;
+    expect(drawn?.toString()).toBe('弗农姨父说，');
+    await controller.stop(true);
+  });
 });
