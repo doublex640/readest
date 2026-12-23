@@ -3163,6 +3163,12 @@ export class TTSController extends EventTarget {
     // historical `,,` form.
     ssml = ssml.replace(/,{2,}/g, ',');
 
+    // LOCAL CUSTOMIZATION (L248): a comma glued to the closing quote
+    // (「哈利，”」) makes the engine repeat the last word of the quoted run
+    // (「哈利，哈利」). Drop the comma before closing quotes in the spoken
+    // copy; `authored` keeps the original for keys and highlight mapping.
+    ssml = ssml.replace(/[,，](?=\s*[”」』])/g, '');
+
     // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
     // engine speaks, while the sentences are matched on `authored`.
     const processed = this.#applyRoleVoices(ssml, authored);

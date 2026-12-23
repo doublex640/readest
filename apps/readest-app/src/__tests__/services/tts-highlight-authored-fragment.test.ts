@@ -187,4 +187,30 @@ describe('L244 highlight narrows split marks with the authored fragment', () => 
     expect(processed).not.toContain(',,');
     await controller.stop(true);
   });
+
+  test('spoken copy drops a comma before a closing quote so the last word is not repeated (L248)', async () => {
+    const p = '“——没错，他们的儿子，哈利——”';
+    const { controller, raw } = await startOn(`<p>${p}</p>`);
+    controller.speak(raw, true);
+    const speak = controller.ttsClient.speak as unknown as ReturnType<typeof vi.fn>;
+    await vi.waitFor(() => expect(speak).toHaveBeenCalled());
+    const processed = speak.mock.calls.at(-1)![0] as string;
+    expect(processed).toContain('他们的儿子，哈利”');
+    expect(processed).not.toContain('哈利,');
+    expect(processed).not.toContain('哈利，”');
+    await controller.stop(true);
+  });
+
+  test('spoken copy drops an ordinary comma before a closing quote (L248)', async () => {
+    const p = '“也不知道，”他说，“也许明天就会好。”';
+    const { controller, raw } = await startOn(`<p>${p}</p>`);
+    controller.speak(raw, true);
+    const speak = controller.ttsClient.speak as unknown as ReturnType<typeof vi.fn>;
+    await vi.waitFor(() => expect(speak).toHaveBeenCalled());
+    const processed = speak.mock.calls.at(-1)![0] as string;
+    const spoken = processed.replace(/<[^>]+>/g, '');
+    expect(spoken).toContain('也不知道”他说');
+    expect(spoken).not.toContain('也不知道，”');
+    await controller.stop(true);
+  });
 });
