@@ -188,7 +188,7 @@ describe('L244 highlight narrows split marks with the authored fragment', () => 
     await controller.stop(true);
   });
 
-  test('spoken copy drops a comma before a closing quote so the last word is not repeated (L248)', async () => {
+  test('spoken copy drops the dash comma only when the closing quote ends the paragraph (L248)', async () => {
     const p = '“——没错，他们的儿子，哈利——”';
     const { controller, raw } = await startOn(`<p>${p}</p>`);
     controller.speak(raw, true);
@@ -201,7 +201,7 @@ describe('L244 highlight narrows split marks with the authored fragment', () => 
     await controller.stop(true);
   });
 
-  test('spoken copy drops an ordinary comma before a closing quote (L248)', async () => {
+  test('spoken copy keeps a comma before a closing quote when text follows (L248)', async () => {
     const p = '“也不知道，”他说，“也许明天就会好。”';
     const { controller, raw } = await startOn(`<p>${p}</p>`);
     controller.speak(raw, true);
@@ -209,8 +209,20 @@ describe('L244 highlight narrows split marks with the authored fragment', () => 
     await vi.waitFor(() => expect(speak).toHaveBeenCalled());
     const processed = speak.mock.calls.at(-1)![0] as string;
     const spoken = processed.replace(/<[^>]+>/g, '');
-    expect(spoken).toContain('也不知道”他说');
-    expect(spoken).not.toContain('也不知道，”');
+    expect(spoken).toContain('也不知道，”他说');
+    expect(spoken).not.toContain('也不知道”他说');
+    await controller.stop(true);
+  });
+
+  test('spoken copy keeps a dash comma when the quoted run continues (L248)', async () => {
+    const p = '“他们说哈利——”他说，“不会有事的。”';
+    const { controller, raw } = await startOn(`<p>${p}</p>`);
+    controller.speak(raw, true);
+    const speak = controller.ttsClient.speak as unknown as ReturnType<typeof vi.fn>;
+    await vi.waitFor(() => expect(speak).toHaveBeenCalled());
+    const processed = speak.mock.calls.at(-1)![0] as string;
+    const spoken = processed.replace(/<[^>]+>/g, '');
+    expect(spoken).toContain('哈利,”他说');
     await controller.stop(true);
   });
 });

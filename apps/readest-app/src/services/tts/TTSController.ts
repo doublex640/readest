@@ -3163,11 +3163,17 @@ export class TTSController extends EventTarget {
     // historical `,,` form.
     ssml = ssml.replace(/,{2,}/g, ',');
 
-    // LOCAL CUSTOMIZATION (L248): a comma glued to the closing quote
-    // (「哈利，”」) makes the engine repeat the last word of the quoted run
-    // (「哈利，哈利」). Drop the comma before closing quotes in the spoken
-    // copy; `authored` keeps the original for keys and highlight mapping.
-    ssml = ssml.replace(/[,，](?=\s*[”」』])/g, '');
+    // LOCAL CUSTOMIZATION (L248): a half-width comma left by the dash pass,
+    // glued to a closing quote that ENDS the paragraph (「哈利——”」→「哈利,”」),
+    // makes the engine repeat the last word of the quoted run (「哈利，哈利」).
+    // Drop that comma only when nothing but closing quotes/tags follows it;
+    // ordinary full-width commas (and ones followed by 「他说」) stay as-is so
+    // normal pauses are untouched. Spoken copy only; `authored` keeps the
+    // original for keys and highlight mapping.
+    ssml = ssml.replace(/,(?=\s*[”」』])/g, (m: string, offset: number, all: string) => {
+      const rest = all.slice(offset + m.length).replace(/<[^>]*>/g, '');
+      return /^[\s”」』]*$/.test(rest) ? '' : m;
+    });
 
     // LOCAL CUSTOMIZATION (L94): last, so the voices land on the SSML the
     // engine speaks, while the sentences are matched on `authored`.
