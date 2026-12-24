@@ -3190,6 +3190,41 @@ describe('TTSController', () => {
   });
 
   describe('preloadNextSSML', () => {
+    test('splits marked paragraphs into a global sentence queue with bounded parallelism', async () => {
+      mockView.tts = {
+        next: vi
+          .fn()
+          .mockReturnValueOnce('<speak xml:lang="zh-CN"><mark name="0"/>第一句。</speak>')
+          .mockReturnValueOnce('<speak xml:lang="zh-CN"><mark name="0"/>第二句。</speak>')
+          .mockReturnValueOnce('<speak xml:lang="zh-CN"><mark name="0"/>第三句。</speak>')
+          .mockReturnValue(undefined),
+        prev: vi.fn(),
+        doc: {},
+        getLastRange: vi.fn(),
+      } as unknown as FoliateView['tts'];
+      let inFlight = 0;
+      let peak = 0;
+      const spoken: string[] = [];
+      vi.mocked(controller.ttsClient.speak).mockImplementation((ssml: string) => {
+        spoken.push(ssml);
+        inFlight++;
+        peak = Math.max(peak, inFlight);
+        return (async function* () {
+          await new Promise((r) => setTimeout(r, 20));
+          inFlight--;
+        })();
+      });
+
+      await controller.preloadNextSSML(3);
+
+      expect(spoken).toHaveLength(3);
+      expect(spoken[0]).toContain('第一句。');
+      expect(spoken[1]).toContain('第二句。');
+      expect(spoken[2]).toContain('第三句。');
+      expect(peak).toBeGreaterThanOrEqual(2);
+      expect(peak).toBeLessThanOrEqual(3);
+    });
+
     test('applies the user replace rules to the spoken SSML', async () => {
       mockView.tts = {
         next: vi

@@ -134,6 +134,11 @@ const TTS_NATIVE_SPEAK_MAX_CONSECUTIVE_ERRORS = 5;
 // paragraphs until about this much estimated audio, at most this many.
 const PRELOAD_AHEAD_SEC = 180;
 const PRELOAD_MAX_PARAGRAPHS = 40;
+// LOCAL CUSTOMIZATION (L260): bounded concurrency for the global sentence
+// preload queue of non-windowed engines (Edge TTS opens one WSS per sentence).
+// Matches BufferedTTSClient.PRELOAD_PARALLEL so total in-flight requests stay
+// capped at 3 even when upcoming sentences span many short paragraphs.
+const PRELOAD_SENTENCE_CONCURRENCY = 3;
 // Preload the next paragraphs this long after a paragraph starts at the latest.
 const PRELOAD_NEXT_AFTER_MS = 500;
 // A wait for first audio shorter than this is an engine's ordinary start (a
@@ -3036,17 +3041,86 @@ export class TTSController extends EventTarget {
     // actually reads it. This pre-warms the target client's own #preparedChunks
     // so the next paragraph doesn't open on decode + time-stretch latency.
     const { signal } = this.#preloadAbort;
-    for (const ssml of ssmls) {
-      // Same rule as #speak: read the paragraph's declared language without
-      // this.ttsLang as primaryLang, or an English paragraph in a Chinese book
-      // is rewritten to zh and preloaded on the wrong engine.
-      const lang = this.#paragraphLang(ssml);
-      const target = this.narrationActive
-        ? this.ttsClient
-        : this.#clientForScope(this.#roleScopeFor(ssml, lang));
-      await this.preloadSSML(ssml, signal, target ?? undefined);
+    // Only real marked SSML (foliate's sentence output) is split into a
+    // global sentence queue; bare <speak>text</speak> fixtures/degenerate
+    // paragraphs keep the original sequential order.
+    const canSplitByMark = ssmls.every((ssml) => this.#markNames(ssml).length > 0);
+    if (!byDuration && canSplitByMark) {
+      // LOCAL CUSTOMIZATION (L260): flatten already-preprocessed paragraphs
+      // into a global sentence queue and synthesize with a bounded 3-way pool.
+      // Short one-sentence paragraphs then preload at the same concurrency as
+      // long ones, so high-rate playback of short dialogue never waits on a
+      // serial paragraph loop. Preprocessing stays per-paragraph so role
+      // voices, attribution splits, replace rules and authored keys are intact.
+      const units: Array<{ ssml: string; target?: TTSClient }> = [];
+      for (const ssml of ssmls) {
+        // Same rule as #speak: read the paragraph's declared language without
+        // this.ttsLang as primaryLang, or an English paragraph in a Chinese
+        // book is rewritten to zh and preloaded on the wrong engine.
+        const lang = this.#paragraphLang(ssml);
+        const target = this.narrationActive
+          ? this.ttsClient
+          : this.#clientForScope(this.#roleScopeFor(ssml, lang));
+        for (const name of this.#markNames(ssml)) {
+          const single = this.#singleMarkSSML(ssml, name);
+          if (single) units.push({ ssml: single, target: target ?? undefined });
+        }
+      }
+      let next = 0;
+      const workers = Array.from({ length: PRELOAD_SENTENCE_CONCURRENCY }, async () => {
+        while (!signal.aborted) {
+          if (next >= units.length) return;
+          const unit = units[next++];
+          if (!unit) return;
+          await this.preloadSSML(unit.ssml, signal, unit.target);
+        }
+      });
+      await Promise.all(workers);
+    } else {
+      // Windowed providers queue preloads as hints in arrival order, so keep
+      // them strictly sequential.
+      for (const ssml of ssmls) {
+        const lang = this.#paragraphLang(ssml);
+        const target = this.narrationActive
+          ? this.ttsClient
+          : this.#clientForScope(this.#roleScopeFor(ssml, lang));
+        await this.preloadSSML(ssml, signal, target ?? undefined);
+      }
     }
   }
+
+  #markNames = (ssml: string): string[] => {
+    const names: string[] = [];
+    for (const match of ssml.matchAll(/<mark\b[^>]*\bname="([^"]*)"[^>]*>/gi)) {
+      names.push(match[1]!);
+    }
+    return names;
+  };
+
+  // LOCAL CUSTOMIZATION (L260): slice one mark's standalone SSML out of an
+  // already-preprocessed paragraph. Keeps the original mark attributes (voice,
+  // origin) and inline tags so parseSSMLMarks returns the exact same text and
+  // language as live playback, which makes the cache key match.
+  #singleMarkSSML = (ssml: string, markName: string): string | undefined => {
+    const open = /<speak\b[^>]*>/i.exec(ssml);
+    if (!open) return undefined;
+    const close = /<\/speak>\s*$/i.exec(ssml);
+    const end = close ? ssml.length - close[0].length : ssml.length;
+    const bodyStart = open[0].length;
+    let targetStart = -1;
+    let targetEnd = -1;
+    for (const match of ssml.slice(bodyStart, end).matchAll(/<mark\b[^>]*>/gi)) {
+      const name = /\bname="([^"]*)"/.exec(match[0])?.[1];
+      const at = bodyStart + (match.index ?? 0);
+      if (targetStart < 0 && name === markName) targetStart = at;
+      else if (targetStart >= 0) {
+        targetEnd = at;
+        break;
+      }
+    }
+    if (targetStart < 0) return undefined;
+    return `${open[0]}${ssml.slice(targetStart, targetEnd >= 0 ? targetEnd : end)}${close ? close[0] : ''}`;
+  };
 
   // Up to about PRELOAD_AHEAD_SEC of a section's opening paragraphs as raw
   // SSML, from a throwaway TTS over a fresh document (never the live one), the

@@ -22,8 +22,11 @@ import {
   setTTSSynthesisConfig,
   MAX_REQUEST_TIMEOUT_SEC,
   MAX_RETRY_COUNT,
+  MAX_SENTENCE_GAP_MS,
   MIN_REQUEST_TIMEOUT_SEC,
   MIN_RETRY_COUNT,
+  MIN_SENTENCE_GAP_MS,
+  SENTENCE_GAP_STEP_MS,
   type TTSSynthesisConfig,
 } from '@/services/tts/synthesisConfig';
 import { getTTSCacheConfig, setTTSCacheConfig } from '@/services/tts/providers/bookCacheStore';
@@ -442,6 +445,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           max={MAX_RETRY_COUNT}
           step={1}
           data-setting-id='settings.tts.retryCount'
+        />
+        <NumberInput
+          label={_('Inter-sentence Pause (ms)')}
+          value={synthesisConfig.sentenceGapMs}
+          onChange={(value) => updateSynthesisConfig({ ...synthesisConfig, sentenceGapMs: value })}
+          min={MIN_SENTENCE_GAP_MS}
+          max={MAX_SENTENCE_GAP_MS}
+          step={SENTENCE_GAP_STEP_MS}
+          data-setting-id='settings.tts.sentenceGapMs'
         />
       </BoxedList>
 

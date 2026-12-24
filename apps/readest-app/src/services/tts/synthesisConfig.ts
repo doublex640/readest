@@ -12,10 +12,18 @@ export const MIN_REQUEST_TIMEOUT_SEC = 1;
 export const MAX_REQUEST_TIMEOUT_SEC = 300;
 export const MIN_RETRY_COUNT = 0;
 export const MAX_RETRY_COUNT = 10;
+// LOCAL CUSTOMIZATION (L260): base inter-sentence pause before rate scaling.
+// Integer milliseconds keep NumberInput's one-decimal stepping exact.
+export const DEFAULT_SENTENCE_GAP_MS = 150;
+export const MIN_SENTENCE_GAP_MS = 0;
+export const MAX_SENTENCE_GAP_MS = 1000;
+export const SENTENCE_GAP_STEP_MS = 50;
+export const TTS_SYNTHESIS_CONFIG_EVENT = 'tts-synthesis-config-changed';
 
 export interface TTSSynthesisConfig {
   requestTimeoutSec: number;
   retryCount: number;
+  sentenceGapMs: number;
 }
 
 const clampInt = (value: unknown, min: number, max: number, fallback: number): number => {
@@ -31,6 +39,12 @@ const normalize = (raw: Partial<TTSSynthesisConfig> | undefined): TTSSynthesisCo
     DEFAULT_REQUEST_TIMEOUT_SEC,
   ),
   retryCount: clampInt(raw?.retryCount, MIN_RETRY_COUNT, MAX_RETRY_COUNT, DEFAULT_RETRY_COUNT),
+  sentenceGapMs: clampInt(
+    raw?.sentenceGapMs,
+    MIN_SENTENCE_GAP_MS,
+    MAX_SENTENCE_GAP_MS,
+    DEFAULT_SENTENCE_GAP_MS,
+  ),
 });
 
 export const getTTSSynthesisConfig = (): TTSSynthesisConfig => {
@@ -42,10 +56,16 @@ export const getTTSSynthesisConfig = (): TTSSynthesisConfig => {
   }
 };
 
-export const setTTSSynthesisConfig = (config: TTSSynthesisConfig): void => {
+export const setTTSSynthesisConfig = (config: Partial<TTSSynthesisConfig>): void => {
   try {
     localStorage.setItem(CONFIG_KEY, JSON.stringify(normalize(config)));
   } catch {
     // Storage full or unavailable; the defaults keep applying.
+  }
+  // Let an active TTS session pick up a new gap without a restart.
+  try {
+    window.dispatchEvent(new CustomEvent(TTS_SYNTHESIS_CONFIG_EVENT));
+  } catch {
+    // Non-DOM environments (node tests) have no window.
   }
 };

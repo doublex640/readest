@@ -17,7 +17,7 @@ import {
   TTSHighlightOptions,
   TTSVoicesGroup,
 } from '@/services/tts';
-import { DEFAULT_SENTENCE_GAP_SEC } from '@/services/tts/EdgeTTSClient';
+import { getTTSSynthesisConfig, TTS_SYNTHESIS_CONFIG_EVENT } from '@/services/tts/synthesisConfig';
 import {
   DEFAULT_PARAGRAPH_GAP_SEC,
   TTS_LANGUAGE_CHANGED,
@@ -1352,7 +1352,11 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
 
           ttsController.setLang(lang);
           ttsController.setRate(viewSettings.ttsRate);
-          ttsController.setSentenceGap(viewSettings.ttsSentenceGap ?? DEFAULT_SENTENCE_GAP_SEC);
+          // LOCAL CUSTOMIZATION (L260): derive the base sentence gap from the
+          // synthesis settings, scaled by the current playback rate.
+          ttsController.setSentenceGap(
+            scaleGapForRate(getTTSSynthesisConfig().sentenceGapMs / 1000, viewSettings.ttsRate),
+          );
           ttsController.setParagraphGap(viewSettings.ttsParagraphGap ?? DEFAULT_PARAGRAPH_GAP_SEC);
           // Narrating a selection is an ordinary session started at that point,
           // so it must not be treated as a one-shot utterance that stops the
@@ -1586,7 +1590,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
   // again at schedule time gave base/rate^1.6 (#5750).
   const applyRateScaledGaps = useCallback(
     (rate: number) => {
-      const sentenceGap = scaleGapForRate(DEFAULT_SENTENCE_GAP_SEC, rate);
+      const sentenceGap = scaleGapForRate(getTTSSynthesisConfig().sentenceGapMs / 1000, rate);
       const paragraphGap = scaleGapForRate(DEFAULT_PARAGRAPH_GAP_SEC, rate);
       // Live: both are read at schedule time, so neither needs a restart.
       ttsControllerRef.current?.setSentenceGap(sentenceGap);
@@ -1607,6 +1611,18 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
     },
     [bookKey, envConfig, getViewSettings, setViewSettings],
   );
+
+  // LOCAL CUSTOMIZATION (L260): live-update the sentence gap when the user
+  // edits 合成请求 settings, without restarting the current session.
+  useEffect(() => {
+    const onConfigChanged = () => {
+      const rate = getViewSettings(bookKey)?.ttsRate ?? 1;
+      const gapSec = scaleGapForRate(getTTSSynthesisConfig().sentenceGapMs / 1000, rate);
+      ttsControllerRef.current?.setSentenceGap(gapSec);
+    };
+    window.addEventListener(TTS_SYNTHESIS_CONFIG_EVENT, onConfigChanged);
+    return () => window.removeEventListener(TTS_SYNTHESIS_CONFIG_EVENT, onConfigChanged);
+  }, [bookKey, getViewSettings]);
 
   // Rate/voice/timeout/bar controls
   // rate range: 0.5 - 3, 1.0 is normal speed.

@@ -1846,6 +1846,7 @@
   "Synthesis Requests": "合成请求",
   "Request Timeout (sec)": "请求超时（秒）",
   "Failure Retry Count": "失败重试次数",
+  "Inter-sentence Pause (ms)": "句间停顿（毫秒）",
   "Audio Cache": "音频缓存",
   "Cache Synthesized Audio": "缓存合成语音",
   "Reuse generated speech across sessions without refetching": "跨会话复用已生成的语音，无需重新获取",
