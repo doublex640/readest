@@ -3592,6 +3592,108 @@ describe('TTSController', () => {
     });
   });
 
+  describe('L261 sentence window', () => {
+    const para = (text: string) => `<speak xml:lang="zh-CN"><mark name="0"/>${text}</speak>`;
+
+    test('primes 3 sentences across paragraphs concurrently before playback', async () => {
+      const lines = ['第一句。', '第二句。', '第三句。', '第四句。', '第五句。'];
+      await controller.init();
+      await controller.initViewTTS(0);
+      let cursor = 0;
+      const syncOps: string[] = [];
+      mockView.tts = {
+        next: vi.fn(() => {
+          syncOps.push('next');
+          return cursor + 1 < lines.length ? para(lines[++cursor]!) : undefined;
+        }),
+        prev: vi.fn(() => {
+          syncOps.push('prev');
+          cursor--;
+        }),
+        doc: {},
+        getLastRange: vi.fn(() => new Range()),
+      } as unknown as FoliateView['tts'];
+      let inFlight = 0;
+      let peak = 0;
+      const preloads: string[] = [];
+      const events: string[] = [];
+      vi.mocked(controller.ttsClient.speak).mockImplementation(
+        (ssml: string, _signal: AbortSignal, preload?: boolean) => {
+          if (preload) {
+            preloads.push(ssml);
+            events.push(`start:${ssml}`);
+            inFlight++;
+            peak = Math.max(peak, inFlight);
+          } else {
+            events.push('play');
+          }
+          return (async function* () {
+            await new Promise((r) => setTimeout(r, 20));
+            if (preload) {
+              inFlight--;
+              events.push(`end:${ssml}`);
+            } else {
+              yield { code: 'boundary', mark: '0' };
+              yield { code: 'end' };
+            }
+          })();
+        },
+      );
+
+      await controller.speak(para(lines[0]!));
+      await new Promise((r) => setTimeout(r, 60));
+
+      expect(preloads.length).toBeGreaterThanOrEqual(3);
+      expect(preloads[0]).toContain('第一句');
+      expect(preloads[1]).toContain('第二句');
+      expect(preloads[2]).toContain('第三句');
+      expect(peak).toBeGreaterThanOrEqual(2);
+      // All 3 primed sentences finish caching before the first audible word.
+      const playIdx = events.indexOf('play');
+      expect(events.slice(0, playIdx).filter((e) => e.startsWith('end:'))).toHaveLength(3);
+      expect(syncOps.indexOf('next')).toBeLessThan(syncOps.indexOf('prev'));
+    });
+
+    test('refills 4-6 on sentence 1 and 7-9 on sentence 3', async () => {
+      const lines = Array.from({ length: 9 }, (_, i) => `第${i + 1}句。`);
+      await controller.init();
+      await controller.initViewTTS(0);
+      let cursor = 0;
+      mockView.tts = {
+        next: vi.fn(() => (cursor + 1 < lines.length ? para(lines[++cursor]!) : undefined)),
+        prev: vi.fn(() => {
+          cursor--;
+        }),
+        doc: {},
+        getLastRange: vi.fn(() => new Range()),
+      } as unknown as FoliateView['tts'];
+      const preloads: string[] = [];
+      vi.mocked(controller.ttsClient.speak).mockImplementation(
+        (ssml: string, _signal: AbortSignal, preload?: boolean) => {
+          if (preload) {
+            preloads.push(ssml);
+            return (async function* () {
+              await new Promise((r) => setTimeout(r, 5));
+            })();
+          }
+          return (async function* () {
+            yield { code: 'boundary', mark: '0' };
+            yield { code: 'boundary', mark: '1' };
+            yield { code: 'boundary', mark: '2' };
+            yield { code: 'end' };
+          })();
+        },
+      );
+
+      await controller.speak(para(lines[0]!));
+      await new Promise((r) => setTimeout(r, 120));
+
+      expect(preloads.map((ssml) => ssml.match(/第\d+句/)?.[0])).toEqual(
+        Array.from({ length: 9 }, (_, i) => `第${i + 1}句`),
+      );
+    });
+  });
+
   describe('extends EventTarget', () => {
     test('can add and dispatch custom events', () => {
       const handler = vi.fn();

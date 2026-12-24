@@ -139,6 +139,13 @@ const PRELOAD_MAX_PARAGRAPHS = 40;
 // Matches BufferedTTSClient.PRELOAD_PARALLEL so total in-flight requests stay
 // capped at 3 even when upcoming sentences span many short paragraphs.
 const PRELOAD_SENTENCE_CONCURRENCY = 3;
+// LOCAL CUSTOMIZATION (L261): global sentence-order preload window for
+// non-windowed engines (Edge TTS opens one WSS per sentence). Prime 3
+// sentences across paragraphs before the first word, then refill 3 whenever
+// fewer than 4 sentences remain ahead of the playhead.
+const SENTENCE_WINDOW_PRIME = 3;
+const SENTENCE_WINDOW_BATCH = 3;
+const SENTENCE_WINDOW_MIN_AHEAD = 4;
 // Preload the next paragraphs this long after a paragraph starts at the latest.
 const PRELOAD_NEXT_AFTER_MS = 500;
 // A wait for first audio shorter than this is an engine's ordinary start (a
@@ -449,6 +456,15 @@ export class TTSController extends EventTarget {
   // Signal for queued background preloads: a windowed provider keeps them
   // until it aborts, so a voice change or stop must withdraw them.
   #preloadAbort = new AbortController();
+  // LOCAL CUSTOMIZATION (L261): rolling global sentence window, independent
+  // of paragraph boundaries. `end` is the last sentence requested, `index`
+  // the 1-based sentence being read, `pending` the preprocessed single-mark
+  // SSML units already pulled from upcoming paragraphs.
+  #sentenceWindow: {
+    end: number;
+    index: number;
+    pending: Array<{ ssml: string; target?: TTSClient }>;
+  } | null = null;
   #ttsDoc: Document | null = null;
   // Bumped whenever a different document is read: the lyric sheet's identity,
   // since a section read in chunks changes document but not section index.
@@ -3052,20 +3068,7 @@ export class TTSController extends EventTarget {
       // long ones, so high-rate playback of short dialogue never waits on a
       // serial paragraph loop. Preprocessing stays per-paragraph so role
       // voices, attribution splits, replace rules and authored keys are intact.
-      const units: Array<{ ssml: string; target?: TTSClient }> = [];
-      for (const ssml of ssmls) {
-        // Same rule as #speak: read the paragraph's declared language without
-        // this.ttsLang as primaryLang, or an English paragraph in a Chinese
-        // book is rewritten to zh and preloaded on the wrong engine.
-        const lang = this.#paragraphLang(ssml);
-        const target = this.narrationActive
-          ? this.ttsClient
-          : this.#clientForScope(this.#roleScopeFor(ssml, lang));
-        for (const name of this.#markNames(ssml)) {
-          const single = this.#singleMarkSSML(ssml, name);
-          if (single) units.push({ ssml: single, target: target ?? undefined });
-        }
-      }
+      const units = await this.#sentenceUnitsFor(ssmls);
       let next = 0;
       const workers = Array.from({ length: PRELOAD_SENTENCE_CONCURRENCY }, async () => {
         while (!signal.aborted) {
@@ -3121,6 +3124,103 @@ export class TTSController extends EventTarget {
     if (targetStart < 0) return undefined;
     return `${open[0]}${ssml.slice(targetStart, targetEnd >= 0 ? targetEnd : end)}${close ? close[0] : ''}`;
   };
+
+  // LOCAL CUSTOMIZATION (L260/L261): split already-preprocessed paragraphs
+  // into per-sentence units with the language/role engine resolved exactly as
+  // playback does. Preprocessing stays per-paragraph so role voices,
+  // attribution splits, replace rules and authored keys are intact.
+  async #sentenceUnitsFor(ssmls: string[]): Promise<Array<{ ssml: string; target?: TTSClient }>> {
+    const units: Array<{ ssml: string; target?: TTSClient }> = [];
+    for (const ssml of ssmls) {
+      const lang = this.#paragraphLang(ssml);
+      const target = this.narrationActive
+        ? this.ttsClient
+        : this.#clientForScope(this.#roleScopeFor(ssml, lang));
+      for (const name of this.#markNames(ssml)) {
+        const single = this.#singleMarkSSML(ssml, name);
+        if (single) units.push({ ssml: single, target: target ?? undefined });
+      }
+    }
+    return units;
+  }
+
+  #runSentenceBatch = async (
+    units: Array<{ ssml: string; target?: TTSClient }>,
+    signal: AbortSignal,
+  ): Promise<void> => {
+    let next = 0;
+    const workers = Array.from({ length: PRELOAD_SENTENCE_CONCURRENCY }, async () => {
+      while (!signal.aborted) {
+        if (next >= units.length) return;
+        const unit = units[next++];
+        if (!unit) return;
+        await this.preloadSSML(unit.ssml, signal, unit.target);
+      }
+    });
+    await Promise.all(workers);
+  };
+
+  // Pull more single-sentence units from upcoming paragraphs, keeping
+  // tts.next()/tts.prev() paired synchronously (no async gap) and restoring
+  // the current mark so highlighting and page follow do not slip.
+  async #pullSentenceUnits(need: number, signal: AbortSignal): Promise<void> {
+    const window = this.#sentenceWindow;
+    if (!window || signal.aborted) return;
+    const tts = this.#getTts();
+    if (!tts) return;
+    const reading = tts.getLastRange();
+    const rawSsmls: string[] = [];
+    while (window.pending.length < need) {
+      const raw = tts.next();
+      if (!raw) break;
+      rawSsmls.push(raw);
+    }
+    for (let i = 0; i < rawSsmls.length; i++) tts.prev();
+    if (rawSsmls.length) {
+      const last = this.#lastSetMark;
+      if (reading && last && isSameRange(last.range, reading)) {
+        this.#suppressMarkHighlight = true;
+        tts.setMark(last.name);
+        this.#suppressMarkHighlight = false;
+      }
+      const processed = (
+        await Promise.all(rawSsmls.map((raw) => this.#preprocessSSML(raw)))
+      ).filter((x): x is string => !!x);
+      window.pending.push(...(await this.#sentenceUnitsFor(processed)));
+    }
+  }
+
+  // LOCAL CUSTOMIZATION (L261): prime the first SENTENCE_WINDOW_PRIME
+  // sentences across paragraphs (regardless of paragraph boundaries) before
+  // playback starts, so short high-rate dialogue never waits on a synthesis.
+  async #primeSentenceWindow(currentSsml: string, signal: AbortSignal): Promise<void> {
+    const units = await this.#sentenceUnitsFor([currentSsml]);
+    this.#sentenceWindow = { end: 0, index: 0, pending: units };
+    await this.#pullSentenceUnits(SENTENCE_WINDOW_PRIME, signal);
+    const window = this.#sentenceWindow;
+    if (!window || signal.aborted) return;
+    const batch = window.pending.splice(0, SENTENCE_WINDOW_PRIME);
+    await this.#runSentenceBatch(batch, signal);
+    window.end = batch.length;
+  }
+
+  // Called on each new audible sentence: keep at least 3 sentences buffered
+  // ahead of the playhead by refilling 3 at a time (read 1 -> 4-6,
+  // read 3 -> 7-9, ...).
+  #pumpSentenceWindow(signal: AbortSignal): void {
+    const window = this.#sentenceWindow;
+    if (!window || signal.aborted) return;
+    window.index += 1;
+    if (window.end - window.index >= SENTENCE_WINDOW_MIN_AHEAD) return;
+    void (async () => {
+      await this.#pullSentenceUnits(SENTENCE_WINDOW_BATCH, signal);
+      if (signal.aborted || !this.#sentenceWindow) return;
+      const batch = window.pending.splice(0, SENTENCE_WINDOW_BATCH);
+      if (!batch.length) return;
+      window.end += batch.length;
+      await this.#runSentenceBatch(batch, signal);
+    })();
+  }
 
   // Up to about PRELOAD_AHEAD_SEC of a section's opening paragraphs as raw
   // SSML, from a throwaway TTS over a fresh document (never the live one), the
@@ -3746,6 +3846,15 @@ export class TTSController extends EventTarget {
         // A step mode speaks one sentence per utterance, so the engine stops
         // exactly where the sentence does.
         const stepped = !oneTime && this.#stepsBySentence();
+        // LOCAL CUSTOMIZATION (L261): Edge/other non-windowed engines cache
+        // one sentence per request. Prime the first 3 sentences across
+        // paragraphs before the first word is spoken, and refill in batches
+        // of 3 as the playhead advances.
+        const useSentenceWindow =
+          !oneTime &&
+          !this.narrationActive &&
+          !this.ttsClient.getCapabilities().windowedPrefetch &&
+          this.#markNames(ssml).length > 0;
         if (!oneTime) {
           if (!plainText || marks.length === 0) {
             resolve();
@@ -3753,7 +3862,8 @@ export class TTSController extends EventTarget {
           } else {
             this.dispatchSpeakMark(marks[0], undefined, true);
           }
-          await this.preloadSSML(ssml, signal);
+          if (useSentenceWindow) await this.#primeSentenceWindow(ssml, signal);
+          else await this.preloadSSML(ssml, signal);
         }
         if (signal.aborted) return;
         // Paused while the utterance loaded: the engine had nothing to pause
@@ -3777,7 +3887,9 @@ export class TTSController extends EventTarget {
         const preloadNext = () => {
           if (preloadedNext || oneTime || signal.aborted) return;
           preloadedNext = true;
-          void this.preloadNextSSML();
+          // The sentence window already owns preloading for non-windowed
+          // engines; preloadNextSSML would issue duplicate requests.
+          if (!useSentenceWindow) void this.preloadNextSSML();
         };
         // Or once this paragraph is slow to become audible (uncached audio
         // waits on the network; the next paragraphs should not).
@@ -3813,6 +3925,7 @@ export class TTSController extends EventTarget {
             }
             sentenceMark = mark;
             sentenceRange = this.#getTts()?.getLastRange();
+            if (useSentenceWindow) this.#pumpSentenceWindow(signal);
           }
         }
 
@@ -4152,6 +4265,7 @@ export class TTSController extends EventTarget {
   #withdrawPreloads() {
     this.#preloadAbort.abort();
     this.#preloadAbort = new AbortController();
+    this.#sentenceWindow = null;
   }
 
   async stop(handover = false) {
