@@ -435,7 +435,10 @@ export class EdgeSpeechTTS {
     }
   }
 
-  async #fetchEdgeSpeechHttp({ lang, text, voice, rate }: EdgeTTSPayload): Promise<Response> {
+  async #fetchEdgeSpeechHttp(
+    { lang, text, voice, rate }: EdgeTTSPayload,
+    signal?: AbortSignal,
+  ): Promise<Response> {
     const url = getAPIBaseUrl() + '/tts/edge';
 
     const response = await fetchWithAuth(url, {
@@ -449,6 +452,7 @@ export class EdgeSpeechTTS {
         rate,
         lang,
       }),
+      ...(signal && { signal }),
     });
 
     if (!response.ok) {
@@ -458,7 +462,11 @@ export class EdgeSpeechTTS {
     return response;
   }
 
-  async #fetchEdgeSpeechWs({ lang, text, voice, rate }: EdgeTTSPayload): Promise<EdgeSpeechAudio> {
+  async #fetchEdgeSpeechWs(
+    { lang, text, voice, rate }: EdgeTTSPayload,
+    signal?: AbortSignal,
+  ): Promise<EdgeSpeechAudio> {
+    if (signal?.aborted) throw new DOMException('Aborted', 'AbortError');
     const connectId = randomMd5();
     const params = new URLSearchParams({
       ConnectionId: connectId,
@@ -549,7 +557,13 @@ export class EdgeSpeechTTS {
         let settled = false;
         let unlisten: (() => void) | null = null;
         let inactivityTimer: ReturnType<typeof setTimeout> | null = null;
+        // LOCAL CUSTOMIZATION (L259): an aborted synthesis closes its socket
+        // immediately instead of holding a slot until the inactivity watchdog.
+        const onAbort = () => {
+          settle(() => reject(new DOMException('Aborted', 'AbortError')));
+        };
         const cleanup = () => {
+          signal?.removeEventListener('abort', onAbort);
           if (inactivityTimer !== null) clearTimeout(inactivityTimer);
           inactivityTimer = null;
           unlisten?.();
@@ -562,6 +576,7 @@ export class EdgeSpeechTTS {
           cleanup();
           complete();
         };
+        signal?.addEventListener('abort', onAbort, { once: true });
         // Frames stream steadily during synthesis, so prolonged silence means
         // a half-open socket (e.g. a mobile network handover) that will never
         // error or close on its own. Reject so the caller's retry can open a
@@ -852,17 +867,17 @@ export class EdgeSpeechTTS {
     }
   }
 
-  async #fetchEdgeSpeech(payload: EdgeTTSPayload): Promise<EdgeSpeechAudio> {
+  async #fetchEdgeSpeech(payload: EdgeTTSPayload, signal?: AbortSignal): Promise<EdgeSpeechAudio> {
     if (this.protocol === 'https') {
       // The HTTPS proxy streams the audio body and carries word boundaries in
       // the WORD_BOUNDARIES_HEADER response header (see /api/tts/edge route).
-      const response = await this.#fetchEdgeSpeechHttp(payload);
+      const response = await this.#fetchEdgeSpeechHttp(payload, signal);
       return {
         response,
         boundaries: parseWordBoundariesHeader(response.headers.get(WORD_BOUNDARIES_HEADER)),
       };
     } else {
-      return this.#fetchEdgeSpeechWs(payload);
+      return this.#fetchEdgeSpeechWs(payload, signal);
     }
   }
 
@@ -880,6 +895,7 @@ export class EdgeSpeechTTS {
   // both stored results (LRU) and in-flight requests (inflight map).
   async #fetchAndCache(
     payload: EdgeTTSPayload,
+    signal?: AbortSignal,
   ): Promise<{ blob: Blob; boundaries: TTSWordBoundary[] }> {
     const cacheKey = hashTTSPayload(payload);
     const cachedBlob = EdgeSpeechTTS.audioCache.get(cacheKey);
@@ -889,7 +905,7 @@ export class EdgeSpeechTTS {
     const pending = EdgeSpeechTTS.inflight.get(cacheKey);
     if (pending) return pending;
     const promise = (async () => {
-      const { response, boundaries } = await this.#fetchEdgeSpeech(payload);
+      const { response, boundaries } = await this.#fetchEdgeSpeech(payload, signal);
       const arrayBuffer = await response.arrayBuffer();
       const blob = new Blob([arrayBuffer], { type: 'audio/mpeg' });
       EdgeSpeechTTS.audioCache.set(cacheKey, blob);
@@ -910,8 +926,9 @@ export class EdgeSpeechTTS {
   // break replay from cache on Safari.
   async createAudioData(
     payload: EdgeTTSPayload,
+    signal?: AbortSignal,
   ): Promise<{ data: ArrayBuffer; boundaries: TTSWordBoundary[] }> {
-    const { blob, boundaries } = await this.#fetchAndCache(payload);
+    const { blob, boundaries } = await this.#fetchAndCache(payload, signal);
     return { data: await blob.arrayBuffer(), boundaries };
   }
 }

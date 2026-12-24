@@ -130,6 +130,9 @@ export class CachingProvider implements SpeechProvider {
   readonly #recent = new Map<string, SpeechSynthesisResult>();
   // The request behind each in-flight key, for #onImported.
   readonly #inflightReqs = new Map<string, SpeechSynthesisRequest>();
+  // LOCAL CUSTOMIZATION (L259): serialize cache writes so parallel preloads
+  // cannot race inside eviction / SQLite insertion.
+  #writeQueue: Promise<void> = Promise.resolve();
   #recentBytes = 0;
   // Present only for a windowed inner provider: callers feature-detect it to
   // choose windowed prefetch over synthesizing preloads.
@@ -309,12 +312,17 @@ export class CachingProvider implements SpeechProvider {
     }
     const result = await this.#inner.synthesize(req, signal, options);
     this.#remember(key, result);
-    try {
-      await this.#store.put(
+    // A failed write must not poison the queue for subsequent sentences.
+    const write = this.#writeQueue.then(() =>
+      this.#store.put(
         key,
         { audio: result.audio, boundaries: result.boundaries },
         { provider: this.#inner.id, voice: req.voice },
-      );
+      ),
+    );
+    this.#writeQueue = write.catch(() => {});
+    try {
+      await write;
     } catch (err) {
       console.warn('TTS cache write failed; continuing uncached', err);
     }

@@ -17,6 +17,15 @@ import {
   TTSMediaMetadataMode,
   TTSPlayerStyle,
 } from '@/services/tts/types';
+import {
+  getTTSSynthesisConfig,
+  setTTSSynthesisConfig,
+  MAX_REQUEST_TIMEOUT_SEC,
+  MAX_RETRY_COUNT,
+  MIN_REQUEST_TIMEOUT_SEC,
+  MIN_RETRY_COUNT,
+  type TTSSynthesisConfig,
+} from '@/services/tts/synthesisConfig';
 import { getTTSCacheConfig, setTTSCacheConfig } from '@/services/tts/providers/bookCacheStore';
 import { TTSUtils } from '@/services/tts/TTSUtils';
 import { loadVoiceLibrary, type VoiceLibrary } from '@/services/tts/voiceLibrary';
@@ -30,6 +39,7 @@ import {
   SettingsSelect,
   SettingsSwitchRow,
 } from './primitives';
+import NumberInput from './NumberInput';
 import CustomTTSServices from './CustomTTSServices';
 import VoicePlugins from './VoicePlugins';
 import TTSVoicesPage from './TTSVoicesPage';
@@ -113,6 +123,16 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
   const updateTTSCacheConfig = (config: typeof ttsCacheConfig) => {
     setTtsCacheConfigState(config);
     setTTSCacheConfig(config);
+  };
+
+  // LOCAL CUSTOMIZATION (L259): per-request timeout and failure retry count.
+  const [synthesisConfig, setSynthesisConfigState] = useState<TTSSynthesisConfig>(() =>
+    getTTSSynthesisConfig(),
+  );
+
+  const updateSynthesisConfig = (config: TTSSynthesisConfig) => {
+    setSynthesisConfigState(config);
+    setTTSSynthesisConfig(config);
   };
 
   const resetToDefaults = useResetViewSettings();
@@ -400,6 +420,29 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
             ]}
           />
         </SettingsRow>
+      </BoxedList>
+
+      <BoxedList title={_('Synthesis Requests')} data-setting-id='settings.tts.synthesisRequests'>
+        <NumberInput
+          label={_('Request Timeout (sec)')}
+          value={synthesisConfig.requestTimeoutSec}
+          onChange={(value) =>
+            updateSynthesisConfig({ ...synthesisConfig, requestTimeoutSec: value })
+          }
+          min={MIN_REQUEST_TIMEOUT_SEC}
+          max={MAX_REQUEST_TIMEOUT_SEC}
+          step={1}
+          data-setting-id='settings.tts.requestTimeout'
+        />
+        <NumberInput
+          label={_('Failure Retry Count')}
+          value={synthesisConfig.retryCount}
+          onChange={(value) => updateSynthesisConfig({ ...synthesisConfig, retryCount: value })}
+          min={MIN_RETRY_COUNT}
+          max={MAX_RETRY_COUNT}
+          step={1}
+          data-setting-id='settings.tts.retryCount'
+        />
       </BoxedList>
 
       <BoxedList title={_('Audio Cache')} data-setting-id='settings.tts.audioCache'>

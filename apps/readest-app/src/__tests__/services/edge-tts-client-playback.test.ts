@@ -340,7 +340,7 @@ describe('EdgeTTSClient Web Audio playback', () => {
     await done;
 
     const calls = controller.dispatchSpeakMark.mock.calls;
-    expect(calls.map(([mark, , hasWords]) => [mark.name, hasWords])).toEqual([
+    expect(calls.map(([mark, , , hasWords]) => [mark.name, hasWords])).toEqual([
       ['0', true],
       ['1', false],
     ]);

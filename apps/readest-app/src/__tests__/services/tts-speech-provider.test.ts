@@ -78,6 +78,7 @@ describe('EdgeSpeechProvider', () => {
     );
     expect(h.createAudioData).toHaveBeenCalledWith(
       expect.objectContaining({ rate: 1.0, pitch: 1.2, text: 'hello world' }),
+      expect.any(AbortSignal),
     );
   });
 

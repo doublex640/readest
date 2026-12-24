@@ -9,9 +9,9 @@ type MockAudioData = {
   data: ArrayBuffer;
   boundaries: Array<{ offset: number; duration: number; text: string }>;
 };
-let createAudioDataBehavior = vi.fn<() => Promise<MockAudioData>>(() =>
-  Promise.resolve({ data: new ArrayBuffer(8), boundaries: [] }),
-);
+let createAudioDataBehavior = vi.fn<
+  (payload?: unknown, signal?: AbortSignal) => Promise<MockAudioData>
+>(() => Promise.resolve({ data: new ArrayBuffer(8), boundaries: [] }));
 let parsedMarks: Array<{ name: string; text: string; language: string }> = [];
 
 // --- Mocks ---
@@ -27,7 +27,9 @@ vi.mock('@/libs/edgeTTS', () => {
     EdgeSpeechTTS: class MockEdgeSpeechTTS {
       static voices = voices;
       create = vi.fn().mockImplementation(() => createBehavior());
-      createAudioData = vi.fn().mockImplementation(() => createAudioDataBehavior());
+      createAudioData = vi
+        .fn()
+        .mockImplementation((payload, signal) => createAudioDataBehavior(payload, signal));
     },
     EDGE_TTS_PROTOCOL: 'wss',
   };
@@ -89,6 +91,7 @@ describe('EdgeTTSClient', () => {
   afterEach(() => {
     vi.useRealTimers();
     vi.restoreAllMocks();
+    vi.unstubAllGlobals();
   });
 
   describe('constructor', () => {
@@ -448,7 +451,7 @@ describe('EdgeTTSClient', () => {
       }
     };
 
-    test('retries createAudioData up to 3 times when preload fails', async () => {
+    test('retries createAudioData up to 4 times (default 3 retries) when preload fails', async () => {
       await client.init();
       parsedMarks = [{ name: 'mark-0', text: 'hello', language: 'en' }];
       createAudioDataBehavior = vi.fn(() => Promise.reject(new Error('network error')));
@@ -458,7 +461,7 @@ describe('EdgeTTSClient', () => {
       await vi.runAllTimersAsync();
       await preload;
 
-      expect(createAudioDataBehavior).toHaveBeenCalledTimes(3);
+      expect(createAudioDataBehavior).toHaveBeenCalledTimes(4);
     });
 
     test('does not retry when the first preload attempt succeeds', async () => {
@@ -511,6 +514,67 @@ describe('EdgeTTSClient', () => {
       await consumePreload(client, controller.signal);
 
       expect(createAudioDataBehavior).toHaveBeenCalledTimes(1);
+    });
+
+    test('preloads short sentences with bounded parallelism', async () => {
+      await client.init();
+      parsedMarks = Array.from({ length: 6 }, (_, i) => ({
+        name: `mark-${i}`,
+        text: `short ${i}`,
+        language: 'en',
+      }));
+      let inFlight = 0;
+      let maxInFlight = 0;
+      createAudioDataBehavior = vi.fn(
+        () =>
+          new Promise<MockAudioData>((resolve) => {
+            inFlight++;
+            maxInFlight = Math.max(maxInFlight, inFlight);
+            setTimeout(() => {
+              inFlight--;
+              resolve({ data: new ArrayBuffer(8), boundaries: [] });
+            }, 20);
+          }),
+      );
+
+      await consumePreload(client, new AbortController().signal);
+      await vi.waitFor(() => expect(createAudioDataBehavior).toHaveBeenCalledTimes(6));
+
+      expect(maxInFlight).toBeGreaterThanOrEqual(2);
+      expect(maxInFlight).toBeLessThanOrEqual(3);
+    });
+
+    test('aborts an in-flight request on the configured timeout', async () => {
+      const store = new Map<string, string>();
+      vi.stubGlobal('localStorage', {
+        getItem: (k: string) => store.get(k) ?? null,
+        setItem: (k: string, v: string) => store.set(k, v),
+        removeItem: (k: string) => store.delete(k),
+      });
+      const { setTTSSynthesisConfig } = await import('@/services/tts/synthesisConfig');
+      setTTSSynthesisConfig({ requestTimeoutSec: 1, retryCount: 1 });
+
+      await client.init();
+      parsedMarks = [{ name: 'mark-0', text: 'hello', language: 'en' }];
+      const seenSignals: AbortSignal[] = [];
+      createAudioDataBehavior = vi.fn(
+        (_payload?: unknown, signal?: AbortSignal) =>
+          new Promise<MockAudioData>((_resolve, reject) => {
+            if (signal) seenSignals.push(signal);
+            signal?.addEventListener('abort', () =>
+              reject(new DOMException('Aborted', 'AbortError')),
+            );
+          }),
+      );
+
+      vi.useFakeTimers();
+      const preload = consumePreload(client, new AbortController().signal);
+      await vi.runAllTimersAsync();
+      await preload;
+
+      expect(createAudioDataBehavior).toHaveBeenCalledTimes(2);
+      expect(seenSignals).toHaveLength(2);
+      expect(seenSignals.every((s) => s.aborted)).toBe(true);
     });
   });
 

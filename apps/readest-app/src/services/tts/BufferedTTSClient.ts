@@ -31,6 +31,7 @@ import {
   recordProvisionalDuration,
 } from './ttsDuration';
 import { CachingProvider } from './providers/cache';
+import { getTTSSynthesisConfig } from './synthesisConfig';
 import {
   SpeechProvider,
   SpeechSynthesisFatalError,
@@ -77,6 +78,11 @@ const PREFETCH_AHEAD_MARKS = 32;
 const PREFETCH_AHEAD_SEC = 180;
 const PRELOAD_AHEAD_SEC = 60;
 const MAX_PREPARED_CHUNKS = 8;
+// LOCAL CUSTOMIZATION (L259): bounded parallel synthesis for non-windowed
+// providers. Edge TTS opens a fresh WebSocket per sentence, so serial
+// preloads fall behind short sentences at 1.5-2x playback; the playback
+// scheduler pauses new preload dispatches while it waits on a synthesis.
+const PRELOAD_PARALLEL = 3;
 
 interface PreparedChunk {
   buffer: TTSAudioBuffer;
@@ -172,6 +178,11 @@ export class BufferedTTSClient implements TTSClient {
   #preparedChunks = new Map<string, Promise<PreparedChunk>>();
   // The prepared key of the playing paragraph's first sentence: no longer ahead.
   #playingParagraphKey: string | null = null;
+  // LOCAL CUSTOMIZATION (L259): foreground playback takes precedence over
+  // background preloads. While a scheduler synthesis is in flight, workers
+  // wait before dispatching new requests rather than competing for sockets.
+  #preloadPaused = false;
+  #preloadWakers = new Set<() => void>();
 
   constructor(
     provider: SpeechProvider,
@@ -206,18 +217,31 @@ export class BufferedTTSClient implements TTSClient {
     text: string,
     voiceId: string,
     signal: AbortSignal,
-    maxAttempts = 3,
+    maxAttempts = getTTSSynthesisConfig().retryCount + 1,
     refresh = false,
   ): Promise<{ data: ArrayBuffer; boundaries: TTSWordBoundary[] } | undefined> => {
+    const timeoutMs = getTTSSynthesisConfig().requestTimeoutSec * 1000;
     let lastError: unknown;
     for (let attempt = 1; attempt <= maxAttempts; attempt++) {
       if (signal.aborted) return undefined;
+      // LOCAL CUSTOMIZATION (L259): a dedicated controller per attempt feeds
+      // both the caller's signal and the configured timeout. Reusing the
+      // caller's signal for the timeout would also abort a finished tauriFetch
+      // request (unhandled rejection, see openaiCompatible.ts).
+      const attemptController = new AbortController();
+      let timedOut = false;
+      const timer = setTimeout(() => {
+        timedOut = true;
+        attemptController.abort();
+      }, timeoutMs);
+      const onAbort = () => attemptController.abort();
+      signal.addEventListener('abort', onAbort, { once: true });
       try {
         // Rate is deliberately absent from the request: the provider
         // synthesizes at rate 1.0 and playout applies the playback rate.
         const { audio, boundaries } = await this.provider.synthesize(
           { lang, text, voice: voiceId, pitch: this.#pitch, ...(refresh ? { refresh } : {}) },
-          signal,
+          attemptController.signal,
         );
         return { data: audio, boundaries };
       } catch (err) {
@@ -225,14 +249,48 @@ export class BufferedTTSClient implements TTSClient {
         if (err instanceof SpeechSynthesisFatalError) throw err;
         // Stopped on purpose (stop, seek, voice change): not a failure.
         if (signal.aborted) return undefined;
-        lastError = err;
-        console.warn(`TTS synthesis attempt ${attempt}/${maxAttempts} failed`, err);
+        lastError = timedOut
+          ? new Error(`TTS synthesis timed out after ${timeoutMs / 1000}s`)
+          : err;
+        console.warn(`TTS synthesis attempt ${attempt}/${maxAttempts} failed`, lastError);
         if (attempt < maxAttempts && !signal.aborted) {
           await new Promise((resolve) => setTimeout(resolve, 200 * attempt));
         }
+      } finally {
+        clearTimeout(timer);
+        signal.removeEventListener('abort', onAbort);
       }
     }
     throw lastError;
+  };
+
+  #pausePreload = () => {
+    this.#preloadPaused = true;
+  };
+
+  #resumePreload = () => {
+    this.#preloadPaused = false;
+    const wakers = [...this.#preloadWakers];
+    this.#preloadWakers.clear();
+    for (const wake of wakers) wake();
+  };
+
+  #waitForPreloadSlot = async (signal: AbortSignal): Promise<boolean> => {
+    if (signal.aborted) return false;
+    if (!this.#preloadPaused) return true;
+    await new Promise<void>((resolve) => {
+      const wake = () => {
+        signal.removeEventListener('abort', onAbort);
+        resolve();
+      };
+      const onAbort = () => {
+        this.#preloadWakers.delete(wake);
+        resolve();
+      };
+      this.#preloadWakers.add(wake);
+      signal.addEventListener('abort', onAbort, { once: true });
+    });
+    return !signal.aborted;
   };
 
   #recordDurations = (
@@ -479,44 +537,43 @@ export class BufferedTTSClient implements TTSClient {
       yield { code: 'end', message: 'Preload finished' } as TTSMessageEvent;
       return;
     }
-    // Fetch the first couple of marks immediately and the rest in the
-    // background; the provider's in-flight dedup keeps this from racing
-    // duplicate requests against the playback scheduler.
-    const maxImmediate = 2;
-    for (let i = 0; i < Math.min(maxImmediate, marks.length); i++) {
-      if (signal.aborted) break;
-      const mark = marks[i]!;
+    // LOCAL CUSTOMIZATION (L259): bounded parallel preloads for short
+    // sentences. The first couple of marks are dispatched together before
+    // playback starts; the rest are filled by a worker pool that yields to
+    // the foreground scheduler. CachingProvider's in-flight dedup keeps
+    // preloads and playback from issuing duplicate requests.
+    const maxImmediate = Math.min(PRELOAD_PARALLEL, 2);
+    const preloadOne = async (index: number): Promise<void> => {
+      if (signal.aborted) return;
+      const mark = marks[index]!;
       const voiceId = await this.#voiceForMark(mark);
-      this.#currentVoiceId = voiceId;
+      if (index === 0) this.#currentVoiceId = voiceId;
       try {
         const audio = await this.#synthesizeWithRetry(mark.language, mark.text, voiceId, signal);
         if (audio) this.#recordDurations(voiceId, mark.text, audio.boundaries);
-        if (audio && i === 0 && !signal.aborted) {
+        if (audio && index === 0 && !signal.aborted) {
           const req = { lang: mark.language, text: mark.text, voice: voiceId, pitch: this.#pitch };
           this.#prepareAhead(req, audio.data);
         }
       } catch (err) {
-        console.warn('Error preloading mark', i, err);
+        console.warn('Error preloading mark', index, err);
       }
-    }
+    };
+
+    await Promise.all(
+      Array.from({ length: Math.min(maxImmediate, marks.length) }, (_, i) => preloadOne(i)),
+    );
     if (marks.length > maxImmediate) {
-      (async () => {
-        for (let i = maxImmediate; i < marks.length; i++) {
-          const mark = marks[i]!;
-          try {
-            if (signal.aborted) break;
-            const voiceId = await this.#voiceForMark(mark);
-            const audio = await this.#synthesizeWithRetry(
-              mark.language,
-              mark.text,
-              voiceId,
-              signal,
-            );
-            if (audio) this.#recordDurations(voiceId, mark.text, audio.boundaries);
-          } catch (err) {
-            console.warn('Error preloading mark (bg)', i, err);
+      void (async () => {
+        let next = maxImmediate;
+        const workers = Array.from({ length: PRELOAD_PARALLEL }, async () => {
+          while (!signal.aborted) {
+            if (!(await this.#waitForPreloadSlot(signal))) return;
+            if (signal.aborted || next >= marks.length) return;
+            await preloadOne(next++);
           }
-        }
+        });
+        await Promise.all(workers);
       })();
     }
 
@@ -555,6 +612,10 @@ export class BufferedTTSClient implements TTSClient {
         };
         if (index === 0) this.#playingParagraphKey = this.#preparedKey(req, rate);
         let audio: { data: ArrayBuffer; boundaries: TTSWordBoundary[] } | undefined;
+        // LOCAL CUSTOMIZATION (L259): block new background preload dispatches
+        // while the foreground scheduler waits on a synthesis, so prefetch
+        // bursts cannot starve the sentence the reader is about to hear.
+        this.#pausePreload();
         try {
           audio = await this.#synthesizeWithRetry(mark.language, mark.text, voiceId, signal);
         } catch (error) {
@@ -587,6 +648,8 @@ export class BufferedTTSClient implements TTSClient {
           console.warn('TTS skipping unreachable sentence:', mark.text, message);
           queue.push({ kind: 'chunk-skip', markName: mark.name });
           continue;
+        } finally {
+          this.#resumePreload();
         }
         if (!audio || signal.aborted || this.#activeGeneration !== generation) return;
         this.#consecutiveSkips = 0;
