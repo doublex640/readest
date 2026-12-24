@@ -3654,7 +3654,64 @@ describe('TTSController', () => {
       expect(syncOps.indexOf('next')).toBeLessThan(syncOps.indexOf('prev'));
     });
 
-    test('refills 4-6 on sentence 1 and 7-9 on sentence 3', async () => {
+    test('fills continuously up to 9 sentences ahead and tops up per freed slot', async () => {
+      const lines = Array.from({ length: 12 }, (_, i) => `第${i + 1}句。`);
+      await controller.init();
+      await controller.initViewTTS(0);
+      let cursor = 0;
+      mockView.tts = {
+        next: vi.fn(() => (cursor + 1 < lines.length ? para(lines[++cursor]!) : undefined)),
+        prev: vi.fn(() => {
+          if (cursor > 0) cursor -= 1;
+        }),
+        doc: {},
+        getLastRange: vi.fn(() => new Range()),
+      } as unknown as FoliateView['tts'];
+      const log: string[] = [];
+      const preloaded: string[] = [];
+      const wordOf = (ssml: string) => ssml.match(/第\d+句/)?.[0] ?? '?';
+      let played = 0;
+      let threePlayed!: () => void;
+      const threePlayedPromise = new Promise<void>((resolve) => (threePlayed = resolve));
+      vi.mocked(controller.ttsClient.speak).mockImplementation(
+        (ssml: string, _signal: AbortSignal, preload?: boolean) => {
+          if (preload) {
+            const word = wordOf(ssml);
+            preloaded.push(word);
+            log.push(`preload-start:${word}`);
+            return (async function* () {
+              await new Promise((r) => setTimeout(r, 10));
+              log.push(`preload-end:${word}`);
+            })();
+          }
+          return (async function* () {
+            log.push(`play:${wordOf(ssml)}`);
+            yield { code: 'boundary', mark: '0' };
+            await new Promise((r) => setTimeout(r, 70));
+            played++;
+            if (played === 3) threePlayed();
+            yield { code: 'end' };
+          })();
+        },
+      );
+
+      await controller.speak(para(lines[0]!));
+      await threePlayedPromise;
+      await new Promise((r) => setTimeout(r, 80));
+
+      const at = (entry: string) => log.indexOf(entry);
+      // Continuous: 7-9 start as soon as 4-6 free their slots, while sentence
+      // 1 is still sounding (the old playhead threshold waited for sentence 3).
+      expect(at('preload-start:第4句')).toBeGreaterThan(at('preload-end:第3句'));
+      expect(at('preload-start:第7句')).toBeLessThan(at('play:第2句'));
+      // Max 9 ahead: while sentence 1 sounds nothing past sentence 10
+      // (1 playing + 9 ahead) is requested; 11 waits for sentence 2 to start.
+      expect(at('preload-start:第10句')).toBeLessThan(at('play:第2句'));
+      expect(at('preload-start:第11句')).toBeGreaterThan(at('play:第2句'));
+      expect(preloaded).toEqual(Array.from({ length: 12 }, (_, i) => `第${i + 1}句`));
+    });
+
+    test('starts the next queued sentence as soon as any preload slot frees', async () => {
       const lines = Array.from({ length: 9 }, (_, i) => `第${i + 1}句。`);
       await controller.init();
       await controller.initViewTTS(0);
@@ -3662,35 +3719,46 @@ describe('TTSController', () => {
       mockView.tts = {
         next: vi.fn(() => (cursor + 1 < lines.length ? para(lines[++cursor]!) : undefined)),
         prev: vi.fn(() => {
-          cursor--;
+          if (cursor > 0) cursor -= 1;
         }),
         doc: {},
         getLastRange: vi.fn(() => new Range()),
       } as unknown as FoliateView['tts'];
-      const preloads: string[] = [];
+      const log: string[] = [];
+      const slow = new Set(['第5句', '第6句']);
+      const wordOf = (ssml: string) => ssml.match(/第\d+句/)?.[0] ?? '?';
+      let active = 0;
+      let peak = 0;
       vi.mocked(controller.ttsClient.speak).mockImplementation(
         (ssml: string, _signal: AbortSignal, preload?: boolean) => {
           if (preload) {
-            preloads.push(ssml);
+            const word = wordOf(ssml);
+            log.push(`start:${word}`);
+            active++;
+            peak = Math.max(peak, active);
             return (async function* () {
-              await new Promise((r) => setTimeout(r, 5));
+              await new Promise((r) => setTimeout(r, slow.has(word) ? 140 : 10));
+              active--;
+              log.push(`end:${word}`);
             })();
           }
           return (async function* () {
             yield { code: 'boundary', mark: '0' };
-            yield { code: 'boundary', mark: '1' };
-            yield { code: 'boundary', mark: '2' };
+            await new Promise((r) => setTimeout(r, 400));
             yield { code: 'end' };
           })();
         },
       );
 
       await controller.speak(para(lines[0]!));
-      await new Promise((r) => setTimeout(r, 120));
+      await new Promise((r) => setTimeout(r, 220));
 
-      expect(preloads.map((ssml) => ssml.match(/第\d+句/)?.[0])).toEqual(
-        Array.from({ length: 9 }, (_, i) => `第${i + 1}句`),
-      );
+      // 4 finishes early and frees its slot; 7 starts immediately while 5/6
+      // are still in flight (no wait for the whole batch to finish).
+      expect(log.indexOf('start:第7句')).toBeGreaterThan(log.indexOf('end:第4句'));
+      expect(log.indexOf('start:第7句')).toBeLessThan(log.indexOf('end:第5句'));
+      expect(log.indexOf('start:第7句')).toBeLessThan(log.indexOf('end:第6句'));
+      expect(peak).toBeLessThanOrEqual(3);
     });
 
     test('keeps the window rolling across paragraph handovers at speed', async () => {
@@ -3744,7 +3812,7 @@ describe('TTSController', () => {
             active++;
             peak = Math.max(peak, active);
             return (async function* () {
-              await new Promise((r) => setTimeout(r, 25));
+              await new Promise((r) => setTimeout(r, 20));
               active--;
               if (signal.aborted) {
                 aborted.push(word);
@@ -3762,7 +3830,7 @@ describe('TTSController', () => {
               const word = wordOf(part);
               log.push(`play:${word}`);
               yield { code: 'boundary', mark };
-              await new Promise((r) => setTimeout(r, 40));
+              await new Promise((r) => setTimeout(r, 80));
               played++;
               if (played === 9) allPlayed();
             }
@@ -3782,14 +3850,12 @@ describe('TTSController', () => {
       expect(peak).toBeLessThanOrEqual(3);
       expect(peak).toBeGreaterThanOrEqual(2);
 
-      // 4-6 are dispatched while sentence 1 is sounding; 7-9 while sentence 3
-      // is sounding; 5 and 8 have finished caching before their turn.
+      // 4-9 are dispatched continuously while sentence 1 is still sounding
+      // (no gap waiting for sentence 3); 5 and 8 finish before their turn.
       const at = (entry: string) => log.indexOf(entry);
       expect(at('play:第1句')).toBeGreaterThanOrEqual(0);
-      expect(at('preload-start:第4句')).toBeGreaterThan(at('play:第1句'));
-      expect(at('preload-start:第6句')).toBeLessThan(at('play:第2句'));
-      expect(at('preload-start:第7句')).toBeGreaterThan(at('play:第3句'));
-      expect(at('preload-end:第7句')).toBeLessThan(at('play:第4句'));
+      expect(at('preload-start:第4句')).toBeGreaterThan(at('preload-end:第3句'));
+      expect(at('preload-start:第9句')).toBeLessThan(at('play:第2句'));
       expect(finished.has('第5句'), 'sentence 5 cached before it starts').toBe(true);
       expect(at('preload-end:第5句')).toBeLessThan(at('play:第5句'));
       expect(finished.has('第8句'), 'sentence 8 cached before it starts').toBe(true);

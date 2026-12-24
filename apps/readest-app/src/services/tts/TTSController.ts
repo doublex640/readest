@@ -145,7 +145,12 @@ const PRELOAD_SENTENCE_CONCURRENCY = 3;
 // fewer than 4 sentences remain ahead of the playhead.
 const SENTENCE_WINDOW_PRIME = 3;
 const SENTENCE_WINDOW_BATCH = 3;
-const SENTENCE_WINDOW_MIN_AHEAD = 4;
+// LOCAL CUSTOMIZATION (L261c): continuous slot-based preload. The window is
+// kept filled up to this many sentences ahead of the playhead; as soon as a
+// preload slot frees it takes the next sentence (no batch-barrier or
+// playhead-threshold idle gap), and the playhead advancing frees one unit of
+// headroom for the next.
+const SENTENCE_WINDOW_MAX_AHEAD = 9;
 
 // LOCAL CUSTOMIZATION (L261): one preloaded single-sentence unit.
 interface SentenceUnit {
@@ -3287,17 +3292,27 @@ export class TTSController extends EventTarget {
     if (preloadSignal.aborted || this.#sentenceWindow !== window) return;
     const batch = window.pending.splice(0, SENTENCE_WINDOW_PRIME);
     await Promise.all(this.#enqueueSentenceUnits(window, batch));
+    // Continuous top-up: the next sentences start as soon as the primed
+    // ones finish, without waiting for a playback boundary.
+    if (!preloadSignal.aborted && this.#sentenceWindow === window) {
+      this.#scheduleSentenceFill(window);
+    }
   }
 
-  // Called on each new audible sentence. Serialized through `pumpChain` so
-  // boundaries arriving while a refill is still pulling paragraphs cannot
-  // double-pull or over-schedule; refills until at least
-  // SENTENCE_WINDOW_MIN_AHEAD sentences are scheduled ahead of the playhead.
+  // Called on each new audible sentence: the playhead advancing frees one
+  // unit of headroom, so top the window back up. Serialized through
+  // `pumpChain` so concurrent boundaries/completions cannot double-pull or
+  // over-schedule; refills until SENTENCE_WINDOW_MAX_AHEAD sentences are
+  // scheduled ahead of the playhead.
   #pumpSentenceWindow(signal: AbortSignal): void {
     const window = this.#sentenceWindow;
     if (!window || signal.aborted) return;
     window.played += 1;
-    if (window.scheduled - window.played >= SENTENCE_WINDOW_MIN_AHEAD) return;
+    this.#scheduleSentenceFill(window);
+  }
+
+  #scheduleSentenceFill(window: SentenceWindow): void {
+    if (window.scheduled - window.played >= SENTENCE_WINDOW_MAX_AHEAD) return;
     window.pumpChain = window.pumpChain
       .then(() => this.#refillSentenceWindow(window))
       .catch((err) => console.warn('Sentence window refill failed', err));
@@ -3305,14 +3320,12 @@ export class TTSController extends EventTarget {
 
   async #refillSentenceWindow(window: SentenceWindow): Promise<void> {
     const signal = window.controller.signal;
-    while (
-      !signal.aborted &&
-      this.#sentenceWindow === window &&
-      window.scheduled - window.played < SENTENCE_WINDOW_MIN_AHEAD
-    ) {
-      await this.#pullSentenceUnits(window, SENTENCE_WINDOW_BATCH, signal);
+    while (!signal.aborted && this.#sentenceWindow === window) {
+      const deficit = SENTENCE_WINDOW_MAX_AHEAD - (window.scheduled - window.played);
+      if (deficit <= 0) return;
+      await this.#pullSentenceUnits(window, Math.min(deficit, SENTENCE_WINDOW_BATCH), signal);
       if (signal.aborted || this.#sentenceWindow !== window) return;
-      const batch = window.pending.splice(0, SENTENCE_WINDOW_BATCH);
+      const batch = window.pending.splice(0, deficit);
       if (!batch.length) return;
       this.#enqueueSentenceUnits(window, batch);
     }
