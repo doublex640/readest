@@ -542,7 +542,10 @@ export class BufferedTTSClient implements TTSClient {
     // playback starts; the rest are filled by a worker pool that yields to
     // the foreground scheduler. CachingProvider's in-flight dedup keeps
     // preloads and playback from issuing duplicate requests.
-    const maxImmediate = Math.min(PRELOAD_PARALLEL, 2);
+    // LOCAL CUSTOMIZATION (L259b): dispatch the whole worker width before
+    // playback starts, so short sentences enter the cache at full concurrency
+    // from the very first paragraph (overall limit stays PRELOAD_PARALLEL).
+    const maxImmediate = Math.min(PRELOAD_PARALLEL, 3);
     const preloadOne = async (index: number): Promise<void> => {
       if (signal.aborted) return;
       const mark = marks[index]!;
