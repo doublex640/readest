@@ -3692,6 +3692,168 @@ describe('TTSController', () => {
         Array.from({ length: 9 }, (_, i) => `第${i + 1}句`),
       );
     });
+
+    test('keeps the window rolling across paragraph handovers at speed', async () => {
+      // Nine sentences over eight paragraphs (first has two marks): the short-
+      // paragraph, fast-playback case where _5 stalled on sentences 5 and 8.
+      const paraMany = (texts: string[]) =>
+        `<speak xml:lang="zh-CN">${texts.map((t, i) => `<mark name="${i}"/>${t}`).join('')}</speak>`;
+      const blocks = [
+        paraMany(['第1句。', '第2句。']),
+        para('第3句。'),
+        para('第4句。'),
+        para('第5句。'),
+        para('第6句。'),
+        para('第7句。'),
+        para('第8句。'),
+        para('第9句。'),
+      ];
+      await controller.init();
+      await controller.initViewTTS(0);
+      let cursor = 0;
+      mockView.tts = {
+        next: vi.fn(() => {
+          if (cursor + 1 >= blocks.length) return undefined;
+          cursor += 1;
+          return blocks[cursor]!;
+        }),
+        prev: vi.fn(() => {
+          if (cursor > 0) cursor -= 1;
+        }),
+        doc: {},
+        getLastRange: vi.fn(() => new Range()),
+      } as unknown as FoliateView['tts'];
+
+      const log: string[] = [];
+      const preloaded: string[] = [];
+      const finished = new Set<string>();
+      const aborted: string[] = [];
+      let active = 0;
+      let peak = 0;
+      const wordOf = (ssml: string) => ssml.match(/第\d+句/)?.[0] ?? '?';
+      let played = 0;
+      let allPlayed!: () => void;
+      const allPlayedPromise = new Promise<void>((resolve) => (allPlayed = resolve));
+
+      vi.mocked(controller.ttsClient.speak).mockImplementation(
+        (ssml: string, signal: AbortSignal, preload?: boolean) => {
+          if (preload) {
+            const word = wordOf(ssml);
+            preloaded.push(word);
+            log.push(`preload-start:${word}`);
+            active++;
+            peak = Math.max(peak, active);
+            return (async function* () {
+              await new Promise((r) => setTimeout(r, 25));
+              active--;
+              if (signal.aborted) {
+                aborted.push(word);
+                log.push(`preload-aborted:${word}`);
+              } else {
+                finished.add(word);
+                log.push(`preload-end:${word}`);
+              }
+            })();
+          }
+          return (async function* () {
+            const parts = ssml.split(/(?=<mark name=")/).slice(1);
+            for (const part of parts) {
+              const mark = /^<mark name="([^"]+)"/.exec(part)?.[1];
+              const word = wordOf(part);
+              log.push(`play:${word}`);
+              yield { code: 'boundary', mark };
+              await new Promise((r) => setTimeout(r, 40));
+              played++;
+              if (played === 9) allPlayed();
+            }
+            yield { code: 'end' };
+          })();
+        },
+      );
+
+      await controller.speak(blocks[0]!);
+      await allPlayedPromise;
+      await new Promise((r) => setTimeout(r, 5));
+
+      // Every sentence requested exactly once, in reading order, with no
+      // request aborted by a paragraph handover.
+      expect(preloaded).toEqual(Array.from({ length: 9 }, (_, i) => `第${i + 1}句`));
+      expect(aborted).toEqual([]);
+      expect(peak).toBeLessThanOrEqual(3);
+      expect(peak).toBeGreaterThanOrEqual(2);
+
+      // 4-6 are dispatched while sentence 1 is sounding; 7-9 while sentence 3
+      // is sounding; 5 and 8 have finished caching before their turn.
+      const at = (entry: string) => log.indexOf(entry);
+      expect(at('play:第1句')).toBeGreaterThanOrEqual(0);
+      expect(at('preload-start:第4句')).toBeGreaterThan(at('play:第1句'));
+      expect(at('preload-start:第6句')).toBeLessThan(at('play:第2句'));
+      expect(at('preload-start:第7句')).toBeGreaterThan(at('play:第3句'));
+      expect(at('preload-end:第7句')).toBeLessThan(at('play:第4句'));
+      expect(finished.has('第5句'), 'sentence 5 cached before it starts').toBe(true);
+      expect(at('preload-end:第5句')).toBeLessThan(at('play:第5句'));
+      expect(finished.has('第8句'), 'sentence 8 cached before it starts').toBe(true);
+      expect(at('preload-end:第8句')).toBeLessThan(at('play:第8句'));
+    });
+
+    test('background preloads survive paragraph handovers', async () => {
+      // A paragraph handover aborts the per-utterance speak signal; the
+      // window's own preloads must keep running across it or short paragraphs
+      // at speed keep dropping the next 3 sentences mid-request.
+      const blocks = ['第1句。', '第2句。', '第3句。', '第4句。', '第5句。', '第6句。'].map(para);
+      await controller.init();
+      await controller.initViewTTS(0);
+      let cursor = 0;
+      mockView.tts = {
+        next: vi.fn(() => {
+          if (cursor + 1 >= blocks.length) return undefined;
+          cursor += 1;
+          return blocks[cursor]!;
+        }),
+        prev: vi.fn(() => {
+          if (cursor > 0) cursor -= 1;
+        }),
+        doc: {},
+        getLastRange: vi.fn(() => new Range()),
+      } as unknown as FoliateView['tts'];
+      const wordOf = (ssml: string) => ssml.match(/第\d+句/)?.[0] ?? '?';
+      const aborted: string[] = [];
+      const finished = new Set<string>();
+      let played = 0;
+      let allPlayed!: () => void;
+      const allPlayedPromise = new Promise<void>((resolve) => (allPlayed = resolve));
+      vi.mocked(controller.ttsClient.speak).mockImplementation(
+        (ssml: string, signal: AbortSignal, preload?: boolean) => {
+          if (preload) {
+            const word = wordOf(ssml);
+            return (async function* () {
+              // Longer than a whole paragraph of playback at speed: the
+              // request is still in flight when the paragraph hands over.
+              await new Promise((r) => setTimeout(r, 150));
+              if (signal.aborted) aborted.push(word);
+              else finished.add(word);
+            })();
+          }
+          return (async function* () {
+            yield { code: 'boundary', mark: '0' };
+            await new Promise((r) => setTimeout(r, 25));
+            played++;
+            if (played === 6) allPlayed();
+            yield { code: 'end' };
+          })();
+        },
+      );
+
+      await controller.speak(blocks[0]!);
+      await allPlayedPromise;
+      // Wait past the remaining preload latency.
+      await new Promise((r) => setTimeout(r, 400));
+
+      expect(aborted).toEqual([]);
+      expect([...finished].sort()).toEqual(
+        ['第1句', '第2句', '第3句', '第4句', '第5句', '第6句'].sort(),
+      );
+    });
   });
 
   describe('extends EventTarget', () => {

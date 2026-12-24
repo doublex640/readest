@@ -146,6 +146,31 @@ const PRELOAD_SENTENCE_CONCURRENCY = 3;
 const SENTENCE_WINDOW_PRIME = 3;
 const SENTENCE_WINDOW_BATCH = 3;
 const SENTENCE_WINDOW_MIN_AHEAD = 4;
+
+// LOCAL CUSTOMIZATION (L261): one preloaded single-sentence unit.
+interface SentenceUnit {
+  ssml: string;
+  target?: TTSClient;
+}
+
+// LOCAL CUSTOMIZATION (L261): rolling global sentence window, independent of
+// paragraph boundaries. `scheduled` counts units handed to the preload pool
+// (prime + refills), `played` the audible sentence boundaries heard, `scanned`
+// the consecutive blocks right after the live foliate cursor already pulled
+// into `pending`/`scheduled` (a later pull skips them instead of duplicating
+// them). `controller` is the window's own abort scope: it survives paragraph
+// handovers (whose per-utterance signal is aborted on every handover) and is
+// aborted only on stop, navigation or a section change.
+interface SentenceWindow {
+  played: number;
+  scheduled: number;
+  scanned: number;
+  pending: SentenceUnit[];
+  queue: Array<{ unit: SentenceUnit; resolve: () => void }>;
+  active: number;
+  controller: AbortController;
+  pumpChain: Promise<void>;
+}
 // Preload the next paragraphs this long after a paragraph starts at the latest.
 const PRELOAD_NEXT_AFTER_MS = 500;
 // A wait for first audio shorter than this is an engine's ordinary start (a
@@ -457,14 +482,8 @@ export class TTSController extends EventTarget {
   // until it aborts, so a voice change or stop must withdraw them.
   #preloadAbort = new AbortController();
   // LOCAL CUSTOMIZATION (L261): rolling global sentence window, independent
-  // of paragraph boundaries. `end` is the last sentence requested, `index`
-  // the 1-based sentence being read, `pending` the preprocessed single-mark
-  // SSML units already pulled from upcoming paragraphs.
-  #sentenceWindow: {
-    end: number;
-    index: number;
-    pending: Array<{ ssml: string; target?: TTSClient }>;
-  } | null = null;
+  // of paragraph boundaries (see SentenceWindow).
+  #sentenceWindow: SentenceWindow | null = null;
   #ttsDoc: Document | null = null;
   // Bumped whenever a different document is read: the lyric sheet's identity,
   // since a section read in chunks changes document but not section index.
@@ -1479,8 +1498,10 @@ export class TTSController extends EventTarget {
     }
 
     // Entering a section: drop any highlight left behind in the views that
-    // are still rendering the outgoing section.
+    // are still rendering the outgoing section, and invalidate the rolling
+    // sentence window (its units belong to the old section's TTS instance).
     this.#clearAllHighlights();
+    this.#clearSentenceWindow();
 
     this.#setSectionIndex(sectionIndex);
 
@@ -3144,82 +3165,157 @@ export class TTSController extends EventTarget {
     return units;
   }
 
-  #runSentenceBatch = async (
-    units: Array<{ ssml: string; target?: TTSClient }>,
-    signal: AbortSignal,
-  ): Promise<void> => {
-    let next = 0;
-    const workers = Array.from({ length: PRELOAD_SENTENCE_CONCURRENCY }, async () => {
-      while (!signal.aborted) {
-        if (next >= units.length) return;
-        const unit = units[next++];
-        if (!unit) return;
-        await this.preloadSSML(unit.ssml, signal, unit.target);
-      }
-    });
-    await Promise.all(workers);
-  };
-
-  // Pull more single-sentence units from upcoming paragraphs, keeping
-  // tts.next()/tts.prev() paired synchronously (no async gap) and restoring
-  // the current mark so highlighting and page follow do not slip.
-  async #pullSentenceUnits(need: number, signal: AbortSignal): Promise<void> {
+  // LOCAL CUSTOMIZATION (L261): abort and drop the rolling window. Its own
+  // controller only covers background preloads, so a paragraph handover (which
+  // aborts the per-utterance signal) never kills the sentences cached ahead.
+  #clearSentenceWindow(): void {
     const window = this.#sentenceWindow;
-    if (!window || signal.aborted) return;
+    this.#sentenceWindow = null;
+    window?.controller.abort();
+  }
+
+  // Feed scheduled units into the window's shared pool: at most
+  // PRELOAD_SENTENCE_CONCURRENCY requests in flight across all batches, so
+  // overlapping refills can never exceed the engine's concurrency cap.
+  #drainSentenceQueue(window: SentenceWindow): void {
+    const signal = window.controller.signal;
+    while (window.active < PRELOAD_SENTENCE_CONCURRENCY && window.queue.length > 0) {
+      const item = window.queue.shift()!;
+      if (signal.aborted) {
+        item.resolve();
+        continue;
+      }
+      window.active += 1;
+      void this.preloadSSML(item.unit.ssml, signal, item.unit.target)
+        .catch((err) => console.warn('Sentence preload failed', err))
+        .finally(() => {
+          window.active -= 1;
+          item.resolve();
+          this.#drainSentenceQueue(window);
+        });
+    }
+  }
+
+  #enqueueSentenceUnits(window: SentenceWindow, units: SentenceUnit[]): Promise<void>[] {
+    const done: Promise<void>[] = [];
+    for (const unit of units) {
+      window.scheduled += 1;
+      done.push(
+        new Promise<void>((resolve) => {
+          window.queue.push({ unit, resolve });
+        }),
+      );
+    }
+    this.#drainSentenceQueue(window);
+    return done;
+  }
+
+  // Pull whole upcoming paragraphs from the live foliate cursor into `pending`
+  // until at least `need` sentences are buffered. All tts.next() calls happen
+  // synchronously and are paired with tts.prev() before the first await (see
+  // preloadNextSSML): async gaps would leave TTS.#ranges on another block and
+  // break highlighting. Blocks already pulled earlier are skipped (`scanned`),
+  // so a later pull never duplicates them.
+  async #pullSentenceUnits(
+    window: SentenceWindow,
+    need: number,
+    signal: AbortSignal,
+  ): Promise<void> {
+    if (signal.aborted || this.#sentenceWindow !== window) return;
+    if (window.pending.length >= need) return;
     const tts = this.#getTts();
     if (!tts) return;
     const reading = tts.getLastRange();
+    const skip = window.scanned;
     const rawSsmls: string[] = [];
-    while (window.pending.length < need) {
+    let fetched = 0;
+    for (let i = 0; i < skip; i++) {
+      if (!tts.next()) break;
+      fetched += 1;
+    }
+    let count = window.pending.length;
+    while (count < need) {
       const raw = tts.next();
       if (!raw) break;
+      fetched += 1;
       rawSsmls.push(raw);
+      count += this.#markNames(raw).length;
     }
-    for (let i = 0; i < rawSsmls.length; i++) tts.prev();
-    if (rawSsmls.length) {
+    for (let i = 0; i < fetched; i++) tts.prev();
+    if (fetched > 0) {
       const last = this.#lastSetMark;
       if (reading && last && isSameRange(last.range, reading)) {
         this.#suppressMarkHighlight = true;
         tts.setMark(last.name);
         this.#suppressMarkHighlight = false;
       }
-      const processed = (
-        await Promise.all(rawSsmls.map((raw) => this.#preprocessSSML(raw)))
-      ).filter((x): x is string => !!x);
-      window.pending.push(...(await this.#sentenceUnitsFor(processed)));
     }
+    if (!rawSsmls.length) return;
+    // Claim the blocks synchronously before the first await so no concurrent
+    // pass can pull them again.
+    window.scanned += rawSsmls.length;
+    const units: SentenceUnit[] = [];
+    for (const raw of rawSsmls) {
+      const processed = await this.#preprocessSSML(raw);
+      if (!processed) continue;
+      if (signal.aborted || this.#sentenceWindow !== window) return;
+      units.push(...(await this.#sentenceUnitsFor([processed])));
+    }
+    if (signal.aborted || this.#sentenceWindow !== window) return;
+    window.pending.push(...units);
   }
 
   // LOCAL CUSTOMIZATION (L261): prime the first SENTENCE_WINDOW_PRIME
   // sentences across paragraphs (regardless of paragraph boundaries) before
-  // playback starts, so short high-rate dialogue never waits on a synthesis.
+  // playback starts, and wait for them so the first word never waits on a
+  // synthesis.
   async #primeSentenceWindow(currentSsml: string, signal: AbortSignal): Promise<void> {
-    const units = await this.#sentenceUnitsFor([currentSsml]);
-    this.#sentenceWindow = { end: 0, index: 0, pending: units };
-    await this.#pullSentenceUnits(SENTENCE_WINDOW_PRIME, signal);
-    const window = this.#sentenceWindow;
-    if (!window || signal.aborted) return;
+    const window: SentenceWindow = {
+      played: 0,
+      scheduled: 0,
+      scanned: 0,
+      pending: await this.#sentenceUnitsFor([currentSsml]),
+      queue: [],
+      active: 0,
+      controller: new AbortController(),
+      pumpChain: Promise.resolve(),
+    };
+    if (signal.aborted) return;
+    this.#sentenceWindow = window;
+    const preloadSignal = window.controller.signal;
+    await this.#pullSentenceUnits(window, SENTENCE_WINDOW_PRIME, preloadSignal);
+    if (preloadSignal.aborted || this.#sentenceWindow !== window) return;
     const batch = window.pending.splice(0, SENTENCE_WINDOW_PRIME);
-    await this.#runSentenceBatch(batch, signal);
-    window.end = batch.length;
+    await Promise.all(this.#enqueueSentenceUnits(window, batch));
   }
 
-  // Called on each new audible sentence: keep at least 3 sentences buffered
-  // ahead of the playhead by refilling 3 at a time (read 1 -> 4-6,
-  // read 3 -> 7-9, ...).
+  // Called on each new audible sentence. Serialized through `pumpChain` so
+  // boundaries arriving while a refill is still pulling paragraphs cannot
+  // double-pull or over-schedule; refills until at least
+  // SENTENCE_WINDOW_MIN_AHEAD sentences are scheduled ahead of the playhead.
   #pumpSentenceWindow(signal: AbortSignal): void {
     const window = this.#sentenceWindow;
     if (!window || signal.aborted) return;
-    window.index += 1;
-    if (window.end - window.index >= SENTENCE_WINDOW_MIN_AHEAD) return;
-    void (async () => {
-      await this.#pullSentenceUnits(SENTENCE_WINDOW_BATCH, signal);
-      if (signal.aborted || !this.#sentenceWindow) return;
+    window.played += 1;
+    if (window.scheduled - window.played >= SENTENCE_WINDOW_MIN_AHEAD) return;
+    window.pumpChain = window.pumpChain
+      .then(() => this.#refillSentenceWindow(window))
+      .catch((err) => console.warn('Sentence window refill failed', err));
+  }
+
+  async #refillSentenceWindow(window: SentenceWindow): Promise<void> {
+    const signal = window.controller.signal;
+    while (
+      !signal.aborted &&
+      this.#sentenceWindow === window &&
+      window.scheduled - window.played < SENTENCE_WINDOW_MIN_AHEAD
+    ) {
+      await this.#pullSentenceUnits(window, SENTENCE_WINDOW_BATCH, signal);
+      if (signal.aborted || this.#sentenceWindow !== window) return;
       const batch = window.pending.splice(0, SENTENCE_WINDOW_BATCH);
       if (!batch.length) return;
-      window.end += batch.length;
-      await this.#runSentenceBatch(batch, signal);
-    })();
+      this.#enqueueSentenceUnits(window, batch);
+    }
   }
 
   // Up to about PRELOAD_AHEAD_SEC of a section's opening paragraphs as raw
@@ -3750,6 +3846,12 @@ export class TTSController extends EventTarget {
   }
 
   async #speak(ssml: string | undefined | Promise<string>, oneTime = false, isAutoAdvance = false) {
+    // A fresh utterance (user start/skip, not auto-advancing into the next
+    // paragraph) starts from a new reading position: drop the previous rolling
+    // sentence window. Auto-advance keeps it so its sentence index stays global.
+    // Sentence-by-sentence stepping advances by mark inside a block, which the
+    // window's block-based cursor does not model, so it starts fresh too.
+    if (!isAutoAdvance || this.#stepsBySentence()) this.#clearSentenceWindow();
     // A handover, not a stop: this clears the previous utterance so the next one
     // can start. Recorded narration stays rolling through it, because the next
     // utterance is the same recording playing on.
@@ -3852,6 +3954,7 @@ export class TTSController extends EventTarget {
         // of 3 as the playhead advances.
         const useSentenceWindow =
           !oneTime &&
+          !stepped &&
           !this.narrationActive &&
           !this.ttsClient.getCapabilities().windowedPrefetch &&
           this.#markNames(ssml).length > 0;
@@ -3862,8 +3965,11 @@ export class TTSController extends EventTarget {
           } else {
             this.dispatchSpeakMark(marks[0], undefined, true);
           }
-          if (useSentenceWindow) await this.#primeSentenceWindow(ssml, signal);
-          else await this.preloadSSML(ssml, signal);
+          if (useSentenceWindow) {
+            // Prime once for this rolling window; auto-advance into later
+            // paragraphs reuses it so the sentence index stays global.
+            if (!this.#sentenceWindow) await this.#primeSentenceWindow(ssml, signal);
+          } else await this.preloadSSML(ssml, signal);
         }
         if (signal.aborted) return;
         // Paused while the utterance loaded: the engine had nothing to pause
@@ -4265,7 +4371,7 @@ export class TTSController extends EventTarget {
   #withdrawPreloads() {
     this.#preloadAbort.abort();
     this.#preloadAbort = new AbortController();
-    this.#sentenceWindow = null;
+    this.#clearSentenceWindow();
   }
 
   async stop(handover = false) {
@@ -4300,6 +4406,9 @@ export class TTSController extends EventTarget {
     }
     await this.initViewTTS();
     const isPlaying = this.state === 'playing';
+    // User navigation invalidates the rolling sentence window (L261): its
+    // sentence index and pending units belong to the old position.
+    this.#clearSentenceWindow();
     // While playing, this is a handover to the utterance about to be spoken
     // below; only a stopped session should actually be silenced here.
     await this.stop(isPlaying);
@@ -4343,6 +4452,9 @@ export class TTSController extends EventTarget {
     }
     await this.initViewTTS();
     const isPlaying = this.state === 'playing';
+    // A user skip invalidates the rolling sentence window (L261); automatic
+    // paragraph advance keeps it so its sentence index stays global.
+    if (!isAutoAdvance) this.#clearSentenceWindow();
     // While playing, this is a handover to the utterance about to be spoken
     // below; only a stopped session should actually be silenced here. This is
     // the auto-advance path, so for recorded narration it is what decides
@@ -4358,6 +4470,11 @@ export class TTSController extends EventTarget {
         ? tts.nextMark(!isPlaying)
         : undefined
       : tts?.next(!isPlaying);
+    // Auto-advancing landed on a block already pulled into the sentence
+    // window: the blocks still ahead of the live cursor are one fewer.
+    if (ssml && isAutoAdvance && !byMark && this.#sentenceWindow) {
+      this.#sentenceWindow.scanned = Math.max(0, this.#sentenceWindow.scanned - 1);
+    }
     if (!ssml) {
       // the end of a chunk is not the end of the chapter
       if (isAutoAdvance && isPlaying && this.stopAtChapterEnd && !this.#adjacentChunkAnchor(1)) {
