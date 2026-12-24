@@ -349,16 +349,7 @@ const TTSLyricsView = ({
                     const sounding =
                       index === activeIndex && !!activeMark && fragment.markName === activeMark;
                     return (
-                      <div
-                        key={fragmentIndex}
-                        className={clsx(
-                          'mb-1 rounded-lg last:mb-0',
-                          // Only the run being read gets the bed + padding;
-                          // others stay flat so a split sentence does not look
-                          // like several lines highlighted at once.
-                          sounding && 'not-eink:bg-base-200/70 px-2 -mx-2',
-                        )}
-                      >
+                      <div key={fragmentIndex} className='mb-1 last:mb-0'>
                         {fragment.continuation && !fragment.isNarration ? (
                           // Continued dialogue by the same speaker: a faint dot
                           // in the tag gutter, brightened while it is sounding.
@@ -393,6 +384,10 @@ const TTSLyricsView = ({
                           data-fragment-sounding={sounding ? 'true' : undefined}
                           className={clsx(
                             'text-center leading-snug',
+                            // Only the spoken text gets the bed + padding; the
+                            // tag row above stays outside the highlight. Keep
+                            // the same horizontal extent as before (-mx-2 px-2).
+                            sounding && 'not-eink:bg-base-200/70 rounded-lg px-2 -mx-2',
                             sounding ? 'text-base-content font-semibold' : 'text-base-content/40',
                           )}
                         >

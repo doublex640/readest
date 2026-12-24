@@ -385,6 +385,29 @@ describe('TTSLyricsView', () => {
     expect(firstText.className).not.toContain('font-semibold');
   });
 
+  test('L258: lights only the spoken text row, leaving the tag row outside the bed', () => {
+    renderView({
+      lines: fragLines,
+      fragments: fragSplit,
+      roleColorKeys: { 'c-vnon': 'red' },
+      activeIndex: 1,
+      activeMark: '1~1',
+    });
+    const narrText = screen.getByText('弗农姨父说，');
+    const narrTag = screen.getByText('旁白');
+    const fragmentContainer = narrText.parentElement!;
+    // The bed sits on the text row itself, with the same horizontal extent.
+    expect(narrText.className).toContain('bg-base-200/70');
+    expect(narrText.className).toContain('rounded-lg');
+    expect(narrText.className).toContain('-mx-2');
+    // Not on the wrapper that holds the tag row above it; tags stay left-aligned.
+    expect(fragmentContainer.className).not.toContain('bg-base-200/70');
+    expect(fragmentContainer.firstElementChild).toBe(narrTag.parentElement);
+    expect(narrTag.parentElement!.className).not.toContain('justify-center');
+    // Idle rows stay flat.
+    expect(screen.getByText('“胡说，”').className).not.toContain('bg-base-200/70');
+  });
+
   test('no fragments keeps the original sentence-only rendering', () => {
     renderView({ lines, fragments: undefined });
     for (const line of lines) expect(screen.getByText(line)).toBeTruthy();
