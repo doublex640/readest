@@ -587,6 +587,53 @@ describe('cross-paragraph quote tail (L227)', () => {
     expect(detected[0]!.roleId).toBe(''); // narration block 0 -> untouched
   });
 
+  test('an answered block overwrites a stale rule owner but respects a listener veto', () => {
+    const detected = [
+      {
+        name: '0',
+        dialogue: true,
+        roleId: 'c-old',
+        tableId: 't1',
+        gender: 'male',
+        block: 1,
+      },
+      { name: '0~1', dialogue: true, roleId: '', tableId: '', gender: '', block: 1 },
+      {
+        name: '0~2',
+        dialogue: true,
+        roleId: 'c-old',
+        tableId: 't1',
+        gender: 'male',
+        block: 1,
+        avoidId: 'c-new',
+      },
+    ] as DetectedRole[];
+    const filled = propagateSpeakersWithinBlock(
+      detected,
+      new Map([[1, { roleId: 'c-new', tableId: 't1', gender: 'female' as const }]]),
+    );
+    expect(filled).toBe(2);
+    expect(detected[0]!.roleId).toBe('c-new');
+    expect(detected[0]!.gender).toBe('female');
+    expect(detected[1]!.roleId).toBe('c-new');
+    // The narration vetoed c-new for this run, so the stale owner is kept.
+    expect(detected[2]!.roleId).toBe('c-old');
+  });
+
+  test('applySpeakerBlocks carries the answered speaker to sibling runs of the quote', () => {
+    const detected = [
+      role({ name: '0', roleId: 'c-dudley', tableId: 't1', gender: 'male', block: 1 }),
+      role({ name: '0~1', block: 1 }),
+    ];
+    const sentences = [
+      { name: '0', text: '“你好。”' },
+      { name: '0~1', text: '“你好？”' },
+    ];
+    applySpeakerBlocks(detected, sentences, [{ core: '你好。', speaker: '哈利' }], tables);
+    expect(detected[0]!.roleId).toBe('c-harry');
+    expect(detected[1]!.roleId).toBe('c-harry');
+  });
+
   test('derives a tail block from stored answers so a mid-quote start resolves', () => {
     // L230: an existing save has only the opening half's answer (the tail was
     // never scanned as its own block). Playback starting on the tail must still

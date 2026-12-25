@@ -167,7 +167,10 @@ const normalizeHighlightText = (
  */
 export const locateTextSubRange = (base: Range, fragment: string): Range | null => {
   if (!fragment) return null;
-  const sentence = base.toString();
+  // Use the same inert-excluding text the sub-range walker indexes, so ruby
+  // gloss / cfi-inert annotations before the fragment cannot shift offsets
+  // into the wrong text node.
+  const sentence = rangeTextExcludingInert(base);
   const exact = sentence.indexOf(fragment);
   if (exact >= 0) return getTextSubRange(base, exact, exact + fragment.length);
   const haystack = normalizeHighlightText(sentence);

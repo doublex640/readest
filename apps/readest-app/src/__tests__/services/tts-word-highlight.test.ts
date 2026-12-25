@@ -5,6 +5,7 @@ import {
   computeWordOffsets,
   findBoundaryIndexAtTime,
   getTextSubRange,
+  locateTextSubRange,
   rangeTextExcludingInert,
 } from '@/services/tts/wordHighlight';
 
@@ -240,5 +241,13 @@ describe('gloss-aware word highlighting', () => {
     );
     const sub = getTextSubRange(base, 10, 13)!;
     expect(sub.toString()).toBe('fox');
+  });
+
+  it('locateTextSubRange finds a fragment after a ruby gloss without inert drift', () => {
+    const base = makeBaseRangeFrom(
+      `<p>The <ruby cfi-skip="">quick<rt cfi-inert="">敏捷</rt></ruby> fox，“走吧。”</p>`,
+    );
+    const sub = locateTextSubRange(base, '“走吧。”');
+    expect(sub?.toString()).toBe('“走吧。”');
   });
 });

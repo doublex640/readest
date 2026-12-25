@@ -209,6 +209,48 @@ describe('TTSController detach/attach', () => {
     expect(positions.length).toBeGreaterThan(0);
   });
 
+  test('detached playback keeps multi-role lyric fragments from the last source', async () => {
+    const table = {
+      id: 't1',
+      title: 't',
+      updatedAt: 1,
+      scope: 'book',
+      bookKey: 'book-detach',
+      enabled: true,
+      characters: [{ id: 'c1', name: '林岚', aliases: [], gender: 'female', voiceByLang: {} }],
+    };
+    const source = {
+      tables: [table],
+      hasFallback: false,
+      voiceFor: () => ({ engineId: 'edge', voiceUri: 'v1' }),
+      fallbackFor: () => null,
+      signature: 'sig-1',
+    };
+    controller.setRoleVoicesProvider(() => source as never);
+    const ttsModule = await import('foliate-js/tts.js');
+    (
+      ttsModule.getSentences as unknown as {
+        mockImplementationOnce: (impl: () => Generator<unknown>) => void;
+      }
+    ).mockImplementationOnce(function* () {
+      yield { range: { toString: () => '林岚说道：“走吧。”' } };
+    });
+
+    const attached = await controller.getLyrics();
+    // The SSML helper is mocked in this suite, so the line is not split into
+    // runs here; the presence of fragments proves the role source resolved.
+    expect(attached?.fragments?.[0]?.fragments[0]?.text).toBe('林岚说道：“走吧。”');
+    expect(attached?.fragments).toBeDefined();
+
+    controller.detachView();
+    // The provider is severed with the view, but the snapshot must keep the
+    // headless session speaking/displaying roles.
+    expect(controller.getRoleVoices).toBeUndefined();
+    const detached = await controller.getLyrics();
+    expect(detached?.fragments).toBeDefined();
+    expect(detached?.fragments?.[0]?.fragments[0]?.text).toBe('林岚说道：“走吧。”');
+  });
+
   test('attachView swaps to a new view: re-seeds, rebinds, invalidates timeline', async () => {
     controller.detachView();
 

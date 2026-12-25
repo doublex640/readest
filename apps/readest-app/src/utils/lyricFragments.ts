@@ -38,19 +38,23 @@ export type LyricLineFragments = { fragments: LyricFragment[] };
 // the resulting fragments carry those exact names, so the lyric sheet can
 // match getCurrentLyricMark() to the run being read. Fallback to 0-based local
 // names for callers (tests, direct-speak without a timeline) that have none.
-const lineSSML = (lines: string[], markNames?: readonly string[]): string =>
-  `<speak xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN">${lines
-    .map(
-      (text, index) =>
-        `<mark name="${escapeSSML(markNames?.[index] ?? String(index))}"/>${escapeSSML(text)}`,
-    )
-    .join('')}</speak>`;
-
 const escapeSSML = (text: string): string =>
   String(text ?? '')
     .replace(/&/g, '&amp;')
     .replace(/</g, '&lt;')
-    .replace(/>/g, '&gt;');
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+
+// Each line gets a unique synthetic mark name (`__l0`, `__l1`, …) so a
+// punctuation-only line the parser drops cannot shift later lines, and blocks
+// that restart their real mark names at "0" cannot collide. The parsed run is
+// mapped back to the line's real mark name plus the split's `~k` suffix.
+const SYNTHETIC_LINE_RE = /^__l(\d+)(~\d+)?$/;
+const lineSSML = (lines: readonly string[]): string =>
+  `<speak xmlns="http://www.w3.org/2001/10/synthesis" xml:lang="zh-CN">${lines
+    .map((text, index) => `<mark name="__l${index}"/>${escapeSSML(text)}`)
+    .join('')}</speak>`;
 
 // Resolve a detected item's display name. `DetectedRole.name` is the MARK name
 // (e.g. "0", "0~1"), never the character — the character is `roleId`. Look it
@@ -101,7 +105,6 @@ export const buildLyricFragments = (
   if (!lines.length) return [];
   const localNames = lines.map((_, index) => String(index));
   const names = markNames?.length === lines.length ? markNames.map(String) : localNames;
-  const ssml = lineSSML(lines as string[], names).replace('xml:lang="zh-CN"', `xml:lang="${lang}"`);
   // With no cast there is nothing to label: one narration fragment per line so
   // callers need no special case.
   if (!tables.length && !splitWithoutTables) {
@@ -119,16 +122,23 @@ export const buildLyricFragments = (
     }));
   }
 
+  const ssml = lineSSML(lines).replace('xml:lang="zh-CN"', `xml:lang="${lang}"`);
   const { marks } = parseSSMLMarks(splitQuotedAttributionMarks(ssml), lang);
-  // `splitQuotedAttributionMarks` renames split runs from `N` to `N~k`.
-  // IMPORTANT: foliate restarts mark names at "0" in EVERY block, so a name
-  // like "0" is NOT unique across the chapter. Grouping by name therefore
-  // piles every block's first sentence onto line 0 (the source of the wrong
-  // text in the sheet). Group by MARK ORDER instead: a main mark (no "~")
-  // starts the next line; a "~k" fragment belongs to the current line.
-  const isFragment = (markName: string): boolean => String(markName || '').includes('~');
+  // Map each parsed run back to its source line through the synthetic name and
+  // restore the section's real mark name (plus the split's `~k` suffix).
+  const entries = marks.map((mark) => {
+    const matched = SYNTHETIC_LINE_RE.exec(mark.name);
+    const line = matched ? Number(matched[1]) : -1;
+    const suffix = matched?.[2] ?? '';
+    return {
+      mark,
+      line,
+      markName:
+        line >= 0 && line < names.length ? `${names[line] ?? String(line)}${suffix}` : mark.name,
+    };
+  });
 
-  const sentences = marks.map((mark) => ({ name: mark.name, text: mark.text }));
+  const sentences = entries.map(({ mark }) => ({ name: mark.name, text: mark.text }));
   const carry = createRoleDetectCarry();
   const detected = tables.length ? detectRolesInParagraph(sentences, tables, carry) : [];
   if (!tables.length) {
@@ -149,7 +159,8 @@ export const buildLyricFragments = (
     propagateSpeakersWithinBlock(detected);
   }
 
-  // Group the flat detected array back under its source line, in mark order.
+  // Group the flat detected array back under its source line using the
+  // synthetic line number captured before parsing.
   const byLine = new Map<
     number,
     {
@@ -160,27 +171,21 @@ export const buildLyricFragments = (
       markName: string;
     }[]
   >();
-  let currentLine = -1;
-  for (let index = 0; index < marks.length; index += 1) {
-    const mark = marks[index]!;
+  for (let index = 0; index < entries.length; index += 1) {
+    const entry = entries[index]!;
     const item = detected[index];
-    if (!isFragment(mark.name)) {
-      currentLine += 1;
-    } else if (currentLine < 0) {
-      currentLine = 0;
-    }
-    const lineIndex = currentLine;
+    const lineIndex = entry.line;
     if (lineIndex < 0 || lineIndex >= lines.length) continue;
     const isNarration = !tables.length || !item?.dialogue;
     const roleId = isNarration ? '' : (item?.roleId ?? '');
     const speaker = isNarration ? '' : displayName(roleId, tables);
     const bucket = byLine.get(lineIndex) ?? [];
     bucket.push({
-      text: String(mark.text || '').trim() || ' ',
+      text: String(entry.mark.text || '').trim() || ' ',
       speaker,
       roleId,
       isNarration,
-      markName: mark.name,
+      markName: entry.markName,
     });
     byLine.set(lineIndex, bucket);
   }

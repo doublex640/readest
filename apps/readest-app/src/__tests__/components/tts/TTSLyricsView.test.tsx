@@ -406,6 +406,12 @@ describe('TTSLyricsView', () => {
     expect(narrTag.parentElement!.className).not.toContain('justify-center');
     // Idle rows stay flat.
     expect(screen.getByText('“胡说，”').className).not.toContain('bg-base-200/70');
+    // e-ink: the border/background moves to the sounding run too, not the line.
+    const activeLine = narrText.closest('[data-lyric-line]')!;
+    expect(activeLine.className).not.toContain('eink-bordered');
+    expect(narrText.className).toContain('eink-bordered');
+    expect(narrTag.className).not.toContain('eink-bordered');
+    expect(screen.getByText('“胡说，”').className).not.toContain('eink-bordered');
   });
 
   test('no fragments keeps the original sentence-only rendering', () => {

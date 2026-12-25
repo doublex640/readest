@@ -360,7 +360,11 @@ export class BufferedTTSClient implements TTSClient {
   // whole paragraph, and the language's own voice is the safe fallback.
   #voiceForMark = async (mark: TTSMark): Promise<string> => {
     if (mark.voice) {
-      const known = this.voices.length === 0 || this.voices.some((v) => v.id === mark.voice);
+      // A listed voice may be disabled (e.g. a Readest Voice the plan no longer
+      // unlocks); honouring it would bypass the enabled-voice filter in
+      // getVoiceIdFromLang. Fall back to the language default instead.
+      const known =
+        this.voices.length === 0 || this.voices.some((v) => v.id === mark.voice && !v.disabled);
       if (known) return mark.voice;
     }
     return this.getVoiceIdFromLang(mark.language);

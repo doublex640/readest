@@ -335,6 +335,18 @@ export class TTSController extends EventTarget {
   // provider for the same reason as the replace rules — an edit lands on the
   // next paragraph, without restarting the session. `null` means "read as usual".
   getRoleVoices?: () => RoleVoiceSource | null;
+  // The last resolved role source, kept across view detach so a headless
+  // session (book closed, audio still reading on) keeps honouring the cast.
+  #detachedRoleVoices: RoleVoiceSource | null = null;
+  // The role source for the current phase: live provider while attached,
+  // otherwise the snapshot cached at detach. Attached providers returning null
+  // (multi-role switched off) are authoritative — never fall back to a stale
+  // snapshot in that case.
+  #roleVoices(): RoleVoiceSource | null {
+    const live = this.getRoleVoices?.() ?? null;
+    if (live) return live;
+    return this.#attached ? null : this.#detachedRoleVoices;
+  }
   // When true, the speak loop pauses at the end of the current chapter/section
   // instead of auto-advancing into the next one - driven by TTSSessionManager's
   // "stop at end of chapter" sleep-timer mode. Gates only the loop's own
@@ -508,6 +520,10 @@ export class TTSController extends EventTarget {
   // reveal it one by one.
   #markInWordMode = false;
   #speakWordBaseRange: Range | null = null;
+  // The sounding split run's own range (a subset of the parent sentence range
+  // `setMark` returns), for word matching and wordless fallback. Navigation,
+  // timeline and position lookups keep using the parent sentence range.
+  #speakRunRange: Range | null = null;
   #speakWordOffsets: (TTSWordOffset | null)[] = [];
   #speakWordRanges: (Range | null | undefined)[] = [];
   #suppressMarkHighlight = false;
@@ -772,7 +788,13 @@ export class TTSController extends EventTarget {
     this.preprocessCallback = undefined;
     this.onSectionChange = undefined;
     this.getReplaceRules = undefined;
-    this.getRoleVoices = undefined;
+    // Keep the roles: the session keeps reading headlessly after the book is
+    // closed, and clearing the provider made every later paragraph silently
+    // lose its cast. Snapshot the source now (it resolves against live stores).
+    if (this.getRoleVoices) {
+      this.#detachedRoleVoices = this.getRoleVoices() ?? null;
+      this.getRoleVoices = undefined;
+    }
   }
 
   // Adopt a freshly mounted view without touching in-flight audio. Async prep
@@ -831,6 +853,9 @@ export class TTSController extends EventTarget {
     this.preprocessCallback = bindings.preprocessCallback;
     this.onSectionChange = bindings.onSectionChange;
     this.#attached = true;
+    // Re-attached: the hook re-binds a fresh role provider just after this,
+    // so the detach-time snapshot (old book config) must stop being used.
+    this.#detachedRoleVoices = null;
     const lastRange = oldTts?.getLastRange?.();
     if (lastRange) {
       try {
@@ -1400,6 +1425,7 @@ export class TTSController extends EventTarget {
   // the new table instead of reusing yesterday's assignments.
   setRoleVoicesProvider(provider?: () => RoleVoiceSource | null) {
     this.getRoleVoices = provider;
+    if (provider) this.#detachedRoleVoices = null;
     this.#roleVoiceCache.clear();
   }
 
@@ -2249,7 +2275,7 @@ export class TTSController extends EventTarget {
     // line into the same speaker/narration runs playback will voice, so the
     // sheet can label them. With casting off the tables are empty, fragments
     // stays undefined and every consumer keeps the original sentence-level UI.
-    const source = this.getRoleVoices?.();
+    const source = this.#roleVoices();
     const tables = source?.tables ?? [];
     let fragments: ReturnType<typeof buildLyricFragments> | undefined;
     if (tables.length) {
@@ -3549,7 +3575,7 @@ export class TTSController extends EventTarget {
   // a moving pointer. Both passes therefore start from the same entry state.
   #applyRoleVoices(ssml: string, authored: string = ssml): string {
     if (!ssml.includes('<mark')) return ssml;
-    const source = this.getRoleVoices?.();
+    const source = this.#roleVoices();
     if (!source) return ssml;
 
     // LOCAL CUSTOMIZATION (L97): the quote this paragraph starts inside, taken
@@ -3776,16 +3802,26 @@ export class TTSController extends EventTarget {
     stepped: boolean,
   ): AsyncGenerator<TTSMessageEvent> {
     const cached = this.#roleVoiceCache.get(ssml)?.markEngines;
+    // Step mode stops after the first sentence, including every split run that
+    // belongs to it (`N`, `N~1`, …): cutting at the first run alone drops the
+    // rest of the sentence.
+    const marks = this.#parseMarks(ssml).marks;
+    let stepEndMark = marks[0]?.name ?? '';
+    if (stepped && marks.length > 1) {
+      const firstGroup = marks[0]!.originName ?? marks[0]!.name;
+      for (const mark of marks) {
+        if ((mark.originName ?? mark.name) !== firstGroup) break;
+        stepEndMark = mark.name;
+      }
+    }
+    const speakSSML = stepped ? truncateSSMLAfterMark(ssml, stepEndMark) : ssml;
     if (!cached || this.narrationActive) {
-      yield* await this.ttsClient.speak(
-        stepped ? truncateSSMLAfterMark(ssml, parseSSMLMarks(ssml).marks[0]?.name ?? '') : ssml,
-        signal,
-      );
+      yield* await this.ttsClient.speak(speakSSML, signal);
       return;
     }
-    const pieces = splitSSMLByEngine(ssml, cached);
+    const pieces = splitSSMLByEngine(speakSSML, cached);
     if (pieces.length <= 1) {
-      yield* await this.ttsClient.speak(ssml, signal);
+      yield* await this.ttsClient.speak(pieces[0] ?? speakSSML, signal);
       return;
     }
     // Re-read the engine per piece from its first mark; `markEngines` was
@@ -3811,7 +3847,7 @@ export class TTSController extends EventTarget {
   // Reads the cache #applyRoleVoices just filled (both the speak and the
   // preload path preprocess the SSML before resolving the scope).
   #roleScopeFor(ssml: string, lang: string): VoiceScope {
-    const source = this.getRoleVoices?.();
+    const source = this.#roleVoices();
     const engine = source ? this.#roleVoiceCache.get(ssml)?.engine : undefined;
     if (source && engine) return { kind: 'role', engine, lang };
     return languageScope(lang);
@@ -3995,11 +4031,15 @@ export class TTSController extends EventTarget {
         // consecutive runs and spoken by each owning client; single-engine
         // paragraphs take the unchanged one-client path inside this generator.
         const iter = this.#speakByEngine(ssml, paraLang || this.ttsLang || 'en', signal, stepped);
+        // A split sentence speaks as several marks (`N`, `N~1`, …); step mode
+        // and the A-B loop must treat all runs sharing the parent as ONE
+        // sentence, or they stop at the first run of the dialogue.
+        const markParents = new Map(marks.map((mark) => [mark.name, mark.originName ?? mark.name]));
         let lastCode;
         // A step mode switched on mid-paragraph still has to stop where the
         // sentence now sounding ends: on its 'end' (engines that speak mark by
         // mark), or else at the next sentence's boundary.
-        let sentenceMark: string | undefined;
+        let sentenceGroup: string | undefined;
         let sentenceRange: Range | undefined;
         let stepAfter: { range?: Range; advance: boolean; endedPaused?: boolean } | null = null;
         let preloadedNext = false;
@@ -4037,14 +4077,17 @@ export class TTSController extends EventTarget {
               stepAfter = { range, advance: true, endedPaused };
               break;
             }
-          } else if (code === 'boundary' && mark !== sentenceMark) {
-            if (sentenceMark !== undefined && this.#stopsAfter(sentenceRange)) {
-              stepAfter = { range: sentenceRange, advance: false };
-              break;
+          } else if (code === 'boundary' && mark !== undefined) {
+            const group = markParents.get(mark) ?? mark;
+            if (group !== sentenceGroup) {
+              if (sentenceGroup !== undefined && this.#stopsAfter(sentenceRange)) {
+                stepAfter = { range: sentenceRange, advance: false };
+                break;
+              }
+              sentenceGroup = group;
+              sentenceRange = this.#getTts()?.getLastRange();
+              if (useSentenceWindow) this.#pumpSentenceWindow(signal);
             }
-            sentenceMark = mark;
-            sentenceRange = this.#getTts()?.getLastRange();
-            if (useSentenceWindow) this.#pumpSentenceWindow(signal);
           }
         }
 
@@ -4979,8 +5022,14 @@ export class TTSController extends EventTarget {
         // A split attribution mark carries `origin` — highlight the book's
         // real sentence, not the synthetic fragment name.
         const highlightName = mark.originName ?? mark.name;
+        const fragmentText = this.#currentFragmentText;
         const range = this.#getTts()?.setMark(highlightName);
         this.#suppressMarkHighlight = false;
+        // Narrow the word-highlight base to the sounding run: in word mode the
+        // fragment hint below is dropped, and matching against the whole
+        // sentence would let a repeated word hit an earlier run.
+        this.#speakRunRange =
+          range && fragmentText ? locateTextSubRange(range, fragmentText) : null;
         // In word mode the highlighter short-circuited above; drop the fragment
         // hint so a subsequent word draw never narrows its own range. Sentence
         // mode keeps the hint: reapplyCurrentHighlight() redraws the sounding
@@ -5082,6 +5131,7 @@ export class TTSController extends EventTarget {
   #resetSpeakWords() {
     this.#speakWordsArmed = false;
     this.#speakWordBaseRange = null;
+    this.#speakRunRange = null;
     this.#speakWordOffsets = [];
     this.#speakWordRanges = [];
     this.#wordHighlightActive = false;
@@ -5157,7 +5207,10 @@ export class TTSController extends EventTarget {
         return;
       }
     }
-    const range = this.#getCurrentPlaybackRange();
+    const range =
+      this.#speakRunRange && !this.#currentFragmentText
+        ? this.#speakRunRange
+        : this.#getCurrentPlaybackRange();
     if (range) this.#getHighlighter()(range.cloneRange());
   }
 
@@ -5276,7 +5329,7 @@ export class TTSController extends EventTarget {
     // at mark dispatch (not suppressed), so there's nothing to do here — leave
     // word mode off even though the client reported word boundaries.
     if (this.#highlightGranularity === 'sentence') return;
-    const range = this.#getTts()?.getLastRange();
+    const range = this.#speakRunRange ?? this.#getTts()?.getLastRange();
     if (!range) return;
     this.#speakWordBaseRange = range;
     const matchText = rangeTextExcludingInert(range);

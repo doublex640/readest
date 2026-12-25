@@ -327,10 +327,11 @@ const TTSLyricsView = ({
                 // round a five-row sentence reads as clutter.
                 index === activeIndex
                   ? useFragments
-                    ? // Fragment view: the bed is drawn on the SOUNDING RUN
-                      // only. Tinting the whole line would light every run of
-                      // a split sentence at once ("好几句一起高亮").
-                      'eink-bordered'
+                    ? // Fragment view: the highlight is drawn on the SOUNDING RUN
+                      // only (including its e-ink border). Tinting the whole line
+                      // would light every run of a split sentence at once
+                      // ("好几句一起高亮").
+                      ''
                     : 'text-base-content not-eink:bg-base-200 eink-bordered font-semibold'
                   : index === rowIndex
                     ? 'text-base-content/70'
@@ -387,7 +388,10 @@ const TTSLyricsView = ({
                             // Only the spoken text gets the bed + padding; the
                             // tag row above stays outside the highlight. Keep
                             // the same horizontal extent as before (-mx-2 px-2).
-                            sounding && 'not-eink:bg-base-200/70 rounded-lg px-2 -mx-2',
+                            // On e-ink the border/background also moves here so
+                            // the tag row and sibling runs stay unhighlighted.
+                            sounding &&
+                              'not-eink:bg-base-200/70 rounded-lg px-2 -mx-2 eink-bordered',
                             sounding ? 'text-base-content font-semibold' : 'text-base-content/40',
                           )}
                         >

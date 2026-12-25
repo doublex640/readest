@@ -137,4 +137,21 @@ describe('buildLyricFragments', () => {
     expect(tail.speaker).toBe('弗农姨父');
     expect(tail.roleId).toBe('c-vnon');
   });
+
+  test('a punctuation-only line keeps later lines on their real mark names', () => {
+    const lines = ['“你好。”', '***', '“再见。”'];
+    const result = buildLyricFragments(lines, tables, 'zh-CN', ['0', '1', '2']);
+    expect(result).toHaveLength(3);
+    expect(result[1]!.fragments.map((f) => f.text)).toEqual(['***']);
+    expect(result[1]!.fragments[0]!.markName).toBe('1');
+    expect(result[2]!.fragments[0]!.markName.split('~')[0]).toBe('2');
+    expect(result[2]!.fragments[0]!.text).toBe('“再见。”');
+  });
+
+  test('escapes XML-special characters in line text and mark names', () => {
+    const result = buildLyricFragments(['A & B < “引用” 结束。'], tables, 'zh-CN', ['q&a<1>']);
+    expect(result[0]!.fragments[0]!.text).toContain('A & B');
+    expect(result[0]!.fragments[0]!.text).toContain('“引用”');
+    expect(result[0]!.fragments[0]!.markName.split('~')[0]).toBe('q&a<1>');
+  });
 });

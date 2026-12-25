@@ -329,6 +329,10 @@ export const applySpeakerBlocks = (
     .filter((block) => block.core.length >= 2);
   if (!cores.length) return 0;
   let applied = 0;
+  const forcedOwners = new Map<
+    number,
+    { roleId: string; tableId: string; gender: DetectedRole['gender'] }
+  >();
   for (let index = 0; index < detected.length; index += 1) {
     const item = detected[index];
     if (!item) continue;
@@ -379,8 +383,20 @@ export const applySpeakerBlocks = (
     if (!found) continue;
     (item as { roleId: string }).roleId = found.character.id;
     (item as { tableId: string }).tableId = found.table.id;
+    if (item.block && !forcedOwners.has(item.block)) {
+      forcedOwners.set(item.block, {
+        roleId: found.character.id,
+        tableId: found.table.id,
+        gender: item.gender,
+      });
+    }
     applied += 1;
   }
+  // An answered quote owns its whole block: sibling runs of the same quote keep
+  // the answered speaker instead of a stale rule-layer owner, unless the
+  // narration vetoed that character for the sibling (`avoidId`). Playback and
+  // the lyric sheet both call this helper, so both agree on the owner.
+  if (forcedOwners.size) propagateSpeakersWithinBlock(detected, forcedOwners);
   return applied;
 };
 
@@ -659,11 +675,24 @@ export const ownerOfOpenQuote = (
 // build their own detect pass, so they need the same inheritance: copy a
 // resolved owner to every other run of the SAME block. `block` 0 is the
 // narration sentinel and is never a quote block, so it is excluded.
-export const propagateSpeakersWithinBlock = (detected: readonly DetectedRole[]): number => {
+export const propagateSpeakersWithinBlock = (
+  detected: readonly DetectedRole[],
+  forcedOwners?: ReadonlyMap<
+    number,
+    { roleId: string; tableId: string; gender: DetectedRole['gender'] }
+  >,
+): number => {
   const ownerByBlock = new Map<
     number,
     { roleId: string; tableId: string; gender: DetectedRole['gender'] }
   >();
+  // Answered blocks are explicit: they override an older rule-layer owner on
+  // the other runs of the same block (still respecting a listener veto).
+  if (forcedOwners) {
+    for (const [block, owner] of forcedOwners) {
+      if (block) ownerByBlock.set(block, owner);
+    }
+  }
   for (const item of detected) {
     if (!item.dialogue || !item.block || !item.roleId) continue;
     if (!ownerByBlock.has(item.block)) {
@@ -676,9 +705,17 @@ export const propagateSpeakersWithinBlock = (detected: readonly DetectedRole[]):
   }
   let filled = 0;
   for (const item of detected) {
-    if (!item.dialogue || !item.block || item.roleId) continue;
+    if (!item.dialogue || !item.block) continue;
     const owner = ownerByBlock.get(item.block);
     if (!owner) continue;
+    const forced = forcedOwners?.has(item.block) ?? false;
+    if (item.roleId) {
+      // A plain rule owner only fills empty runs; an answered block also
+      // replaces a different stale rule owner with the answer.
+      if (!forced || item.roleId === owner.roleId) continue;
+    }
+    // The narration explicitly excluded this character for the line.
+    if (item.avoidId && item.avoidId === owner.roleId) continue;
     (item as { roleId: string }).roleId = owner.roleId;
     (item as { tableId: string }).tableId = owner.tableId;
     (item as { gender: DetectedRole['gender'] }).gender = owner.gender;
