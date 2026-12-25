@@ -122,6 +122,7 @@ class SetSystemUIVisibilityRequestArgs {
     // Separate from `visible`, which only governs the status bar.
     var navigationBarVisible: Boolean? = false
     var darkMode: Boolean? = false
+    var launchTheme: String? = null
 }
 
 @InvokeArg
@@ -540,7 +541,8 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
 
     private fun handleIntent(intent: Intent?) {
         if (intent == null) return
-        Log.d("NativeBridgePlugin", "Received intent: action=${intent.action} data=${intent.data}")
+        // Not the whole address: a sign-in's answer has the token in it.
+        Log.d("NativeBridgePlugin", "Received intent: action=${intent.action} scheme=${intent.data?.scheme}")
 
         // OAuth callback uses a custom scheme on intent.data and is handled
         // separately from any user-shared content.
@@ -952,6 +954,9 @@ class NativeBridgePlugin(private val activity: Activity): Plugin(activity) {
         var isDarkMode = args.darkMode ?: false
         val ret = JSObject()
         try {
+            args.launchTheme?.let { LaunchTheme.save(activity, it) }
+            // Shows while a reloaded page has not painted yet.
+            webViewRef?.setBackgroundColor(LaunchTheme.color(isDarkMode))
             val window = activity.window
             val decorView = window.decorView
             if (!visible) {

@@ -6,11 +6,12 @@ import type {
   PairedAudiobookAbsSource,
   PairedAudiobookBookOrbitSource,
 } from '@/types/book';
-import { SectionItem } from '@/libs/document';
+import { getDirection, SectionItem } from '@/libs/document';
 import { convertFileSrc } from '@tauri-apps/api/core';
 import { transformTTSSectionDocument } from './transformDoc';
 import {
   filterSSMLWithLang,
+  parseSSMLLang,
   parseSSMLMarks,
   splitQuotedAttributionMarks,
   splitSSMLByEngine,
@@ -21,6 +22,7 @@ import { buildLyricFragments, type LyricFragment } from '@/utils/lyricFragments'
 import * as CFI from 'foliate-js/epubcfi.js';
 import { startInNextText } from '@/utils/cfi';
 import { Overlayer } from 'foliate-js/overlayer.js';
+import { getRangeWritingMode, isVerticalWritingMode } from '@/app/reader/utils/annotatorUtil';
 import { adjacentChunkAnchor } from 'foliate-js/section-chunks.js';
 import {
   MULTILINGUAL_LANG,
@@ -832,6 +834,7 @@ export class TTSController extends EventTarget {
       console.warn('[TTS] attachView: no document for section', sectionIndex);
       return;
     }
+    this.#setPDFTextLang(doc);
     // Narration segments by SMIL par, so a re-attach during background
     // narration has to rebuild the same kind of source or its marks would name
     // sentences the client cannot resolve to clips.
@@ -866,7 +869,17 @@ export class TTSController extends EventTarget {
     // Re-attached: the hook re-binds a fresh role provider just after this,
     // so the detach-time snapshot (old book config) must stop being used.
     this.#detachedRoleVoices = null;
-    const lastRange = oldTts?.getLastRange?.();
+    const markedRange = oldTts?.getLastRange?.();
+    // Read from the text itself: #lastSetMark can still be another section's, or
+    // the voice's before this one, whose marks are named the same.
+    const oldMarkName =
+      markedRange && oldTts instanceof MediaOverlayTTS
+        ? this.#parseMarks(oldTts.resume()!).marks[0]?.name
+        : undefined;
+    const lastRange =
+      markedRange ??
+      (oldTts && oldTts === this.#enteredTts ? this.#unmarkedTextStart(oldTts) : undefined);
+    let seeded = false;
     if (lastRange) {
       try {
         // Re-derive the seed NOW: CFIs are valid from the old (content
@@ -888,8 +901,21 @@ export class TTSController extends EventTarget {
           this.#suppressMarkHighlight = false;
           if (range) this.#lastSetMark = { name: highlightName, range };
         }
+        if (ssml) {
+          this.#enteredTts = newTts;
+          seeded = true;
+        }
       } catch (err) {
         console.warn('[TTS] attachView re-seed failed', err);
+      }
+    }
+    if (!seeded && narration && oldMarkName) {
+      this.#suppressMarkHighlight = true;
+      const range = newTts.setMark(oldMarkName);
+      this.#suppressMarkHighlight = false;
+      if (range) {
+        this.#lastSetMark = { name: oldMarkName, range };
+        this.#enteredTts = newTts;
       }
     }
     this.#tts = newTts;
@@ -1130,6 +1156,7 @@ export class TTSController extends EventTarget {
   // for every other book.
   #absStream(source: PairedAudiobookAbsSource) {
     return {
+      streaming: true,
       resolveTracks: async () => {
         const [{ absNarrationTracks }, { getMediaProxyBase }] = await Promise.all([
           import('@/services/audiobook/absPairing'),
@@ -1149,6 +1176,7 @@ export class TTSController extends EventTarget {
   // fetches each track natively and the composite plays it from a blob.
   #bookOrbitStream(source: PairedAudiobookBookOrbitSource) {
     return {
+      streaming: true,
       resolveTracks: async () =>
         (await import('@/services/bookorbit/narration')).bookOrbitNarrationTracks(source),
       loadTrack: async (path: string) =>
@@ -1300,7 +1328,15 @@ export class TTSController extends EventTarget {
       html.setAttribute('lang', this.ttsLang);
       html.setAttribute('xml:lang', this.ttsLang);
     }
+    this.#setPDFTextLang(doc);
     return doc;
+  }
+
+  // pdf.js marks a page it draws as English, and its copy above has the book's
+  // language: split both into sentences in the language they are read in.
+  #setPDFTextLang(doc: Document) {
+    const textLayer = doc.querySelector<HTMLElement>('.textLayer');
+    if (textLayer && this.ttsLang) textLayer.lang = parseSSMLLang('', this.ttsLang);
   }
 
   #getHighlighter() {
@@ -1358,14 +1394,29 @@ export class TTSController extends EventTarget {
           );
         }
         overlayer?.remove(HIGHLIGHT_KEY);
-        overlayer?.add(HIGHLIGHT_KEY, visibleRange, Overlayer[style], { color });
+        overlayer?.add(
+          HIGHLIGHT_KEY,
+          visibleRange,
+          Overlayer[style],
+          this.#getOverlayOptions(doc, visibleRange, color),
+        );
       } catch (e) {
         console.error('Failed to highlight range', e);
       }
     };
   }
 
+  #getOverlayOptions(doc: Document, range: Range, color: string) {
+    const writingMode = getRangeWritingMode(doc, range);
+    if (!isVerticalWritingMode(writingMode)) return { color };
+    return { color, vertical: true, writingMode };
+  }
+
   #applyAheadMask(anchor: Range, sectionIndex: number, sentenceRange: Range | null = null) {
+    if (!this.supportsPassageHighlight) {
+      if (this.#attached) clearAheadMask(this.view);
+      return;
+    }
     applyAheadMask(this.view, anchor, sectionIndex, this.#aheadMaskColor, { sentenceRange });
   }
 
@@ -1406,7 +1457,7 @@ export class TTSController extends EventTarget {
     this.#hideTextAhead = enabled;
     if (maskColor) this.#aheadMaskColor = maskColor;
     if (!this.#attached) return;
-    if (enabled) this.reapplyCurrentHighlight();
+    if (enabled && this.supportsPassageHighlight) this.reapplyCurrentHighlight();
     else clearAheadMask(this.view);
   }
 
@@ -1477,30 +1528,27 @@ export class TTSController extends EventTarget {
 
   // Position the text iterator and, for a chapter-only audiobook mapping,
   // carry the current page's proportional offset into the first audio chunk.
-  // A range captured while the view was live can name the OUTGOING document:
-  // view.close() destroys the renderer and #initTTSForSection rebuilds a fresh
-  // section doc while the start is still in flight. foliate's from() compares
-  // boundary points cross-document and throws WrongDocumentError, so re-anchor
-  // the CFI into the instance's own document first (same technique as
-  // attachView). CFI conversion is book+range math and needs no live renderer.
+  // `sectionIndex` is the section the range was taken in, for one no longer on
+  // screen: narration can have opened another, where the range means nothing.
   startFromRange(range: Range, sectionIndex = this.#ttsSectionIndex): string | undefined {
     const tts = this.#getTts();
-    const doc = tts?.doc ?? this.#ttsDoc;
-    if (tts && doc && sectionIndex >= 0 && range.startContainer.ownerDocument !== doc) {
+    if (!tts) return undefined;
+    let targetRange = range;
+    const rangeDoc = range.startContainer.ownerDocument;
+    const contents = this.#attached
+      ? (this.view.renderer.getContents() as { doc?: Document; index?: number }[])
+      : [];
+    const rangeSection = contents.find(({ doc }) => doc === rangeDoc)?.index ?? sectionIndex;
+    if (rangeDoc !== tts.doc && rangeSection === this.#ttsSectionIndex) {
+      // Taken in another copy of the section's document.
       try {
-        const cfi = this.view.getCFI(sectionIndex, range);
-        const anchored = this.view.resolveCFI(cfi).anchor(doc);
-        if (anchored) range = anchored;
-      } catch (err) {
-        console.warn('[TTS] startFromRange re-anchor failed', err);
-      }
+        const cfi = this.view.getCFI(rangeSection, range);
+        const anchored = this.view.resolveCFI(cfi).anchor(tts.doc);
+        if (anchored) targetRange = startInNextText(anchored);
+      } catch {}
     }
-    const ssml = tts?.from(range);
-    if (
-      this.ttsClient.getCapabilities().textHighlight === false &&
-      tts &&
-      'takeStartPosition' in tts
-    ) {
+    const ssml = tts.from(targetRange);
+    if (this.ttsClient.getCapabilities().textHighlight === false && 'takeStartPosition' in tts) {
       const position = tts.takeStartPosition();
       if (position !== null) this.ttsClient.setNextChunkPosition?.(position);
     }
@@ -1543,6 +1591,10 @@ export class TTSController extends EventTarget {
     // sentence window (its units belong to the old section's TTS instance).
     this.#clearAllHighlights();
     this.#clearSentenceWindow();
+    // What comes before this section is no longer ahead; the rest stays hidden.
+    if (this.#attached) {
+      clearAheadMask(this.view, this.supportsPassageHighlight ? sectionIndex : undefined);
+    }
 
     this.#setSectionIndex(sectionIndex);
 
@@ -1557,7 +1609,18 @@ export class TTSController extends EventTarget {
     // it carries the display transforms and highlights anchor into it by
     // identity. Otherwise replay a fresh document through the same transform
     // pipeline so speech and highlight offsets match the displayed text.
-    const doc = this.#getLiveSectionDoc(sectionIndex) ?? (await this.#createSectionDoc(section));
+    // A PDF page the view has not drawn yet, or only in part (pdf.js adds its
+    // text a few lines at a time), would pass for a page with less to read:
+    // read its own copy until foliate marks the end of the text layer.
+    const live = this.#getLiveSectionDoc(sectionIndex);
+    const undrawn =
+      this.view.book?.rendition?.layout === 'pre-paginated' &&
+      live?.querySelector('.textLayer') &&
+      !live.querySelector('.textLayer .endOfContent');
+    const doc = (undrawn ? undefined : live) ?? (await this.#createSectionDoc(section));
+    this.#setPDFTextLang(doc);
+    // A newer load has moved on: keep its text.
+    if (this.#ttsSectionIndex !== sectionIndex) return true;
 
     // The section changed (or is initializing): any previous timeline maps a
     // dead document.
@@ -1636,7 +1699,7 @@ export class TTSController extends EventTarget {
     if (!(await this.#initTTSForSection(sectionIndex))) return;
     if (!lastRange) return;
     try {
-      this.#getTts()?.from(lastRange);
+      this.startFromRange(lastRange, sectionIndex);
     } catch (err) {
       console.warn('[TTS] could not carry position across the voice change', err);
     }
@@ -2591,10 +2654,24 @@ export class TTSController extends EventTarget {
     });
   }
 
+  // The clock's offset into the current sentence. Naming the sentence lets a
+  // stopped recording say where it is parked.
+  #currentChunkPosition(index = this.#currentSentenceIndex): number | null {
+    const markName =
+      index >= 0 ? this.#mediaOverlaySection?.pars[index]?.markName : this.#lastSetMark?.name;
+    return this.ttsClient.getChunkPosition?.(markName) ?? null;
+  }
+
   // Position/duration of the current section playback at the current rate.
   // Null while no timeline exists (timeline not yet built, or nothing located
   // yet) — the UI reserves a disabled slot for that state.
-  getPlaybackInfo(): { position: number; duration: number; measuredFraction: number } | null {
+  // `exact`: the durations are the recording's own, not estimates.
+  getPlaybackInfo(): {
+    position: number;
+    duration: number;
+    measuredFraction: number;
+    exact?: boolean;
+  } | null {
     if (!this.ttsClient.getCapabilities().mediaClock) {
       // LOCAL CUSTOMIZATION: no audio clock (Web TTS). Report from the
       // estimated timeline instead. It is built lazily off the first poll;
@@ -2646,7 +2723,7 @@ export class TTSController extends EventTarget {
       index = range ? timeline.indexOfRange(range) : -1;
     }
     if (index < 0) return null;
-    const within = this.ttsClient.getChunkPosition?.() ?? 0;
+    const within = this.#currentChunkPosition(index) ?? 0;
     // LOCAL CUSTOMIZATION (L82): report from the sentence-start anchor frozen
     // when this sentence began, not from the live (re-pricing) prefix; a
     // missing anchor (no mark dispatched yet) falls back to the live one.
@@ -2656,6 +2733,7 @@ export class TTSController extends EventTarget {
       duration,
       // The buffer bar: how far synthesized audio reaches past this sentence.
       measuredFraction: timeline.getBufferedFraction(index),
+      ...(this.narrationActive ? { exact: true } : {}),
     };
   }
 
@@ -2707,7 +2785,12 @@ export class TTSController extends EventTarget {
       if (!visibleRange) return;
       const { style, color } = this.options;
       overlayer?.remove(SEEK_PREVIEW_KEY);
-      overlayer?.add(SEEK_PREVIEW_KEY, visibleRange, Overlayer[style], { color });
+      overlayer?.add(
+        SEEK_PREVIEW_KEY,
+        visibleRange,
+        Overlayer[style],
+        this.#getOverlayOptions(doc, visibleRange, color),
+      );
     } catch {}
   }
 
@@ -2809,7 +2892,37 @@ export class TTSController extends EventTarget {
     await this.ensureTimeline();
     const info = this.getPlaybackInfo();
     if (!info) return;
-    await this.seekToTime(info.position + seconds / this.ttsRate);
+    let target = info.position + seconds / this.ttsRate;
+    const reachesBack =
+      target < 0 &&
+      (!!this.#adjacentChunkAnchor(-1) ||
+        this.#findNarratedSection(this.view.book, this.#ttsSectionIndex - 1, -1) >= 0);
+    if (!reachesBack) {
+      await this.seekToTime(target);
+      return;
+    }
+
+    const isPlaying = this.state === 'playing';
+    await this.stop(isPlaying);
+    // Pause, Play and Stop can all come while a section loads: keep the state
+    // they act on, and read it again once the section is there.
+    this.state = isPlaying ? 'playing' : 'backward-paused';
+    let opened = this.#ttsSectionIndex;
+    while (target < 0 && (await this.#initTTSForPrevSection())) {
+      const duration = (await this.ensureTimeline())?.getDuration() ?? 0;
+      if (duration > 0) opened = this.#ttsSectionIndex;
+      target += duration;
+    }
+    if ((this.state as TTSState) === 'stopped') return;
+    // Don't stay in one with nothing to read: a cover, or unusable narration.
+    if (this.#ttsSectionIndex !== opened) await this.#initTTSForSection(opened);
+    const located = (await this.ensureTimeline())?.sentenceAtTime(target);
+    if (!located) return;
+    const playing = (this.state as TTSState) === 'playing';
+    // Not 'paused', which Play would resume: there is no utterance to resume.
+    if (!playing) this.state = 'backward-paused';
+    const range = this.#rangeAtSeekTarget(located.sentence, located.withinMediaSec);
+    await this.#resumeAt(located, range, playing);
   }
 
   // The recording position now sounding: the clip of the current mark plus
@@ -2827,7 +2940,7 @@ export class TTSController extends EventTarget {
     if (!par) return null;
     return {
       audioHref: par.audioHref,
-      seconds: par.clipBegin + (this.ttsClient.getChunkPosition?.() ?? 0),
+      seconds: par.clipBegin + (this.#currentChunkPosition(index) ?? 0),
     };
   }
 
@@ -2857,7 +2970,13 @@ export class TTSController extends EventTarget {
     if (!association || !current) return;
     const chapters = narratedAudioChapters(this.view.book, association);
     const target = adjacentAudioChapter(chapters, current.audioHref, current.seconds, direction);
-    if (!target) return;
+    if (!target) {
+      if (direction < 0 && chapters[0] && current.audioHref === chapters[0].audioHref) {
+        const seconds = this.#sectionTimeAt(chapters[0].audioHref, chapters[0].chapter.start);
+        if (seconds !== null) await this.seekToTime(seconds);
+      }
+      return;
+    }
     if (target.sectionIndex === this.#ttsSectionIndex) {
       const seconds = this.#sectionTimeAt(target.audioHref, target.chapter.start);
       if (seconds !== null) await this.seekToTime(seconds);
@@ -4329,9 +4448,14 @@ export class TTSController extends EventTarget {
         if (a) range.setStart(a.startContainer, a.startOffset);
         const b = index === end.sectionIndex && this.view.resolveCFI(end.cfi).anchor(doc);
         if (b) range.setEnd(b.endContainer, b.endOffset);
-        overlayer?.add(LOOP_KEY, expandRangeOverRuby(range), drawLoopTint, {
-          color: this.options.color,
-        });
+        const expandedRange = expandRangeOverRuby(range);
+        const { color } = this.options;
+        // In a section the loop continues into, the span starts at <body>, and
+        // some books set the writing mode on its first child instead.
+        const options = a
+          ? this.#getOverlayOptions(doc, expandedRange, color)
+          : { color, vertical: getDirection(doc).vertical };
+        overlayer?.add(LOOP_KEY, expandedRange, drawLoopTint, options);
       } catch {}
     }
   }
@@ -4437,12 +4561,15 @@ export class TTSController extends EventTarget {
   // Pauses for a voice preview by stopping, as pause() does for an engine that
   // cannot pause: a preview may speak through the same engine (the shared Web
   // Speech queue, the system synthesizer), which would drop or replay a paused
-  // utterance. Playing again re-reads from the current sentence.
+  // utterance. Playing again re-reads from the current sentence, or, for a
+  // recording, from where it stopped.
   async suspend() {
     if (this.state !== 'playing') return;
+    const pausedPosition = this.#currentChunkPosition();
     this.state = 'paused';
     this.#syncAudioKeepAlive();
     await this.stop();
+    if (pausedPosition !== null) this.ttsClient.setNextChunkPosition?.(pausedPosition);
     this.state = 'stop-paused';
   }
 
@@ -4679,6 +4806,7 @@ export class TTSController extends EventTarget {
 
   async setLang(lang: string) {
     this.ttsLang = lang;
+    if (this.#ttsDoc) this.#setPDFTextLang(this.#ttsDoc);
     // The engine chosen for this language (its default voice) wins over the
     // global one; the book's own narration wins over both.
     const preferred = TTSUtils.getPreferredClientForLang(lang);
@@ -4726,6 +4854,9 @@ export class TTSController extends EventTarget {
     this.#sectionTimeline?.setRate(rate);
     this.#estimatedTimeline?.setRate(rate);
     await this.ttsClient.setRate(this.ttsRate);
+    if (!this.terminated) {
+      this.dispatchEvent(new CustomEvent('tts-rate-change', { detail: { rate } }));
+    }
   }
 
   async getVoices(lang: string) {
@@ -4812,6 +4943,9 @@ export class TTSController extends EventTarget {
       if (wantsNarration) await this.ttsMediaOverlayClient.init();
       this.ttsClient = wantsNarration ? this.ttsMediaOverlayClient : this.ttsWebClient;
       await this.#rebuildTextSource();
+      // Re-dispatch after swapping ttsClient so the media session refreshes
+      // skip intervals (e.g. switching into/out of a paired audiobook while paused).
+      this.dispatchEvent(new CustomEvent('tts-state-change', { detail: { state: this.state } }));
     }
     if (wantsNarration) {
       await this.ttsMediaOverlayClient.setRate(this.ttsRate);
@@ -5195,7 +5329,12 @@ export class TTSController extends EventTarget {
       if (!visibleRange) return;
       this.#aheadSentence = visibleRange;
       if (this.sentenceTint) {
-        overlayer?.add(SENTENCE_KEY, visibleRange, drawSentenceTint, { color: this.options.color });
+        overlayer?.add(
+          SENTENCE_KEY,
+          visibleRange,
+          drawSentenceTint,
+          this.#getOverlayOptions(content.doc, visibleRange, this.options.color),
+        );
       }
       // Drawn over the tint, as each word's mask is.
       maskUnread(visibleRange, content.index);
@@ -5209,7 +5348,10 @@ export class TTSController extends EventTarget {
   // never reappears over it; otherwise it re-draws the sentence.
   reapplyCurrentHighlight() {
     if (!this.#attached) return;
-    if (this.ttsClient.getCapabilities().textHighlight === false) return;
+    if (this.ttsClient.getCapabilities().textHighlight === false) {
+      clearAheadMask(this.view);
+      return;
+    }
     if (this.#wordHighlightActive && this.#lastSpeakWordRange) {
       if (this.#speakWordBaseRange) this.#drawSentenceTint(this.#speakWordBaseRange);
       this.#getHighlighter()(this.#lastSpeakWordRange.cloneRange());

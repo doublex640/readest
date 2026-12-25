@@ -1327,6 +1327,10 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         // narrated, rather than handing it text it cannot synthesize — which
         // ended the utterance immediately and killed the session.
         const speakSelection = oneTime && !!ttsSpeakRange;
+        // The sentence a PDF starts on can be in another script than its page.
+        // Its page is split into sentences in this language, so set it first.
+        const pdfLang = isPDF && !speakSelection ? parseSSMLLang('', primaryLang) : '';
+        if (pdfLang) ttsController.setLang(pdfLang);
         const narrateSelection = speakSelection && ttsController.narrationActive;
         // Closing the book destroys the renderer and nulls view.tts while a
         // start is still waiting on engine init. The controller owns a section
@@ -1338,19 +1342,19 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
           speakSelection && !narrateSelection
             ? genSSMLRaw(ttsSpeakRange!.toString().trim())
             : narrateSelection
-              ? ttsController.startFromRange(ttsSpeakRange!)
+              ? ttsController.startFromRange(ttsSpeakRange!, ttsFromIndex)
               : ttsFromRange
-                ? ttsController.startFromRange(ttsFromRange)
+                ? ttsController.startFromRange(ttsFromRange, ttsFromIndex)
                 : headless
                   ? ttsController.startFromCurrent()
                   : view.tts?.start();
         if (ssml) {
-          const lang = parseSSMLLang(ssml, primaryLang) || 'en';
+          const lang = pdfLang || parseSSMLLang(ssml, primaryLang) || 'en';
           setIsPlaying(true);
           emitPlaybackState('playing');
           setTtsLang(lang);
 
-          ttsController.setLang(lang);
+          if (!pdfLang) ttsController.setLang(lang);
           ttsController.setRate(viewSettings.ttsRate);
           // LOCAL CUSTOMIZATION (L260): derive the base sentence gap from the
           // synthesis settings, scaled by the current playback rate.

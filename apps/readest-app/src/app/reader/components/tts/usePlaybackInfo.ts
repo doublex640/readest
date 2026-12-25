@@ -5,6 +5,7 @@ export type TTSPlaybackInfo = {
   position: number;
   duration: number;
   measuredFraction: number;
+  exact?: boolean;
 };
 
 // Suppress poll updates briefly after a seek so the optimistic thumb never
@@ -56,7 +57,11 @@ export const usePlaybackInfo = ({ bookKey, isEink, onGetPlaybackInfo }: UsePlayb
     lastChaseAtRef.current = now;
     let position = next.position;
     const last = lastPositionRef.current;
-    if (position < last && (chasingRef.current || last - position < MONOTONIC_SLACK_SEC)) {
+    if (
+      !next.exact &&
+      position < last &&
+      (chasingRef.current || last - position < MONOTONIC_SLACK_SEC)
+    ) {
       // LOCAL CUSTOMIZATION (L82): the bookkeeping shrank (an estimate was
       // corrected shorter). Holding still stalled the countdown until real
       // playback caught up; instead keep walking at real seconds and let the
@@ -70,7 +75,7 @@ export const usePlaybackInfo = ({ bookKey, isEink, onGetPlaybackInfo }: UsePlayb
         Math.min(last + chaseStep, position + MONOTONIC_SLACK_SEC, next.duration),
       );
     } else {
-      // Caught up (or a deliberate jump): the display is honest again.
+      // Caught up (or a deliberate jump, or an exact recording clock): honest again.
       chasingRef.current = false;
     }
     lastPositionRef.current = position;

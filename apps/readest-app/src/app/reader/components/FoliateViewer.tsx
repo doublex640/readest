@@ -23,6 +23,7 @@ import { useMouseEvent, useTouchEvent, useOpenMediaEvent } from '../hooks/useIfr
 import { useCapturedTurn, applyPageTurnAttributes } from '../hooks/useCapturedTurn';
 import { useBrightnessGesture } from '../hooks/useBrightnessGesture';
 import { registerBookmarkPullDoc } from '../utils/bookmarkPullGesture';
+import { claimScrolledBook } from '../utils/scrolledSwipe';
 import { captureImageRenderStyle, type ImageRenderStyle } from '../utils/imageRenderStyle';
 import BrightnessOverlay from './BrightnessOverlay';
 import { usePagination, viewPagination } from '../hooks/usePagination';
@@ -71,14 +72,16 @@ import {
   keepTextAlignment,
   transformStylesheet,
 } from '@/utils/style';
+import { attachPdfSelection } from '@/utils/pdfSelection';
 import { applyScrollableStyle, applyTableTouchScroll } from '@/utils/scrollable';
+import { type ClaimSwipe, watchSwipes } from '@/utils/swipePaging';
 import { bindInlineEventHandlers } from '@/utils/inlineEventHandlers';
 import { classifyAndTagStandaloneDiagrams } from '@/utils/imageClassifier';
 import { mountAdditionalFonts, mountCustomFont } from '@/styles/fonts';
 import { mountDarkMonochromeFilter, mountWhiteTransparencyFilter } from '@/utils/imageBackground';
 import { bindSplitPages, splitWidePage } from '@/app/reader/utils/splitWidePages';
 import { trimComicMargins } from '@/app/reader/utils/trimComicMargins';
-import { withTrimmedPDFMargins } from '@/app/reader/utils/trimPDFMargins';
+import { getPDFPage, withTrimmedPDFMargins } from '@/app/reader/utils/trimPDFMargins';
 import { layoutWarichu, relayoutWarichu } from '@/utils/warichu';
 import { refreshSectionGlosses, whenSelectionClears } from '@/app/reader/utils/wordlensSection';
 import { keepScrolledPosition } from '@/app/reader/utils/keepScrolledPosition';
@@ -113,6 +116,7 @@ import { getLockedPanX } from '../utils/lockedPan';
 import { getDirFromUILanguage } from '@/utils/rtl';
 import { isTauriAppPlatform } from '@/services/environment';
 import { TransformContext } from '@/services/transformers/types';
+import { applyVerticalQuotationMarks } from '@/services/transformers/punctuation';
 import { readerTransformers, transformContent } from '@/services/transformService';
 import { createPageCache } from '@/services/pageCache';
 import { createResourceCache } from '@/services/resourceCache';
@@ -161,7 +165,6 @@ import ImageContextMenu from './ImageContextMenu';
 import TableViewer from './TableViewer';
 import ExternalLinkConfirm from './ExternalLinkConfirm';
 import { getTTSMiniPlayerClearance } from '../utils/ttsMiniPlayerPosition';
-import { getDrawingDockClearance } from '../utils/drawingDock';
 
 declare global {
   interface Window {
@@ -680,6 +683,8 @@ const FoliateViewer: React.FC<{
     viewPagination(view, viewSettings, 'down', 'section');
   }, [bookKey]);
 
+  const claimSwipe: ClaimSwipe = (target, dx, dy) =>
+    claimScrolledBook(viewRef.current, getViewSettings(bookKey), target, dx, dy);
   const docLoadHandler = (event: Event) => {
     docLoaded.current = true;
     if (bookDoc.rendition?.layout === 'pre-paginated') {
@@ -720,12 +725,21 @@ const FoliateViewer: React.FC<{
         .find((content) => content.index === renderer?.primaryIndex)?.doc;
       const speaksForBook = !primaryDoc || primaryDoc === detail.doc;
       if (speaksForBook && (viewSettings.vertical !== newVertical || viewSettings.rtl !== newRtl)) {
+        const turned = viewSettings.vertical !== newVertical;
         viewSettings.vertical = newVertical;
         viewSettings.rtl = newRtl;
         setViewSettings(bookKey, { ...viewSettings });
+        // The renderer styled this section for the other direction (#9436).
+        if (turned) renderer?.setStyles?.(getStyles(viewSettings, undefined, getLoadedFonts()));
       }
 
       if (!bookData?.isFixedLayout) {
+        if (newVertical && viewSettings.replaceQuotationMarks) {
+          applyVerticalQuotationMarks(detail.doc, {
+            primaryLanguage: bookData.book?.primaryLanguage,
+            userLocale: getLocale(),
+          });
+        }
         const view = viewRef.current;
         if (view) applyViewportUnits(detail.doc, view.clientWidth, view.clientHeight, newVertical);
         mountAdditionalFonts(detail.doc, isCJKLang(bookData.book?.primaryLanguage));
@@ -736,10 +750,14 @@ const FoliateViewer: React.FC<{
       });
 
       if (bookDoc.rendition?.layout === 'pre-paginated') {
-        if (renderer && bookData.book?.format === 'CBZ') {
-          const crop = viewSettings.trimComicMargins
-            ? trimComicMargins(detail.doc, bookDoc, renderer, detail.index)
-            : undefined;
+        const format = bookData.book?.format;
+        if (renderer && (format === 'CBZ' || format === 'PDF')) {
+          const crop =
+            format === 'PDF'
+              ? getPDFPage(detail.doc)?.crop
+              : viewSettings.trimComicMargins
+                ? trimComicMargins(detail.doc, bookDoc, renderer, detail.index)
+                : undefined;
           if (viewSettings.splitWidePages) {
             splitWidePage(detail.doc, bookDoc, renderer, detail.index, crop);
           }
@@ -751,6 +769,7 @@ const FoliateViewer: React.FC<{
           // when re-rendering; pass `{}` rather than `undefined` to clear (#8137).
           renderer.pageColors = getPDFPageColors(pageSettings, getThemeCode()) ?? {};
         }
+        if (bookData.book?.format === 'PDF') attachPdfSelection(detail.doc);
       }
 
       mountWhiteTransparencyFilter(detail.doc);
@@ -874,6 +893,7 @@ const FoliateViewer: React.FC<{
           passive: false,
         });
         detail.doc.addEventListener('touchcancel', handleTouchCancel.bind(null, bookKey));
+        if (detail.doc.defaultView) watchSwipes(detail.doc.defaultView, claimSwipe);
         registerBrightnessListeners(detail.doc);
         registerSpeedListeners(detail.doc);
         registerBookmarkPullDoc(bookKey, detail.doc);
@@ -1041,6 +1061,13 @@ const FoliateViewer: React.FC<{
   const mouseHandlers = useMouseEvent(bookKey, handlePageFlip);
   const touchHandlers = useTouchEvent(bookKey);
   const autoscrollAnchor = useMiddleClickAutoscroll(bookKey, viewRef, containerRef);
+
+  // Fit Page in vertical scrolling stops at every page (#9247), but not while
+  // something else than the reader's hand moves the strip.
+  const freeScroll = autoScroll.active || !!autoscrollAnchor || !!viewState?.ttsEnabled;
+  useEffect(() => {
+    viewRef.current?.renderer.toggleAttribute('free-scroll', freeScroll);
+  }, [freeScroll]);
 
   const [selectedImage, setSelectedImage] = useState<string | null>(null);
   // How the page drew that image (its filter and the plate behind its
@@ -1212,8 +1239,9 @@ const FoliateViewer: React.FC<{
       }
       viewRef.current = view;
       setRendererEl(view.renderer);
-      if (bookData?.book?.format === 'CBZ' && viewSettings.splitWidePages) {
-        bindSplitPages(view, bookData.book.hash);
+      const { format, hash } = bookData?.book ?? {};
+      if (hash && (format === 'CBZ' || format === 'PDF') && viewSettings.splitWidePages) {
+        bindSplitPages(view, hash);
       }
       setFoliateView(bookKey, view);
 
@@ -1362,6 +1390,9 @@ const FoliateViewer: React.FC<{
         registerBrightnessListeners(view.renderer);
         registerSpeedListeners(view.renderer);
         view.renderer.setAttribute('zoom', viewSettings.zoomMode);
+        view.renderer.setAttribute('scroll-zoom', viewSettings.scrolledZoomMode);
+        // Read Aloud goes on in a view that replaces the last one.
+        view.renderer.toggleAttribute('free-scroll', !!getViewState(bookKey)?.ttsEnabled);
         view.renderer.setAttribute('spread', rendererLayout.spreadMode);
         // The saved zoom holds its glyph size from the box it was saved in.
         // Handed over after the zoom mode and spread and right before the
@@ -1619,8 +1650,8 @@ const FoliateViewer: React.FC<{
     }
     // These attributes re-render every loaded view, so a change invalidates
     // the measured screen counts. Margin changes can come from state outside
-    // viewSettings (the TTS mini player's and drawing dock's bottom clearance
-    // live in viewState), so neither the settings fingerprint nor the
+    // viewSettings (the TTS mini player's bottom clearance lives in
+    // viewState), so neither the settings fingerprint nor the
     // ResizeObserver sees them - margins don't resize the observed element.
     // Keyed on the applied signature so re-applying the same values (this
     // runs on many triggers) keeps the current snapshot intact.
@@ -1768,6 +1799,13 @@ const FoliateViewer: React.FC<{
     viewSettings?.hideScrollbar,
     viewSettings?.isEink,
   ]);
+
+  // A finger on the margins around the pages scrolls the book too.
+  useEffect(() => {
+    if (!containerRef.current || !viewSettings?.isEink) return;
+    return watchSwipes(containerRef.current, claimSwipe);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [bookKey, viewSettings?.isEink]);
 
   // The annotation overlay lives outside the content iframe, so its blend mode
   // has to follow the page the highlight sits on rather than the app theme: a
@@ -1973,7 +2011,6 @@ const FoliateViewer: React.FC<{
     viewSettings?.scrolled,
     viewSettings?.noContinuousScroll,
     viewState?.ttsEnabled,
-    viewState?.drawingEnabled,
     // Switching Player Style changes whether a band is reserved at all.
     viewSettings?.ttsPlayerStyle,
     // footerReservesBand inputs: the band must collapse/return live when the

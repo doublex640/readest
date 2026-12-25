@@ -57,6 +57,7 @@ export const getCacheSources = async (
     const sources: CacheSource[] = [
       { base: 'Cache', dir: 'browser-downloads' },
       { base: 'Cache', dir: 'page-thumbnails' },
+      { base: 'Cache', dir: 'opds-audio' },
     ];
     if (includeTTSCache) sources.push({ base: 'Cache', dir: 'tts-cache' });
     return sources;

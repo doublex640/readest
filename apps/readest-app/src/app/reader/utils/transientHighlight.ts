@@ -2,7 +2,11 @@ import type { ViewSettings } from '@/types/book';
 import type { FoliateView } from '@/types/view';
 import { Overlayer } from 'foliate-js/overlayer.js';
 import { SENTENCE_CONTAINER, getSentenceBounds } from '@/utils/sentence';
-import { getAnnotationOverlayColor } from './annotatorUtil';
+import {
+  getAnnotationOverlayColor,
+  getRangeWritingMode,
+  isVerticalWritingMode,
+} from './annotatorUtil';
 
 // resolveNavigation's anchor is typed as returning a Range, but for hash
 // hrefs foliate resolves to the target Element (and 0 for section-only
@@ -18,7 +22,7 @@ type TransientHighlightOverlayer = {
     key: string,
     range: Range,
     draw: typeof Overlayer.highlight,
-    options: { color: string },
+    options: { color: string; vertical?: boolean },
   ) => void;
   remove: (key: string) => void;
 };
@@ -126,21 +130,21 @@ const getTargetHighlight = async (
     if (!resolved || typeof resolved === 'number') return null;
     if (!('startContainer' in resolved)) {
       const range = getBlockRange(doc, resolved);
-      return range ? { overlayer, range } : null;
+      return range ? { doc, overlayer, range } : null;
     }
     const range = resolved;
-    if (!expandToSentence) return { overlayer, range };
+    if (!expandToSentence) return { doc, overlayer, range };
     const bounds = getSentenceBounds(range);
-    if (!bounds) return { overlayer, range };
+    if (!bounds) return { doc, overlayer, range };
 
     const { root, start: sentenceStart, end: sentenceEnd } = bounds;
     const start = getTextPosition(root, sentenceStart);
     const end = getTextPosition(root, sentenceEnd);
-    if (!start || !end) return { overlayer, range };
+    if (!start || !end) return { doc, overlayer, range };
     const sentence = doc.createRange();
     sentence.setStart(start.node, start.offset);
     sentence.setEnd(end.node, end.offset);
-    return { overlayer, range: sentence };
+    return { doc, overlayer, range: sentence };
   } catch {
     return null;
   }
@@ -155,9 +159,12 @@ const getTargetHighlight = async (
 export const showTransientHighlight = async (
   view: TransientHighlightView,
   target: string,
-  options: TransientHighlightOptions | Pick<ViewSettings, 'isEink' | 'isColorEink'> | null = {},
+  options:
+    | (TransientHighlightOptions & Partial<Pick<ViewSettings, 'vertical'>>)
+    | Pick<ViewSettings, 'isEink' | 'isColorEink' | 'vertical'>
+    | null = {},
 ) => {
-  const opts = (options ?? {}) as TransientHighlightOptions;
+  const opts = (options ?? {}) as TransientHighlightOptions & Partial<Pick<ViewSettings, 'vertical'>>;
   const { durationMs = 4000, expandToSentence = true } = opts;
   const isEink = !!(options && 'isEink' in options && options.isEink);
   const isColorEink = !!(options && 'isColorEink' in options && options.isColorEink);
@@ -168,13 +175,22 @@ export const showTransientHighlight = async (
   // render; painting now would flash a target the reader has already left.
   if (flashGenerations.get(view) !== generation) return null;
   if (!highlight) return null;
-  const { overlayer, range } = highlight;
+  const { doc, overlayer, range } = highlight;
   clearActiveFlash(view);
   const color = getAnnotationOverlayColor('highlight', HIGHLIGHT_COLOR, {
     isBwEink: isEink && !isColorEink,
     isDarkMode: false, // a highlight's fill is the same in both themes
   });
-  overlayer.add(HIGHLIGHT_KEY, range, Overlayer.highlight, { color });
+  const writingMode = getRangeWritingMode(doc, range);
+  const vertical = writingMode
+    ? isVerticalWritingMode(writingMode)
+    : Boolean(options && 'vertical' in options && options.vertical);
+  overlayer.add(
+    HIGHLIGHT_KEY,
+    range,
+    Overlayer.highlight,
+    vertical ? { color, vertical: true } : { color },
+  );
   const timer = setTimeout(() => {
     if (activeFlashes.get(view)?.timer !== timer) return;
     activeFlashes.delete(view);

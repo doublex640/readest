@@ -7,6 +7,7 @@ import { genSSML } from '@/utils/ssml';
 import { fetchWithAuth } from '@/utils/fetch';
 import { getAPIBaseUrl, isTauriAppPlatform } from '@/services/environment';
 import type { TTSVoice } from '@/services/tts/types';
+import { getSpokenText } from '@/services/tts/spokenText';
 import { EDGE_VOICE_GENDERS } from './edgeTTSGenders';
 
 // Cloudflare Workers expose a global `WebSocketPair` that is not available in
@@ -928,7 +929,14 @@ export class EdgeSpeechTTS {
     payload: EdgeTTSPayload,
     signal?: AbortSignal,
   ): Promise<{ data: ArrayBuffer; boundaries: TTSWordBoundary[] }> {
-    const { blob, boundaries } = await this.#fetchAndCache(payload, signal);
-    return { data: await blob.arrayBuffer(), boundaries };
+    const spoken = getSpokenText(payload.text, payload.lang);
+    const { blob, boundaries } = await this.#fetchAndCache(
+      spoken ? { ...payload, text: spoken.text } : payload,
+      signal,
+    );
+    return {
+      data: await blob.arrayBuffer(),
+      boundaries: spoken ? spoken.toSourceBoundaries(boundaries) : boundaries,
+    };
   }
 }

@@ -49,3 +49,9 @@ export const VERTICAL_EPUB = path.join(fixturesDir, 'books/vertical-rl.epub');
  * curly quotes (`#curly`), the passages of #8873.
  */
 export const VERTICAL_QUOTES_EPUB = path.join(fixturesDir, 'books/vertical-quotes.epub');
+
+/** A Japanese EPUB set in `writing-mode: vertical-rl`, from the unit-test fixtures. */
+export const SAMPLE_VERTICAL_EPUB = path.join(
+  fixturesDir,
+  '../../src/__tests__/fixtures/data/sample-vertical-rl.epub',
+);

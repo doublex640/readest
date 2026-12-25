@@ -257,6 +257,25 @@ export interface NeoDBSettings {
   autoSync?: boolean;
 }
 
+export interface AniListSeriesLink {
+  mediaId: number;
+  title: string;
+  /** The chapter AniList is at, as far as this device knows; finished ones past it still have to go out. */
+  progress: number;
+}
+
+/** Device-local, links included: nothing of an AniList account goes to Readest's servers. */
+export interface AniListSettings {
+  enabled: boolean;
+  /** Lasts a year and can't be renewed; emptied once AniList refuses it. */
+  accessToken: string;
+  /** Display only: the account the token belongs to. */
+  username: string;
+  /** The manga each comic series is linked to, by the series' name. */
+  series: Record<string, AniListSeriesLink>;
+  lastSyncedAt: number;
+}
+
 export interface NotionSettings {
   enabled: boolean;
   /** Notion integration token (`secret_...`). */
@@ -711,6 +730,12 @@ export interface SystemSettings {
    * {@link autoImportFolders}.
    */
   autoImportFolderMinSizes?: Record<string, number>;
+  /**
+   * How many of the next unread books to keep on this device, keyed by the
+   * series' name. Device-local, and excluded from cloud settings backups via
+   * `BACKUP_SETTINGS_BLACKLIST`.
+   */
+  keepOffline?: Record<string, number>;
 
   keepLogin: boolean;
   alwaysOnTop: boolean;
@@ -864,6 +889,7 @@ export interface SystemSettings {
   hardcover: HardcoverSettings;
   pagebound: PageboundSettings;
   neodb: NeoDBSettings;
+  anilist: AniListSettings;
   notion: NotionSettings;
   obsidian: ObsidianSettings;
   /** Optional by design — see {@link ReadestCloudSettings}. Never defaulted. */
