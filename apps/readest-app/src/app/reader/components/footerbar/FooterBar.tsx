@@ -300,6 +300,19 @@ const FooterBar: React.FC<FooterBarProps> = ({
     [gridInsets, navigationBarInsets, position],
   );
 
+  // LOCAL CUSTOMIZATION (not upstream): the mini player clears the bottom edge
+  // of the book cell, so it must use the same bottom inset as the reading page
+  // and the in-page footer band (ProgressBar). With "Always Show Navigation Bar"
+  // on Android, perBookGridInsets (`overlayInsets`) includes the navigation
+  // bar's height while `gridInsets` here is the chrome inset (bottom = cutout
+  // only); passing the latter left the card sinking into the system keys and
+  // over the lifted footer info once the toolbar was dismissed. Sides still
+  // come from `gridInsets` so landscape navigation buttons (#9231) stay clear.
+  const ttsGridInsets = useMemo(
+    () => ({ ...gridInsets, bottom: Math.max(gridInsets.bottom, overlayInsets.bottom) }),
+    [gridInsets, overlayInsets],
+  );
+
   const commonProps: FooterBarChildProps = {
     bookKey,
     gridInsets: barInsets,
@@ -482,7 +495,7 @@ const FooterBar: React.FC<FooterBarProps> = ({
         />
       )}
 
-      <TTSControl bookKey={bookKey} gridInsets={gridInsets} />
+      <TTSControl bookKey={bookKey} gridInsets={ttsGridInsets} />
       <RSVPControl bookKey={bookKey} gridInsets={overlayInsets} />
     </>
   );

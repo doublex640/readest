@@ -12,10 +12,12 @@ vi.mock('@/hooks/useResponsiveSize', () => ({
   useResponsiveSize: (size: number) => size,
 }));
 
+const envState: { isMobile: boolean; hasSafeAreaInset: boolean; isAndroidApp?: boolean } = {
+  isMobile: false,
+  hasSafeAreaInset: false,
+};
 vi.mock('@/context/EnvContext', () => ({
-  useEnv: () => ({
-    appService: { isMobile: false, hasSafeAreaInset: false },
-  }),
+  useEnv: () => ({ appService: envState }),
 }));
 
 let resizeCallback: ResizeObserverCallback;
@@ -88,6 +90,9 @@ describe('TTSMiniPlayer', () => {
       },
     );
     viewSettingsOverride = {};
+    envState.isMobile = false;
+    envState.hasSafeAreaInset = false;
+    envState.isAndroidApp = undefined;
     readerState.hoveredBookKey = '';
     readerState.bottomBarTab = '';
     progressState.sectionLabel = 'Chapter 5';
@@ -450,6 +455,19 @@ describe('TTSMiniPlayer', () => {
   test('rests above the footer info band once the bar is dismissed', () => {
     render(<TTSMiniPlayer {...makeProps()} />);
     expect(screen.getByRole('status').style.bottom).toBe(`${DEFAULT_BOOK_LAYOUT.marginBottomPx}px`);
+  });
+
+  // Android paints edge-to-edge under the navigation bar: with "Always Show
+  // Navigation Bar" the full inset reaches the mini player, so its card clears
+  // both the system keys and the footer band lifted by the same inset.
+  test('clears the Android navigation bar above the footer band once dismissed', () => {
+    envState.isMobile = true;
+    envState.hasSafeAreaInset = true;
+    envState.isAndroidApp = true;
+    render(<TTSMiniPlayer {...makeProps({ gridInsets: { ...gridInsets, bottom: 48 } })} />);
+    const card = screen.getByRole('status');
+    expect(card.style.marginBottom).toBe('48px');
+    expect(card.style.bottom).toBe(`${DEFAULT_BOOK_LAYOUT.marginBottomPx}px`);
   });
 
   test('rests at the bottom of a scrolled PDF, which hides the footer info', () => {
