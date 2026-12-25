@@ -32,6 +32,7 @@ import {
   TTSVoicesGroup,
 } from './types';
 import { createTTSNodeFilter } from './nodeFilter';
+import { getTTSSynthesisConfig } from './synthesisConfig';
 import {
   createRoleDetectCarry,
   detectRolesInParagraph,
@@ -134,23 +135,32 @@ const TTS_NATIVE_SPEAK_MAX_CONSECUTIVE_ERRORS = 5;
 // paragraphs until about this much estimated audio, at most this many.
 const PRELOAD_AHEAD_SEC = 180;
 const PRELOAD_MAX_PARAGRAPHS = 40;
-// LOCAL CUSTOMIZATION (L260): bounded concurrency for the global sentence
+// LOCAL CUSTOMIZATION (L260): default concurrency for the global sentence
 // preload queue of non-windowed engines (Edge TTS opens one WSS per sentence).
-// Matches BufferedTTSClient.PRELOAD_PARALLEL so total in-flight requests stay
-// capped at 3 even when upcoming sentences span many short paragraphs.
+// Matches BufferedTTSClient.PRELOAD_PARALLEL; measured engines override it in
+// PRELOAD_CONCURRENCY_BY_ENGINE below.
 const PRELOAD_SENTENCE_CONCURRENCY = 3;
 // LOCAL CUSTOMIZATION (L261): global sentence-order preload window for
 // non-windowed engines (Edge TTS opens one WSS per sentence). Prime 3
-// sentences across paragraphs before the first word, then refill 3 whenever
-// fewer than 4 sentences remain ahead of the playhead.
+// sentences across paragraphs before the first word, then keep the window
+// filled up to the configured max-ahead (L262, default 9) as slots free.
 const SENTENCE_WINDOW_PRIME = 3;
 const SENTENCE_WINDOW_BATCH = 3;
-// LOCAL CUSTOMIZATION (L261c): continuous slot-based preload. The window is
-// kept filled up to this many sentences ahead of the playhead; as soon as a
-// preload slot frees it takes the next sentence (no batch-barrier or
-// playhead-threshold idle gap), and the playhead advancing frees one unit of
-// headroom for the next.
-const SENTENCE_WINDOW_MAX_AHEAD = 9;
+// LOCAL CUSTOMIZATION (L262): measured sustainable preload concurrency per
+// engine (real endpoints, 1-6 requests of short sentences, no error and no
+// latency degradation). Engines not listed keep the legacy 3-way cap; engines
+// measured serial are listed as 1 so no second request overlaps.
+const PRELOAD_CONCURRENCY_BY_ENGINE: Record<string, number> = {
+  'doubao-maoxiang': 6,
+  'baidu-tts': 6,
+  'xunfei-tts': 6,
+  'hunyuan-tts': 1,
+};
+
+const preloadConcurrencyFor = (client: TTSClient | undefined): number => {
+  const name = client?.name;
+  return (name && PRELOAD_CONCURRENCY_BY_ENGINE[name]) || PRELOAD_SENTENCE_CONCURRENCY;
+};
 
 // LOCAL CUSTOMIZATION (L261): one preloaded single-sentence unit.
 interface SentenceUnit {
@@ -172,7 +182,7 @@ interface SentenceWindow {
   scanned: number;
   pending: SentenceUnit[];
   queue: Array<{ unit: SentenceUnit; resolve: () => void }>;
-  active: number;
+  activeByEngine: Map<string, number>;
   controller: AbortController;
   pumpChain: Promise<void>;
 }
@@ -3205,22 +3215,39 @@ export class TTSController extends EventTarget {
     window?.controller.abort();
   }
 
-  // Feed scheduled units into the window's shared pool: at most
-  // PRELOAD_SENTENCE_CONCURRENCY requests in flight across all batches, so
-  // overlapping refills can never exceed the engine's concurrency cap.
+  // Feed scheduled units into the window's shared pool: each engine is capped
+  // at its own measured concurrency across all batches, so overlapping refills
+  // can never exceed the engine's cap (3 for unmeasured engines, 1 for serial
+  // engines). The oldest runnable item keeps reading order per engine.
   #drainSentenceQueue(window: SentenceWindow): void {
     const signal = window.controller.signal;
-    while (window.active < PRELOAD_SENTENCE_CONCURRENCY && window.queue.length > 0) {
-      const item = window.queue.shift()!;
+    for (;;) {
       if (signal.aborted) {
-        item.resolve();
-        continue;
+        for (const item of window.queue.splice(0)) item.resolve();
+        return;
       }
-      window.active += 1;
+      let picked = -1;
+      let pickedKey = '';
+      for (let i = 0; i < window.queue.length; i++) {
+        const item = window.queue[i]!;
+        const client = item.unit.target ?? this.ttsClient;
+        const key = client?.name ?? '';
+        const active = window.activeByEngine.get(key) ?? 0;
+        if (active < preloadConcurrencyFor(client)) {
+          picked = i;
+          pickedKey = key;
+          break;
+        }
+      }
+      if (picked < 0) return;
+      const item = window.queue.splice(picked, 1)[0]!;
+      window.activeByEngine.set(pickedKey, (window.activeByEngine.get(pickedKey) ?? 0) + 1);
       void this.preloadSSML(item.unit.ssml, signal, item.unit.target)
         .catch((err) => console.warn('Sentence preload failed', err))
         .finally(() => {
-          window.active -= 1;
+          const remaining = (window.activeByEngine.get(pickedKey) ?? 1) - 1;
+          if (remaining > 0) window.activeByEngine.set(pickedKey, remaining);
+          else window.activeByEngine.delete(pickedKey);
           item.resolve();
           this.#drainSentenceQueue(window);
         });
@@ -3307,7 +3334,7 @@ export class TTSController extends EventTarget {
       scanned: 0,
       pending: await this.#sentenceUnitsFor([currentSsml]),
       queue: [],
-      active: 0,
+      activeByEngine: new Map(),
       controller: new AbortController(),
       pumpChain: Promise.resolve(),
     };
@@ -3328,7 +3355,7 @@ export class TTSController extends EventTarget {
   // Called on each new audible sentence: the playhead advancing frees one
   // unit of headroom, so top the window back up. Serialized through
   // `pumpChain` so concurrent boundaries/completions cannot double-pull or
-  // over-schedule; refills until SENTENCE_WINDOW_MAX_AHEAD sentences are
+  // over-schedule; refills until the configured max-preload count is
   // scheduled ahead of the playhead.
   #pumpSentenceWindow(signal: AbortSignal): void {
     const window = this.#sentenceWindow;
@@ -3338,7 +3365,8 @@ export class TTSController extends EventTarget {
   }
 
   #scheduleSentenceFill(window: SentenceWindow): void {
-    if (window.scheduled - window.played >= SENTENCE_WINDOW_MAX_AHEAD) return;
+    const maxAhead = getTTSSynthesisConfig().maxPreloadAhead;
+    if (window.scheduled - window.played >= maxAhead) return;
     window.pumpChain = window.pumpChain
       .then(() => this.#refillSentenceWindow(window))
       .catch((err) => console.warn('Sentence window refill failed', err));
@@ -3347,7 +3375,8 @@ export class TTSController extends EventTarget {
   async #refillSentenceWindow(window: SentenceWindow): Promise<void> {
     const signal = window.controller.signal;
     while (!signal.aborted && this.#sentenceWindow === window) {
-      const deficit = SENTENCE_WINDOW_MAX_AHEAD - (window.scheduled - window.played);
+      const maxAhead = getTTSSynthesisConfig().maxPreloadAhead;
+      const deficit = maxAhead - (window.scheduled - window.played);
       if (deficit <= 0) return;
       await this.#pullSentenceUnits(window, Math.min(deficit, SENTENCE_WINDOW_BATCH), signal);
       if (signal.aborted || this.#sentenceWindow !== window) return;

@@ -20,9 +20,11 @@ import {
 import {
   getTTSSynthesisConfig,
   setTTSSynthesisConfig,
+  MAX_MAX_PRELOAD_AHEAD,
   MAX_REQUEST_TIMEOUT_SEC,
   MAX_RETRY_COUNT,
   MAX_SENTENCE_GAP_MS,
+  MIN_MAX_PRELOAD_AHEAD,
   MIN_REQUEST_TIMEOUT_SEC,
   MIN_RETRY_COUNT,
   MIN_SENTENCE_GAP_MS,
@@ -454,6 +456,17 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           max={MAX_SENTENCE_GAP_MS}
           step={SENTENCE_GAP_STEP_MS}
           data-setting-id='settings.tts.sentenceGapMs'
+        />
+        <NumberInput
+          label={_('Preload Cache Limit (sentences)')}
+          value={synthesisConfig.maxPreloadAhead}
+          onChange={(value) =>
+            updateSynthesisConfig({ ...synthesisConfig, maxPreloadAhead: value })
+          }
+          min={MIN_MAX_PRELOAD_AHEAD}
+          max={MAX_MAX_PRELOAD_AHEAD}
+          step={1}
+          data-setting-id='settings.tts.maxPreloadAhead'
         />
       </BoxedList>
 

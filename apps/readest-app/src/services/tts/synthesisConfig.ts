@@ -18,12 +18,18 @@ export const DEFAULT_SENTENCE_GAP_MS = 150;
 export const MIN_SENTENCE_GAP_MS = 0;
 export const MAX_SENTENCE_GAP_MS = 1000;
 export const SENTENCE_GAP_STEP_MS = 50;
+// LOCAL CUSTOMIZATION (L262): how many sentences may be preloaded ahead of
+// the sentence now sounding (the current sentence is not counted).
+export const DEFAULT_MAX_PRELOAD_AHEAD = 9;
+export const MIN_MAX_PRELOAD_AHEAD = 3;
+export const MAX_MAX_PRELOAD_AHEAD = 15;
 export const TTS_SYNTHESIS_CONFIG_EVENT = 'tts-synthesis-config-changed';
 
 export interface TTSSynthesisConfig {
   requestTimeoutSec: number;
   retryCount: number;
   sentenceGapMs: number;
+  maxPreloadAhead: number;
 }
 
 const clampInt = (value: unknown, min: number, max: number, fallback: number): number => {
@@ -44,6 +50,12 @@ const normalize = (raw: Partial<TTSSynthesisConfig> | undefined): TTSSynthesisCo
     MIN_SENTENCE_GAP_MS,
     MAX_SENTENCE_GAP_MS,
     DEFAULT_SENTENCE_GAP_MS,
+  ),
+  maxPreloadAhead: clampInt(
+    raw?.maxPreloadAhead,
+    MIN_MAX_PRELOAD_AHEAD,
+    MAX_MAX_PRELOAD_AHEAD,
+    DEFAULT_MAX_PRELOAD_AHEAD,
   ),
 });
 

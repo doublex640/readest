@@ -1,5 +1,6 @@
 import { describe, test, expect, vi, beforeEach, afterEach } from 'vitest';
 import { TTSController } from '@/services/tts/TTSController';
+import { setTTSSynthesisConfig } from '@/services/tts/synthesisConfig';
 import { compileReplaceRules } from '@/services/tts/replaceRules';
 import { TTSClient, TTSMessageEvent } from '@/services/tts/TTSClient';
 import { TTSGranularity, TTSVoicesGroup } from '@/services/tts/types';
@@ -3919,6 +3920,117 @@ describe('TTSController', () => {
       expect([...finished].sort()).toEqual(
         ['第1句', '第2句', '第3句', '第4句', '第5句', '第6句'].sort(),
       );
+    });
+
+    test('uses the configured max preload ahead instead of a fixed 9', async () => {
+      const lines = Array.from({ length: 8 }, (_, i) => `第${i + 1}句。`);
+      await controller.init();
+      await controller.initViewTTS(0);
+      let cursor = 0;
+      mockView.tts = {
+        next: vi.fn(() => (cursor + 1 < lines.length ? para(lines[++cursor]!) : undefined)),
+        prev: vi.fn(() => {
+          if (cursor > 0) cursor -= 1;
+        }),
+        doc: {},
+        getLastRange: vi.fn(() => new Range()),
+      } as unknown as FoliateView['tts'];
+      const log: string[] = [];
+      let played = 0;
+      let allPlayed!: () => void;
+      const allPlayedPromise = new Promise<void>((resolve) => (allPlayed = resolve));
+      const wordOf = (ssml: string) => ssml.match(/第\d+句/)?.[0] ?? '?';
+      vi.mocked(controller.ttsClient.speak).mockImplementation(
+        (ssml: string, _signal: AbortSignal, preload?: boolean) => {
+          const word = wordOf(ssml);
+          if (preload) {
+            log.push(`preload:${word}`);
+            return (async function* () {
+              await new Promise((r) => setTimeout(r, 10));
+            })();
+          }
+          return (async function* () {
+            log.push(`play:${word}`);
+            yield { code: 'boundary', mark: '0' };
+            await new Promise((r) => setTimeout(r, 70));
+            played++;
+            if (played === 8) allPlayed();
+            yield { code: 'end' };
+          })();
+        },
+      );
+
+      setTTSSynthesisConfig({ maxPreloadAhead: 4 });
+      try {
+        await controller.speak(para(lines[0]!));
+        await allPlayedPromise;
+        await new Promise((r) => setTimeout(r, 40));
+      } finally {
+        setTTSSynthesisConfig({ maxPreloadAhead: 9 });
+      }
+
+      const at = (entry: string) => log.indexOf(entry);
+      // With max 4 ahead, 1-3 are primed, 4 is the one sentence of initial
+      // headroom; 5 starts only after sentence 1's boundary frees a slot.
+      expect(at('preload:第4句')).toBeGreaterThanOrEqual(0);
+      expect(at('preload:第5句')).toBeGreaterThan(at('play:第1句'));
+      expect(at('preload:第5句')).toBeLessThan(at('play:第2句'));
+      expect(at('preload:第6句')).toBeGreaterThan(at('play:第2句'));
+      expect(at('preload:第8句')).toBeGreaterThan(at('play:第4句'));
+      expect(log.filter((entry) => entry.startsWith('preload:'))).toHaveLength(8);
+    });
+
+    test('caps preload concurrency per measured engine limit (6) and serial engines (1)', async () => {
+      const measurePeak = async (engineName: string, count: number) => {
+        const localView = createMockView();
+        const local = new TTSController(mockAppService, localView, false);
+        await local.init();
+        await local.initViewTTS(0);
+        (local.ttsClient as { name: string }).name = engineName;
+        const lines = Array.from({ length: count }, (_, i) => `第${i + 1}句。`);
+        let cursor = 0;
+        localView.tts = {
+          next: vi.fn(() => (cursor + 1 < lines.length ? para(lines[++cursor]!) : undefined)),
+          prev: vi.fn(() => {
+            if (cursor > 0) cursor -= 1;
+          }),
+          doc: {},
+          getLastRange: vi.fn(() => new Range()),
+        } as unknown as FoliateView['tts'];
+        let inFlight = 0;
+        let peak = 0;
+        const started: string[] = [];
+        vi.mocked(local.ttsClient.speak).mockImplementation(
+          (ssml: string, _signal: AbortSignal, preload?: boolean) => {
+            if (preload) {
+              started.push(ssml.match(/第\d+句/)?.[0] ?? '?');
+              inFlight++;
+              peak = Math.max(peak, inFlight);
+              return (async function* () {
+                await new Promise((r) => setTimeout(r, 60));
+                inFlight--;
+              })();
+            }
+            return (async function* () {
+              yield { code: 'boundary', mark: '0' };
+              await new Promise((r) => setTimeout(r, 600));
+              yield { code: 'end' };
+            })();
+          },
+        );
+        await local.speak(para(lines[0]!));
+        await new Promise((r) => setTimeout(r, 300));
+        await local.stop();
+        return { peak, started };
+      };
+
+      const doubao = await measurePeak('doubao-maoxiang', 10);
+      expect(doubao.peak).toBe(6);
+      expect(doubao.started.slice(0, 3)).toEqual(['第1句', '第2句', '第3句']);
+
+      const hunyuan = await measurePeak('hunyuan-tts', 6);
+      expect(hunyuan.peak).toBe(1);
+      expect(hunyuan.started.length).toBeGreaterThanOrEqual(4);
     });
   });
 
