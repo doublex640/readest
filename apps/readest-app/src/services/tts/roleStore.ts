@@ -449,9 +449,13 @@ export const createEmptyRoleConfig = (): TTSRoleVoicesConfig => ({
 // is treated as a single answer for the whole paragraph.
 export const normalizeSpeakerMap = (raw: unknown): TTSRoleSpeakerMap | undefined => {
   const source = raw as Partial<TTSRoleSpeakerMap> | null | undefined;
-  if (!source || typeof source !== 'object' || !source.entries) return undefined;
+  if (!source || typeof source !== 'object') return undefined;
+  const rawEntries =
+    source.entries && typeof source.entries === 'object'
+      ? (source.entries as Record<string, unknown>)
+      : undefined;
   const entries: Record<string, (string | null)[]> = {};
-  for (const [key, value] of Object.entries(source.entries)) {
+  for (const [key, value] of Object.entries(rawEntries ?? {})) {
     if (!key) continue;
     const list: unknown[] = Array.isArray(value) ? value : [value];
     entries[key] = list.map((item) => {
@@ -468,16 +472,24 @@ export const normalizeSpeakerMap = (raw: unknown): TTSRoleSpeakerMap | undefined
   // LOCAL CUSTOMIZATION: hand fixes survive normalize/merge, otherwise opening
   // a book could silently drop them and an AI re-scan would be free to overwrite.
   const manual: Record<string, Record<number, string>> = {};
-  for (const [key, fixes] of Object.entries(source.manual ?? {})) {
+  const rawManual =
+    source.manual && typeof source.manual === 'object'
+      ? (source.manual as Record<string, unknown>)
+      : {};
+  for (const [key, fixes] of Object.entries(rawManual)) {
     if (!key || !fixes || typeof fixes !== 'object') continue;
     const cleaned: Record<number, string> = {};
-    for (const [index, name] of Object.entries(fixes)) {
+    for (const [index, name] of Object.entries(fixes as Record<string, unknown>)) {
       const at = Number(index);
       const value = String(name ?? '').trim();
       if (Number.isInteger(at) && at >= 0 && value) cleaned[at] = value;
     }
     if (Object.keys(cleaned).length) manual[key] = cleaned;
   }
+  // A map may legitimately hold only blocks or only manual fixes (e.g. a
+  // hand-edited or partially recovered file). Requiring `entries` dropped
+  // those entirely; keep it only when there is nothing else to carry.
+  if (!rawEntries && !blocks.length && !Object.keys(manual).length) return undefined;
   return {
     savedAt: Number(source.savedAt) || 0,
     entries,

@@ -60,6 +60,20 @@ describe('normalizeRoleConfig keeps the book-level AI fields', () => {
     expect(config.speakerMap?.blocks).toEqual([]);
     expect(config.speakerMap?.entries).toEqual({ abc: ['哈利'] });
   });
+
+  test('a manual-only or blocks-only map survives normalization', () => {
+    const manualOnly = normalizeRoleConfig({
+      scope: 'book',
+      speakerMap: { savedAt: 2, manual: { abc: { 0: '苏棠' } } },
+    } as never);
+    expect(manualOnly.speakerMap?.manual).toEqual({ abc: { 0: '苏棠' } });
+    expect(manualOnly.speakerMap?.entries).toEqual({});
+    const blocksOnly = normalizeRoleConfig({
+      scope: 'book',
+      speakerMap: { savedAt: 3, blocks: [{ core: '你好。', speaker: '林岚' }] },
+    } as never);
+    expect(blocksOnly.speakerMap?.blocks).toEqual([{ core: '你好。', speaker: '林岚' }]);
+  });
 });
 
 // Speakers are part of the character table (that is what makes 「挂载到本书」

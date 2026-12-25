@@ -599,6 +599,13 @@ const ReaderToolsDialog: React.FC = () => {
   const [lang, setLang] = useState('');
 
   const loadRoles = useTTSRoleStore((state) => state.load);
+  const globalFileLoaded = useTTSRoleStore((state) => state.globalFileLoaded);
+  // The roles tabs read and edit the file-backed registry. Until it has been
+  // hydrated, edits would be built from the initial empty store; hold the
+  // tabs on a loading status instead (mocked/in-memory environments without
+  // an AppService have no file to hydrate and stay ready).
+  const roleDataReady =
+    globalFileLoaded !== false || typeof envConfig?.getAppService !== 'function';
 
   const bookLang = useMemo(() => bookLangOf(book?.primaryLanguage), [book?.primaryLanguage]);
 
@@ -844,11 +851,20 @@ const ReaderToolsDialog: React.FC = () => {
             />
           )}
 
-          {mode === 'roles' && rolesSubView === 'review' && (
+          {mode === 'roles' && !roleDataReady && (
+            <div
+              role='status'
+              className='text-base-content/60 flex flex-1 items-center justify-center p-8 text-sm'
+            >
+              {_('Loading...')}
+            </div>
+          )}
+
+          {mode === 'roles' && roleDataReady && rolesSubView === 'review' && (
             <DialogueReviewPanel bookKey={sideBarBookKey} focus={reviewFocus} onBack={handleBack} />
           )}
 
-          {mode === 'roles' && rolesSubView === 'none' && (
+          {mode === 'roles' && roleDataReady && rolesSubView === 'none' && (
             <>
               <div className='bg-base-100 border-base-300 eink-bordered flex shrink-0 overflow-hidden rounded-lg border'>
                 {ROLES_TABS.map((tab, index) => (

@@ -42,6 +42,10 @@ export const makeRoleFileMock = (h: RoleFileHarness) => ({
     h.roleFile = config as unknown;
     h.roleFileLoaded = true;
   },
+  reloadGlobalRoleData: async (): Promise<TTSRoleVoicesConfig> => {
+    await Promise.resolve();
+    return (h.roleFile ?? { ...EMPTY_ROLE_FILE }) as TTSRoleVoicesConfig;
+  },
   initRoleDataSync: async (): Promise<(() => void) | undefined> => () => undefined,
 });
 

@@ -63,6 +63,7 @@ import {
 import {
   cachedGlobalRoleData,
   loadGlobalRoleData,
+  reloadGlobalRoleData,
   saveGlobalRoleData,
 } from '@/services/tts/roleDataFile';
 
@@ -116,16 +117,26 @@ const bookConfigOf = (bookKey: string | null): TTSRoleVoicesConfig => {
   return { ...normalizeRoleConfig(rawBook), enabled: bookEnabledOf(rawBook) };
 };
 
+// Whether this environment can hydrate the registry from its file. Without a
+// backend (tests, in-memory harnesses) the store IS the only state and saves
+// behave as before.
+const hasFileBackedGlobal = (envConfig: EnvConfigType | null): boolean =>
+  !!envConfig && typeof envConfig.getAppService === 'function';
+
 const persistGlobal = (envConfig: EnvConfigType | null, config: TTSRoleVoicesConfig): void => {
   if (!envConfig) return;
   // L237: the global side persists to its own file, never to settings.json.
+  if (!hasFileBackedGlobal(envConfig)) {
+    saveGlobalRoleData(envConfig, config);
+    return;
+  }
   if (cachedGlobalRoleData() === null) {
-    // The boot load has not landed yet (a dialog opened in the first
-    // milliseconds). Load first, then write, so an empty in-memory global can
-    // never overwrite a populated file.
-    void loadGlobalRoleData(envConfig)
-      .catch(() => {})
-      .then(() => saveGlobalRoleData(envConfig, config));
+    // The registry has not been hydrated yet: `config` was built from the
+    // initial empty store, so writing it would replace the on-disk registry
+    // with an empty (or just-added) snapshot. `load` defers until hydration
+    // and the UI gates edits on `globalFileLoaded`; anything that still lands
+    // here must never be written.
+    console.warn('Skipping global role save before the role data file is loaded');
     return;
   }
   saveGlobalRoleData(envConfig, config);
@@ -640,6 +651,20 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
   },
 
   load: (envConfig, bookKey) => {
+    if (hasFileBackedGlobal(envConfig) && cachedGlobalRoleData() === null) {
+      // The boot load has not landed yet. Migrating / building the book's
+      // view from an empty global registry would lose what the file holds;
+      // hydrate first, then re-enter load() with the loaded state.
+      set({ bookKey, loaded: false, globalFileLoaded: false });
+      void get()
+        .loadGlobalData(envConfig)
+        .then(() => {
+          if (get().bookKey === bookKey && cachedGlobalRoleData() !== null) {
+            get().load(envConfig, bookKey);
+          }
+        });
+      return;
+    }
     set({
       bookKey,
       ...migrateLegacy(envConfig, bookKey),
@@ -668,7 +693,7 @@ export const useTTSRoleStore = create<TTSRoleState>((set, get) => ({
     // side changes — book configs are per-book files each window owns.
     if (!envConfig) return;
     try {
-      const globalConfig = await loadGlobalRoleData(envConfig);
+      const globalConfig = await reloadGlobalRoleData(envConfig);
       set({ globalConfig, globalFileLoaded: true });
     } catch (err) {
       console.warn('Failed to re-read the role data file:', err);
@@ -1663,7 +1688,7 @@ export const roleVoiceSignature = (bookKey: string | null): string => {
         character.voiceByLang,
       ]),
     })),
-    pool: pool.map((item) => [item.engineId, item.voiceUri, item.category]),
+    pool: pool.map((item) => [item.engineId, item.voiceUri, item.category, item.lang]),
     // L239: a fallback pick changes what the buckets speak, so it must
     // invalidate the controller's cached resolution too.
     fallbackPicks: fallbackPicks ?? null,
