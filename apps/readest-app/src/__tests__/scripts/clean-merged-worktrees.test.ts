@@ -61,7 +61,8 @@ const sweep = (args: string[] = [], prepare?: (main: string) => void) => {
   return { status, stdout, stderr, kept: fs.existsSync(worktree) };
 };
 
-describe('clean-merged-worktrees', () => {
+// The POSIX `gh` shim in `sweep()` needs a shell; this sweep is Linux/macOS CI only.
+describe.skipIf(process.platform === 'win32')('clean-merged-worktrees', () => {
   it('removes a merged worktree when run without options', () => {
     expect(sweep()).toMatchObject({
       status: 0,

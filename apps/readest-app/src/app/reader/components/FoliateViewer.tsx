@@ -140,6 +140,7 @@ import {
 import { collectDocumentImages, DocumentImage } from '../utils/documentImages';
 import { footerReservesBand } from '../utils/footerBand';
 import { getVerticalChromeReserve } from '../utils/verticalChrome';
+import { getDrawingDockClearance } from '../utils/drawingDock';
 import { showTransientHighlight } from '../utils/transientHighlight';
 import { keepPageBg } from '@/utils/aheadMask';
 import { handleA11yNavigation } from '@/utils/a11y';

@@ -21,7 +21,9 @@ const worktreePath = path.join(path.dirname(repoRoot), dirName);
 
 // Check the worktree exists
 const worktrees = execSync('git worktree list --porcelain', { encoding: 'utf8', cwd: repoRoot });
-const found = worktrees.split('\n').some((line) => line === `worktree ${worktreePath}`);
+// `git worktree list --porcelain` prints forward slashes even on Windows.
+const expected = worktreePath.replace(/\\/g, '/');
+const found = worktrees.split('\n').some((line) => line.trim() === `worktree ${expected}`);
 if (!found) {
   console.error(`error: no worktree found at ${worktreePath}`);
   process.exit(1);

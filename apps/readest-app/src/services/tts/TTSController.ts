@@ -542,6 +542,7 @@ export class TTSController extends EventTarget {
   // The mark dispatchSpeakMark last set on the live TTS, so a look-ahead that
   // steps the TTS can put the sentence being read back (#6850).
   #lastSetMark: { name: string; range: Range } | null = null;
+  #enteredTts: ViewTTS | null = null;
   // LOCAL CUSTOMIZATION (2026-12-19): the current spoken mark's name (may be a
   // split fragment like "1~1"). The lyric sheet polls this through
   // getCurrentLyricMark() to highlight the exact fragment being read, without
@@ -576,6 +577,9 @@ export class TTSController extends EventTarget {
   // forcing the state back to 'playing' and reading through the pause.
   #userPauseRequested = false;
   #terminated = false;
+  #pageStep: number = 0;
+  #loadingPage = false;
+  #sectionLoad: Promise<boolean> | null = null;
   #pausedKeepAliveTimer: ReturnType<typeof setTimeout> | undefined;
   // View attachment: false while the session runs headless (book closed).
   // The epoch invalidates in-flight attachView calls when a detach (or a
@@ -940,6 +944,19 @@ export class TTSController extends EventTarget {
     this.#speakAnchorSec = null;
     this.reapplyCurrentHighlight();
     this.redispatchPosition();
+  }
+
+  // Moving to a paragraph clears the last mark, and its first sentence is marked
+  // only once the voice is handed over and the text prepared. The start of that
+  // paragraph, for a view swapped in between (#9298). Only for a source being
+  // replaced: this marks it.
+  #unmarkedTextStart(tts: ViewTTS): Range | undefined {
+    const name = tts.resume()?.match(/<mark\b[^>]*\bname="([^"]+)"/)?.[1];
+    if (!name) return undefined;
+    this.#suppressMarkHighlight = true;
+    const range = tts.setMark(name);
+    this.#suppressMarkHighlight = false;
+    return range;
   }
 
   // Imported engines are built per session (the registry may have gained or
@@ -2282,6 +2299,13 @@ export class TTSController extends EventTarget {
     return capabilities.mediaClock && capabilities.textHighlight === false;
   }
 
+  // PDF text has no paragraphs: Read Aloud reads a PDF page's text layer one
+  // sentence at a time, so a paragraph step would repeat the sentence step.
+  // The large step moves by page (a PDF page is a section) instead.
+  stepsByPage(): boolean {
+    return !!this.#ttsDoc?.querySelector('.textLayer');
+  }
+
   supportsNarrationTimeSkip(): boolean {
     const { continuousTimeline, mediaClock, textHighlight } = this.ttsClient.getCapabilities();
     return continuousTimeline === true && mediaClock && textHighlight !== false;
@@ -3019,7 +3043,36 @@ export class TTSController extends EventTarget {
     return await this.#initTTSForSection(index);
   }
 
-  async #initTTSForNextSection(): Promise<boolean> {
+  // One section at a time, in the order asked for: a load finishing after a
+  // newer one would put its text back in place of the newer one's. One that is
+  // stuck (the view draws nothing while hidden) holds up the next for 3 s.
+  #loadInTurn(load: () => Promise<boolean>): Promise<boolean> {
+    const previous = this.#sectionLoad;
+    // No section: the session was closed while this load waited.
+    const next = () => (this.#ttsSectionIndex === -1 ? Promise.resolve(false) : load());
+    const turn = previous
+      ? Promise.race([previous, new Promise((resolve) => setTimeout(resolve, 3000))]).then(
+          next,
+          next,
+        )
+      : load();
+    this.#sectionLoad = turn;
+    const done = () => {
+      if (this.#sectionLoad === turn) this.#sectionLoad = null;
+    };
+    turn.then(done, done);
+    return turn;
+  }
+
+  #initTTSForNextSection(): Promise<boolean> {
+    return this.#loadInTurn(() => this.#loadNextSection());
+  }
+
+  #initTTSForPrevSection(): Promise<boolean> {
+    return this.#loadInTurn(() => this.#loadPrevSection());
+  }
+
+  async #loadNextSection(): Promise<boolean> {
     if (await this.#initTTSForAdjacentChunk(1)) return true;
     const nextIndex = this.#ttsSectionIndex + 1;
     const sections = this.view.book.sections;
@@ -3042,7 +3095,7 @@ export class TTSController extends EventTarget {
     return true;
   }
 
-  async #initTTSForPrevSection(): Promise<boolean> {
+  async #loadPrevSection(): Promise<boolean> {
     if (await this.#initTTSForAdjacentChunk(-1)) return true;
     const prevIndex = this.#ttsSectionIndex - 1;
 
@@ -4527,6 +4580,12 @@ export class TTSController extends EventTarget {
     // the explicit release, so clear the latch before the new speak starts.
     this.#userPauseRequested = false;
     this.#syncSilentAudio();
+    // A page step reads its page once it is there: Play only says to play it.
+    if (this.#loadingPage) {
+      this.state = 'playing';
+      this.#syncAudioKeepAlive();
+      return;
+    }
     await this.initViewTTS();
     // Always resume from the current list position instead of calling tts.start().
     // tts.start() resets the TTS list to position 0 (section beginning), which is
@@ -4609,6 +4668,42 @@ export class TTSController extends EventTarget {
     this.state = 'stopped';
   }
 
+  // The start of the adjacent page, shown while paused as a paragraph step is.
+  // Pages with nothing to read (blank, a picture) are stepped over. Before the
+  // first page is the start of the first page; after the last one, the session
+  // has run out of content.
+  async #stepPage(direction: 1 | -1, isPlaying: boolean) {
+    const step = ++this.#pageStep;
+    if (isPlaying) this.state = 'playing';
+    let ssml: string | undefined;
+    this.#loadingPage = true;
+    try {
+      while (!ssml) {
+        const moved =
+          direction > 0 ? await this.#initTTSForNextSection() : await this.#initTTSForPrevSection();
+        if (step !== this.#pageStep || this.state === 'stopped') return;
+        if (!moved && direction > 0) {
+          this.#terminate('ended');
+          await this.stop();
+          return;
+        }
+        if (!moved) direction = 1;
+        ssml = this.#getTts()?.start();
+      }
+    } catch (e) {
+      if (step === this.#pageStep && this.state !== 'stopped') {
+        this.state = 'stop-paused';
+        this.#syncAudioKeepAlive();
+      }
+      throw e;
+    } finally {
+      if (step === this.#pageStep) this.#loadingPage = false;
+    }
+    const playing = this.state === 'playing';
+    if (!playing) this.state = 'forward-paused';
+    await this.#handleNavigationWithSSML(ssml, playing);
+  }
+
   // goto previous mark/paragraph
   async backward(byMark = false) {
     if (this.usesAudioTransport()) {
@@ -4625,6 +4720,10 @@ export class TTSController extends EventTarget {
     // below; only a stopped session should actually be silenced here.
     await this.stop(isPlaying);
     if (!isPlaying) this.state = 'backward-paused';
+    if (!byMark && this.stepsByPage()) {
+      await this.#stepPage(-1, isPlaying);
+      return;
+    }
 
     const tts = this.#getTts();
     // L224: the "previous sentence" button steps by sentence on the
@@ -4673,6 +4772,11 @@ export class TTSController extends EventTarget {
     // whether every paragraph boundary gets a gap.
     await this.stop(isPlaying);
     if (!isPlaying) this.state = 'forward-paused';
+    // Reading on by itself goes sentence by sentence; only a skip moves by page.
+    if (!byMark && !isAutoAdvance && this.stepsByPage()) {
+      await this.#stepPage(1, isPlaying);
+      return;
+    }
 
     const tts = this.#getTts();
     // Mark navigation needs a current paragraph. resume() positions a fresh

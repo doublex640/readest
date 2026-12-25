@@ -95,7 +95,6 @@ vi.mock('foliate-js/overlayer.js', () => ({
 }));
 
 vi.mock('@/utils/ssml', () => ({
-  parseSSMLLang: vi.fn((_ssml: string, lang: string) => lang),
   filterSSMLWithLang: vi.fn((ssml: string) => ssml),
   parseSSMLLang: vi.fn((ssml: string, primary?: string) => {
     // L77: mirror the real ssml.ts behaviour, including the "declared en is

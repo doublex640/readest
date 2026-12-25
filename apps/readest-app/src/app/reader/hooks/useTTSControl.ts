@@ -1329,6 +1329,7 @@ export const useTTSControl = ({ bookKey, onRequestHidePanel }: UseTTSControlProp
         const speakSelection = oneTime && !!ttsSpeakRange;
         // The sentence a PDF starts on can be in another script than its page.
         // Its page is split into sentences in this language, so set it first.
+        const isPDF = bookData.book.format === 'PDF';
         const pdfLang = isPDF && !speakSelection ? parseSSMLLang('', primaryLang) : '';
         if (pdfLang) ttsController.setLang(pdfLang);
         const narrateSelection = speakSelection && ttsController.narrationActive;
