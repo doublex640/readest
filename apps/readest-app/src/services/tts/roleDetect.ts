@@ -21,7 +21,6 @@ import {
 // The carry crosses paragraphs for the one thing that genuinely spans them:
 // an unterminated quote (`“……` continuing onto the next paragraph).
 
-const OPEN_QUOTES = new Set(['“', '「', '『', '"']);
 const CLOSE_QUOTES = new Set(['”', '」', '』', '"']);
 const LEADING_CLOSE = /^[”」』"']/;
 const QUOTE_RE = /[“”「」『』"]/;
@@ -348,6 +347,12 @@ const scanQuotes = (text: string, open: string | null) => {
   let opens = 0;
   let closes = 0;
   let parens = 0;
+  // Inner quotes nested inside the outer pair: `“他喊了「快走」。` must not let
+  // the inner `」` close the outer `“`. Only the outer pair changes `nextOpen`;
+  // inner pairs are tracked on a small stack while the outer quote is open.
+  const inner: string[] = [];
+  const PAIR_OPEN: Record<string, string> = { '“': '”', '「': '」', '『': '』' };
+  const CLOSE_TO_OPEN: Record<string, string> = { '”': '“', '」': '「', '』': '『' };
   for (const ch of String(text || '')) {
     if (PAREN_OPEN.has(ch)) {
       parens += 1;
@@ -358,16 +363,45 @@ const scanQuotes = (text: string, open: string | null) => {
       continue;
     }
     if (parens > 0) continue;
-    if (OPEN_QUOTES.has(ch)) {
+    if (ch === '"') {
+      if (inner.length) {
+        if (inner[inner.length - 1] === '"') inner.pop();
+        else inner.push('"');
+        continue;
+      }
+      if (!nextOpen) {
+        nextOpen = '"';
+        opens += 1;
+      } else if (nextOpen === '"') {
+        nextOpen = null;
+        closes += 1;
+      } else {
+        inner.push('"');
+      }
+      continue;
+    }
+    if (PAIR_OPEN[ch]) {
       if (!nextOpen) {
         nextOpen = ch;
         opens += 1;
-      } else if (ch === '"' && nextOpen === '"') {
-        nextOpen = null;
-        closes += 1;
+      } else {
+        inner.push(ch);
       }
-    } else if (CLOSE_QUOTES.has(ch)) {
-      if (nextOpen) nextOpen = null;
+      continue;
+    }
+    const openFor = CLOSE_TO_OPEN[ch];
+    if (!openFor) continue;
+    if (!nextOpen) {
+      closes += 1;
+      continue;
+    }
+    if (inner.length) {
+      if (inner[inner.length - 1] === openFor) inner.pop();
+      // A closer for a different pair never closes the outer quote.
+      continue;
+    }
+    if (nextOpen === openFor) {
+      nextOpen = null;
       closes += 1;
     }
   }
@@ -432,9 +466,11 @@ const aliasNamesOf = (table: TTSRoleTable, character: TTSRoleCharacter): string[
   return kept;
 };
 
+const normalizeNameText = (text: string): string => String(text || '').replace(/[·•・]/g, ' ');
+
 const namesOf = (character: TTSRoleCharacter, table: TTSRoleTable): string[] =>
   [character.name, ...aliasNamesOf(table, character)]
-    .map((name) => String(name || '').trim())
+    .map((name) => normalizeNameText(name).trim())
     // Single-character names misfire far too often to be matched automatically.
     .filter((name) => name.length >= 2);
 
@@ -446,7 +482,7 @@ const hitOf = (character: { id: string; gender: TTSRoleGender }, table: TTSRoleT
 
 // Longest name wins, so `哈利` is not reported as `哈`.
 const matchName = (text: string, tables: readonly TTSRoleTable[]): NameHit | null => {
-  const haystack = String(text || '');
+  const haystack = normalizeNameText(text);
   let best: NameHit | null = null;
   let bestLength = 0;
   for (const table of tables) {
@@ -466,7 +502,7 @@ const matchName = (text: string, tables: readonly TTSRoleTable[]): NameHit | nul
 // 喝了两杯，说道：` has two three-character names and only the first is the
 // subject. Chinese fiction names the speaker at the start of the sentence.
 const matchNameLeftmost = (text: string, tables: readonly TTSRoleTable[]): NameHit | null => {
-  const haystack = String(text || '');
+  const haystack = normalizeNameText(text);
   let best: NameHit | null = null;
   let bestIndex = Infinity;
   let bestLength = 0;
@@ -567,9 +603,24 @@ const matchForward = (text: string, tables: readonly TTSRoleTable[]) => {
   // being addressed, not the speaker. Prefer a name outside the quotes; only if
   // none is there fall back to the raw prefix (a tag wholly inside the quote).
   const outsideQuotes = prefix.replace(/[“「『"](?:[^”」』"]*)[”」』"]/g, '');
-  const found =
-    (outsideQuotes !== prefix && matchNameLeftmost(outsideQuotes, tables)) ||
-    matchNameLeftmost(prefix, tables);
+  if (outsideQuotes !== prefix) {
+    const outside = matchNameLeftmost(outsideQuotes, tables);
+    if (outside) return { hit: outside, gender: '' as TTSRoleGender, tag: outsideQuotes };
+  }
+  // An unclosed opening quote in the prefix means the verb sat INSIDE a quoted
+  // line (`“凯文，你说呢？”洛伊问。`): a name there is an addressee, not the
+  // speaker. Use the attribution after the closing quote when present.
+  if (/[“「『"]/.test(outsideQuotes) || /[”」』]/.test(outsideQuotes)) {
+    const tail = afterLastCloseQuote(src);
+    if (tail) {
+      const tailHit = matchNameLeftmost(tail, tables);
+      if (tailHit) return { hit: tailHit, gender: '' as TTSRoleGender, tag: tail };
+      const tailGender = pronounGenderLoose(tail);
+      if (tailGender) return { hit: null, gender: tailGender, tag: tail };
+    }
+    return { hit: null as NameHit | null, gender: '' as TTSRoleGender, tag: '' };
+  }
+  const found = matchNameLeftmost(prefix, tables);
   if (found) return { hit: found, gender: '' as TTSRoleGender, tag: prefix };
   // `他说道：` names a gender, not a person — and so does `“……”她说。`, whose
   // tag only becomes visible after the quote is stripped off.
@@ -687,6 +738,9 @@ export const detectRolesInParagraph = (
   let lastDialogueGender: TTSRoleGender = '';
   let inheritCount = 0;
   let openBlock = carry.openBlock;
+  // Sentences whose speaker came only from inheritance (not a tag of their own):
+  // a later explicit attribution (`凯文说。`) is allowed to replace them.
+  const inheritedIndexes = new Set<number>();
 
   // LOCAL CUSTOMIZATION (not upstream): a speech that closes its quote, goes on
   // without quote marks, then closes once more at the end of the paragraph.
@@ -791,6 +845,7 @@ export const detectRolesInParagraph = (
     let genderFromNext: TTSRoleGender = '';
     // A character the narration places as the LISTENER of this quote.
     let avoid: NameHit | null = null;
+    let inherited = false;
 
     if (isDialogue) {
       // Backward first (`”哈利说` is this sentence's clearest clue), then forward.
@@ -904,6 +959,9 @@ export const detectRolesInParagraph = (
         // it only claims a gender when cross-sentence inference is on.
         if (genderFromNext && crossSentence) gender = genderFromNext;
       }
+      // The matched character's own record names their gender — independent of
+      // the surrounding narration (L157 only suppresses cross-sentence guesses).
+      if (!gender && speaker?.gender) gender = speaker.gender;
       // LOCAL CUSTOMIZATION (L158): nothing named a gender — no tag pronoun, no
       // table entry, no cast record. The name's last character still does (`李婷
       // 说道` in a book whose cast is empty). Weakest of the in-sentence hints, so
@@ -933,6 +991,8 @@ export const detectRolesInParagraph = (
         inheritSpeaker &&
         lastSpeaker &&
         inheritCount < 3 &&
+        // The narration vetoed this character as the listener — never inherit it.
+        avoid?.characterId !== lastSpeaker.characterId &&
         // A line that names its own gender (`“…”她问。`) must not be handed to a
         // speaker of the other sex just because the last one was inherited —
         // that is what read 麦格教授's question in 哈利's voice (reported
@@ -940,6 +1000,7 @@ export const detectRolesInParagraph = (
         (!gender || !lastSpeaker.gender || lastSpeaker.gender === gender)
       ) {
         speaker = lastSpeaker;
+        inherited = true;
         inheritCount += 1;
       } else if (speaker) {
         inheritCount = 0;
@@ -963,6 +1024,7 @@ export const detectRolesInParagraph = (
       }
     }
 
+    if (!gender && speaker?.gender) gender = speaker.gender;
     out.push({
       name: sentences[i]!.name,
       dialogue: isDialogue,
@@ -972,12 +1034,20 @@ export const detectRolesInParagraph = (
       block,
       ...(isDialogue && avoid ? { avoidId: avoid.characterId } : {}),
     });
+    if (inherited) inheritedIndexes.add(i);
 
     // Speaker-tag backfill into the sentence just pushed: `“对白。”` alone
     // names nobody, and `弗农姨父建议说。` right after it does. Never cross a
     // paragraph, and never use a colon-ended lead-in (it belongs to the NEXT
-    // sentence's dialogue).
-    if (!isDialogue && out[i - 1]?.dialogue && !out[i - 1]!.roleId && !/[：:]\s*$/.test(text)) {
+    // sentence's dialogue). An inherited speaker is not this quote's explicit
+    // attribution either, so a later tag replaces it.
+    const inheritedPrev = inheritedIndexes.has(i - 1);
+    if (
+      !isDialogue &&
+      out[i - 1]?.dialogue &&
+      (!out[i - 1]!.roleId || inheritedPrev) &&
+      !/[：:]\s*$/.test(text)
+    ) {
       const tag = TAG_RE.exec(text);
       const found = tag ? matchName(tag[1] || '', tables) : null;
       // 「哈利认为这很可笑。」 reads as `哈利…笑` to the speech-verb pattern, but
@@ -986,6 +1056,12 @@ export const detectRolesInParagraph = (
       if (found && out[i - 1]!.avoidId !== found.characterId) {
         out[i - 1]!.roleId = found.characterId;
         out[i - 1]!.tableId = found.tableId;
+        if (inheritedPrev) {
+          out[i - 1]!.gender = found.gender || '';
+          inheritedIndexes.delete(i - 1);
+        } else if (!out[i - 1]!.gender && found.gender) {
+          out[i - 1]!.gender = found.gender;
+        }
         speaker = found;
         inheritCount = 0;
       }
@@ -1010,11 +1086,14 @@ export const detectRolesInParagraph = (
   for (const item of out) {
     if (!item.dialogue || !item.block) continue;
     const owner = blockOwner.get(item.block);
-    if (owner && !item.roleId) {
+    const vetoedOwner = !!owner && item.avoidId === owner.roleId;
+    if (owner && !item.roleId && !vetoedOwner) {
       item.roleId = owner.roleId;
       item.tableId = owner.tableId;
     }
-    if (!item.gender) item.gender = blockGender.get(item.block) || '';
+    if (!item.gender && !vetoedOwner) {
+      item.gender = blockGender.get(item.block) || owner?.gender || '';
+    }
   }
 
   // LOCAL CUSTOMIZATION (L97): a quote still open from the previous paragraph
@@ -1027,8 +1106,11 @@ export const detectRolesInParagraph = (
       // Only the block that was already open: a new quote inside the paragraph
       // is somebody else until its own tag or answer says otherwise.
       if (!item.dialogue || item.roleId || item.block !== carry.openBlock) continue;
+      // The narration vetoed this listener for the line.
+      if (item.avoidId === carry.openSpeaker.characterId) continue;
       item.roleId = carry.openSpeaker.characterId;
       item.tableId = carry.openSpeaker.tableId;
+      if (!item.gender) item.gender = carry.openSpeaker.gender;
     }
   }
 
