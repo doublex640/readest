@@ -1044,6 +1044,16 @@
     position-try-fallbacks: flip-inline, flip-block;
   }
 
+  /* LOCAL CUSTOMIZATION (Android): with the system navigation buttons visible,
+     the picker is painted in the top layer above the `body::after` bar strip,
+     so a long list — the UI language selector has 20+ entries — runs over the
+     buttons. Cap its height, subtract the nav-bar inset, and scroll inside the
+     popup. Scoped to `data-navigation-bar` so desktop pickers are unchanged. */
+  :root[data-navigation-bar] :where(.select)::picker(select) {
+    max-height: min(22rem, calc(50vh - var(--navigation-bar-bottom, 0px)));
+    overflow-y: auto;
+  }
+
   /* LOCAL CUSTOMIZATION: the assignment table's voice picker lists dozens of
      voices. On a phone, opening one near the bottom flipped it above the row
      and covered the very name being edited. Prefer the block-end (below the
