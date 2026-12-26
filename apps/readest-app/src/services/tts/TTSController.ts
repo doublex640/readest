@@ -194,6 +194,70 @@ const isSameRange = (a: Range, b: Range) =>
   a.compareBoundaryPoints(Range.START_TO_START, b) === 0 &&
   a.compareBoundaryPoints(Range.END_TO_END, b) === 0;
 
+// LOCAL CUSTOMIZATION (2026-12-26): selection / resume narrowing inside a
+// quote–tag–quote sentence that the attribution split turns into `N`, `N~1`,
+// `N~2` runs. foliate's own TTS marks only know the parent sentence `N`;
+// `from(range)` and `resume()` therefore hand back the whole sentence from its
+// start. These helpers map a DOM character offset (or an explicit run name)
+// onto the split run that owns it so "Read from Here" and Play-after-a-rate-
+// change start at the fragment under the highlight, not at the first quote.
+const MARK_SPAN_RE = /(<mark\b[^>]*?\/?>)([\s\S]*?)(?=<mark\b[^>]*?\/?>|<\/speak>|$)/gi;
+
+const markAttr = (tag: string, attr: string): string | undefined =>
+  new RegExp(`\\b${attr}="([^"]*)"`).exec(tag)?.[1];
+
+const XML_ENTITY_CHARS: Record<string, string> = {
+  amp: '&',
+  lt: '<',
+  gt: '>',
+  quot: '"',
+  apos: "'",
+};
+
+const unescapeSSMLBody = (body: string): string =>
+  body.replace(/&(#x[0-9a-f]+|#\d+|amp|lt|gt|quot|apos);/gi, (whole, entity: string) => {
+    if (entity[0] === '#') {
+      const code =
+        entity[1] === 'x' || entity[1] === 'X'
+          ? parseInt(entity.slice(2), 16)
+          : parseInt(entity.slice(1), 10);
+      return Number.isFinite(code) && code > 0 ? String.fromCodePoint(code) : whole;
+    }
+    return XML_ENTITY_CHARS[entity.toLowerCase()] ?? whole;
+  });
+
+const narrowSSMLToSplitMarkAtOffset = (ssml: string, split: string, offset: number): string => {
+  if (!Number.isFinite(offset) || offset < 0) return ssml;
+  const originalName = /<mark\b[^>]*\bname="([^"]+)"/i.exec(ssml)?.[1];
+  if (!originalName) return ssml;
+  const marks = [...split.matchAll(MARK_SPAN_RE)].map((match) => ({
+    tag: match[1]!,
+    body: match[2]!,
+  }));
+  if (marks.length === 0) return ssml;
+  // The selected mark must itself have been split; if split() only changed a
+  // later sentence, leave this start untouched.
+  if (markAttr(marks[0]!.tag, 'origin') !== originalName) return ssml;
+  let start = 0;
+  let chosen = '';
+  let last = '';
+  for (const mark of marks) {
+    if (markAttr(mark.tag, 'origin') !== originalName) break;
+    const name = markAttr(mark.tag, 'name');
+    if (!name) break;
+    const length = unescapeSSMLBody(mark.body).length;
+    last = name;
+    if (offset >= start && offset < start + length) {
+      chosen = name;
+      break;
+    }
+    start += length;
+  }
+  if (!chosen && last && offset === start) chosen = last;
+  if (!chosen || chosen === markAttr(marks[0]!.tag, 'name')) return ssml;
+  return truncateSSMLBeforeMark(split, chosen);
+};
+
 // An engine that does not answer in time (a server that never replies, a
 // voice list that never loads) is unavailable for this session: one stuck
 // engine must not hold up the others, the player sheet, or the next start.
@@ -1559,7 +1623,47 @@ export class TTSController extends EventTarget {
       const position = tts.takeStartPosition();
       if (position !== null) this.ttsClient.setNextChunkPosition?.(position);
     }
-    return ssml;
+    // LOCAL CUSTOMIZATION (2026-12-26): foliate's `from(range)` only resolves
+    // the parent sentence mark. A selection inside a later quote run of a
+    // split sentence (`N~2`) gets the whole sentence back, so playback starts
+    // at `N` (the paragraph's first quote) instead. Resolve the containing
+    // parent mark's DOM range, measure the selected character offset from the
+    // mark start, and trim the SSML to the split run owning that offset.
+    if (!ssml || this.narrationActive) return ssml;
+    const split = splitQuotedAttributionMarks(ssml);
+    if (split === ssml) return ssml;
+    const firstMark = /<mark\b[^>]*\bname="([^"]+)"/i.exec(ssml)?.[1];
+    if (!firstMark || typeof tts.setMark !== 'function') return ssml;
+    let markRange: Range | undefined;
+    const previousSuppress = this.#suppressMarkHighlight;
+    this.#suppressMarkHighlight = true;
+    try {
+      markRange = tts.setMark(firstMark);
+    } catch {
+      markRange = undefined;
+    } finally {
+      this.#suppressMarkHighlight = previousSuppress;
+    }
+    // `setMark` also moves TTS.#lastMark; re-run `from()` and discard its
+    // result so the iterator keeps the state `from(range)` normally leaves
+    // (lastMark cleared, marks starting at the selected sentence).
+    try {
+      tts.from(targetRange);
+    } catch {}
+    if (
+      !markRange ||
+      typeof markRange.isPointInRange !== 'function' ||
+      !markRange.isPointInRange(targetRange.startContainer, targetRange.startOffset)
+    ) {
+      return ssml;
+    }
+    const before = markRange.cloneRange();
+    try {
+      before.setEnd(targetRange.startContainer, targetRange.startOffset);
+    } catch {
+      return ssml;
+    }
+    return narrowSSMLToSplitMarkAtOffset(ssml, split, before.toString().length);
   }
 
   // SSML for a headless start that has no explicit range. view.tts?.start()
@@ -4614,8 +4718,21 @@ export class TTSController extends EventTarget {
     // wrong when state transiently becomes 'stopped' during forward()/backward()
     // — a fast play tap in that window would otherwise jump back to section start.
     // tts.resume() falls back to tts.next() on a fresh TTS, so it's safe at init.
-    const ssml = this.#pausedStepSSML ?? this.#getTts()?.resume();
+    let ssml: string | undefined = this.#pausedStepSSML ?? undefined;
     this.#pausedStepSSML = null;
+    if (!ssml) {
+      const raw = this.#getTts()?.resume();
+      ssml = raw;
+      // LOCAL CUSTOMIZATION (2026-12-26): paused on an attribution-split run
+      // (`N~2`), then Play (e.g. after changing speed turns the state from
+      // 'paused' into 'setrate-paused', so Play takes start() instead of the
+      // lightweight resume()). foliate's resume() only knows the parent mark
+      // `N`, so it re-speaks the whole sentence from its first quote. Trim to
+      // the run that was sounding, same as stepLyric's paused step.
+      if (raw && this.#currentLyricMarkName.includes('~')) {
+        ssml = truncateSSMLBeforeMark(splitQuotedAttributionMarks(raw), this.#currentLyricMarkName);
+      }
+    }
     // After a paused seek, the next utterance must position the recording
     // before it plays. Resuming the prior clock here would play stale audio.
     const resumesExistingAudio =
