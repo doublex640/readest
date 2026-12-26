@@ -2636,7 +2636,17 @@ export class TTSController extends EventTarget {
         const firstAt = flat.findIndex(({ line }) => line >= Math.max(0, currentLine));
         index = Math.max(0, firstAt);
       }
-      const target = index + delta;
+      let target = index + delta;
+      // At the very beginning of the book there is no previous section for a
+      // fallback to backward(true), which would terminate the whole TTS session
+      // (tts-session-ended) instead of just declining the step. Stay on the
+      // first fragment: while playing it replays that sentence, and while
+      // paused it primes #pausedStepSSML so Play starts from the first sentence.
+      // Chapters other than the first still return false so backward(true)
+      // crosses into the previous section's last sentence as before.
+      if (target < 0 && delta < 0 && this.#ttsSectionIndex <= 0 && !this.#adjacentChunkAnchor(-1)) {
+        target = 0;
+      }
       if (target < 0 || target >= flat.length) return false;
       const tts = this.#getTts();
       const { fragment, line } = flat[target]!;

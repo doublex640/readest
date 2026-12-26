@@ -655,6 +655,112 @@ describe('TTSController lyrics', () => {
     await controller.stop();
   });
 
+  // At the very first sentence of the book, stepping back used to fall through
+  // to backward(true) -> #terminate('ended'), tearing down the TTS session.
+  const firstSentenceLyrics = () => ({
+    sectionIndex: 0,
+    sheet: 0,
+    lines: [S0, S1],
+    fragments: [
+      {
+        fragments: [
+          {
+            text: S0,
+            speaker: '',
+            roleId: '',
+            isNarration: true,
+            continuation: false,
+            markName: '0',
+          },
+        ],
+      },
+      {
+        fragments: [
+          {
+            text: S1,
+            speaker: '',
+            roleId: '',
+            isNarration: true,
+            continuation: false,
+            markName: '1',
+          },
+        ],
+      },
+    ],
+  });
+
+  test('stepLyric(-1) at the first sentence of the book replays it while playing (L265)', async () => {
+    // A second section keeps the fake client's instant 'end' from terminating a
+    // one-chapter book after the replay, so this test observes the replay only.
+    controller.view.book.sections.push({
+      createDocument: vi.fn().mockResolvedValue(sectionDoc),
+    } as never);
+    controller.ttsClient = controller.ttsWebClient;
+    controller.state = 'playing';
+    vi.spyOn(controller, 'getLyrics').mockResolvedValue(firstSentenceLyrics() as never);
+    const tts = controller.view.tts as unknown as { from: ReturnType<typeof vi.fn> };
+    const firstSSML = `<speak><mark name="0"/>${S0}</speak>`;
+    tts.from.mockReturnValue(firstSSML);
+    vi.spyOn(controller, 'getCurrentLyricIndex').mockReturnValue(0);
+    controller.dispatchSpeakMark({ name: '0', offset: 0, text: S0, language: 'en' });
+    (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mockClear();
+    const ended = vi.fn();
+    controller.addEventListener('tts-session-ended', ended);
+
+    expect(await controller.stepLyric(-1)).toBe(true);
+    expect(tts.from).toHaveBeenLastCalledWith(sentenceRanges[0]!);
+    expect(controller.terminated).toBe(false);
+    expect(ended).not.toHaveBeenCalled();
+    await vi.waitFor(() =>
+      expect(controller.ttsClient.speak).toHaveBeenCalledWith(firstSSML, expect.any(AbortSignal)),
+    );
+    await controller.stop();
+  });
+
+  test('stepLyric(-1) at the first sentence of the book primes it while paused (L265)', async () => {
+    controller.ttsClient = controller.ttsWebClient;
+    controller.state = 'paused';
+    vi.spyOn(controller, 'getLyrics').mockResolvedValue(firstSentenceLyrics() as never);
+    const tts = controller.view.tts as unknown as { from: ReturnType<typeof vi.fn> };
+    const firstSSML = `<speak><mark name="0"/>${S0}</speak>`;
+    tts.from.mockReturnValue(firstSSML);
+    vi.spyOn(controller, 'getCurrentLyricIndex').mockReturnValue(0);
+    controller.dispatchSpeakMark({ name: '0', offset: 0, text: S0, language: 'en' });
+    (controller.ttsClient.speak as ReturnType<typeof vi.fn>).mockClear();
+    const ended = vi.fn();
+    controller.addEventListener('tts-session-ended', ended);
+
+    expect(await controller.stepLyric(-1)).toBe(true);
+    expect(tts.from).toHaveBeenLastCalledWith(sentenceRanges[0]!);
+    expect(controller.state).toBe('backward-paused');
+    expect(controller.terminated).toBe(false);
+    expect(ended).not.toHaveBeenCalled();
+    expect(controller.ttsClient.speak).not.toHaveBeenCalled();
+
+    // Play consumes the primed SSML, so it starts from the first sentence.
+    await controller.start();
+    await vi.waitFor(() =>
+      expect(controller.ttsClient.speak).toHaveBeenCalledWith(firstSSML, expect.any(AbortSignal)),
+    );
+    await controller.stop();
+  });
+
+  test('stepLyric(-1) at the first sentence of a later section still falls back to backward(true)', async () => {
+    const view = makeView();
+    view.book.sections.push({
+      createDocument: vi.fn().mockResolvedValue(sectionDoc),
+    } as never);
+    const later = new TTSController(null, view);
+    await later.init();
+    await later.initViewTTS(1);
+    expect(later.getSectionIndex()).toBe(1);
+    vi.spyOn(later, 'getLyrics').mockResolvedValue(firstSentenceLyrics() as never);
+    vi.spyOn(later, 'getCurrentLyricIndex').mockReturnValue(0);
+
+    expect(await later.stepLyric(-1)).toBe(false);
+    await later.stop();
+  });
+
   test('stepLyric uses fragments on a media-clock engine too (L233)', async () => {
     // Buffered/Edge/plugin engines all advertise mediaClock: their timeline is
     // sentence-level, so stepping through it skipped `0~1` and landed on `1`.
