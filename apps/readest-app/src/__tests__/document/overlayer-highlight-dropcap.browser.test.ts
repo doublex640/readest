@@ -234,7 +234,6 @@ describe('Overlayer drop-cap highlight (browser)', () => {
     range.setEnd(text, end);
     const rects = Array.from(range.getClientRects());
     const floatBox = rects[0]!;
-    const lines = rects.slice(1);
 
     const shapes = drawSentence(overlayer, range);
     const lineRect = shapes.reduce((a, b) => (b.width > a.width ? b : a));

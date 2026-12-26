@@ -157,44 +157,34 @@ describe('BooknoteItem', () => {
     expect(document.querySelectorAll('svg path[stroke="#1a1a1a"]')).toHaveLength(0);
   });
 
-  it('refreshes the relative time every minute without remounting the item', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-20T10:00:00Z'));
-    renderItem(makeItem({ type: 'bookmark', createdAt: Date.now() }));
+  // LOCAL CUSTOMIZATION (L34): the card shows the absolute updatedAt time
+  // (YYYY/MM/DD HH:mm) instead of a relative "x ago" label, so it stays
+  // meaningful when scrolling back through an old notebook.
+  it('shows the absolute updatedAt time in YYYY/MM/DD HH:mm format', () => {
+    const updatedAt = new Date('2026-09-20T18:05:00').getTime();
+    renderItem(makeItem({ type: 'bookmark', createdAt: 1000, updatedAt }));
 
-    expect(screen.getByText('a few seconds ago')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(59_999));
-    expect(screen.getByText('a few seconds ago')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(1));
-    expect(screen.getByText('a minute ago')).toBeTruthy();
-    act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getByText('2 minutes ago')).toBeTruthy();
+    expect(screen.getByText(dayjs(updatedAt).format('YYYY/MM/DD HH:mm'))).toBeTruthy();
+    expect(screen.queryByText(/ago$/)).toBeNull();
   });
 
-  it('shares one timer across items, cleans it up, and recalculates on reopening', () => {
-    vi.useFakeTimers();
-    vi.setSystemTime(new Date('2026-09-20T10:00:00Z'));
-    const item = makeItem({ type: 'bookmark', createdAt: Date.now() });
-    const secondItem = makeItem({ id: 'note-2', createdAt: Date.now() });
-    const { unmount } = render(
+  it('renders one absolute updatedAt time per card', () => {
+    const first = makeItem({ type: 'bookmark', updatedAt: Date.UTC(2026, 8, 20, 10, 0) });
+    const second = makeItem({
+      id: 'note-2',
+      updatedAt: Date.UTC(2026, 8, 21, 11, 30),
+    });
+    render(
       <BooknoteTimeProvider>
         <ul>
-          <BooknoteItem bookKey='hash1-primary' item={item} />
-          <BooknoteItem bookKey='hash1-primary' item={secondItem} />
+          <BooknoteItem bookKey='hash1-primary' item={first} />
+          <BooknoteItem bookKey='hash1-primary' item={second} />
         </ul>
       </BooknoteTimeProvider>,
     );
 
-    expect(vi.getTimerCount()).toBe(1);
-    act(() => vi.advanceTimersByTime(60_000));
-    expect(screen.getAllByText('a minute ago')).toHaveLength(2);
-    unmount();
-    expect(vi.getTimerCount()).toBe(0);
-
-    act(() => vi.advanceTimersByTime(4 * 60_000));
-    renderItem(item);
-    expect(screen.getByText('5 minutes ago')).toBeTruthy();
-    expect(vi.getTimerCount()).toBe(1);
+    expect(screen.getByText(dayjs(first.updatedAt).format('YYYY/MM/DD HH:mm'))).toBeTruthy();
+    expect(screen.getByText(dayjs(second.updatedAt).format('YYYY/MM/DD HH:mm'))).toBeTruthy();
   });
 
   it('never opens the notebook when a noted item is clicked', () => {
