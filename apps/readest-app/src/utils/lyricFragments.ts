@@ -140,7 +140,7 @@ export const buildLyricFragments = (
 
   const sentences = entries.map(({ mark }) => ({ name: mark.name, text: mark.text }));
   const carry = createRoleDetectCarry();
-  const detected = tables.length ? detectRolesInParagraph(sentences, tables, carry) : [];
+  const detected = tables.length ? detectRolesInParagraph(sentences, tables, carry, { lang }) : [];
   if (!tables.length) {
     // L250: stepping path only — keep every run as narration, no labels.
   } else {

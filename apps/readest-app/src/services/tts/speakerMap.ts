@@ -246,6 +246,26 @@ export const speakerBlockTexts = (paragraph: string): string[] => {
 };
 
 /**
+ * Whether a section's stored answers cover every quoted block, counting a
+ * stored null as answered (the AI looked and could not place it). A paragraph
+ * with no stored slot at all is still undecided, so a scan that was interrupted
+ * or whose model skipped a paragraph is retried instead of skipped forever.
+ */
+export const isSpeakerMapSettled = (
+  paragraphs: readonly string[],
+  map: TTSRoleSpeakerMap | undefined,
+): boolean => {
+  if (!map) return false;
+  for (const paragraph of paragraphs) {
+    const cores = speakerBlockTexts(paragraph);
+    if (!cores.length) continue;
+    const answers = map.entries?.[speakerParagraphKey(paragraph)];
+    if (!answers || answers.length < cores.length) return false;
+  }
+  return true;
+};
+
+/**
  * The keys a quote is stored under.
  *
  * A short quote is its own key. A long one (a monologue spanning several

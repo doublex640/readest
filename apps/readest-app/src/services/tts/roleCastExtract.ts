@@ -81,7 +81,7 @@ export const extractBookCast = async (
     try {
       const suggested: AiCharacterSuggestion[] = await aiCreateCharacters({
         paragraphs: allParagraphs,
-        aiSettings: ai!,
+        aiSettings: ai,
         bookPrompt: options.bookPrompt ?? useTTSRoleStore.getState().userPromptOf('create'),
         onProgress: (done, total) => onProgress?.('recognize', done, total),
       });

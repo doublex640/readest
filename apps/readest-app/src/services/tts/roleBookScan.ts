@@ -37,7 +37,11 @@ import { detectSpeakersByRules } from './roleDetect';
 import { sanitizeAliases } from './roleAliases';
 import { waitForForegroundAi } from './roleAiLock';
 import { activeRoleTables } from './roleStore';
-import { replaceChapterSpeakerAnswers, speakerParagraphKey } from './speakerMap';
+import {
+  isSpeakerMapSettled,
+  replaceChapterSpeakerAnswers,
+  speakerParagraphKey,
+} from './speakerMap';
 import { paragraphsOfBody, hasQuotedDialogue, sectionSignature } from './chapterText';
 import { transformTTSSectionDocument } from './transformDoc';
 import { isSameCharacterName } from './roleNames';
@@ -362,9 +366,11 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       const cachedStored =
         !!cachedMap &&
         paragraphs.some((paragraph) => speakerParagraphKey(paragraph) in cachedMap.entries);
+      const cachedSettled = !aiReady || isSpeakerMapSettled(paragraphs, cachedMap);
       if (
         !rescan &&
         cachedStored &&
+        cachedSettled &&
         useTTSRoleStore.getState().bookConfig.roleScan?.[key]?.sig === sig
       ) {
         summary.cached += 1;
@@ -384,7 +390,7 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
         roles: AiCharacterSuggestion[];
       };
       let model = '';
-      if (aiReady && aiSettings) {
+      if (aiReady) {
         try {
           detected = await aiDetectSpeakers({
             paragraphs,
@@ -394,7 +400,7 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
             lang,
             signal: controller.signal,
           });
-          model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
+          model = aiSettings?.openrouterModel || aiSettings?.ollamaModel || '';
         } catch (err) {
           if ((err as Error)?.name === 'AbortError') throw err;
           if (!(err instanceof AiUnavailableError)) throw err;
@@ -436,6 +442,27 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
       progress.created += adopted.created;
       progress.capped += adopted.capped;
 
+      // Apply the genders/ages the same speaker reply reports to cards that
+      // were already on the table too, not only to newly created ones: on a
+      // standalone speaker scan the cast pass's separate gender request never
+      // runs, and `roles` already carries the answer it paid for.
+      if (detected.roles.length) {
+        for (const character of tableOf(tableId)?.characters ?? []) {
+          if (character.gender && character.age) continue;
+          const role = detected.roles.find(
+            (item) =>
+              isSameCharacterName(item.name, character.name) ||
+              (item.aliases ?? []).some((alias) => isSameCharacterName(alias, character.name)),
+          );
+          if (!role) continue;
+          const patch: { gender?: typeof character.gender; age?: typeof character.age } = {};
+          if (!character.gender && role.gender) patch.gender = role.gender;
+          if (!character.age && role.age) patch.age = role.age;
+          if (!patch.gender && !patch.age) continue;
+          useTTSRoleStore.getState().updateCharacter(envConfig, tableId, character.id, patch);
+        }
+      }
+
       // L212: fold occupational labels into the named card the model actually
       // answered for that paragraph. The evidence is the AI answer itself —
       // no local "把话筒交给X" guessing. Runs after adoptRoles so the named
@@ -464,7 +491,7 @@ export const startRoleScan = async (options: StartRoleScanOptions): Promise<Role
             ]),
           ),
         ].filter((label) => label && isOccupationLabel(label) && !foldedLabels.has(label));
-        if (labelsToAsk.length && aiReady && aiSettings) {
+        if (labelsToAsk.length && aiReady) {
           const mapped = await aiMapOccupationTitles({
             aiSettings,
             paragraphs,

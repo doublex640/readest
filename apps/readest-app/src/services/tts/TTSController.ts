@@ -3870,7 +3870,10 @@ export class TTSController extends EventTarget {
       marks.map((mark) => ({ name: mark.name, text: mark.text })),
       source.tables,
       carry,
-      { crossSentence: !hasAiAnswers },
+      {
+        crossSentence: !hasAiAnswers,
+        lang: marks[0]?.language || this.ttsTargetLang || this.ttsLang,
+      },
     );
     this.#roleChainLast = authored;
     // LOCAL CUSTOMIZATION: the paragraph key compares the whole paragraph, and

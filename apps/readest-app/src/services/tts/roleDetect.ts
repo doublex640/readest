@@ -9,6 +9,8 @@ import {
   type SpeakerBlock,
 } from './speakerMap';
 
+import { detectForeignRoles, shouldDetectForeign } from './roleDetectForeign';
+
 // LOCAL CUSTOMIZATION (not upstream): multi-role narration — speaker detection.
 //
 // Ported from the browser reading plugin this feature comes from, with the
@@ -706,8 +708,12 @@ export const detectRolesInParagraph = (
   sentences: readonly RoleSentence[],
   tables: readonly TTSRoleTable[],
   carry: RoleDetectCarry,
-  options: { inheritSpeaker?: boolean; crossSentence?: boolean } = {},
+  options: { inheritSpeaker?: boolean; crossSentence?: boolean; lang?: string } = {},
 ): DetectedRole[] => {
+  const paragraphText = sentences.map((sentence) => String(sentence.text ?? '')).join('');
+  if (options.lang && shouldDetectForeign(paragraphText, options.lang)) {
+    return detectForeignRoles(sentences, tables);
+  }
   // An empty table still classifies: the quote scan decides narration vs
   // dialogue (and a pronoun tag's gender) with no name matching at all, so the
   // narrator / generic-dialogue pools work without any character table.
@@ -1198,7 +1204,7 @@ const segmentChapter = (
       }),
     );
     if (!parts.length) continue;
-    detected.push(...detectRolesInParagraph(parts, tables, carry));
+    detected.push(...detectRolesInParagraph(parts, tables, carry, { lang }));
     for (const part of parts) sentences.push(part);
   }
   return { detected, sentences };
@@ -1250,7 +1256,7 @@ export const detectSpeakersByRules = (
       (text, index) => ({ name: String(index), text }),
     );
     if (!parts.length) continue;
-    const detected = detectRolesInParagraph(parts, tables, carry);
+    const detected = detectRolesInParagraph(parts, tables, carry, { lang });
     const blockOrder: number[] = [];
     const speakerByBlock = new Map<number, string>();
     for (const item of detected) {
@@ -1299,7 +1305,7 @@ export const excludedSpeakersByParagraph = (
     );
     if (!parts.length) continue;
     const ids = new Set<string>();
-    for (const item of detectRolesInParagraph(parts, tables, carry)) {
+    for (const item of detectRolesInParagraph(parts, tables, carry, { lang })) {
       if (item.avoidId) ids.add(item.avoidId);
     }
     if (ids.size) out.set(speakerParagraphKey(paragraph), ids);

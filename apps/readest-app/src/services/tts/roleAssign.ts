@@ -70,6 +70,10 @@ export interface VoiceAssignOptions {
    * automatic pass may be replaced.
    */
   overwrite?: boolean;
+  /** Favorite voices (`engineId:voiceUri`), tried before other candidates. */
+  favoriteVoices?: readonly string[];
+  /** The voice(s) used for narration; never offered to a character. */
+  avoidVoiceUris?: readonly string[];
 }
 
 const langCodeOf = (value: string): string =>
@@ -105,8 +109,10 @@ export const planVoiceAssignments = async (
   options: VoiceAssignOptions,
 ): Promise<VoiceAssignPlan> => {
   const { tables, pool, lang, avoidRepeat, aiSettings, bookPrompt, overwrite = false } = options;
+  const avoidVoices = new Set(options.avoidVoiceUris ?? []);
+  const favoriteVoices = options.favoriteVoices ?? [];
   const code = langCodeOf(lang);
-  const candidates = assignablePoolOf(pool, lang);
+  const candidates = assignablePoolOf(pool, lang).filter((item) => !avoidVoices.has(item.voiceUri));
   const entries: VoiceAssignment[] = [];
   const usedByLang = new Map<string, Set<string>>();
   // A voice already on a character stays where the user put it, but it still
@@ -146,7 +152,7 @@ export const planVoiceAssignments = async (
     })),
   }));
 
-  if (aiConfig && aiAvailable && candidates.length) {
+  if (aiAvailable && candidates.length) {
     const candidateById = new Map(
       candidates.map((item) => [`${item.engineId}|${item.voiceUri}`, item]),
     );
@@ -234,6 +240,8 @@ export const planVoiceAssignments = async (
       avoidRepeat,
       used: usedByLang,
       overwrite,
+      favoriteVoices,
+      avoidVoiceUris: [...avoidVoices],
     });
     ruleApplied += result.assigned;
     const zero = zeroDialogueIdsOf(result.table, code);

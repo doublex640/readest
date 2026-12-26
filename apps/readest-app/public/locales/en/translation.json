@@ -476,5 +476,8 @@
   "Measured": "Measured",
   "Probing…": "Probing…",
   "Probe": "Probe",
-  "Codec unknown: {{engines}}": "Codec unknown: {{engines}}"
+  "Codec unknown: {{engines}}": "Codec unknown: {{engines}}",
+  "Add Characters from X-Ray": "Add Characters from X-Ray",
+  "Change Speaker": "Change Speaker",
+  "Reading Voice": "Reading Voice"
 }

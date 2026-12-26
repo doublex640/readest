@@ -6,7 +6,6 @@ import {
   MdCheck,
   MdClose,
   MdFindReplace,
-  MdArrowDropDown,
   MdKeyboardArrowLeft,
   MdKeyboardArrowRight,
   MdRecordVoiceOver,
@@ -95,6 +94,7 @@ import {
   type DialogueFocus,
   useChapterDialogue,
 } from '@/app/reader/components/roles/DialogueReviewDrawer';
+import RoleSelect from '@/app/reader/components/roles/RoleSelect';
 
 // LOCAL CUSTOMIZATION (not upstream): 'replace' reaches the same replace-rules
 // page the settings dialog opens, embedded in the sheet so a rule can be fixed
@@ -341,6 +341,7 @@ const TTSPlayerSheet = ({
   const [view, setView] = useState<SheetView>('main');
   const [currentSentence, setCurrentSentence] = useState<DialogueFocus>(null);
   const dialogue = useChapterDialogue(bookKey || null);
+  const reassignSpeaker = useTTSRoleStore((state) => state.reassignDialogueSpeaker);
   // The replace-rules page has its own Import sub-view. Track it here so the
   // sheet's single Back handler can step out of Import before leaving Rules.
   const [replaceSubView, setReplaceSubView] = useState<'list' | 'import'>('list');
@@ -1153,29 +1154,62 @@ const TTSPlayerSheet = ({
                 </span>
               )}
               {currentSentence && (
-                <button
-                  type='button'
-                  aria-label={_('Reassign speaker')}
-                  onClick={() => {
-                    // Same surface the 多角色 button opens — the roles dialog's
-                    // 「分配表 › 逐句核对」 sub-page — landing on this line. The
-                    // sheet closes with the dialog open and returns when it
-                    // closes (origin below).
-                    onClose();
-                    setReaderToolsVisibility(true, 'roles', {
-                      sub: 'review',
-                      focus: currentSentence,
-                      origin: 'player-sheet',
-                    });
-                  }}
-                  className={clsx(
-                    'mt-1 flex w-fit items-center gap-0.5 rounded-full px-2.5 py-1 text-xs',
-                    currentSpeaker ? 'bg-base-200' : 'text-warning bg-warning/10',
-                  )}
-                >
-                  {currentSpeaker ?? _('Unresolved')}
-                  <MdArrowDropDown className='size-3.5' />
-                </button>
+                <div className='mt-1 flex min-w-0 items-center gap-1'>
+                  {/* LOCAL CUSTOMIZATION: the speaker name itself is a quick
+                      picker, like the lyric sheet in the merged upstream
+                      version. The full per-line review stays one tap away on
+                      the small button beside it. */}
+                  <RoleSelect
+                    variant='inline'
+                    className='min-w-0'
+                    buttonClassName={clsx(
+                      'h-7 max-w-full rounded-full px-2.5 text-xs focus-visible:ring-2 focus-visible:ring-base-content/20',
+                      currentSpeaker ? 'bg-base-200' : 'text-warning bg-warning/10',
+                    )}
+                    ariaLabel={_('Change Speaker')}
+                    value={currentSpeaker ?? ''}
+                    options={[
+                      {
+                        value: '',
+                        label: currentSpeaker ? _('Reading Voice') : _('Unresolved'),
+                      },
+                      ...[
+                        ...new Set([
+                          ...(currentSpeaker ? [currentSpeaker] : []),
+                          ...dialogue.characters,
+                        ]),
+                      ].map((name) => ({ value: name, label: name })),
+                    ]}
+                    onChange={(name) => {
+                      const index = dialogueBlockIndexOf(
+                        currentSentence.paragraph,
+                        currentSentence.text,
+                      );
+                      if (index < 0) return;
+                      reassignSpeaker(envConfig, currentSentence.paragraph, index, name);
+                    }}
+                  />
+                  <button
+                    type='button'
+                    aria-label={_('Reassign speaker')}
+                    title={_('Reassign speaker')}
+                    onClick={() => {
+                      // Same surface the 多角色 button opens — the roles dialog's
+                      // 「分配表 › 逐句核对」 sub-page — landing on this line. The
+                      // sheet closes with the dialog open and returns when it
+                      // closes (origin below).
+                      onClose();
+                      setReaderToolsVisibility(true, 'roles', {
+                        sub: 'review',
+                        focus: currentSentence,
+                        origin: 'player-sheet',
+                      });
+                    }}
+                    className='text-base-content/60 hover:text-base-content flex h-7 w-7 shrink-0 items-center justify-center rounded-full focus-visible:ring-2 focus-visible:ring-base-content/20'
+                  >
+                    <MdMenuBook size={iconSize18 * 0.75} />
+                  </button>
+                </div>
               )}
             </div>
             {showLyrics && (

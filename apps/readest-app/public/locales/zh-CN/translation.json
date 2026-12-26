@@ -3801,5 +3801,8 @@
   "Measured": "已实测",
   "Probing…": "探测中…",
   "Probe": "探测",
-  "Codec unknown: {{engines}}": "编码规格未知：{{engines}}"
+  "Codec unknown: {{engines}}": "编码规格未知：{{engines}}",
+  "Add Characters from X-Ray": "从 X-Ray 导入角色",
+  "Change Speaker": "更改说话人",
+  "Reading Voice": "朗读声音"
 }

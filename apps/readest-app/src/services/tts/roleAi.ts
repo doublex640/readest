@@ -2,6 +2,13 @@ import { generateText } from 'ai';
 import { getAIProvider } from '@/services/ai/providers';
 import { noThinkProviderOptions } from '@/services/ai/noThink';
 import type { AISettings } from '@/services/ai/types';
+import { getAIService } from '@/services/dictionaries/providers/contextProvider';
+import { ask as askXRay } from '@/services/xray/extract';
+import { estimateTokens } from '@/services/xray/tokens';
+import { stripReasoning } from '@/services/translators/custom/openaiCompatible';
+import { getLLMTranslators } from '@/store/customTranslatorStore';
+import type { CustomTranslator } from '@/types/translation';
+import { getSignedInToken, isCustomTranslatorAllowed } from '@/utils/access';
 import type { TTSRoleAge, TTSRoleGender, TTSRoleTable } from '@/types/book';
 import {
   CLOSE_QUOTES,
@@ -276,7 +283,7 @@ export interface AiCharacterSuggestion {
 
 export interface AiCreateOptions {
   paragraphs: string[];
-  aiSettings: AISettings;
+  aiSettings?: AISettings | null;
   /** This book's own clues (roles page → 本书提示词). */
   bookPrompt?: string;
   // Paragraphs per request. Roles-only replies are small, so batches can be
@@ -414,9 +421,27 @@ const mergeSuggestions = (batches: AiCharacterSuggestion[][]): AiCharacterSugges
   return [...byName.values()];
 };
 
-// Cheap pre-check for the button state: the provider constructor throws on a
-// missing API key, and an explicitly disabled AI never reaches the network.
-export const aiCreateReady = (aiSettings: AISettings | undefined): boolean => {
+/**
+ * The reader's existing X-Ray / Context Dictionary AI service, or their first
+ * own LLM service. Used only when the AI Assistant (`AISettings`) is missing
+ * or unreachable: a reader who already configured an AI for X-Ray should not
+ * have to configure a second one for multi-role narration. Readest Cloud's
+ * service answers only X-Ray and the Context Dictionary, and an on-device
+ * model cannot hold enough text, so only custom LLM translators qualify.
+ */
+const fallbackRoleAI = (): CustomTranslator | undefined => {
+  try {
+    const own = isCustomTranslatorAllowed(getSignedInToken())
+      ? getLLMTranslators().filter(({ type }) => type !== 'apple-intelligence')
+      : [];
+    const id = getAIService('xray')?.id;
+    return own.find((service) => service.id === id) ?? own[0];
+  } catch {
+    return undefined;
+  }
+};
+
+const localAiReady = (aiSettings: AISettings | null | undefined): boolean => {
   if (!aiSettings?.enabled) return false;
   try {
     getAIProvider(aiSettings);
@@ -426,19 +451,28 @@ export const aiCreateReady = (aiSettings: AISettings | undefined): boolean => {
   }
 };
 
+// Cheap pre-check for the button state: the provider constructor throws on a
+// missing API key, and an explicitly disabled AI never reaches the network.
+// The X-Ray fallback counts so the buttons stay available with one configured
+// AI service; the actual request still prefers the AI Assistant settings.
+export const aiCreateReady = (aiSettings: AISettings | null | undefined): boolean =>
+  localAiReady(aiSettings) || !!fallbackRoleAI();
+
 // L198: `aiCreateReady` only checks config, not whether the endpoint answers.
 // A configured-but-dead local model (127.0.0.1:1234 not running) used to hold
 // every step button grey for the full role timeout (up to 180 s, times three
 // requests in cleanup). This async companion probes with the provider's own
 // 5 s health check so every caller can fall back to its local rule path at once.
 // A live endpoint is probed once more per step — cheap; a dead one costs 5 s.
-export const aiUsable = async (aiSettings: AISettings | undefined): Promise<boolean> => {
-  if (!aiCreateReady(aiSettings)) return false;
-  try {
-    return await getAIProvider(aiSettings!).healthCheck();
-  } catch {
-    return false;
+export const aiUsable = async (aiSettings: AISettings | null | undefined): Promise<boolean> => {
+  if (localAiReady(aiSettings)) {
+    try {
+      return await getAIProvider(aiSettings!).healthCheck();
+    } catch {
+      return false;
+    }
   }
+  return !!fallbackRoleAI();
 };
 
 export class AiUnavailableError extends Error {}
@@ -449,7 +483,7 @@ export class AiUnavailableError extends Error {}
 // was still making progress.
 export const ROLE_TIMEOUT_DEFAULT_SEC = 180;
 
-export const roleTimeoutOf = (aiSettings: AISettings | undefined): number => {
+export const roleTimeoutOf = (aiSettings: AISettings | null | undefined): number => {
   const seconds = Math.round(Number(aiSettings?.roleTimeoutSec) || 0);
   const clamped = Math.max(30, Math.min(900, seconds || ROLE_TIMEOUT_DEFAULT_SEC));
   return clamped * 1000;
@@ -464,8 +498,12 @@ export const roleTimeoutOf = (aiSettings: AISettings | undefined): number => {
 export const ROLE_BATCH_DEFAULT = 60;
 export const ROLE_BATCH_MIN = 10;
 export const ROLE_BATCH_MAX = 300;
+// Requests also stop at this estimated token budget, so one long chapter cannot
+// become a single oversized call even when the paragraph count is under the
+// configured batch size. Mirrors the upstream speaker pass's 3000-token cap.
+export const ROLE_BATCH_TOKEN_BUDGET = 3_000;
 
-export const roleBatchOf = (aiSettings: AISettings | undefined): number => {
+export const roleBatchOf = (aiSettings: AISettings | null | undefined): number => {
   const size = Math.round(Number(aiSettings?.roleBatchSize) || 0);
   return Math.max(ROLE_BATCH_MIN, Math.min(ROLE_BATCH_MAX, size || ROLE_BATCH_DEFAULT));
 };
@@ -476,7 +514,7 @@ export const ROLE_MAX_CHARACTERS_DEFAULT = 60;
 export const ROLE_MAX_CHARACTERS_MIN = 10;
 export const ROLE_MAX_CHARACTERS_MAX = 300;
 
-export const roleMaxCharactersOf = (aiSettings: AISettings | undefined): number => {
+export const roleMaxCharactersOf = (aiSettings: AISettings | null | undefined): number => {
   const limit = Math.round(Number(aiSettings?.roleMaxCharacters) || 0);
   return Math.max(
     ROLE_MAX_CHARACTERS_MIN,
@@ -496,7 +534,7 @@ export const ROLE_VOICE_TEMPERATURE_DEFAULT = 0;
 export const ROLE_VOICE_TEMPERATURE_MIN = 0;
 export const ROLE_VOICE_TEMPERATURE_MAX = 1;
 
-export const voiceTemperatureOf = (aiSettings: AISettings | undefined): number => {
+export const voiceTemperatureOf = (aiSettings: AISettings | null | undefined): number => {
   const value = Number(aiSettings?.voiceTemperature);
   if (!Number.isFinite(value)) return ROLE_VOICE_TEMPERATURE_DEFAULT;
   return Math.max(
@@ -534,6 +572,56 @@ const timeoutError = (timeoutMs: number) =>
 
 const cancelError = () => new DOMException('AI request cancelled', 'AbortError');
 
+/**
+ * One text completion, routed through the AI Assistant when it is configured
+ * and reachable, otherwise through the reader's X-Ray AI service. Local
+ * callers keep their own parsing, retry and batching around this.
+ */
+const generateRoleText = async (request: {
+  aiSettings?: AISettings | null;
+  system: string;
+  prompt: string;
+  temperature?: number;
+  timeoutMs: number;
+  signal?: AbortSignal;
+}): Promise<string> => {
+  const { aiSettings, system, prompt, temperature = 0, timeoutMs, signal } = request;
+  const gate = roleAbort(timeoutMs, signal);
+  try {
+    if (localAiReady(aiSettings)) {
+      const provider = getAIProvider(aiSettings!);
+      if (!provider.isAvailable || (await provider.isAvailable())) {
+        const result = await generateText({
+          model: provider.getModel(),
+          system,
+          prompt,
+          temperature,
+          providerOptions: noThinkProviderOptions(aiSettings ?? undefined),
+          abortSignal: gate.signal,
+        });
+        return result.text;
+      }
+    }
+    const translator = fallbackRoleAI();
+    if (!translator) {
+      throw new AiUnavailableError(
+        localAiReady(aiSettings)
+          ? '当前 AI 服务不可用，请检查网络或服务商设置'
+          : 'AI 助手未启用或模型服务未配置：请先到 设置 → AI 助手 配置',
+      );
+    }
+    const raw = await askXRay(translator, system, prompt, gate.signal);
+    return stripReasoning(raw);
+  } catch (err) {
+    if (gate.signal.aborted) {
+      throw gate.abortedByCaller() ? cancelError() : timeoutError(timeoutMs);
+    }
+    throw err;
+  } finally {
+    gate.dispose();
+  }
+};
+
 export async function aiCreateCharacters(
   options: AiCreateOptions,
 ): Promise<AiCharacterSuggestion[]> {
@@ -569,36 +657,21 @@ export async function aiCreateCharacters(
     batches.push(...slim);
   }
 
-  const provider = getAIProvider(aiSettings);
-  if (provider.isAvailable && !(await provider.isAvailable())) {
-    throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
-  }
-  const providerOptions = noThinkProviderOptions(aiSettings);
   const systemPrompt = systemPromptFor(aiSettings, bookPrompt);
 
   const results: AiCharacterSuggestion[][] = [];
   for (let index = 0; index < batches.length; index += 1) {
     onProgress?.(index, batches.length);
     const numbered = batches[index]!.map((text, order) => `${order}|${text}`).join('\n');
-    const gate = roleAbort(timeoutMs, signal);
-    try {
-      const result = await generateText({
-        model: provider.getModel(),
-        system: systemPrompt,
-        prompt: numbered,
-        temperature: 0,
-        providerOptions,
-        abortSignal: gate.signal,
-      });
-      results.push(parseRoles(result.text));
-    } catch (err) {
-      if ((err as Error)?.name === 'AbortError') {
-        throw gate.abortedByCaller() ? cancelError() : timeoutError(timeoutMs);
-      }
-      throw err;
-    } finally {
-      gate.dispose();
-    }
+    const raw = await generateRoleText({
+      aiSettings,
+      system: systemPrompt,
+      prompt: numbered,
+      temperature: 0,
+      timeoutMs,
+      signal,
+    });
+    results.push(parseRoles(raw));
   }
   onProgress?.(batches.length, batches.length);
   return mergeSuggestions(results);
@@ -651,7 +724,7 @@ export type SpeakerAnswers = (string | null)[];
 
 export interface AiDetectSpeakersOptions {
   paragraphs: string[];
-  aiSettings: AISettings;
+  aiSettings?: AISettings | null;
   /** This book's own clues (roles page → 本书提示词). */
   bookPrompt?: string;
   batchSize?: number;
@@ -1439,10 +1512,6 @@ export async function aiDetectSpeakers(
   }
   if (!paragraphs.length) return { entries: {}, blocks: [], roles: [], answered: 0 };
 
-  const provider = getAIProvider(aiSettings);
-  if (provider.isAvailable && !(await provider.isAvailable())) {
-    throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
-  }
   // L236: the speaker pass obeys the user's 「关闭思考模式」 switch on EVERY
   // endpoint, local included. L226 used to exempt local endpoints because
   // turning thinking off made a local thinking model (Qwen4 llama.cpp/Strata)
@@ -1451,39 +1520,52 @@ export async function aiDetectSpeakers(
   // regressions are handled in post-processing instead (paragraph alignment,
   // cast grounding and the wider repair window below), not by ignoring the
   // switch.
-  const providerOptions = noThinkProviderOptions(aiSettings);
   // L236: no-think replies need the literal local evidence to win (see
   // `speakerAnswersOf`'s `preferProven`); thinking-on keeps L219 AI-first.
-  const preferProven = aiSettings.disableThinking === true;
-  const system = `${speakerSystemPrompt(aiSettings, bookPrompt)}${speakerCastHint(tables)}${noThinkCastHint(tables, aiSettings.disableThinking)}`;
+  const preferProven = aiSettings?.disableThinking === true;
+  const system = `${speakerSystemPrompt(aiSettings, bookPrompt)}${speakerCastHint(tables)}${noThinkCastHint(tables, aiSettings?.disableThinking)}`;
 
   const entries: Record<string, SpeakerAnswers> = {};
   const blocks: { core: string; speaker: string }[] = [];
   const roles: AiCharacterSuggestion[] = [];
   let answered = 0;
+  // A paragraph that occurs twice in a chapter ("Yes.") is one key. The model
+  // may answer its two occurrences differently; keeping either answer would
+  // read one of them in the wrong voice, so both become unresolved (null),
+  // exactly like the upstream search does.
+  const seenAnswers = new Map<string, SpeakerAnswers>();
+  const conflictedKeys = new Set<string>();
+  const conflictCores = new Set<string>();
+  const blockCoresOf = (text: string, answers: readonly (string | null)[]) =>
+    speakerBlocksFor(text, [...answers]).map((block) => block.core);
+  const recordConflict = (text: string, answers: SpeakerAnswers): boolean => {
+    const key = speakerParagraphKey(text);
+    const prior = seenAnswers.get(key);
+    if (!prior) {
+      seenAnswers.set(key, answers);
+      entries[key] = answers;
+      return false;
+    }
+    const same =
+      prior.length === answers.length &&
+      prior.every((answer, index) => (answer ?? null) === (answers[index] ?? null));
+    if (same) return false;
+    entries[key] = answers.map(() => null);
+    conflictedKeys.add(key);
+    for (const core of blockCoresOf(text, answers)) conflictCores.add(core);
+    return true;
+  };
 
   const runBatch = async (texts: string[], offset: number, depth = 0): Promise<void> => {
     const numbered = texts.map((text, order) => `${order}|${text}`).join('\n');
-    const gate = roleAbort(timeoutMs, signal);
-    let raw: string;
-    try {
-      const result = await generateText({
-        model: provider.getModel(),
-        system,
-        prompt: numbered,
-        temperature: 0,
-        providerOptions,
-        abortSignal: gate.signal,
-      });
-      raw = result.text;
-    } catch (err) {
-      if ((err as Error)?.name === 'AbortError') {
-        throw gate.abortedByCaller() ? cancelError() : timeoutError(timeoutMs);
-      }
-      throw err;
-    } finally {
-      gate.dispose();
-    }
+    const raw = await generateRoleText({
+      aiSettings,
+      system,
+      prompt: numbered,
+      temperature: 0,
+      timeoutMs,
+      signal,
+    });
 
     let parsed: Record<number, SpeakerAnswers>;
     try {
@@ -1519,8 +1601,9 @@ export async function aiDetectSpeakers(
         tables,
         lang,
       ).map((name) => keepSpeakerAnswer(text, name, tables, lang));
-      entries[speakerParagraphKey(text)] = answers;
-      blocks.push(...speakerBlocksFor(text, answers));
+      const hadPrior = seenAnswers.has(speakerParagraphKey(text));
+      const conflict = recordConflict(text, answers);
+      if (!conflict && !hadPrior) blocks.push(...speakerBlocksFor(text, answers));
       // A name this paragraph introduced about itself, and the cast has never
       // seen, still has to exist before its line can be voiced at all.
       for (const name of answers) {
@@ -1536,8 +1619,31 @@ export async function aiDetectSpeakers(
   };
 
   const perRequest = batchSize ?? roleBatchOf(aiSettings);
-  for (let start = 0; start < paragraphs.length; start += perRequest) {
-    await runBatch(paragraphs.slice(start, start + perRequest), start);
+  const batches: { texts: string[]; offset: number }[] = [];
+  let batchTexts: string[] = [];
+  let batchTokens = 0;
+  let batchStart = 0;
+  for (let index = 0; index < paragraphs.length; index += 1) {
+    const text = paragraphs[index]!;
+    const cost = estimateTokens(text) + 8;
+    if (
+      batchTexts.length &&
+      (batchTexts.length >= perRequest || batchTokens + cost > ROLE_BATCH_TOKEN_BUDGET)
+    ) {
+      batches.push({ texts: batchTexts, offset: batchStart });
+      batchTexts = [];
+      batchTokens = 0;
+      batchStart = index;
+    }
+    batchTexts.push(text);
+    batchTokens += cost;
+  }
+  if (batchTexts.length) batches.push({ texts: batchTexts, offset: batchStart });
+  for (const batch of batches) await runBatch(batch.texts, batch.offset);
+  if (conflictCores.size) {
+    for (let index = blocks.length - 1; index >= 0; index -= 1) {
+      if (conflictCores.has(blocks[index]!.core)) blocks.splice(index, 1);
+    }
   }
   // L229: mirror an open quote's speaker onto its cross-paragraph tail, so a
   // read that starts on the tail (saved position / seek / restart) resolves it
@@ -1564,6 +1670,7 @@ export async function aiDetectSpeakers(
   const missed = paragraphs
     .map((text, index) => ({ text, index }))
     .filter(({ text }) => {
+      if (conflictedKeys.has(speakerParagraphKey(text))) return false;
       const cores = speakerBlockTexts(text);
       if (!cores.length) return false;
       const answer = entries[speakerParagraphKey(text)];
@@ -1578,22 +1685,18 @@ export async function aiDetectSpeakers(
     const texts = paragraphs.slice(from, to + 1);
     const localIndex = index - from;
     const numbered = texts.map((t, order) => `${order}|${t}`).join('\n');
-    const gate = roleAbort(timeoutMs, signal);
     let raw: string;
     try {
-      const result = await generateText({
-        model: provider.getModel(),
+      raw = await generateRoleText({
+        aiSettings,
         system,
         prompt: numbered,
         temperature: 0,
-        providerOptions,
-        abortSignal: gate.signal,
+        timeoutMs,
+        signal,
       });
-      raw = result.text;
     } catch {
       continue;
-    } finally {
-      gate.dispose();
     }
     let parsed: Record<number, SpeakerAnswers>;
     try {
@@ -1621,6 +1724,7 @@ export async function aiDetectSpeakers(
     });
     if (!changed) continue;
     entries[key] = merged;
+    seenAnswers.set(key, merged);
     // The block index is a fallback for paragraphs whose spoken text hashes
     // differently; keep it in sync so playback resolves the same answer.
     blocks.push(...speakerBlocksFor(target, merged));
@@ -1655,39 +1759,17 @@ const parseJsonObject = (raw: string): Record<string, unknown> => {
 };
 
 const askRoleAi = async (
-  aiSettings: AISettings,
+  aiSettings: AISettings | null | undefined,
   system: string,
   prompt: string,
-  timeoutMs = roleTimeoutOf(aiSettings),
+  timeoutMs = roleTimeoutOf(aiSettings ?? undefined),
   signal?: AbortSignal,
   temperature = 0,
 ): Promise<string> => {
-  if (!aiCreateReady(aiSettings)) {
+  if (!aiCreateReady(aiSettings ?? undefined)) {
     throw new AiUnavailableError('AI 助手未启用或模型服务未配置：请先到 设置 → AI 助手 配置');
   }
-  const provider = getAIProvider(aiSettings);
-  if (provider.isAvailable && !(await provider.isAvailable())) {
-    throw new AiUnavailableError('当前 AI 服务不可用，请检查网络或服务商设置');
-  }
-  const gate = roleAbort(timeoutMs, signal);
-  try {
-    const result = await generateText({
-      model: provider.getModel(),
-      system,
-      prompt,
-      temperature,
-      providerOptions: noThinkProviderOptions(aiSettings),
-      abortSignal: gate.signal,
-    });
-    return result.text;
-  } catch (err) {
-    if ((err as Error)?.name === 'AbortError') {
-      throw gate.abortedByCaller() ? cancelError() : timeoutError(timeoutMs);
-    }
-    throw err;
-  } finally {
-    gate.dispose();
-  }
+  return generateRoleText({ aiSettings, system, prompt, timeoutMs, signal, temperature });
 };
 
 /**
@@ -1700,7 +1782,7 @@ const askRoleAi = async (
  * so the existing answer-based fold remains the fallback and nothing regresses.
  */
 export const aiMapOccupationTitles = async (options: {
-  aiSettings: AISettings;
+  aiSettings?: AISettings | null;
   paragraphs: string[];
   labels: string[];
   tables: readonly TTSRoleTable[];
@@ -1739,7 +1821,7 @@ export const aiMapOccupationTitles = async (options: {
 };
 
 export interface AiRoleTaskOptions {
-  aiSettings: AISettings;
+  aiSettings?: AISettings | null;
   /** Per-book clues, appended after the system prompt. */
   bookPrompt?: string;
   timeoutMs?: number;

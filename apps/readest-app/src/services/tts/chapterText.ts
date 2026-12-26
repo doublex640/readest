@@ -33,7 +33,7 @@ export const paragraphsOfContents = (
 
 /** Whether a section has anything the speaker pass could answer. */
 export const hasQuotedDialogue = (paragraphs: readonly string[]): boolean =>
-  paragraphs.some((text) => /[“”「」『』"]/.test(text));
+  paragraphs.some((text) => /[“”「」『』"‘’«»„]|^\s*[—–―－]/m.test(text));
 
 /**
  * Fingerprint of a section's paragraphs. The ledger skips a section whose

@@ -9,6 +9,7 @@ import type { TTSVoicesGroup } from '@/services/tts/types';
 import { planVoiceAssignments, type VoiceAssignPlan } from '@/services/tts/roleAssign';
 import { beginForegroundAi, endForegroundAi } from '@/services/tts/roleAiLock';
 import { fillMissingBuckets } from '@/services/tts/poolRandom';
+import { TTSUtils } from '@/services/tts/TTSUtils';
 import { voiceAgeOf } from '@/services/tts/voiceAge';
 import { eventDispatcher } from '@/utils/event';
 import { voicesForLang } from './roleUi';
@@ -157,6 +158,14 @@ export const useVoiceAssign = (options: {
       // One pass per language, each scoped to that language's pool, then one
       // merged plan for the toast/dialog. The per-language plans are kept for
       // 补齐 so each pool tops up only its own missing bands.
+      const avoidVoiceUris = [
+        ...new Set(
+          langs
+            .map((lang) => TTSUtils.getDefaultVoice(lang)?.voiceId)
+            .filter((voiceId): voiceId is string => !!voiceId),
+        ),
+      ];
+      const favoriteVoices = TTSUtils.getFavoriteVoices();
       const perLang = await Promise.all(
         langs.map(async (lang) => ({
           lang,
@@ -168,6 +177,8 @@ export const useVoiceAssign = (options: {
             aiSettings: useSettingsStore.getState().settings?.aiSettings,
             bookPrompt: state.userPromptOf('voice'),
             overwrite,
+            favoriteVoices,
+            avoidVoiceUris,
           }),
         })),
       );

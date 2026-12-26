@@ -950,6 +950,10 @@ export const assignRoleVoices = (
     used?: Map<string, Set<string>>;
     /** Replace hand-picked voices too (the assignment page's switch). */
     overwrite?: boolean;
+    /** Favorite voice keys (`engineId:voiceUri`), tried before other free voices. */
+    favoriteVoices?: readonly string[];
+    /** Voices the reader already uses for narration; never handed to a character. */
+    avoidVoiceUris?: readonly string[];
   } = {},
 ): { table: TTSRoleTable; assigned: number } => {
   const {
@@ -958,10 +962,27 @@ export const assignRoleVoices = (
     categories,
     used: usedByLang,
     overwrite = false,
+    favoriteVoices = [],
+    avoidVoiceUris = [],
   } = options;
   const allowed = new Set(categories?.length ? categories : ['female', 'male']);
+  const avoid = new Set(avoidVoiceUris);
+  const favorites = new Set(favoriteVoices);
   // L241: pool switches are gone — every entry in the pool is usable.
-  const usable = pool.filter((item) => !!item.voiceUri && allowed.has(item.category));
+  const usable = pool.filter(
+    (item) => !!item.voiceUri && allowed.has(item.category) && !avoid.has(item.voiceUri),
+  );
+  // A favorite voice wins over an earlier non-favorite entry of the same
+  // gender/age, while the pool's own order stays intact inside both groups.
+  const favorFirst = (items: readonly TTSRolePoolItem[]): TTSRolePoolItem[] => {
+    if (!favorites.size) return [...items];
+    const fav: TTSRolePoolItem[] = [];
+    const rest: TTSRolePoolItem[] = [];
+    for (const item of items) {
+      (favorites.has(`${item.engineId}:${item.voiceUri}`) ? fav : rest).push(item);
+    }
+    return [...fav, ...rest];
+  };
   const byLang = new Map<string, TTSRolePoolItem[]>();
   for (const item of usable) {
     const code = item.lang || voiceLang(item) || '_';
@@ -1009,16 +1030,26 @@ export const assignRoleVoices = (
       if (existing?.voiceUri && !overwrite && isProtectedVoice(existing)) return character;
       const gender = String(character.gender || '').toLowerCase();
       const age = normalizeVoiceAge(character.age);
-      const free = candidates.filter((item) => !usedSet.has(item.voiceUri));
+      const free = favorFirst(candidates.filter((item) => !usedSet.has(item.voiceUri)));
       let matched = pickPoolMatch(free, gender, age);
       // 「不允许重复」 means exactly that: when every candidate is taken the row
       // stays empty and the UI asks whether to top the pool up, instead of
       // handing out a second copy and silently ignoring the switch.
       if (!matched && !avoidRepeat) {
-        matched = pickPoolMatch(candidates, gender, age);
+        matched = pickPoolMatch(favorFirst(candidates), gender, age);
       }
       if (!matched) return character;
       if (avoidRepeat) usedSet.add(matched.voiceUri);
+      // An automatic voice replaced here (e.g. the card's gender was learned
+      // after an earlier pass) is free again for the next card instead of
+      // staying needlessly occupied for the rest of the pass.
+      if (
+        existing?.voiceUri &&
+        !isProtectedVoice(existing) &&
+        existing.voiceUri !== matched.voiceUri
+      ) {
+        usedSet.delete(existing.voiceUri);
+      }
       assigned += 1;
       return setVoiceForLang(character, code, { ...matched, source: 'rule' });
     });

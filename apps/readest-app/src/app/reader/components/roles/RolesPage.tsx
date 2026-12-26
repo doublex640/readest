@@ -31,6 +31,8 @@ import type {
 } from '@/types/book';
 import type { TTSVoicesGroup } from '@/services/tts/types';
 import { extractBookCast } from '@/services/tts/roleCastExtract';
+import { loadXRayCharacters } from '@/services/tts/roleXRay';
+import { isXRayAvailable } from '@/services/xray/xrayService';
 import { isImpossiblePersonName } from '@/services/tts/roleDetect';
 import {
   aiCheckAliases,
@@ -302,6 +304,7 @@ const RolesPage: React.FC<RolesPageProps> = ({
   }, [bookKey, tables, expanded, onExpandedChange]);
 
   const [addName, setAddName] = useState('');
+  const [xrayImporting, setXrayImporting] = useState<string | null>(null);
   // The bottom "new character" row is hidden until this card's 「Add Character」
   // button is clicked. Only one card shows it at a time.
   const [addRowFor, setAddRowFor] = useState<string | null>(null);
@@ -608,6 +611,52 @@ const RolesPage: React.FC<RolesPageProps> = ({
     // Reveal the bottom add row only when the card's 「Add Character」 was hit.
     setAddRowFor(tableId);
     setTimeout(() => addInputRefs.current[tableId]?.focus(), 0);
+  };
+
+  // LOCAL CUSTOMIZATION: import the book's X-Ray characters into this card.
+  // X-Ray needs no AI request; the names travel through the same merge/alias
+  // sanitation as AI-extracted characters, so an existing card is filled in
+  // rather than duplicated.
+  const importFromXRay = async (table: TTSRoleTable) => {
+    if (!bookKey || xrayImporting) return;
+    setXrayImporting(table.id);
+    try {
+      const live =
+        useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ??
+        table;
+      const found = await loadXRayCharacters(bookKey, live.characters);
+      if (!found.length) {
+        toast('warning', _('All found names are already in a table.'));
+        return;
+      }
+      const result = store.addFoundCharacters(envConfig, live.id, found);
+      if (result.added || result.merged) {
+        const parts = [];
+        if (result.added) {
+          parts.push(
+            _('Added {{count}} characters to "{{title}}"', {
+              count: result.added,
+              title: live.title || _('Untitled Table'),
+            }),
+          );
+        }
+        if (result.merged) {
+          parts.push(_('{{count}} already in the table, merged', { count: result.merged }));
+        }
+        toast('success', parts.join(' · '));
+      } else {
+        toast('warning', _('All found names are already in a table.'));
+      }
+    } catch (err) {
+      toast(
+        'error',
+        _('Reading the book failed: {{error}}', {
+          error: (err as Error).message || String(err),
+        }),
+      );
+    } finally {
+      setXrayImporting(null);
+    }
   };
 
   // The card-level 「分配音色」 runs the pass itself instead of navigating: same
@@ -1987,6 +2036,16 @@ const RolesPage: React.FC<RolesPageProps> = ({
                     <MdAdd className='h-3.5 w-3.5' />
                     {_('Add Character')}
                   </button>
+                  {isXRayAvailable() && (
+                    <button
+                      className='btn btn-ghost btn-xs h-9 gap-1 px-2 text-xs'
+                      disabled={!bookKey || !!xrayImporting || anyBusy}
+                      onClick={() => void importFromXRay(table)}
+                    >
+                      <MdOutlineAutoAwesome className='h-3.5 w-3.5' />
+                      {_('Add Characters from X-Ray')}
+                    </button>
+                  )}
                   <span aria-hidden='true' className='flex-1' />
                   {/* L202: the old scope dropdown moved into the header; its
                       slot is now the multi-select controls. 「完成」 sits

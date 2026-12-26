@@ -3345,5 +3345,8 @@
   "Sync automatically in the background": "Sync automatically in the background",
   "Use an app password, not your Nutstore account password.": "Use an app password, not your Nutstore account password.",
   "This server is also configured in WebDAV. Both providers would write to the same folder.": "This server is also configured in WebDAV. Both providers would write to the same folder.",
-  "Syncs book files to your other devices": "Syncs book files to your other devices"
+  "Syncs book files to your other devices": "Syncs book files to your other devices",
+  "Add Characters from X-Ray": "Figuren aus X-Ray hinzufügen",
+  "Change Speaker": "Sprecher ändern",
+  "Reading Voice": "Lesestimme"
 }

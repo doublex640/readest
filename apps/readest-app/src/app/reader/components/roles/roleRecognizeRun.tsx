@@ -789,7 +789,7 @@ export const recognizeSection = async (args: {
   const paragraphs = paragraphsOfCurrentSection(bookKey);
   if (!paragraphs.length) return { text: '', added: 0, recognised: 0 };
   const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-  if (!aiSettings) return { text: '', added: 0, recognised: 0 };
+  if (!aiCreateReady(aiSettings)) return { text: '', added: 0, recognised: 0 };
   const store = useTTSRoleStore.getState();
   // L174: each step takes its own user prompt; userPromptOf falls back to the
   // legacy bookPrompt for books that never picked a step-scoped one.
@@ -956,7 +956,7 @@ export const recognizeSection = async (args: {
     lang,
     onProgress: (done, total) => phase(`${_('Attributing dialogue…')} ${done}/${total}`),
   });
-  const model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
+  const model = aiSettings?.openrouterModel || aiSettings?.ollamaModel || '';
   const genderByName = new Map<string, TTSRoleGender>();
   const ageByName = new Map<string, TTSRoleAge>();
   for (const role of [...characters, ...detected.roles]) {
@@ -1148,7 +1148,7 @@ export const detectSpeakersForBook = async (args: {
   const paragraphs = paragraphsOfCurrentSection(bookKey);
   if (!paragraphs.length) throw new Error(_('Open a chapter with text first'));
   const aiSettings = useSettingsStore.getState().settings?.aiSettings;
-  if (!aiSettings)
+  if (!aiCreateReady(aiSettings))
     throw new Error(_('AI is not configured. Set it up in Settings → AI Assistant first.'));
   const store = useTTSRoleStore.getState();
   const table = bookTableOf(store.globalConfig.tables, bookKey) ?? store.ensureBookTable(envConfig);
@@ -1165,7 +1165,7 @@ export const detectSpeakersForBook = async (args: {
       onProgress: (done, total) => phase(`${_('Attributing dialogue…')} ${done}/${total}`),
     }),
   );
-  const model = aiSettings.openrouterModel || aiSettings.ollamaModel || '';
+  const model = aiSettings?.openrouterModel || aiSettings?.ollamaModel || '';
   const flatten = paragraphs.join('').replace(/\s+/g, '');
   const live = () =>
     useTTSRoleStore.getState().globalConfig.tables?.find((item) => item.id === table.id) ?? table;
