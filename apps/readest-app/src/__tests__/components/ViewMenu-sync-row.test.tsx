@@ -84,7 +84,12 @@ vi.mock('@/helpers/settings', () => ({ saveViewSettings: vi.fn() }));
 vi.mock('@/components/vocabulary/VocabularyDialog', () => ({
   setVocabularyDialogVisible: vi.fn(),
 }));
+vi.mock('@/app/reader/components/ReaderToolsDialog', () => ({
+  default: () => null,
+  setReaderToolsVisibility: vi.fn(),
+}));
 vi.mock('@/services/constants', () => ({
+  READEST_WEB_BASE_URL: 'https://web.readest.com',
   MAX_ZOOM_LEVEL: 200,
   MIN_ZOOM_LEVEL: 50,
   ZOOM_STEP: 10,

@@ -280,11 +280,13 @@ describe('TTSVoicesPage', () => {
   it('the filter finds voices by name or language across every engine', async () => {
     renderPage();
     await screen.findByText('Heart');
-    fireEvent.change(screen.getByLabelText('Filter voices'), { target: { value: 'oliver' } });
+    fireEvent.change(screen.getByLabelText('Filter voices or styles'), {
+      target: { value: 'oliver' },
+    });
     expect(screen.getByText('Oliver')).toBeTruthy();
     expect(screen.queryByText('Heart')).toBeNull();
 
-    fireEvent.change(screen.getByLabelText('Filter voices'), {
+    fireEvent.change(screen.getByLabelText('Filter voices or styles'), {
       target: { value: 'united kingdom' },
     });
     expect(screen.getByText('Oliver')).toBeTruthy();
@@ -292,14 +294,16 @@ describe('TTSVoicesPage', () => {
 
     fireEvent.click(screen.getByLabelText('Clear'));
     expect(screen.getByText('Heart')).toBeTruthy();
-    expect((screen.getByLabelText('Filter voices') as HTMLInputElement).value).toBe('');
+    expect((screen.getByLabelText('Filter voices or styles') as HTMLInputElement).value).toBe('');
   });
 
   it('the filter and the gender tab narrow the list together', async () => {
     renderPage();
     await screen.findByText('Heart');
     fireEvent.click(screen.getByRole('radio', { name: 'Female' }));
-    fireEvent.change(screen.getByLabelText('Filter voices'), { target: { value: 'ethan' } });
+    fireEvent.change(screen.getByLabelText('Filter voices or styles'), {
+      target: { value: 'ethan' },
+    });
     expect(screen.queryByText('Ethan')).toBeNull();
     expect(screen.getByText('No voices match this filter')).toBeTruthy();
 

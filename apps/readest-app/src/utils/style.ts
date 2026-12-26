@@ -1313,6 +1313,17 @@ const getRubyStyles = (viewSettings: ViewSettings) => {
     white-space: nowrap;
     ruby-align: center;
   }
+  /* Chromium centers a word under a wider hint by moving the last glyph of the
+     word's first letter right. When that letter is a base and a combining mark
+     (Bitter draws ī as ı + U+0304), the mark leaves its base behind (#7880). An
+     empty box ahead of the word takes that space instead. Legacy WebKit, which
+     has no ruby-align, would lose the hint's overhang into the space before
+     the word, so it is left out. */
+  @supports (ruby-align: center) {
+    ruby.wl-gloss::before {
+      content: '';
+    }
+  }
   ruby.wl-gloss > rt {
     font-size: ${fontSize}em;
     line-height: 1.1;

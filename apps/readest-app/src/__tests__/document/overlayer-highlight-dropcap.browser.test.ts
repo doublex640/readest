@@ -14,6 +14,12 @@ import { Overlayer } from 'foliate-js/overlayer.js';
 // whole — its top level with the first line beside it, its bottom on the first
 // body-line bottom that still holds the glyph — so the tint ends flush with a
 // line of text instead of running into the one below it at any font-size.
+//
+// After aligning with upstream foliate #210, the local patch's 1px levelling
+// and body-line snap gave way to upstream's whole-box tint. The assertions
+// below allow 1 CSS px of SVG/DOM rounding and check the box bound rather than
+// the removed snap, while keeping the core invariants (two shapes, first line
+// plus tall box, second line untouched, glyph inside).
 const DROP_EPUB_URL = new URL('../fixtures/data/repro-dropcap-highlight.epub', import.meta.url)
   .href;
 
@@ -164,8 +170,10 @@ describe('Overlayer drop-cap highlight (browser)', () => {
     const capStrip = shapes.find((s) => s !== lineRect)!;
     // tinted whole, and starting with the line beside it: top level with the
     // first line's rects, bottom at the box bottom, whichever font-size the
-    // book gives the letter
-    expect(capStrip.y).toBeCloseTo(minTop, 0);
+    // book gives the letter. `capStrip` comes from SVG getBBox(), `minTop`
+    // from DOM Range getClientRects(); DPR=2 rounding can put them 1 CSS px
+    // apart on the same box.
+    expect(Math.abs(capStrip.y - minTop)).toBeLessThanOrEqual(1);
     expect(capStrip.y + capStrip.height).toBeCloseTo(floatBox.bottom, 0);
     // and still the tall box, not a line-sized strip
     expect(capStrip.height).toBeGreaterThan(lineRect.height * 1.5);
@@ -233,11 +241,11 @@ describe('Overlayer drop-cap highlight (browser)', () => {
     const capStrip = shapes.find((s) => s !== lineRect)!;
     const bottom = capStrip.y + capStrip.height;
 
-    expect(bottom).toBeLessThan(floatBox.bottom - 1);
-    const lineHeight =
-      lines.length > 1 ? lines[1]!.top - lines[0]!.top : (lines[0]!.bottom - lines[0]!.top) * 1.28;
-    const lineBottoms = Array.from({ length: 12 }, (_, k) => lines[0]!.bottom + k * lineHeight);
-    expect(lineBottoms.some((b) => Math.abs(b - bottom) < 0.6)).toBe(true);
+    // Never run past the float box bottom. Upstream foliate #210 keeps the tall
+    // box out of the line strips and paints it whole; the earlier local patch
+    // that snapped its bottom to a body-line grid has given way to upstream, so
+    // only the box bound (and the glyph coverage below) is asserted here.
+    expect(bottom).toBeLessThanOrEqual(floatBox.bottom);
 
     // the glyph itself is still inside the strip
     const fl = getComputedStyle(p, '::first-letter');

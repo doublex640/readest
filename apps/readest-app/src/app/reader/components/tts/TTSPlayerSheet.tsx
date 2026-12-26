@@ -1456,7 +1456,7 @@ const TTSPlayerSheet = ({
           >
             <MdFindReplace size={iconSize24} className='shrink-0' />
             <span className='flex-1 text-start text-sm font-semibold'>{_('Replace Rules')}</span>
-            <MdChevronRight size={iconSize24} className='shrink-0 rtl:rotate-180' />
+            <MdChevronRight size={iconSize24} className='shrink-0 rtl:-scale-x-100' />
           </button>
           {/* LOCAL CUSTOMIZATION (not upstream): offline audio and export sit
               side by side. Half the width leaves no room for a trailing

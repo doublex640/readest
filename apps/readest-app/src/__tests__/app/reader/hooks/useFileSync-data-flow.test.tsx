@@ -3,6 +3,8 @@ import { afterEach, beforeEach, describe, expect, test, vi } from 'vitest';
 import { cleanup, renderHook, waitFor } from '@testing-library/react';
 import { readFlowState } from '@/services/sync/dataFlow/log';
 import { buildRemotePayload } from '@/services/sync/file/wire';
+import { configChanged, mergeBookConfig } from '@/services/sync/file/merge';
+import type { Book, BookConfig } from '@/types/book';
 
 const h = vi.hoisted(() => {
   const settings = { webdav: { enabled: true, serverUrl: 'https://dav', strategy: 'silent' } };
@@ -61,6 +63,24 @@ vi.mock('@/services/sync/file/engine', () => ({
   FileSyncEngine: class {
     pushBookConfig = h.pushBookConfig;
     readBookConfig = h.readBookConfig;
+    pullBookConfig = async (
+      book: Book,
+      localConfig: BookConfig,
+      options?: { syncProgress?: boolean; syncNotes?: boolean },
+    ) => {
+      const remote = await h.readBookConfig(book);
+      if (!remote) return { applied: false };
+      const { config, notes } = mergeBookConfig(localConfig, remote, {
+        mergeProgress: options?.syncProgress ?? true,
+        mergeNotes: options?.syncNotes ?? true,
+      });
+      return {
+        applied: true,
+        changed: configChanged(localConfig, config),
+        mergedConfig: config,
+        mergedNotes: notes,
+      };
+    };
     pushBookFile = h.pushBookFile;
     pushBookCover = h.pushBookCover;
   },

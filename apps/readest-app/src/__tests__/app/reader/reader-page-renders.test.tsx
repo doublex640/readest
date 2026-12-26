@@ -72,7 +72,14 @@ vi.mock('@/store/deviceStore', async () => {
 vi.mock('@/styles/fonts', () => ({ mountAdditionalFonts: vi.fn() }));
 vi.mock('@/utils/open', () => ({ interceptWindowOpen: vi.fn() }));
 vi.mock('@/utils/time', () => ({ initDayjs: vi.fn() }));
-vi.mock('@/services/environment', () => ({ isTauriAppPlatform: () => false }));
+vi.mock('@/services/environment', () => ({
+  isTauriAppPlatform: () => false,
+  getAPIBaseUrl: () => 'https://web.readest.com/api',
+}));
+vi.mock('@/app/reader/components/ReaderToolsDialog', () => ({
+  default: () => null,
+  setReaderToolsVisibility: vi.fn(),
+}));
 vi.mock('@/utils/bridge', () => ({ getSysFontsList: vi.fn(), setSystemUIVisibility: vi.fn() }));
 vi.mock('@/components/AboutWindow', () => ({ AboutWindow: () => null }));
 vi.mock('@/components/KeyboardShortcutsHelp', () => ({ KeyboardShortcutsHelp: () => null }));

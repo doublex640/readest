@@ -128,6 +128,7 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
   // recovery effect below can tell "my books were torn down elsewhere" from
   // "another entry opened different books" (openBookInReader swaps the keys).
   const initializedKeysRef = useRef<string | null>(null);
+  const sawOwnViewStateRef = useRef(false);
   const [loading, setLoading] = useState(false);
   const [errorLoading, setErrorLoading] = useState(false);
   // A book whose document isn't in memory yet opens from its file, the long
@@ -232,6 +233,11 @@ const ReaderContent: React.FC<{ ids?: string; settings: SystemSettings }> = ({ i
     const refKeys = (initializedKeysRef.current ?? '').split(',').filter(Boolean);
     if (refKeys.length === 0) return;
     const { bookKeys: storeKeys, viewStates: states } = useReaderStore.getState();
+    if (refKeys.some((key) => !!states[key])) sawOwnViewStateRef.current = true;
+    // Only recover keys this entry actually saw initialized and later lost. A
+    // fresh open has not written its viewState yet; treating that as a teardown
+    // would mint a new key and dismiss the opening cover (#8902).
+    if (!sawOwnViewStateRef.current) return;
     const missing = storeKeys.filter((key) => !states[key] && refKeys.includes(key));
     if (missing.length === 0) return;
     const missingSet = new Set(missing);

@@ -74,8 +74,8 @@ const SubPageHeader: React.FC<SubPageHeaderProps> = ({
             type='button'
             onClick={onBack}
             className={clsx(
-              'hover:text-primary touch-target min-w-[1.5em] shrink-0 transition-colors duration-150 focus-visible:underline focus-visible:outline-hidden',
-              !titleFull && !cutCurrentLabel && 'truncate',
+              'hover:text-primary touch-target transition-colors duration-150 focus-visible:underline focus-visible:outline-hidden',
+              cutCurrentLabel ? 'shrink-0' : 'min-w-[1.5em]',
             )}
           >
             {/* Cut inside the button: a clip on the button would cut its hit area too. */}

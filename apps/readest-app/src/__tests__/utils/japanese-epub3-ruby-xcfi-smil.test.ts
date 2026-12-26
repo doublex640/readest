@@ -319,7 +319,9 @@ describe('MediaOverlayClient & TTSController punctuation-only playback and clean
     expect(controller.usesAudioTransport()).toBe(false);
 
     await controller.speak(ssml);
-    await vi.waitFor(() => expect(spokenSsmls).toEqual([ssml]));
+    // LOCAL CUSTOMIZATION (L167/L169/L171): #applySpokenPauses folds …… into a
+    // comma pause before synthesis; the punctuation-only block still plays.
+    await vi.waitFor(() => expect(spokenSsmls).toEqual([ssml.replace('……', '，')]));
     await controller.shutdown();
   });
 });

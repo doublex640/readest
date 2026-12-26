@@ -9,9 +9,12 @@ import { useQuotaStats } from '@/hooks/useQuotaStats';
 import { useTranslation } from '@/hooks/useTranslation';
 import { debounce } from '@/utils/debounce';
 import { eventDispatcher } from '@/utils/event';
+import { getStyles } from '@/utils/style';
+import { pickNewerUserStylesheets } from '@/utils/userStylesheets';
 import type { BookNote } from '@/types/book';
 import { recordFlow } from '@/services/sync/dataFlow/log';
 import { FileSyncEngine } from '@/services/sync/file/engine';
+import { mergeBookConfig } from '@/services/sync/file/merge';
 import { FileSyncError } from '@/services/sync/file/provider';
 import { createAppLocalStore } from '@/services/sync/file/appLocalStore';
 import {
@@ -118,6 +121,8 @@ export const useFileSync = (bookKey: string) => {
   const { settings, setSettings, saveSettings } = useSettingsStore();
   const getViewsById = useReaderStore((s) => s.getViewsById);
   const getView = useReaderStore((s) => s.getView);
+  const getViewSettings = useReaderStore((s) => s.getViewSettings);
+  const setViewSettings = useReaderStore((s) => s.setViewSettings);
   const stylesheetsUpdatedAt = useReaderStore(
     (s) => s.getViewSettings(bookKey)?.userStylesheetsUpdatedAt,
   );
@@ -552,6 +557,22 @@ export const useFileSync = (bookKey: string) => {
 
       if (pulledKinds.length > 0) await updateLastSyncedAt(pulledKinds, Date.now());
       if (!applied) return false;
+      // The remote read and the timestamp save both await: a page turn or note
+      // edit landing in between must not be overwritten by a merge computed
+      // from the pre-await snapshot. Rebase the remote result on the freshest
+      // local config before writing it back.
+      const latestConfig = getConfig(bookKey);
+      if (latestConfig && latestConfig !== config) {
+        working = mergeBookConfig(latestConfig, {
+          schemaVersion: 1,
+          bookHash: book.hash,
+          config: working,
+          booknotes: working.booknotes ?? [],
+          writerDeviceId: '',
+          writerVersion: 'readest-webdav-1',
+          updatedAt: working.updatedAt ?? 0,
+        }).config;
+      }
 
       // Surface merged notes through the live view so highlights re-appear /
       // disappear without waiting for the next render pass. `mergedNotes` is
@@ -574,6 +595,20 @@ export const useFileSync = (bookKey: string) => {
         }
       }
 
+      // The open book reads its view settings from the reader store, not from
+      // the stored config: a pulled book CSS (#8245) goes there too, or it stays
+      // off screen and the next settings change writes the old one back. This
+      // runs before setConfig: setViewSettings also writes the stored config,
+      // and only `working` holds everything the pull merged (the page count too).
+      const liveViewSettings = getViewSettings(bookKey);
+      const stylesheets =
+        liveViewSettings &&
+        pickNewerUserStylesheets(liveViewSettings, working.viewSettings, liveViewSettings);
+      if (liveViewSettings && stylesheets) {
+        const viewSettings = { ...liveViewSettings, ...stylesheets };
+        setViewSettings(bookKey, viewSettings);
+        getView(bookKey)?.renderer.setStyles?.(getStyles(viewSettings));
+      }
       setConfig(bookKey, working);
       // Parity with the native cloud sync (and KOSync): a merged remote position
       // has to move the LIVE view, not just the stored config. Writing the config
@@ -611,6 +646,8 @@ export const useFileSync = (bookKey: string) => {
       getBookData,
       getView,
       getViewsById,
+      getViewSettings,
+      setViewSettings,
       setConfig,
       saveConfig,
       allowsPull,

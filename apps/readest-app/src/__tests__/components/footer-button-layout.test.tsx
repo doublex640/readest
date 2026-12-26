@@ -19,15 +19,19 @@ vi.mock('@/context/EnvContext', () => ({
   useEnv: () => ({ appService: null }),
 }));
 
-vi.mock('@/store/readerStore', () => ({
-  useReaderStore: () => ({
+vi.mock('@/store/readerStore', () => {
+  const state = {
     hoveredBookKey: 'book1',
+    viewStates: {},
     getView: () => ({ history: { canGoBack: true, canGoForward: true } }),
     getViewState: () => null,
     getProgress: () => mocks.progress,
     getViewSettings: () => mocks.settings,
-  }),
-}));
+  };
+  const useReaderStore = (selector?: (s: typeof state) => unknown) =>
+    selector ? selector(state) : state;
+  return { useReaderStore };
+});
 
 vi.mock('@/app/reader/components/footerbar/PageJumpInput', () => ({
   default: () => <span data-testid='page-label' />,

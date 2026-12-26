@@ -54,6 +54,11 @@ vi.mock('@/utils/open', () => ({ interceptWindowOpen: vi.fn() }));
 vi.mock('@/utils/time', () => ({ initDayjs: vi.fn() }));
 vi.mock('@/services/environment', () => ({
   isTauriAppPlatform: () => h.appPlatform === 'tauri',
+  getAPIBaseUrl: () => 'https://web.readest.com/api',
+}));
+vi.mock('@/app/reader/components/ReaderToolsDialog', () => ({
+  default: () => null,
+  setReaderToolsVisibility: vi.fn(),
 }));
 vi.mock('@/utils/bridge', () => ({
   getSysFontsList: vi.fn(),

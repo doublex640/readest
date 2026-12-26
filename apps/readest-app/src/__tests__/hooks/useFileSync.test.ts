@@ -6,6 +6,7 @@ import type { SystemSettings } from '@/types/settings';
 import type { FileSyncBackendKind } from '@/services/sync/file/providerRegistry';
 import { FileSyncError } from '@/services/sync/file/provider';
 import { buildRemotePayload, type RemoteBookConfig } from '@/services/sync/file/wire';
+import { configChanged, mergeBookConfig } from '@/services/sync/file/merge';
 import { eventDispatcher } from '@/utils/event';
 
 const waitFor = <T>(callback: () => T | Promise<T>) =>
@@ -25,6 +26,28 @@ const pushBookConfig = vi.fn(
   async (_book: Book, _config: BookConfig, _deviceId: string) => undefined,
 );
 const readBookConfig = vi.fn(async (_book: Book): Promise<RemoteBookConfig | null> => null);
+// Local engines moved the merge into `pullBookConfig`; keep the mock's
+// `readBookConfig` as the remote source so the existing chain assertions hold.
+const pullBookConfig = vi.fn(
+  async (
+    book: Book,
+    localConfig: BookConfig,
+    options?: { syncProgress?: boolean; syncNotes?: boolean },
+  ) => {
+    const remote = await readBookConfig(book);
+    if (!remote) return { applied: false };
+    const { config, notes } = mergeBookConfig(localConfig, remote, {
+      mergeProgress: options?.syncProgress ?? true,
+      mergeNotes: options?.syncNotes ?? true,
+    });
+    return {
+      applied: true,
+      changed: configChanged(localConfig, config),
+      mergedConfig: config,
+      mergedNotes: notes,
+    };
+  },
+);
 const pushBookFile = vi.fn(async (_book: Book) => ({ uploaded: true }));
 const pushBookCover = vi.fn(async (_book: Book) => ({ uploaded: true }));
 
@@ -32,6 +55,7 @@ vi.mock('@/services/sync/file/engine', () => ({
   FileSyncEngine: vi.fn(function (this: Record<string, unknown>) {
     this['pushBookConfig'] = pushBookConfig;
     this['readBookConfig'] = readBookConfig;
+    this['pullBookConfig'] = pullBookConfig;
     this['pushBookFile'] = pushBookFile;
     this['pushBookCover'] = pushBookCover;
   }),
@@ -270,6 +294,7 @@ describe('useFileSync across multiple backends (#5062)', () => {
       expect.anything(),
       expect.objectContaining(expected),
       expect.anything(),
+      expect.objectContaining({ syncProgress: true, syncNotes: true }),
     );
   });
 
