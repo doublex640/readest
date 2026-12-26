@@ -4388,8 +4388,12 @@ describe('TTSController', () => {
       expect(log.filter((entry) => entry.startsWith('preload:'))).toHaveLength(8);
     });
 
-    test('caps preload concurrency per measured engine limit (6) and serial engines (1)', async () => {
-      const measurePeak = async (engineName: string, count: number) => {
+    test('uses the concurrency setting (default 3), clamped per engine measured ceiling', async () => {
+      const measurePeak = async (engineName: string, count: number, concurrency?: number) => {
+        setTTSSynthesisConfig({
+          preloadConcurrency: concurrency ?? 3,
+          maxPreloadAhead: 12,
+        });
         const localView = createMockView();
         const local = new TTSController(mockAppService, localView, false);
         await local.init();
@@ -4432,13 +4436,29 @@ describe('TTSController', () => {
         return { peak, started };
       };
 
-      const doubao = await measurePeak('doubao-maoxiang', 10);
-      expect(doubao.peak).toBe(6);
-      expect(doubao.started.slice(0, 3)).toEqual(['第1句', '第2句', '第3句']);
+      try {
+        const doubaoDefault = await measurePeak('doubao-maoxiang', 14);
+        expect(doubaoDefault.peak).toBe(3);
+        expect(doubaoDefault.started.slice(0, 3)).toEqual(['第1句', '第2句', '第3句']);
 
-      const hunyuan = await measurePeak('hunyuan-tts', 6);
-      expect(hunyuan.peak).toBe(1);
-      expect(hunyuan.started.length).toBeGreaterThanOrEqual(4);
+        const doubaoRaised = await measurePeak('doubao-maoxiang', 14, 10);
+        expect(doubaoRaised.peak).toBe(6);
+
+        const edgeRaised = await measurePeak('edge-tts', 14, 10);
+        expect(edgeRaised.peak).toBe(10);
+
+        const unlisted = await measurePeak('custom-tts', 14, 10);
+        expect(unlisted.peak).toBe(3);
+
+        const hunyuan = await measurePeak('hunyuan-tts', 6, 10);
+        expect(hunyuan.peak).toBe(1);
+        expect(hunyuan.started.length).toBeGreaterThanOrEqual(4);
+
+        const serial = await measurePeak('edge-tts', 6, 1);
+        expect(serial.peak).toBe(1);
+      } finally {
+        setTTSSynthesisConfig({ preloadConcurrency: 3, maxPreloadAhead: 9 });
+      }
     });
   });
 

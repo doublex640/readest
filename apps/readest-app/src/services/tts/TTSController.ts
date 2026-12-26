@@ -34,7 +34,7 @@ import {
   TTSVoicesGroup,
 } from './types';
 import { createTTSNodeFilter } from './nodeFilter';
-import { getTTSSynthesisConfig } from './synthesisConfig';
+import { effectivePreloadConcurrency, getTTSSynthesisConfig } from './synthesisConfig';
 import {
   createRoleDetectCarry,
   detectRolesInParagraph,
@@ -137,32 +137,15 @@ const TTS_NATIVE_SPEAK_MAX_CONSECUTIVE_ERRORS = 5;
 // paragraphs until about this much estimated audio, at most this many.
 const PRELOAD_AHEAD_SEC = 180;
 const PRELOAD_MAX_PARAGRAPHS = 40;
-// LOCAL CUSTOMIZATION (L260): default concurrency for the global sentence
-// preload queue of non-windowed engines (Edge TTS opens one WSS per sentence).
-// Matches BufferedTTSClient.PRELOAD_PARALLEL; measured engines override it in
-// PRELOAD_CONCURRENCY_BY_ENGINE below.
-const PRELOAD_SENTENCE_CONCURRENCY = 3;
+// LOCAL CUSTOMIZATION (L260/L263): preload concurrency for non-windowed
+// engines is controlled by the user setting (default 3, range 1-10) and
+// clamped per engine to its measured ceiling in synthesisConfig.ts.
 // LOCAL CUSTOMIZATION (L261): global sentence-order preload window for
 // non-windowed engines (Edge TTS opens one WSS per sentence). Prime 3
 // sentences across paragraphs before the first word, then keep the window
 // filled up to the configured max-ahead (L262, default 9) as slots free.
 const SENTENCE_WINDOW_PRIME = 3;
 const SENTENCE_WINDOW_BATCH = 3;
-// LOCAL CUSTOMIZATION (L262): measured sustainable preload concurrency per
-// engine (real endpoints, 1-6 requests of short sentences, no error and no
-// latency degradation). Engines not listed keep the legacy 3-way cap; engines
-// measured serial are listed as 1 so no second request overlaps.
-const PRELOAD_CONCURRENCY_BY_ENGINE: Record<string, number> = {
-  'doubao-maoxiang': 6,
-  'baidu-tts': 6,
-  'xunfei-tts': 6,
-  'hunyuan-tts': 1,
-};
-
-const preloadConcurrencyFor = (client: TTSClient | undefined): number => {
-  const name = client?.name;
-  return (name && PRELOAD_CONCURRENCY_BY_ENGINE[name]) || PRELOAD_SENTENCE_CONCURRENCY;
-};
 
 // LOCAL CUSTOMIZATION (L261): one preloaded single-sentence unit.
 interface SentenceUnit {
@@ -3303,23 +3286,40 @@ export class TTSController extends EventTarget {
     // paragraphs keep the original sequential order.
     const canSplitByMark = ssmls.every((ssml) => this.#markNames(ssml).length > 0);
     if (!byDuration && canSplitByMark) {
-      // LOCAL CUSTOMIZATION (L260): flatten already-preprocessed paragraphs
-      // into a global sentence queue and synthesize with a bounded 3-way pool.
-      // Short one-sentence paragraphs then preload at the same concurrency as
-      // long ones, so high-rate playback of short dialogue never waits on a
-      // serial paragraph loop. Preprocessing stays per-paragraph so role
-      // voices, attribution splits, replace rules and authored keys are intact.
+      // LOCAL CUSTOMIZATION (L260/L263): flatten already-preprocessed
+      // paragraphs into a global sentence queue and synthesize with a bounded
+      // pool whose per-engine width follows the concurrency setting, clamped
+      // to each engine's measured ceiling. Preprocessing stays per-paragraph
+      // so role voices, attribution splits, replace rules and authored keys
+      // are intact.
       const units = await this.#sentenceUnitsFor(ssmls);
-      let next = 0;
-      const workers = Array.from({ length: PRELOAD_SENTENCE_CONCURRENCY }, async () => {
-        while (!signal.aborted) {
-          if (next >= units.length) return;
-          const unit = units[next++];
-          if (!unit) return;
-          await this.preloadSSML(unit.ssml, signal, unit.target);
+      const requested = getTTSSynthesisConfig().preloadConcurrency;
+      const groups = new Map<string, { client?: TTSClient; units: SentenceUnit[] }>();
+      for (const unit of units) {
+        const client = unit.target ?? this.ttsClient;
+        const key = client?.name ?? '';
+        let group = groups.get(key);
+        if (!group) {
+          group = { client, units: [] };
+          groups.set(key, group);
         }
-      });
-      await Promise.all(workers);
+        group.units.push(unit);
+      }
+      await Promise.all(
+        [...groups.entries()].map(async ([key, group]) => {
+          const width = effectivePreloadConcurrency(group.client?.name ?? key, requested);
+          let next = 0;
+          const workers = Array.from({ length: width }, async () => {
+            while (!signal.aborted) {
+              if (next >= group.units.length) return;
+              const unit = group.units[next++];
+              if (!unit) return;
+              await this.preloadSSML(unit.ssml, signal, unit.target);
+            }
+          });
+          await Promise.all(workers);
+        }),
+      );
     } else {
       // Windowed providers queue preloads as hints in arrival order, so keep
       // them strictly sequential.
@@ -3395,11 +3395,12 @@ export class TTSController extends EventTarget {
   }
 
   // Feed scheduled units into the window's shared pool: each engine is capped
-  // at its own measured concurrency across all batches, so overlapping refills
-  // can never exceed the engine's cap (3 for unmeasured engines, 1 for serial
-  // engines). The oldest runnable item keeps reading order per engine.
+  // at its effective concurrency (the user setting clamped to the engine's
+  // measured ceiling) across all batches, so overlapping refills can never
+  // exceed it. The oldest runnable item keeps reading order per engine.
   #drainSentenceQueue(window: SentenceWindow): void {
     const signal = window.controller.signal;
+    const requested = getTTSSynthesisConfig().preloadConcurrency;
     for (;;) {
       if (signal.aborted) {
         for (const item of window.queue.splice(0)) item.resolve();
@@ -3412,7 +3413,7 @@ export class TTSController extends EventTarget {
         const client = item.unit.target ?? this.ttsClient;
         const key = client?.name ?? '';
         const active = window.activeByEngine.get(key) ?? 0;
-        if (active < preloadConcurrencyFor(client)) {
+        if (active < effectivePreloadConcurrency(client?.name, requested)) {
           picked = i;
           pickedKey = key;
           break;

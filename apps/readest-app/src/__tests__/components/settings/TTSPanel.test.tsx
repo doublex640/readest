@@ -123,6 +123,7 @@ import { saveViewSettings } from '@/helpers/settings';
 import { playVoicePreview } from '@/services/tts/voicePreview';
 import { useSettingsStore } from '@/store/settingsStore';
 import { TTSUtils } from '@/services/tts/TTSUtils';
+import { getTTSSynthesisConfig, setTTSSynthesisConfig } from '@/services/tts/synthesisConfig';
 import TTSPanel from '@/components/settings/TTSPanel';
 
 describe('TTSPanel voice library row', () => {
@@ -392,5 +393,42 @@ describe('TTSPanel hide text ahead (#8715)', () => {
       false,
       false,
     );
+  });
+});
+
+describe('TTSPanel synthesis request settings', () => {
+  beforeEach(() => {
+    localStorage.clear();
+    state.uiLocale = 'en-US';
+    setTTSSynthesisConfig({ preloadConcurrency: 3 });
+  });
+
+  afterEach(cleanup);
+
+  it('orders synthesis rows and persists the concurrency setting', async () => {
+    render(<TTSPanel bookKey='' onRegisterReset={vi.fn()} />);
+    const group = await waitFor(() => {
+      const el = document.querySelector('[data-setting-id="settings.tts.synthesisRequests"]');
+      expect(el).not.toBeNull();
+      return el as HTMLElement;
+    });
+    const order = [...group.querySelectorAll('[data-setting-id]')].map((el) =>
+      el.getAttribute('data-setting-id'),
+    );
+    expect(order).toEqual([
+      'settings.tts.requestTimeout',
+      'settings.tts.retryCount',
+      'settings.tts.preloadConcurrency',
+      'settings.tts.maxPreloadAhead',
+      'settings.tts.sentenceGapMs',
+    ]);
+
+    const row = group.querySelector(
+      '[data-setting-id="settings.tts.preloadConcurrency"]',
+    ) as HTMLElement;
+    expect(row.textContent).toContain('Pre-synthesis Concurrency');
+    expect((row.querySelector('input') as HTMLInputElement).value).toBe('3');
+    fireEvent.click(row.querySelector('button[aria-label="Increase"]') as HTMLButtonElement);
+    expect(getTTSSynthesisConfig().preloadConcurrency).toBe(4);
   });
 });

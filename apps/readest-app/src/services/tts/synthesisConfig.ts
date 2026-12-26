@@ -22,7 +22,26 @@ export const SENTENCE_GAP_STEP_MS = 50;
 // the sentence now sounding (the current sentence is not counted).
 export const DEFAULT_MAX_PRELOAD_AHEAD = 9;
 export const MIN_MAX_PRELOAD_AHEAD = 3;
-export const MAX_MAX_PRELOAD_AHEAD = 15;
+export const MAX_MAX_PRELOAD_AHEAD = 20;
+// LOCAL CUSTOMIZATION (L263): pre-synthesis concurrency requested by the user.
+// Every engine starts at the default 3; the setting is clamped per engine to
+// its measured ceiling below, so a higher value never exceeds the engine cap.
+export const DEFAULT_PRELOAD_CONCURRENCY = 3;
+export const MIN_PRELOAD_CONCURRENCY = 1;
+export const MAX_PRELOAD_CONCURRENCY = 10;
+// Measured ceilings (real endpoints, short sentences): Doubao/Baidu/Xunfei
+// succeeded at 6-way concurrency; Hunyuan's plugin is serial (1); Edge TTS
+// succeeded at 10-way in both rounds (one round had a latency outlier, no
+// failures). Engines not measured beyond the legacy 3-way default cannot be
+// raised above 3.
+export const PRELOAD_CONCURRENCY_CAPS_BY_ENGINE: Record<string, number> = {
+  'edge-tts': 10,
+  'doubao-maoxiang': 6,
+  'baidu-tts': 6,
+  'xunfei-tts': 6,
+  'hunyuan-tts': 1,
+};
+export const DEFAULT_PRELOAD_CONCURRENCY_CAP = 3;
 export const TTS_SYNTHESIS_CONFIG_EVENT = 'tts-synthesis-config-changed';
 
 export interface TTSSynthesisConfig {
@@ -30,6 +49,7 @@ export interface TTSSynthesisConfig {
   retryCount: number;
   sentenceGapMs: number;
   maxPreloadAhead: number;
+  preloadConcurrency: number;
 }
 
 const clampInt = (value: unknown, min: number, max: number, fallback: number): number => {
@@ -57,6 +77,12 @@ const normalize = (raw: Partial<TTSSynthesisConfig> | undefined): TTSSynthesisCo
     MAX_MAX_PRELOAD_AHEAD,
     DEFAULT_MAX_PRELOAD_AHEAD,
   ),
+  preloadConcurrency: clampInt(
+    raw?.preloadConcurrency,
+    MIN_PRELOAD_CONCURRENCY,
+    MAX_PRELOAD_CONCURRENCY,
+    DEFAULT_PRELOAD_CONCURRENCY,
+  ),
 });
 
 export const getTTSSynthesisConfig = (): TTSSynthesisConfig => {
@@ -66,6 +92,18 @@ export const getTTSSynthesisConfig = (): TTSSynthesisConfig => {
   } catch {
     return normalize(undefined);
   }
+};
+
+// Effective preload concurrency for one engine: the configured value clamped
+// to [1, engine ceiling]. Pass `requested` when dispatching a batch so the
+// stored config is read once instead of once per queued item.
+export const effectivePreloadConcurrency = (
+  engine: string | undefined,
+  requested: number = getTTSSynthesisConfig().preloadConcurrency,
+): number => {
+  const cap =
+    (engine && PRELOAD_CONCURRENCY_CAPS_BY_ENGINE[engine]) || DEFAULT_PRELOAD_CONCURRENCY_CAP;
+  return Math.max(MIN_PRELOAD_CONCURRENCY, Math.min(requested, cap));
 };
 
 export const setTTSSynthesisConfig = (config: Partial<TTSSynthesisConfig>): void => {

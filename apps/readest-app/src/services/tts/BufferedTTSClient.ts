@@ -31,7 +31,7 @@ import {
   recordProvisionalDuration,
 } from './ttsDuration';
 import { CachingProvider } from './providers/cache';
-import { getTTSSynthesisConfig } from './synthesisConfig';
+import { effectivePreloadConcurrency, getTTSSynthesisConfig } from './synthesisConfig';
 import {
   SpeechProvider,
   SpeechSynthesisFatalError,
@@ -78,11 +78,12 @@ const PREFETCH_AHEAD_MARKS = 32;
 const PREFETCH_AHEAD_SEC = 180;
 const PRELOAD_AHEAD_SEC = 60;
 const MAX_PREPARED_CHUNKS = 8;
-// LOCAL CUSTOMIZATION (L259): bounded parallel synthesis for non-windowed
+// LOCAL CUSTOMIZATION (L259/L263): bounded parallel synthesis for non-windowed
 // providers. Edge TTS opens a fresh WebSocket per sentence, so serial
 // preloads fall behind short sentences at 1.5-2x playback; the playback
 // scheduler pauses new preload dispatches while it waits on a synthesis.
-const PRELOAD_PARALLEL = 3;
+// The width is resolved per engine from the concurrency setting (default 3,
+// clamped to the engine's measured ceiling; see synthesisConfig.ts).
 
 interface PreparedChunk {
   buffer: TTSAudioBuffer;
@@ -546,10 +547,11 @@ export class BufferedTTSClient implements TTSClient {
     // playback starts; the rest are filled by a worker pool that yields to
     // the foreground scheduler. CachingProvider's in-flight dedup keeps
     // preloads and playback from issuing duplicate requests.
-    // LOCAL CUSTOMIZATION (L259b): dispatch the whole worker width before
+    // LOCAL CUSTOMIZATION (L259b/L263): dispatch the whole worker width before
     // playback starts, so short sentences enter the cache at full concurrency
-    // from the very first paragraph (overall limit stays PRELOAD_PARALLEL).
-    const maxImmediate = Math.min(PRELOAD_PARALLEL, 3);
+    // from the very first paragraph (overall limit is the effective width).
+    const concurrency = effectivePreloadConcurrency(this.name);
+    const maxImmediate = Math.min(concurrency, marks.length);
     const preloadOne = async (index: number): Promise<void> => {
       if (signal.aborted) return;
       const mark = marks[index]!;
@@ -573,7 +575,7 @@ export class BufferedTTSClient implements TTSClient {
     if (marks.length > maxImmediate) {
       void (async () => {
         let next = maxImmediate;
-        const workers = Array.from({ length: PRELOAD_PARALLEL }, async () => {
+        const workers = Array.from({ length: concurrency }, async () => {
           while (!signal.aborted) {
             if (!(await this.#waitForPreloadSlot(signal))) return;
             if (signal.aborted || next >= marks.length) return;

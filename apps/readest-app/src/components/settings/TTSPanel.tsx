@@ -21,10 +21,12 @@ import {
   getTTSSynthesisConfig,
   setTTSSynthesisConfig,
   MAX_MAX_PRELOAD_AHEAD,
+  MAX_PRELOAD_CONCURRENCY,
   MAX_REQUEST_TIMEOUT_SEC,
   MAX_RETRY_COUNT,
   MAX_SENTENCE_GAP_MS,
   MIN_MAX_PRELOAD_AHEAD,
+  MIN_PRELOAD_CONCURRENCY,
   MIN_REQUEST_TIMEOUT_SEC,
   MIN_RETRY_COUNT,
   MIN_SENTENCE_GAP_MS,
@@ -449,13 +451,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           data-setting-id='settings.tts.retryCount'
         />
         <NumberInput
-          label={_('Inter-sentence Pause (ms)')}
-          value={synthesisConfig.sentenceGapMs}
-          onChange={(value) => updateSynthesisConfig({ ...synthesisConfig, sentenceGapMs: value })}
-          min={MIN_SENTENCE_GAP_MS}
-          max={MAX_SENTENCE_GAP_MS}
-          step={SENTENCE_GAP_STEP_MS}
-          data-setting-id='settings.tts.sentenceGapMs'
+          label={_('Pre-synthesis Concurrency')}
+          value={synthesisConfig.preloadConcurrency}
+          onChange={(value) =>
+            updateSynthesisConfig({ ...synthesisConfig, preloadConcurrency: value })
+          }
+          min={MIN_PRELOAD_CONCURRENCY}
+          max={MAX_PRELOAD_CONCURRENCY}
+          step={1}
+          data-setting-id='settings.tts.preloadConcurrency'
         />
         <NumberInput
           label={_('Preload Cache Limit (sentences)')}
@@ -467,6 +471,15 @@ const TTSPanel: React.FC<SettingsPanelPanelProp> = ({ bookKey, onRegisterReset }
           max={MAX_MAX_PRELOAD_AHEAD}
           step={1}
           data-setting-id='settings.tts.maxPreloadAhead'
+        />
+        <NumberInput
+          label={_('Inter-sentence Pause (ms)')}
+          value={synthesisConfig.sentenceGapMs}
+          onChange={(value) => updateSynthesisConfig({ ...synthesisConfig, sentenceGapMs: value })}
+          min={MIN_SENTENCE_GAP_MS}
+          max={MAX_SENTENCE_GAP_MS}
+          step={SENTENCE_GAP_STEP_MS}
+          data-setting-id='settings.tts.sentenceGapMs'
         />
       </BoxedList>
 
