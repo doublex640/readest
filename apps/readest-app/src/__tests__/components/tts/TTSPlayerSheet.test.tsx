@@ -850,7 +850,8 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(await waitFor(() => screen.getByText('Guy')));
     // The list stays up with the fresh pick marked, instead of bouncing back
     // to the main view as if the sheet had been dismissed.
-    expect(screen.getByText('Select Voice')).toBeTruthy();
+    // Short-sheet SubPageHeader + full-height header both name the view in jsdom.
+    expect(screen.getAllByText('Select Voice').length).toBeGreaterThan(0);
     expect(screen.queryByLabelText('Voice')).toBeNull();
     const marked = screen.getByRole('button', { current: true });
     expect(marked.textContent).toContain('Guy');
@@ -1182,7 +1183,9 @@ describe('TTSPlayerSheet', () => {
     fireEvent.click(screen.getByLabelText('Replace Rules'));
     // The player drops the page's own breadcrumb; the sheet header names it.
     expect(screen.getByText('replace-rules-view:true')).toBeTruthy();
-    expect(screen.getByText('Replace Rules')).toBeTruthy();
+    // The short-sheet SubPageHeader and the full-height header title are both
+    // in the DOM in jsdom (no CSS visibility), so the page is named twice.
+    expect(screen.getAllByText('Replace Rules').length).toBeGreaterThan(0);
     fireEvent.click(screen.getByLabelText('Go Back'));
     expect(screen.queryByText('replace-rules-view:true')).toBeNull();
   });

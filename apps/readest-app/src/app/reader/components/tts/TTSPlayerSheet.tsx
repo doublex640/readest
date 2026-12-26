@@ -1015,7 +1015,6 @@ const TTSPlayerSheet = ({
     );
   }, [currentSentence, dialogue.rows]);
 
-  const handleBack = () => setView('main');
   const viewTitle =
     view === 'speed'
       ? _('Speed')

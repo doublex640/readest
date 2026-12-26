@@ -23,6 +23,7 @@ vi.mock('@/components/Dialog', () => ({
     isOpen,
     header,
     children,
+    onClose,
     onBack,
   }: {
     isOpen: boolean;
@@ -33,7 +34,8 @@ vi.mock('@/components/Dialog', () => ({
   }) =>
     isOpen ? (
       <div role='dialog'>
-        <button type='button' aria-label='Sheet Back' onClick={onBack} />
+        // Mirrors Dialog: Back falls through to onClose on the main view.
+        <button type='button' aria-label='Sheet Back' onClick={onBack ?? onClose} />
         {header}
         {children}
       </div>

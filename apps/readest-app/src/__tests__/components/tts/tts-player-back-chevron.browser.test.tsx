@@ -44,6 +44,12 @@ vi.mock('@tauri-apps/plugin-haptics', () => ({ impactFeedback: vi.fn() }));
 vi.mock('next/navigation', () => ({ useRouter: () => ({ push: vi.fn() }) }));
 vi.mock('@/context/AuthContext', () => ({ useAuth: () => ({ user: null, token: null }) }));
 vi.mock('@/hooks/useQuotaStats', () => ({ useQuotaStats: () => ({ userProfilePlan: 'free' }) }));
+// LOCAL CUSTOMIZATION (not upstream): the player reaches the roles dialog for
+// setReaderToolsVisibility; that module pulls the AI provider chain
+// (@ai-sdk/gateway -> @vercel/oidc), which reads node's os at import time.
+vi.mock('@/app/reader/components/ReaderToolsDialog', () => ({
+  setReaderToolsVisibility: vi.fn(),
+}));
 
 const { default: TTSPlayerSheet } = await import('@/app/reader/components/tts/TTSPlayerSheet');
 await import('@/styles/globals.css');
@@ -100,6 +106,9 @@ const renderPlayer = async () => {
       onPlayFromLyric={vi.fn().mockResolvedValue(undefined)}
       downloads={{
         supported: false,
+        // LOCAL CUSTOMIZATION (not upstream): UseTTSDownloadsResult carries the
+        // engine its paywall metering keys on.
+        engine: null,
         chapters: [],
         statuses: new Map(),
         cacheBytes: 0,

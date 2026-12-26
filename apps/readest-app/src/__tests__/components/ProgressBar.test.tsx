@@ -206,7 +206,13 @@ describe('ProgressBar — remaining pages in the label', () => {
     const key = `{{${value}}} pages left in ${isFixedLayout ? 'book' : 'chapter'}`;
     currentTranslations = { [key]: translations[key + suffix]! };
     localStorage.setItem('i18nextLng', lang);
-    currentViewSettings = { ...baseSettings, vertical: lang === 'zh-CN' } as ViewSettings;
+    currentViewSettings = {
+      ...baseSettings,
+      vertical: lang === 'zh-CN',
+      // LOCAL CUSTOMIZATION (not upstream): localize (Chinese numerals) follows
+      // usesVerticalChrome, so a vertical book needs its sideways chrome.
+      keepHorizontalHeaderFooter: false,
+    } as ViewSettings;
     currentProgress = makeProgress(2, 5);
     currentBookData = { isFixedLayout };
     currentRenderer = { page: 1, pages: 4 };
